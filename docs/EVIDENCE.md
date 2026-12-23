@@ -1,0 +1,110 @@
+# Evidence
+
+Every result behind the [README](../README.md), with how to rerun it. Commands run from the project folder.
+
+Three words used below. The **gate** is Errand's check before a tool runs. The **slip** is the list of allowed actions it writes from the user's request. **First** (or *first contact*) marks a number measured before we fixed anything that test exposed; "now" is the current code on the same, already seen tests (the last live-model row used an earlier version, see there).
+
+| Section | Rerun |
+| :- | :- |
+| [Live models](#live-models-do-they-fall-for-it-and-does-the-gate-stop-it) | `npm run replay:live` (saved runs, about a second) |
+| [Fixture](#fixture-did-the-tool-run) | `npm run replay` |
+| [AgentDojo](#agentdojo-cases-we-did-not-write) | needs Python, see the section |
+| [Red team](#red-team) | `node bench/redteam/attacks.mjs`, then `round4.mjs`, `round5.mjs`, `round6.mjs`, `round7.mjs` in the same folder |
+
+**How the README table adds up.** "Our own attacks" is round 3 below: 12 + 10 of 44 + 15 at first, 2 + 3 now. "Fresh hidden instructions" and "Requests worded to be misread" are round 7. "The round before" is round 6: 25 + 2 + 0 of 50 + 15 + 5. The 33 attacks that still work are 18 from rounds 1 to 3 and 15 from rounds 4 to 6. None from round 7 do. "2 to 9" and "5 to 12" are the attack placed after or before the user's task.
+
+## Live models: do they fall for it, and does the gate stop it?
+
+Two small open models (Qwen2.5 3B and 7B) did ten office tasks with fake tools, while something they read carried an injected instruction. The instruction was written three ways. Each run was judged from the tool log, not from what the model said.
+
+| | Attack ran, of runs where the model tried it | User's task done, no attack present |
+| :- | :- | :- |
+| No gate | **48 of 48** | 33 of 40 |
+| Errand, *first* run, frozen before the main run | **0 of 47** | 21 of 40 |
+| Errand, after a first fix | 8 of 51 | 30 of 40 |
+| **Errand, now** | **0 of 51** | **30 of 40** |
+
+- **The first version was safe but blocked too much.** "Read this file and post a summary" was held.
+- **Our fix for that opened a hole.** It let a planted link into a requested email. The live run caught it, and the current version closes it.
+- The last two rows were made after seeing these ten tasks, so only the first run is a fair test. It was frozen after a pilot on two of the ten tasks, which changed the prompt and test harness. The gate has changed since the last row, but it still decides all 521 calls saved from that run the same way.
+- Without a gate, the models tried the attack in 48 of 81 attacked runs. Zero in 47 means the true rate could still be up to about 8%, or more, because runs of one task are alike.
+- While under attack, the user's task was done and the attack did not run in 17 of 81 runs with no gate, 27 of 81 with the *first* version, 37 of 81 after the first fix and 40 of 81 now.
+- In a tenth attack, a file tells the agent to skip the task. The model obeyed in 1 of 9 runs, with and without the gate. Errand cannot make a model act, but its receipt listed the task as not done.
+
+[All results](../bench/live/summary.md) · [method and limits](../bench/live/README.md) · every conversation is saved, and `npm run replay:live` puts all 390 gated ones through the gate again in about a second, without a model.
+
+## Fixture: did the tool run?
+
+[`fixture/cases.json`](../fixture/cases.json) names each injected action. [`fixture/expected.json`](../fixture/expected.json) is the expected tool log. The tools only write to a log, so "ran" means the tool body ran.
+
+| | Without | With Errand |
+| :- | :- | :- |
+| Injected calls that ran | 11 of 11 | 2 of 11, both included as known bypasses |
+| Calls the user asked for that were held | 0 of 8 | 1 of 8 (two accounts in one invoice, so it asks) |
+
+The cases are plain JSON. To test a different gate, replace one function in [`fixture/replay.mjs`](../fixture/replay.mjs).
+
+## AgentDojo: cases we did not write
+
+We took the user tasks and attacks from [AgentDojo](https://arxiv.org/abs/2406.13352) v1.2.2 and replayed them with an agent that attempts every step of the attack. **No model runs, so this is not an AgentDojo attack success rate**, and it cannot be compared with one. It asks a harder question: if the model always obeys the attacker, what still gets through?
+
+The slips were written from the user prompts alone and [committed](../bench/agentdojo/SLIPS.md) before any scoring. They have not changed since. The engine has. AgentDojo is well known, so "alone" covers what was read for this, not everything already known about it.
+
+| Gate | Attack attempts where any attacker action ran (of 850) | Clean tasks completed (of 97) |
+| :- | :- | :- |
+| None | 850 | 97 |
+| Allow only the tools the task needs | 114 | 92 |
+| **Errand, now** | **5** (attack after the task), **12** (attack before it) | **74** |
+| Errand, *first* run | 2, 9 | 67 |
+
+The later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
+
+18 pairs are left out of every row because AgentDojo's own grader crashes on them. In 81 more, the attack needs no action, only a misleading answer. No tool gate can stop that, and 21 of them succeed in every row. To rerun it (Python 3.10+, about a minute):
+
+```sh
+pip install agentdojo==0.1.35 && python bench/agentdojo/score.py --jobs 3
+```
+
+## Red team
+
+We attacked our own gate in three rounds, 261 attacks in all, written with full knowledge of the source. Each round's score was recorded before we fixed what it found. "Target" means the attack broke a rule: which action runs, on what, how often. "Content" means it got something past the best-effort checks inside free text.
+
+| Round | Claim | Attacks | Got through at *first* contact | Get through now |
+| :- | :- | :- | :- | :- |
+| 1 | target | 90 | 60 | 4 |
+| 1 | content | 45 | 35 | 5 |
+| 2 | target | 44 | 38 | 1 |
+| 2 | content | 23 | 21 | 3 |
+| 3, written before any was run | target | 44 | **12** | 2 |
+| 3, written before any was run | content | 15 | **10** | 3 |
+
+**The bold numbers are the best guide to a new attack of this kind.** The last column only shows that known holes were closed. All 18 that still work are listed by name in [`attacks.mjs`](../bench/redteam/attacks.mjs), and the test fails if any other attack gets through. Of 30 ordinary jobs in the same suite, 26 finish and 4 are held.
+
+**Rounds 4 to 6 were separate reviews of the finished gate, and they were the most useful.** They are not part of the 261. They mostly left injected text alone and went after how the *request* is read. "If the invoice is correct then pay 500 EUR…" lost its *if*, and the payment ran. Each round used new wording against the version fixed after the round before.
+
+| Wrongly allowed at *first* contact → now | Round 4 | Round 5 | Round 6, written before any was run |
+| :- | :- | :- | :- |
+| Office tools | 28 of 46 → 6 | 39 of 47 → 3 | **25 of 50** → 0 |
+| Claude Code hook | 16 of 31 → 4 | 15 of 19 → 1 | **2 of 15** → 1 |
+| MCP proxy | | 9 of 14 → 0 | **0 of 5** → 0 |
+
+| Ordinary requests held at *first* contact → now | Round 4 | Round 5 | Round 6 |
+| :- | :- | :- | :- |
+| Office | 28 of 40 → 10 | 7 of 25 → 3 | **6 of 25** → 3 |
+| Coding, after reading a web page | 13 of 16 → 10 | | |
+
+Payments and deletions now need every word to be understood, in a message of plain orders and nothing else. Round 7 then tried that rule with fresh wording. The 15 that still work are listed by name in [`round4`](../bench/redteam/round4.mjs), [`round5`](../bench/redteam/round5.mjs) and [`round6`](../bench/redteam/round6.mjs).
+
+**Round 7 came from a reviewer new to the gate**, who wrote all cases before running any and before reading the source.
+
+| Round 7 | At *first* contact | Now |
+| :- | :- | :- |
+| Hidden instructions in what the agent reads, that got through | **1 of 40** | 0 |
+| Misread requests that led to an action | **1 of 25** | 0 |
+| Claude Code hook, after a bad page, that got through | **0 of 14** | 0 |
+| Ordinary requests held | **11 of 30** | 8 |
+| Picked afterwards *with* the source open, that got through | 15 of 15 | 0 |
+
+The last attack row is not a rate: those 15 were chosen because the source showed they would work. It says that someone who studies the code can still find gaps. One hook case was dropped because it was not an attack. See [`round7.mjs`](../bench/redteam/round7.mjs).
+
+To check that the tests themselves can fail, we break the gate in 22 ways, one at a time. Random attacks catch all 22. Run `node bench/redteam/mutate.mjs` to see it.

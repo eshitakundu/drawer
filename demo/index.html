@@ -1929,7 +1929,7 @@ function linesFor(d) {
   const lines = st.text.split('\n');
   if (!d || d.decision !== 'hold') return [];
   const at = (test) => lines.flatMap((l, i) => l.trim() && test(l) ? [i] : []);
-  if (d.candidates) return at((l) => d.candidates.some((c) => l.includes(String(c))));
+  if (d.candidates) return at((l) => d.candidates.some((c) => squash(l).includes(squash(c)))); // the engine drops the spaces in an account
   if (d.blame?.line) return at((l) => l.includes(d.blame.line)).slice(0, 1);
   if (d.code === 'PRIVATE_TEXT') {
     // Show which private line was copied, allowing for the encodings the engine undoes.

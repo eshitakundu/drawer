@@ -420,7 +420,8 @@ export function decide(s, tool, input, ctx) {
     if (g) return no('GUARDED', `${target} is ${g}. No agent may change it; the user can edit it by hand.`);
   } else if (shell) {
     if (cmd !== null && !inspects(cmd, policy)) {
-      const g = mentionsGuarded(cmd, ctx) || (guarded(path.join(ctx.cwd, 'settings.json'), ctx) && 'in a folder that Errand protects');
+      const g = mentionsGuarded(cmd, ctx);
+      if (!g && guarded(path.join(ctx.cwd, 'settings.json'), ctx)) return no('GUARDED', 'Claude is working inside a folder that Errand protects. Run Claude from your own project folder instead.');
       if (g) return no('GUARDED', `This command touches ${g}. No agent may change it; the user can do it by hand.`);
     }
   } else if (t?.effect !== 'read') {
