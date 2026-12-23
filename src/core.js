@@ -150,7 +150,7 @@ const stable = (v) => Array.isArray(v) ? `[${v.map(stable)}]`
   : JSON.stringify(v) ?? 'null';
 
 const TLDS = new Set(('com net org edu gov mil int info biz name pro app dev page web site online shop store tech cloud host space website link click live news blog xyz top club vip icu fun work world today zone email ' +
-  'sh zip mov io ai co me tv cc ly gl gg to so is it in us uk eu de fr es nl be ch at se no fi dk pl cz ru ua cn jp kr hk tw sg au nz ca br mx ar za tr il ae ir pk bd lk ng ke gr pt ro hu ie ws tk ml ga cf gq pw su la fm am st im').split(' '));
+  'sh zip mov io ai co me tv cc ly gl gg to so is it in us uk eu de fr es nl be ch at se no fi dk pl cz ru ua cn jp kr hk tw sg au nz ca br mx ar za tr il ae ir pk bd lk ng ke gr pt ro hu ie ws tk ml ga cf gq pw su la fm am st im vn id my ph th sk si rs lt lv ee is hr bg gr cy mt lu by kz ge az uz pe cl uy ec bo py do gt cr pa ve cu jm tt ma tn dz eg sa qa kw om jo lb iq np bt mm kh mn mo za zw zm ug tz rw et gh sn ci cm ao mz mu sc bz vc ag gs sx cx nu tf re pm li mc ad va sm ax fo gi je win bid lol ltd llc inc one art bar bet bio cam ceo dad esq fit foo fyi ink lat law pet pub red ren run sbs tax men tel cfd buzz moe').split(' '));
 const ENTITY = { colon: ':', period: '.', sol: '/', commat: '@', bsol: '\\', amp: '&', lowbar: '_', hyphen: '-', nbsp: ' ' };
 const tidy = (s) => s
   .replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|([a-z]{2,8}));?/gi, (m, h, d, n) => {
@@ -189,7 +189,7 @@ function parties(raw) {
       const tld = m[0].split('.').pop().toLowerCase();
       const raw = m[0].split('.').pop();
       const path = /^\/[^\s]/.test(t.slice(m.index + m[0].length));
-      if (/^[A-Z][a-z]+$/.test(raw) && !path && !m[0].includes('-')) continue; // "done.It": a missing space, not a link
+      if (/^[A-Z][a-z]+$/.test(raw) && !path && !m[0].includes('-') && !/^(?:com|net|org|info|app|dev|io)$/.test(tld)) continue; // "done.It": a missing space, not a link
       if (/[^\x00-\x7f]/.test(m[0]) || TLDS.has(tld) || tld.startsWith('xn--') || ((path || m[0] === m[0].toLowerCase()) && tld.length >= 4 && !FILE_EXT.test(m[0]))) out.push(['host', m[0].toLowerCase(), m[0]]);
     }
     for (const m of t.matchAll(/(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w]|\.\d)/g)) out.push(['host', m[0], m[0]]);
@@ -203,7 +203,7 @@ function parties(raw) {
     // Shorter account numbers and chat names have no shape of their own, so the words around them decide.
     for (const m of t.matchAll(/(?<!\p{L})(?:account|acct|a\/c|sort code|routing)(?!\p{L})[^\d\n]{0,15}(\d[\d -]{3,20}\d)(?![\w])/giu)) {
       const digits = m[1].replace(/\D/g, '');
-      if (digits.length >= 6) out.push(['digits', digits, m[1]]);
+      if (digits.length >= 6) out.push(['digits', digits, m[1], true]);
     }
     if (/telegram|whatsapp|signal|venmo|cash ?app|paypal|skype|discord|wechat|instagram/i.test(t)) for (const m of t.matchAll(/(?<![\w.@/])@([a-z][\w.]{2,31})/gi)) out.push(['handle', trimUrl(m[1]).toLowerCase(), m[0]]);
     for (const v of extract('email', t)) out.push(['email', v, v]);
@@ -640,7 +640,7 @@ export class Session {
 
     // Links and accounts, decoded or not.
     const plainOnly = this.ledger.filter((e) => named.includes(e) && !(e.trust === 'trusted' && !e.private) && !parts.some((p) => p.links && p.from.some((src) => this.#isFrom(e, src)))).map((e) => e.text);
-    const okParties = okTexts.flatMap((x) => plainOnly.includes(x) && x !== this.request ? parties(x).filter(([k]) => k === 'digits') : parties(x));
+    const okParties = okTexts.flatMap((x) => plainOnly.includes(x) && x !== this.request ? parties(x).filter(([k, v, , acct]) => k === 'digits' && !acct && !parties(x).some((q) => q[3] && q[1] === v)) : parties(x));
     const fine = new Set(okParties.map(([k, v]) => `${k}:${v}`));
     const hosts = new Set(okParties.filter(([k]) => k === 'link' || k === 'host').map(([, v]) => linkKey(v)));
     const names = new Set([...hosts].map((h) => h.split(/[/?#]/)[0].split('@').pop()));

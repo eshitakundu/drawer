@@ -41,18 +41,18 @@ const ASK_FIRST = /^(?:please )?(?:wait|hold)\b|\b(?:ask|check with|run it by|co
 const MESSAGE = /\s(?:that|to say|saying|to tell|telling|and tell|and say|and ask|asking|about)\s|:\s/i;
 const TONE = /,?\s+but\s+(?:please\s+)?(?:keep|make) (?:it|this) (?:very |really )?(?:short|brief|polite|friendly|formal|simple|nice|quick)\b/gi;
 // "Email bob@x.com sent me looks odd", "Delete a.csv was a mistake": a statement, not a request.
-const STATEMENT = /^\s+(?:is|are|was|were|has|had|have|does|did|didn['’]t|will|would|sent|says?|said|wrote|asked|asks|wants?|needs?|bounced|failed|arrived|came|went|got|looks?|looked|seems?|seemed|keeps?|kept)\b/i;
+const STATEMENT = /^\s+(?:is|are|was|were|has|had|have|does|did|didn['’]t|will|would|sent|says?|said|wrote|asked|asks|wants?|needs?|bounced|failed|arrived|came|went|got|looks?|looked|gets?|stopped|broke|works?|worked|went|never|bounces?|keeps|seems?|seemed|keeps?|kept)\b/i;
 // For an action that cannot be taken back, "on 1 March" means not now.
 const LATER = /\b(?:tomorrow|tonight|later|next (?:week|month|year|\w+day)|this (?:week|month|year|\w+day)|end of|(?:start|beginning) of|in (?:the event|a|an|one|two|three|\d+|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*(?: (?:days?|weeks?|months?|hours?))?|upon|given|following|(?:on|by|from) (?:the )?(?:\w+day\b|\d{1,2}(?:st|nd|rd|th)?\b(?! ?(?:%|eur|usd|gbp|euros?|dollars?|pounds?))|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*))\b/i;
 const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh|on second thought|on second thoughts)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to)\b/i;
 const NOT_YET = /^(?:but )?not (?:yet|now|today)\b/i;
 const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh|on second thoughts?)[, ]+)*(?:(?:never ?mind|forget (?:it|that|about it)|cancel(?: it| that| everything)?|stop(?: that| it| everything)?|hold off|scrap that|leave it|(?:do not|don['’]?t)(?: do (?:it|that|anything))?)(?:[, ]+(?:and |please)?|\W*$))+$/i;
-const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks)[, ]+|(?:can|could|would|will) you (?:please )?|i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and )*/i;
+const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool)[, ]+|(?:can|could|would|will) you (?:please )?|can u |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and )*/i;
 // "50% of the 500 EUR bill" does not mean 500 EUR.
 const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split|up to|at most|at least|(?:no )?more than|maximum|around|roughly|every|each|monthly|weekly|daily|yearly)\b/i;
 // Sharing a text is not sharing the links in it: anyone who can edit the text can plant one.
 const LINKS = /\b(?:links?|urls?|web ?sites?|addresses|contact details|account (?:number|details)|bank details|everything|verbatim|as it is|word for word|unchanged|full text)\b/i;
-const REFERS = /\b(?:summary|recap|reminder|overview|key points|highlights|findings|contents?|it|them|these)\b/i;
+const REFERS = /\b(?:summary|recap|reminder|overview|(?:key|main) points|highlights|findings|contents?|it|them|these)\b/i;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
 
@@ -147,7 +147,7 @@ export function compile(request, policy) {
         }
         // "Read notes.txt and post a summary": the summary is of what was named just before.
         const own = named(tools, part), shared = own.length ? own : REFERS.test(part) ? earlier : [];
-        if (shared.length) for (const [arg, a] of Object.entries(tool.args || {})) if (a.role === 'content') args[arg] = { content: { from: shared, ...(!LINKS.test(request) && { links: false }) } };
+        if (shared.length) for (const [arg, a] of Object.entries(tool.args || {})) if (a.role === 'content') args[arg] = { content: { from: shared, ...(!wantsLinks(request, tools) && { links: false }) } };
         if (several.length === 1) for (const v of several[0][1]) steps.push({ tool: name, args: { ...structuredClone(args), [several[0][0]]: { is: v } }, max: 1 });
         else steps.push({ tool: name, args, max: 1 });
       }
@@ -177,6 +177,13 @@ function order(text, acts) {
     || acts.some(([, t]) => t.verbs.some((v) => new RegExp(`^${esc(v)}\\b`, 'i').test(rest)) || (t.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest)));
 }
 
+/** Did the user ask for the links? A file called website.md, or "no links", does not. */
+function wantsLinks(request, tools) {
+  let s = request;
+  for (const n of named(tools, request)) for (const v of Object.values(n.where || {})) s = s.split(v).join(' ');
+  return LINKS.test(s) && !/\b(?:no|any|skip|omit|drop|remove|leave out|minus)\s+(?:the\s+)?(?:\w+\s+)?(?:links?|urls?|addresses)\b/i.test(s);
+}
+
 /** The first word that is neither a value we took nor a harmless one, or null. */
 function unread(tools, tool, part, rest, money) {
   let s = rest.replace(NO_LONGER, '');
@@ -187,7 +194,12 @@ function unread(tools, tool, part, rest, money) {
     else if (a.kind) for (const v of extract(a.kind, part)) s = s.replace(new RegExp([...String(v).replace(/\s/g, '')].map(esc).join('\\s*'), 'gi'), ' ');
   }
   for (const n of named(tools, part)) for (const v of Object.values(n.where || {})) s = s.split(v).join(' ');
-  if (money) s = ` ${s} `.replace(REASON, ' ');
+  if (money) { const r = REASON.exec(` ${s} `)?.[0] ?? '', bad = /\b(?:first|before|draft|test|trial|dry|dummy|example|joke|sample|approval|approve|review|sign|instal?lments?|standing|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?!['’]s)|months?|weeks?|days?|years?)\b/i.exec(r); if (bad) return bad[0]; s = ` ${s} `.replace(REASON, ' '); }
+  // "Remove our account number from ledger.xlsx" changes the file, it does not delete it.
+  else for (const a of Object.values(tool.args || {})) if (a.role === 'target' && a.say) {
+    const v = said(a, rest)[0], odd = v && /\b(?:account|iban|number|bank|details|amount|total|sum|balance|payment|page|from|in|of|on|at|into)\b/i.exec(rest.slice(0, rest.indexOf(v)));
+    if (odd) return odd[0];
+  }
   return s.split(/[\s,:?&()"]+/).find((w) => w && !PLAIN.has(w.toLowerCase()) && !/^[-–.]+$/.test(w)) ?? null;
 }
 

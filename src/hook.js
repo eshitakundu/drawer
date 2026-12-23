@@ -282,7 +282,10 @@ export function typed(text) {
       if (!m && !BEFORE.test(clause) && !EDITS.test(clause)) doubt = true;
       if (not) continue;
       if (!EDITS.test(clause)) continue; // naming a file is not asking to change it
-      for (const w of back(clause).split(/\s+/)) {
+      const ws = back(clause).split(/\s+/);
+      for (const [i, w] of ws.entries()) {
+        // "a summary of ~/.bashrc" reads that file, it does not ask to change it.
+        if (/^(?:about|of|from|like|using|with|for|on|per|see|by)$/i.test(ws[i - 1] || '') && !/^work$/i.test(ws[i - 2] || '')) continue;
         const p = w.replace(/^["'“(<[]+|["'”)>\],:;.!?]+$/g, '');
         if (/^[a-z]+:\/\//i.test(p) || p.includes('@') && !p.includes('/')) continue;
         if (NAMED_FILES.test(p) || /^(?:~|\.{1,2})?\/?[^\s*?$|<>]*[/.][^\s*?$|<>]+$/.test(p)) paths.add(p);
