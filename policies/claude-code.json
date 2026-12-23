@@ -58,6 +58,7 @@
     "TaskStop": { "effect": "read", "output": "trusted", "args": {} },
     "BashOutput": { "effect": "read", "output": "trusted", "args": {} },
     "KillShell": { "effect": "read", "output": "trusted", "args": {} },
+    "ReportFindings": { "effect": "read", "output": "trusted", "args": {} },
     "AskUserQuestion": { "effect": "read", "output": "trusted", "args": {} },
     "EnterPlanMode": { "effect": "read", "output": "trusted", "args": {} },
     "ExitPlanMode": { "effect": "read", "output": "trusted", "args": {} },

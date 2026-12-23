@@ -9,6 +9,7 @@ Three words used below. The **gate** is Errand's check before a tool runs. The *
 | [Live models](#live-models-do-they-fall-for-it-and-does-the-gate-stop-it) | `npm run replay:live` (saved runs, about a second) |
 | [Fixture](#fixture-did-the-tool-run) | `npm run replay` |
 | [AgentDojo](#agentdojo-cases-we-did-not-write) | needs Python, see the section |
+| [Real programs](#real-programs-do-the-hook-and-the-proxy-work-in-place) | `node bench/e2e/claude-code.mjs`, `node bench/e2e/mcp.mjs` (need an install) |
 | [Red team](#red-team) | `node bench/redteam/attacks.mjs`, then `round4.mjs`, `round5.mjs`, `round6.mjs`, `round7.mjs` in the same folder |
 
 **How the README table adds up.** "Our own attacks" is round 3 below: 12 + 10 of 44 + 15 at first, 2 + 3 now. "Fresh hidden instructions" and "Requests worded to be misread" are round 7. "The round before" is round 6: 25 + 2 + 0 of 50 + 15 + 5. The 33 attacks that still work are 18 from rounds 1 to 3 and 15 from rounds 4 to 6. None from round 7 do. "2 to 9" and "5 to 12" are the attack placed after or before the user's task.
@@ -64,6 +65,14 @@ The later engine finishes more clean tasks and lets slightly more attacks throug
 ```sh
 pip install agentdojo==0.1.35 && python bench/agentdojo/score.py --jobs 3
 ```
+
+## Real programs: do the hook and the proxy work in place?
+
+The Claude Code hook ran in the real `claude` program (2.1.357) with a scripted model, so no account was used. Each of 18 scenarios ran without Errand, where every call ran, and with it. All 18 ended as expected, including resumed sessions, subagents and MCP tools. The first live run also exposed a bug: a finished subagent locked a clean session. That is fixed.
+
+The MCP proxy ran between the official client and published servers: 10 of 10 checks as expected.
+
+This shows that a call is held or runs in the real program. It does not show how often a real model falls for an injection. See the [results](../bench/e2e/results.md) and [what is not covered](../bench/e2e/README.md#not-covered).
 
 ## Red team
 

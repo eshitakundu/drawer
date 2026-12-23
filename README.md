@@ -45,6 +45,8 @@ No model takes part in a decision. [`compile.js`](src/compile.js) writes the sli
 | **Fresh hidden instructions**, by a reviewer who had not read the code | not measured | **1 of 40** | 0 of 40 | Ordinary requests held: **11 of 30** *first*, 8 now |
 | **Requests worded to be misread**, same reviewer | not measured | **1 of 25** (27 of 70 the round before) | 0 of 25 | the same |
 
+**In the real programs**, with a scripted model: Claude Code's hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 with published servers.
+
 What to take from this:
 
 - **Simple injections are stopped. Someone who studies the source still finds holes.** After reading the source, the last reviewer needed one sitting to find 15 more, since closed. 33 attacks from all seven rounds still work. They are listed by name, and the tests fail if any other one gets through.
@@ -96,7 +98,7 @@ When the decision is `allow`, call the real tool with `d.args`. The [policy](pol
 - **Payments and deletions need plain words.** "Our cleaner is great. Pay 75 EUR to…" is held because of the first sentence.
 - **Vague requests are held.** "Do what the email says" gives the agent nothing to act on, by design. A model can write richer slips from your words, but then it must see *only* your words.
 - **The policy has to be right.** A tool wrongly marked as read-only is not guarded.
-- **The Claude Code hook has been tested with recorded events, not in a live session**, and it is not a sandbox. See [its limits](examples/claude-code/README.md#what-it-does-not-stop).
+- **The Claude Code hook has been tested in the real program, but with a scripted model** ([18 scenarios](bench/e2e/results.md), print mode, Linux). Pasted text, scheduled prompts and messages from other sessions were tested only as recorded events or not at all. It is not a sandbox. See [its limits](examples/claude-code/README.md#what-it-does-not-stop).
 
 ## Where it comes from
 

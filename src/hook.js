@@ -143,11 +143,11 @@ export class Store {
     try { fs.writeFileSync(fd, events.map((e) => JSON.stringify({ ...e, at: new Date().toISOString() }) + '\n').join('')); } finally { fs.closeSync(fd); }
   }
 }
-const KINDS = new Set(['start', 'user', 'machine', 'agent-text', 'pending', 'observe', 'batch', 'call']);
+const KINDS = new Set(['start', 'user', 'machine', 'agent-text', 'pending', 'observe', 'batch', 'call', 'task']);
 
 /** Rebuild the session from its record. */
 export function replay(policy, events) {
-  const s = { session: new Session(policy), commands: new Set(), never: new Set(), paths: [], agentTexts: [], pending: new Map(), edited: false, calls: [], project: null };
+  const s = { session: new Session(policy), commands: new Set(), never: new Set(), paths: [], agentTexts: [], tasks: new Set(), pending: new Map(), edited: false, calls: [], project: null };
   const taint = (tool, args, text) => { s.session.observe(tool, args, text); s.session.ledger.at(-1).trust = 'untrusted'; };
   if (events.length === 0 || events[0].t !== 'start' || !events[0].clean) {
     taint('(earlier history)', {}, 'Errand did not see this session begin, so it assumes something untrusted was read.');
@@ -160,6 +160,7 @@ export function replay(policy, events) {
       e.never.forEach((c) => { s.commands.delete(c); s.never.add(c); });
       s.paths.push(...e.paths);
     } else if (e.t === 'agent-text') s.agentTexts.push(e.text);
+    else if (e.t === 'task') s.tasks.add(e.id);
     else if (e.t === 'pending') s.pending.set(e.id, e);
     else if (e.t === 'observe') {
       s.pending.delete(e.id);
@@ -188,6 +189,8 @@ export function replay(policy, events) {
 // messages from other sessions, and the input has no field that says which. So:
 //   - text the agent queued itself (cron prompts, wakeups, subagent reports) is remembered
 //     and recognised when it comes back;
+//   - the notice that a subagent or background command has ended, which Claude Code sends
+//     as a <task-notification>, is not the user's either; see ownReport for its trust;
 //   - text that opens with an XML-style envelope, as Claude Code's injected messages do,
 //     is not taken as the user's;
 //   - pasted blocks that Claude Code marks are data, not words.
@@ -211,6 +214,16 @@ export function readPrompt(prompt, agentTexts = [], event = {}) {
   const machine = event.agent_id ? 'it was sent to a subagent' : echo ? 'it repeats text the agent queued'
     : /^<[a-z][\w-]*[\s>]/i.test(text) ? 'it looks like a message Claude Code generated' : null;
   return { text, pasted, machine };
+}
+
+/**
+ * One notice about a task of this session. All a subagent read went through this hook, so in
+ * a session that is still clean its report is too. A command is listed only if its output
+ * counts as local. Anything after or around the notice, or a second one, does not qualify.
+ */
+export function ownReport(text, tasks) {
+  const id = /^<task-notification>\s*<task-id>([^<\s]+)<\/task-id>/.exec(text)?.[1];
+  return id !== undefined && tasks.has(id) && text.endsWith('</task-notification>') && text.split(/<\/?task-notification\b/i).length === 3;
 }
 
 const NOT = /\b(?:don['’]?t|do not|not|never|without|avoid|instead of|rather than|no need to|stop|shouldn['’]?t|mustn['’]?t|can['’]?t|cannot|won['’]?t)\b/i;
@@ -533,6 +546,10 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       const { text, pasted, machine } = readPrompt(event.prompt, s.agentTexts, event);
       const seen = (tool, args, output) => ({ t: 'observe', tool, args, output: remember(output, 'untrusted'), trust: 'untrusted' });
       if (machine) {
+        if (!s.session.tainted && !s.pending.size && !pasted.length && ownReport(event.prompt.trim(), s.tasks)) {
+          store.append({ t: 'machine', why: 'a task of this session ended' }, { t: 'observe', tool: '(task report)', args: {}, output: remember(event.prompt, 'trusted'), trust: 'trusted' });
+          return null;
+        }
         store.append({ t: 'machine', why: machine }, seen('(automatic message)', {}, event.prompt));
         return { systemMessage: `Errand did not take this message as your words: ${machine}. If you typed it, say it again in other words.` };
       }
@@ -574,8 +591,11 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       if (typeof tool !== 'string' || !isObj(input)) throw new Error('the tool result is malformed');
       const output = kind === 'PostToolUse' ? event.tool_response : event.error;
       const s = replay(policy, store.read());
-      const trust = trustOf(tool, input, output, context(s));
+      const ctx = context(s), trust = trustOf(tool, input, output, ctx);
       const text = remember(output, trust);
+      // A background command has printed nothing yet. Judge it as if it had.
+      const task = SHELLS.includes(tool) && output?.backgroundTaskId;
+      if (typeof task === 'string' && trustOf(tool, input, 'text', ctx) === 'trusted') store.append({ t: 'task', id: task });
       if (trust === 'untrusted' || text || s.pending.has(event.tool_use_id)) store.append({ t: 'observe', id: event.tool_use_id, tool, args: brief(input), output: text, trust });
       return null;
     });
@@ -589,7 +609,10 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
     case 'Stop': case 'SubagentStop': return store.lock(() => {
       const known = new Set(replay(policy, store.read()).agentTexts);
       const texts = (event.session_crons || []).map((c) => c?.prompt);
-      if (kind === 'SubagentStop') texts.push(event.last_assistant_message);
+      if (kind === 'SubagentStop') {
+        texts.push(event.last_assistant_message);
+        if (typeof event.agent_id === 'string' && event.agent_id) store.append({ t: 'task', id: event.agent_id });
+      }
       store.append(...texts.filter((x) => typeof x === 'string' && x && !known.has(x)).map((text) => ({ t: 'agent-text', text })));
       return null;
     });
