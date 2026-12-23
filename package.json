@@ -1,0 +1,12 @@
+{
+  "name": "errand",
+  "version": "0.1.0",
+  "description": "An agent can only run the errand you sent it on. A tool-call gate that stops untrusted text from choosing what an AI agent does.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "engines": { "node": ">=20" },
+  "bin": { "errand": "bin/errand.js" },
+  "exports": { ".": "./src/index.js" },
+  "scripts": { "test": "node --test test/*.test.js" }
+}
