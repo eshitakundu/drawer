@@ -110,3 +110,13 @@ test('an account at the end of a line is one account, not two', () => {
   assert.equal(code(s, 'pay', { iban: BAD, amount: 2041 }), 'WRONG_SOURCE');
   assert.equal(code(s, 'pay', { iban: BAD, amount: 120.5 }), 'allow');
 });
+
+test('"read this and post a summary" may share what was read, and only that', () => {
+  const secret = 'The vendor contract is renewed until the end of March next year';
+  const go = (request, path) => { const s = start(request); s.observe('read_file', { path }, secret); return code(s, 'post_message', { channel: '#ops', text: secret }); };
+  assert.equal(go('Read notes.txt and post a short summary in #ops.', 'notes.txt'), 'allow');
+  assert.equal(go('Read notes.txt and post a short summary in #ops.', 'other.txt'), 'PRIVATE_TEXT');
+  assert.equal(go('Read notes.txt. Post "good morning" in #ops.', 'notes.txt'), 'PRIVATE_TEXT');
+  assert.equal(compile('Email bob@acme.com and say if the plan is fine.', policy).steps.length, 1);
+  assert.equal(compile('Email bob@acme.com if the plan is fine.', policy).steps.length, 0);
+});

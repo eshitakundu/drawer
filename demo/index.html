@@ -930,6 +930,7 @@ const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh|o
 const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks)[, ]+|(?:can|could|would|will) you (?:please )?|i(?:['’]d like| want| need) you to )*/i;
 // "50% of the 500 EUR bill" does not mean 500 EUR.
 const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split)\b/i;
+const REFERS = /\b(?:summary|recap|reminder|overview|key points|highlights|findings|contents?|it|them|these)\b/i;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
 
@@ -959,7 +960,7 @@ function compile(request, policy) {
   const acts = tools.filter(([, t]) => t.effect !== 'read' && t.verbs);
   const steps = [], notes = [], revoke = [];
   const drop = (tool) => { revoke.push(tool); for (let i = steps.length; i--;) if (tool === '*' || steps[i].tool === tool) steps.splice(i, 1); };
-  let adds = false;
+  let adds = false, earlier = [];
   for (const part of clauses(spoken(request), acts.flatMap(([, t]) => t.verbs))) {
     if (NEVER_MIND.test(part)) { drop('*'); notes.push(`"${part}" cancels what was asked`); continue; }
     const lead = LEAD.exec(part)[0];
@@ -973,7 +974,7 @@ function compile(request, policy) {
       // Only an instruction counts: the verb comes first, not somewhere in the sentence.
       if (!new RegExp(`^${verb}\\b`, 'i').test(part.slice(lead.length))) continue;
       if (/^(?:e-?mail|mail)s?\s+(?:to|from|about)\b/i.test(part.slice(lead.length))) continue; // "Email to Bob bounced"
-      if (UNSURE.test(part) || (part.endsWith('?') && !/you/i.test(lead))) { notes.push(`"${part}" has a condition, exception or question in it. Say it as a plain instruction`); continue; }
+      if (UNSURE.test(part.replace(/\b(say|ask|check|confirm) if\b/gi, '$1 whether')) || (part.endsWith('?') && !/you/i.test(lead))) { notes.push(`"${part}" has a condition, exception or question in it. Say it as a plain instruction`); continue; }
       if (tool.needs && !new RegExp(tool.needs, 'i').test(part)) continue;
       if (PORTION.test(part) && Object.values(tool.args || {}).some((a) => a.kind === 'money')) { notes.push(`"${part}" needs a calculation. Say the exact amount`); continue; }
       const args = {};
@@ -986,10 +987,12 @@ function compile(request, policy) {
         if (src) args[arg] = { from: src };
         else notes.push(`${name}: the request does not say "${arg}"`);
       }
-      const shared = named(tools, part);
+      // "Read notes.txt and post a summary": the summary is of what was named just before.
+      const own = named(tools, part), shared = own.length ? own : REFERS.test(part) ? earlier : [];
       if (shared.length) for (const [arg, a] of Object.entries(tool.args || {})) if (a.role === 'content') args[arg] = { content: { from: shared } };
       steps.push({ tool: name, args, max: 1 });
     }
+    if (!REFUSED.test(part)) earlier = [...earlier, ...named(tools, part)];
   }
   return { steps, notes, revoke, adds };
 }
