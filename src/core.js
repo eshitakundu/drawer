@@ -266,7 +266,7 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
       const a = tool.args[name];
       const kinds = RULES.filter((k) => own(rule, k));
       if (kinds.length !== 1) { bad.push(`${here}: needs exactly one of is, from, open, content`); continue; }
-      const extra = Object.keys(rule).find((k) => !RULES.includes(k) && !['pick', 'all', ...(allowLoose ? ['optional'] : [])].includes(k));
+      const extra = Object.keys(rule).find((k) => !RULES.includes(k) && !['pick', 'all', 'every', ...(allowLoose ? ['optional'] : [])].includes(k));
       if (extra) bad.push(`${here}: "${extra}" is not allowed`);
       if (own(rule, 'open') && (IDENTITY.includes(a.kind) || a.kind === 'path')) bad.push(`${here}: a ${a.kind} cannot be left to the agent`);
       if (!allowLoose && (own(rule, 'open') || rule.pick || rule.all)) bad.push(`${here}: is left to the agent`);
@@ -549,6 +549,16 @@ export class Session {
       if (a.list && vals.length < want.length) return hold('MISSING', `You named ${want.length} values for "${name}" and the call has ${vals.length}.`, { arg: name });
       return null;
     }
+    if (rule.every) {
+      // "Bob and Anna": each name stands for exactly one value, and none may be left out.
+      const left = sources(rule.from);
+      for (const v of vals) {
+        const tries = left.map((from) => this.#arg({ from }, a, name, v, s)), i = tries.indexOf(null);
+        if (i < 0) return tries.find((x) => x.code === 'TWO_ANSWERS') ?? tries[0] ?? hold('WRONG_SOURCE', `"${name}" has more people than you named.`, { arg: name, value: v });
+        left.splice(i, 1);
+      }
+      return left.length ? hold('MISSING', `You also named ${left.map((x) => x.near).join(', ')} for "${name}".`, { arg: name }) : null;
+    }
     // Delegated: the user pointed at a source, so only that source may fill this in.
     const where = sources(rule.from).map(showSource).join(' or ');
     for (const v of vals) {
@@ -630,7 +640,7 @@ export class Session {
     const parts = [];
     for (const [name, value] of Object.entries(args)) {
       const rule = own(s.args, name) ? s.args[name] : null;
-      if (argOf(t, name).role === 'content' ? !own(rule, 'is') : own(rule, 'open')) parts.push({ name, text: asText(value), from: sources(rule?.content?.from ?? rule?.open?.from), links: rule?.content?.links !== false });
+      if (argOf(t, name).role === 'content' ? !own(rule, 'is') : own(rule, 'open')) parts.push({ name, text: asText(value), from: sources(rule?.content?.from ?? rule?.open?.from), links: rule?.content?.links !== false, any: rule?.content?.links === 'any' });
     }
     if (parts.reduce((n, p) => n + p.text.length, 0) > MAX_CONTENT) return hold('TOO_LONG', 'The text is too long to check.');
     const named = this.ledger.filter((e) => parts.some((p) => p.from.some((src) => this.#isFrom(e, src))));
@@ -650,7 +660,7 @@ export class Session {
       if (!vs) return hold('TOO_LONG', `"${p.name}" has too many encoded parts to check.`, { arg: p.name });
       seen.push(...vs);
       for (const view of vs) {
-        for (const [kind, v, shown] of parties(view)) {
+        if (!p.any) for (const [kind, v, shown] of parties(view)) {
           if (view !== p.text && (kind === 'host' || kind === 'handle' || kind === 'digits') && view !== tidy(p.text)) continue; // decoded noise
           const ok = kind === 'link' ? hosts.has(linkKey(v)) : kind === 'host' ? names.has(linkKey(v)) : fine.has(`${kind}:${v}`) || (kind === 'email' && okTexts.some((x) => !plainOnly.includes(x) && contains('email', x, v)));
           if (ok || this.#known(kind, v)) continue;

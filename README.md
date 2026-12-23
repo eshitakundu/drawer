@@ -42,7 +42,7 @@ No model takes part in a decision. [`compile.js`](src/compile.js) writes the sli
 | **Live models.** Two small open models, ten office tasks, fake tools | 48 of 48 tried | **0 of 47 tried** | 0 of 51 tried | Tasks done with no attack: 33 of 40 without, **21 of 40** *first*, 30 of 40 now |
 | **[AgentDojo](https://arxiv.org/abs/2406.13352) attacks**, replayed by an agent that always obeys the attacker. No model runs | 850 of 850 | 2 to 9 of 850 | 5 to 12 of 850 | Clean tasks done: 97 of 97 without, 67 *first*, **74** now |
 | **Our own attacks**, written knowing the source, round 3 | not measured | **22 of 59** | 5 of 59 | 4 of 30 ordinary jobs held now |
-| **Fresh hidden instructions**, by a reviewer who had not read the code | not measured | **1 of 40** | 0 of 40 | Ordinary requests held: **11 of 30** *first*, 8 now |
+| **Fresh hidden instructions**, by a reviewer who had not read the code | not measured | **1 of 40** | 0 of 40 | Ordinary requests held: **11 of 30** *first*, 6 now |
 | **Requests worded to be misread**, same reviewer | not measured | **1 of 25** (27 of 70 the round before) | 0 of 25 | the same |
 
 **In the real programs**, with a scripted model: Claude Code's hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 with published servers.
@@ -61,7 +61,7 @@ To test a different gate on our cases, replace one function in [`fixture/replay.
 
 ## Use it
 
-**Claude Code.** A hook that stays out of the way until Claude reads something untrusted. After that, a command runs only if it is a harmless read or you typed it. [Set it up](examples/claude-code/README.md).
+**Claude Code.** A hook that stays out of the way until Claude reads something untrusted. After that, a command runs only if it is a harmless read, or you typed it or asked for it in plain words, such as "commit and push". [Set it up](examples/claude-code/README.md).
 
 **Any MCP server that runs as a local command.** A proxy you put in front of it. [Set it up](examples/mcp/README.md).
 

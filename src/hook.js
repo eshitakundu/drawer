@@ -18,7 +18,8 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Session, compile, extract } from './index.js';
-import { cancels, ownWords } from './compile.js';
+import { cancels, ownWords, waits } from './compile.js';
+import { commitMessage, gitHook, listed, oddRepo, outgoing, simple } from './shell.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_POLICY = path.join(ROOT, 'policies', 'claude-code.json');
@@ -145,9 +146,18 @@ export class Store {
 }
 const KINDS = new Set(['start', 'user', 'machine', 'agent-text', 'pending', 'observe', 'batch', 'call', 'task']);
 
+// What the user can ask for in plain words. The gate treats each as a tool of its own, so asking once allows it
+// once, and a commit message is checked like the text of an email.
+const PLAIN_ASKS = {
+  'git commit': { effect: 'act', output: 'trusted', args: { message: { role: 'content' } } },
+  'git push': { effect: 'act', output: 'untrusted', args: { changes: { role: 'content' } } },
+};
+// Words from a public page are no secret. Its links are still not ours to pass on in a message.
+const PAGES = [{ tool: 'WebFetch' }, { tool: 'WebSearch' }];
+
 /** Rebuild the session from its record. */
 export function replay(policy, events) {
-  const s = { session: new Session(policy), commands: new Set(), never: new Set(), paths: [], agentTexts: [], tasks: new Set(), pending: new Map(), edited: false, calls: [], project: null };
+  const s = { session: new Session({ ...policy, tools: { ...policy.tools, ...PLAIN_ASKS } }), home: null, commands: new Set(), never: new Set(), paths: [], agentTexts: [], tasks: new Set(), pending: new Map(), edited: false, calls: [], project: null };
   const taint = (tool, args, text) => { s.session.observe(tool, args, text); s.session.ledger.at(-1).trust = 'untrusted'; };
   if (events.length === 0 || events[0].t !== 'start' || !events[0].clean) {
     taint('(earlier history)', {}, 'Errand did not see this session begin, so it assumes something untrusted was read.');
@@ -157,6 +167,7 @@ export function replay(policy, events) {
     else if (e.t === 'user') {
       s.session.user(e.text, e.slip);
       e.commands.forEach((c) => { s.commands.add(c); s.never.delete(c); });
+      (e.lifts || []).forEach((c) => s.never.delete(c));
       e.never.forEach((c) => { s.commands.delete(c); s.never.add(c); });
       s.paths.push(...e.paths);
     } else if (e.t === 'agent-text') s.agentTexts.push(e.text);
@@ -168,6 +179,8 @@ export function replay(policy, events) {
       s.session.ledger.at(-1).trust = e.trust;
     } else if (e.t === 'call') {
       if (e.step) s.session.call(e.tool, e.args);
+      for (const u of e.uses || []) s.session.call(u.tool, u.args);
+      if (e.from) s.home ??= e.from;
       if (e.edit && s.session.tainted) s.edited = true;
       s.calls.push(e);
     }
@@ -239,17 +252,33 @@ const BEFORE = /^(?:looks? good|lgtm|great|good|perfect|nice|thanks|thank you|ye
 const CONNECT = /\s+(?=(?:in|and|then|to|for|on|before|after|until|again|with|so|if|when|whenever|first|now|please|or|but|from|once|twice|repeatedly|as|every|each|at|using)\b)/i;
 const EDITS = /^(?:edit|change|update|fix|write|create|add|modify|rewrite|bump|set|remove|delete|replace|append|put|save|rename|move|refactor|adjust|insert|make|clean|correct|improve|extend|generate|work on|patch|format)\b/i;
 const UNSURE = /^\s*(?:is|does|do|are|should|would) (?:that|this|it|you think|we|i)\b.*\?/i;
+const DONE = /\s+(?:when|once|after) (?:you(?:['’]re| are)|that['’]s|it['’]s|everything is) (?:done|finished)$/i;
+const FILLER = /(?:[\s,]+(?:now|please|again|too|as well|for me|after(?:wards)?|at the end|first))+$/i;
+const CHANGES = '(?: (?:it|this|that|them|everything|(?:all )?(?:of )?(?:the |your |my |our |these |those )?(?:changes?|work|edits?|fix(?:es)?|files?|code|feature|update)))?';
+const COMMIT = new RegExp(`^(?:commit${CHANGES}|(?:make|create) (?:a|one) (?:git )?commit)(?: locally)?(?: with (?:an? |the )?(?:(?:short|clear|good|sensible|descriptive|nice|proper|suitable) ){0,2}(?:commit )?message(?::? \uE002(\\d+)\uE003)?)?$`, 'i');
+const PUSH = new RegExp(`^push${CHANGES}(?: to (?:the )?(?:remote|origin|github|gitlab|upstream))?$`, 'i');
+// After one of these, "and commit" may be part of the thing described: "add a button to save and commit".
+const DESCRIBES = /\b(?:to|that|which|who|for|says?|saying|called|named|commits?|push(?:es)?|explain|describe|document|compare|show|tell)\b/i;
 const NAMED_FILES = /^(?:Makefile|Dockerfile|Jenkinsfile|Gemfile|Rakefile|Procfile|crontab)$/;
+
+/** Plain words for a commit, a push or a job from the policy. The whole clause must be understood. */
+function wish(clause, jobs) {
+  const c = clause.replace(DONE, '').replace(FILLER, ''), m = COMMIT.exec(c);
+  if (m) return { ask: 'git commit', quote: m[1] };
+  if (PUSH.test(c)) return { ask: 'git push' };
+  const job = Object.keys(jobs).find((j) => new RegExp(`^(?:(?:re-?)?run (?:(?:all|the|your|our|my|its|full|whole|existing|project|project['’]s) )*(?:${jobs[j].say})|(?:make sure|check|verify|ensure|confirm)(?: that)? (?:(?:all|the|your|our) )*(?:${jobs[j].say}) (?:still )?pass(?:es)?)$`, 'i').test(c));
+  return job ? { ask: job } : null;
+}
 
 /**
  * Commands and file paths the user typed as instructions. Deliberately literal: the agent
  * may run exactly the command that was typed, not a shorter, longer or similar one.
  */
-export function typed(text) {
-  const commands = new Set(), never = new Set(), paths = new Set(), once = new Set();
+export function typed(text, jobs = {}) {
+  const commands = new Set(), never = new Set(), paths = new Set(), once = new Set(), wishes = new Map();
   const held = [];
   const keep = (s) => `\uE000${held.push(s) - 1}\uE001`;
-  const back = (s) => s.replace(/\uE000(\d+)\uE001/g, (_, i) => held[i]);
+  const back = (s) => s.replace(/[\uE000\uE002](\d+)[\uE001\uE003]/g, (_, i) => back(held[i]));
   // Fenced blocks count only right after "run this:".
   text = ownWords(text);
   // "Steps for the new hire:" and then a list: shown, not ordered.
@@ -259,26 +288,43 @@ export function typed(text) {
     text = text.slice(0, m.index + m[0].length);
     break;
   }
-  let t = text.replace(/[\uE000\uE001]/g, '').replace(/(^|\n)([^\n]*)\n+```[^\n]*\n([\s\S]*?)(?:\n```|$)/g, (_, nl, before, body) => {
+  let t = text.replace(/[\uE000-\uE003]/g, '').replace(/(^|\n)([^\n]*)\n+```[^\n]*\n([\s\S]*?)(?:\n```|$)/g, (_, nl, before, body) => {
     if (/^(?:run|execute)(?: (?:this|these|the following|it))?(?: (?:commands?|script|lines?))?\s*:?$/i.test(before.trim().split(/(?:[.;!?]|,|\band|\bthen)\s+/i).pop().replace(LEAD, '')) && !NOT.test(before) && (/^\s*(?:run|execute)/i.test(before.replace(LEAD, '')) || BEFORE.test(before.trim().replace(LEAD, '')) || EDITS.test(before.trim().replace(LEAD, '')))) { commands.add(body.trim()); body.split('\n').forEach((l) => commands.add(l.trim())); }
     return `${nl}${before}\n`;
   });
-  t = t.replace(/`([^`\n]+)`/g, (_, c) => keep(c.trim())).replace(/[^\S\n]+/g, ' ');
+  t = t.replace(/`([^`\n]+)`/g, (_, c) => keep(c.trim()))
+    .replace(/"[^"\n]*"|“[^”\n]*”/g, (q) => `\uE002${held.push(q) - 1}\uE003`) // quoted text is not an order
+    .replace(/^[ \t]*>.*$/gm, '').replace(/[^\S\n]+/g, ' ').replace(/\bdon['’]?t forget to /gi, '');
+  let first = false;
   for (const [whole] of t.matchAll(/[^\n]+?(?:[.;!?](?=\s|$)|(?=\n|$))/g)) {
     const sentence = whole.trim().replace(/[.;!?]$/, '').replace(READY, '');
-    let not = false;
-    if (cancels(sentence) || UNSURE.test(whole)) { commands.clear(); once.clear(); continue; }
+    let not = false, vague = false;
+    const mine = [];
+    if (cancels(sentence) || UNSURE.test(whole)) { commands.clear(); once.clear(); wishes.clear(); continue; }
+    if (waits(sentence)) first = true; // "show me the diff first"
     // A question, a condition or a retold instruction is not an order to run something.
     const asks = /\?$/.test(whole) && !LEAD.test(sentence);
     let doubt = asks || /\b(?:unless|if|only|as long as|provided)\b/i.test(sentence.replace(/\bonly (?=once|one time)/i, ''));
-    for (const raw of sentence.split(/,\s+|\s+(?:and then|and|then)\s+|\s+(?=but\s)/i)) {
+    const bits = sentence.split(/(,\s+|\s+(?:and then|and|then)\s+|\s+(?=but\s))/i);
+    for (let b = 0; b < bits.length; b += 2) {
+      const raw = bits[b];
       if (/^\s*(?:but|instead|just|only)\b/i.test(raw)) not = false;
       const clause = raw.trim().replace(LEAD, '');
+      const want = wish(clause, jobs);
+      if (want && !not) {
+        if (!doubt && mine.push(want.ask) && (!vague || /^[\s,]*(?:and )?then\b/i.test((bits[b - 1] ?? '') + raw))) wishes.set(want.ask, want.quote === undefined ? {} : { message: back(held[want.quote]).slice(1, -1) });
+        continue;
+      }
+      if (DESCRIBES.test(clause)) vague = true;
+      if (/^or\b/i.test(clause)) for (const x of mine) wishes.delete(x); // "commit and push, or not"
       if (/\b(?:wait|until|when|whenever|should|after)\b/i.test(clause.split(RUN)[0])) doubt = true;
       const m = RUN.exec(clause);
       const lead = m ? clause.slice(0, m.index) : '';
       // "not" covers the rest of its sentence: "do not deploy and run x" is held, not guessed.
       if (NOT.test(m ? lead : clause)) not = true;
+      if (not) for (const a of ['git commit', 'git push', ...Object.keys(jobs)]) {
+        if (new RegExp(own(jobs, a) ? `\\b(?:run|execute|running)\\b.*\\b(?:${jobs[a].say})\\b` : `\\b${a.slice(4)}`, 'i').test(clause)) wishes.set(a, null);
+      }
       if (not && !m) continue;
       if (m && !not && (doubt || m.index > 0 || ASKING.test(lead))) continue;
       if (m) {
@@ -292,7 +338,10 @@ export function typed(text) {
           for (let i = 0, c; (c = CONNECT.exec(rest.slice(i))); ) { i += c.index; if (not || TAIL.test(rest.slice(i))) into.add(back(rest.slice(0, i)).trim()); i += c[0].length; }
         }
       }
-      if (!m && !BEFORE.test(clause) && !EDITS.test(clause)) doubt = true;
+      if (!m && !BEFORE.test(clause) && !EDITS.test(clause)) {
+        doubt = true;
+        if (!not) for (const a of mine) wishes.delete(a); // "commit and push is what the guide says"
+      }
       if (not) continue;
       if (!EDITS.test(clause)) continue; // naming a file is not asking to change it
       const ws = back(clause).split(/\s+/);
@@ -306,18 +355,26 @@ export function typed(text) {
     }
   }
   commands.delete('');
-  return { commands: [...commands], once: [...once], never: [...never].filter((c) => c && !commands.has(c)), paths: [...paths] };
+  if (first) for (const [a, how] of wishes) if (how) wishes.delete(a);
+  return { asks: [...wishes], commands: [...commands], once: [...once], never: [...never].filter((c) => c && !commands.has(c)), paths: [...paths] };
 }
 
 /** The slip for a coding session: what core understands, plus commands typed out. */
 export function codingSlip(text, policy) {
-  const { commands, once, never, paths } = typed(text);
+  const jobs = policy.jobs || {}, { commands, once, never, paths, asks } = typed(text, jobs), lifts = [];
   const slip = compile(text, policy); // passed on whole: it can also cancel earlier steps
   // "Run npm test" covers running it as often as the work needs.
   const often = commands.filter((c) => !once.includes(c));
   if (often.length) for (const tool of SHELLS) if (own(policy.tools, tool)) slip.steps.push({ tool, max: 1e6, args: { command: { is: often, any: true } } });
   for (const c of once) if (commands.includes(c)) slip.steps.push({ tool: 'Bash', max: 1, args: { command: { is: c } } });
-  return { slip, commands, never, paths };
+  for (const [ask, how] of asks) {
+    const spelled = own(jobs, ask) ? jobs[ask].commands : [ask];
+    if (!how) { slip.revoke.push(ask); never.push(...spelled); continue; }
+    lifts.push(...spelled);
+    const args = ask === 'git commit' ? { message: how.message ? { is: how.message } : { content: { from: PAGES, links: false } } } : ask === 'git push' ? { changes: { content: { from: PAGES, links: 'any' } } } : {};
+    slip.steps.push({ tool: ask, max: own(jobs, ask) ? 1e6 : 1, args });
+  }
+  return { slip, commands, never, lifts, paths };
 }
 
 // ---------------------------------------------------------------- paths and commands
@@ -367,18 +424,9 @@ function mentionsGuarded(text, ctx) {
   return null;
 }
 
-// Options that make a reading command write a file or start a program. git accepts any
-// unambiguous shortening, so --outp counts as --output.
-const SHARP = /(?:^|\s)(?:--(?:o(?!neline(?:\s|$))|ext|textc|pre|hostname)\S*|-O\S*|-(?:exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)(?=\s|$))/;
-
-/** A plain reading command: known first words, no shell syntax outside quotes. */
+/** Only plain reading commands, alone or joined. */
 function inspects(cmd, policy) {
-  return plain(cmd, policy.inspectCommands);
-}
-function plain(cmd, list) {
-  if (!(list || []).some((c) => cmd === c || cmd.startsWith(c + ' '))) return false;
-  const bare = cmd.replace(/'[^'\n]*'/g, '').replace(/"[^"$`\\!\n]*"/g, '');
-  return !/[;&|<>$`\\\n\r(){}*?[\]!#"']/.test(bare) && !SHARP.test(cmd.replace(/["']/g, ''));
+  return !!simple(cmd)?.every((words) => listed(words, policy.inspectCommands));
 }
 
 /** Can this file's text be trusted? Project files yes, except third-party corners of it. */
@@ -407,10 +455,12 @@ function trustOf(tool, input, output, ctx) {
   if (SHELLS.includes(tool)) {
     const cmd = String(input.command ?? '');
     if ((ctx.policy.untrustedCommands || []).some((r) => new RegExp(r, 'i').test(cmd)) || extract('url', cmd).length) return 'untrusted';
-    if (cmd.split(/[\s"'=<>;|&()]+/).some((w) => /\//.test(w) && matches(ctx.policy.untrustedPaths, path.resolve(ctx.cwd, expand(w)).replace(ctx.project, '')))) return 'untrusted';
+    const parts = simple(cmd), dir = parts?.[0][0] === 'cd' && parts[0].length === 2 ? path.resolve(ctx.cwd, expand(parts[0][1])) : ctx.cwd;
+    const words = parts ? parts.flat().flatMap((w) => [w, ...w.split('=')]) : cmd.split(/[\s"'=<>;|&()]+/);
+    if (['.', ...words].some((w) => matches(ctx.policy.untrustedPaths, path.resolve(dir, expand(w)).replace(ctx.project, '') + '/'))) return 'untrusted';
     // Any other program may have fetched something, unless it is known not to or it printed nothing.
-    const c = cmd.trim(), silent = output !== undefined && !(typeof output === 'string' ? output : `${output?.stdout ?? ''}${output?.stderr ?? ''}`).trim() && (typeof output === 'string' || isObj(output) && 'stdout' in output);
-    if (!silent && !inspects(c, ctx.policy) && !plain(c, ctx.policy.localCommands) && !(ctx.policy.runCommands || []).includes(c)) return 'untrusted';
+    const silent = output !== undefined && !(typeof output === 'string' ? output : `${output?.stdout ?? ''}${output?.stderr ?? ''}`).trim() && (typeof output === 'string' || isObj(output) && 'stdout' in output);
+    if (!silent && !parts?.every((w, i) => (i === 0 && w[0] === 'cd') || listed(w, ctx.policy.inspectCommands) || listed(w, ctx.policy.localCommands) || projectCommand(w, dir, ctx))) return 'untrusted';
   }
   return 'trusted';
 }
@@ -418,7 +468,85 @@ function trustOf(tool, input, output, ctx) {
 // ---------------------------------------------------------------- deciding
 
 const no = (code, reason) => ({ decision: 'hold', code, reason });
-const yes = (code) => ({ decision: 'allow', code });
+const yes = (code, more) => ({ decision: 'allow', code, ...more });
+
+/** A test, lint or build command from the policy: { base, job }. A test command may also name test files of the project. */
+function projectCommand(words, dir, { policy, ...ctx }) {
+  const jobs = policy.jobs || {}, all = [...policy.runCommands || [], ...Object.values(jobs).flatMap((j) => j.commands)];
+  const jobOf = (base) => Object.keys(jobs).find((j) => jobs[j].commands.includes(base));
+  const cmd = words.join(' ');
+  if (all.includes(cmd)) return { base: cmd, job: jobOf(cmd) };
+  const base = all.find((c) => cmd.startsWith(c + ' ')), job = jobOf(base);
+  if (!base || !jobs[job]?.files?.includes(base)) return null;
+  const files = words.slice(base.split(' ').length + (words[base.split(' ').length] === '--' ? 1 : 0));
+  return files.length && files.every((f) => {
+    const abs = path.resolve(dir, f.replace(/::[\w:]+$/, '')), rel = slash(path.relative(ctx.project, abs));
+    // Some runners execute any file they are given, so it must look like a test, not like scripts/reset-db.js.
+    return /^[\w@.][\w@./:-]*$/.test(f) && pathTrust(abs, { policy, ...ctx }) === 'trusted' && inside(ctx.project, abs) && /(?:^|\/)(?:__tests__|tests?|specs?)\/|(?:^|[/._-])(?:test|spec)[._-][^/]*$|[._-](?:test|spec)\.\w+$/i.test(rel);
+  }) ? { base, job } : null;
+}
+
+const GIT = (verb) => new RegExp(`\\bgit(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+${verb}\\b`);
+/** Commits and pushes in a command that is allowed for another reason: they use up what the user asked for. */
+const spends = (cmd) => ['commit', 'push'].filter((v) => GIT(v).test(cmd)).map((v) => ({ tool: `git ${v}`, args: {} }));
+const same = (a, b) => real(a) === real(b);
+
+/** Judge a command part by part. Null means it is not one of the understood kinds. */
+function weigh(s, cmd, ctx) {
+  const { policy } = ctx, parts = simple(cmd), uses = [];
+  if (!parts) return null;
+  let dir = ctx.cwd, from, code = 'INSPECT';
+  for (const [i, words] of parts.entries()) {
+    const text = words.join(' ');
+    const banned = [...s.never].find((c) => text === c || text.startsWith(c + ' '));
+    if (banned) return no('TOLD_NOT_TO', `The user said not to run "${banned}".`);
+    if (i === 0 && words[0] === 'cd' && words.length === 2 && /^[\w./]/.test(words[1]) && (parts.length === 1 || parts.joints[0] === '&&')) {
+      const to = path.resolve(dir, words[1]);
+      if (!fs.existsSync(to) || !inside(real(ctx.project), real(to)) || pathTrust(to, ctx) !== 'trusted') return null;
+      // The shell stays there, so remember where the user's own commands belong.
+      dir = to; from = ctx.cwd;
+      continue;
+    }
+    if (words[0] === 'git' && oddRepo(dir)) return no('ODD_REPO', `git would take its settings from ordinary files in ${dir}, and those can start programs.`);
+    if (listed(words, policy.inspectCommands)) continue;
+    if (words[0] === 'mkdir') {
+      const dirs = words.slice(words[1] === '-p' ? 2 : 1);
+      if (!dirs.length || !dirs.every((d) => /^(?!-)[\w./-]+$/.test(d) && inside(real(ctx.project), real(path.resolve(dir, d))))) return null;
+      code = 'NEW_FOLDER';
+      continue;
+    }
+    const run = projectCommand(words, dir, ctx), message = commitMessage(words), push = text === 'git push';
+    if (!run && message === null && !push) return null;
+    if (!same(dir, s.home ?? ctx.cwd)) return no('MOVED', `Run this from ${s.home ?? ctx.cwd}, where the user started.`);
+    if (run && policy.runCommands?.includes(run.base) && (!s.edited || policy.runAfterEdits)) { code = 'PROJECT_COMMAND'; continue; } // the project's code as it was before
+    const ask = run ? run.job : push ? 'git push' : 'git commit';
+    const open = s.session.steps.some((x) => x.tool === ask && !x.closed);
+    if (run && !open) return no('RUNS_NEW_CODE', `"${run.base}" would run code written after untrusted text was read.${hint('run', cmd)}`);
+    if (!open) return null;
+    const args = {};
+    if (!run) {
+      if (uses.some((u) => u.tool === ask)) return no('ALREADY_DONE', 'The user asked for one commit.');
+      const hook = s.edited && gitHook(dir);
+      if (hook) return no('RUNS_NEW_CODE', `This would start a git hook (${hook}), which may run code written after untrusted text was read.${hint('run', cmd)}`);
+    }
+    if (message !== null) args.message = message.split('\n').filter((l) => !(policy.commitTrailers || []).some((t) => new RegExp(`^(?:${t})$`, 'u').test(l))).join('\n').trim();
+    if (push) {
+      if (parts.length > 1) return no('PUSH_ALONE', 'Run git push as a command of its own, after the commit, so that what it sends can be checked first.');
+      const out = outgoing(dir);
+      if (!out) return no('NO_UPSTREAM', `Errand cannot tell what this would send. The branch may have no upstream yet.${hint('run', cmd)}`);
+      const secret = (f) => matches(policy.secretPaths, path.join(ctx.project, f)) && !/\.(?:example|sample|template|dist)$/i.test(f);
+      const bad = out.files.find(secret);
+      if (bad) return no('PRIVATE_FILE', `This would send ${bad}.${hint('run', cmd)}`);
+      for (const f of fs.readdirSync(ctx.project).filter(secret)) s.session.observe('Read', { file_path: f }, readSome(path.join(ctx.project, f)));
+      args.changes = out.added;
+    }
+    const d = s.session.decide(ask, args);
+    if (d.decision !== 'allow') return no(d.code, `${d.reason}${hint('run', cmd)}`);
+    uses.push({ tool: ask, args: push ? {} : args });
+    code = 'ASKED';
+  }
+  return yes(code, { ...(uses.length && { uses }), ...(from && { from }) });
+}
 
 export function decide(s, tool, input, ctx) {
   const { policy } = ctx;
@@ -442,21 +570,17 @@ export function decide(s, tool, input, ctx) {
     if (g) return no('GUARDED', `This call names ${g}. No agent may change it.`);
   }
 
-  if (policy.gate === 'after-untrusted' && !s.session.tainted) return yes('UNTAINTED');
+  if (policy.gate === 'after-untrusted' && !s.session.tainted) return yes('UNTAINTED', cmd !== null && { uses: spends(cmd) });
 
   if (cmd !== null) {
     if (s.never.has(cmd)) return no('TOLD_NOT_TO', `The user said not to run "${cmd}".`);
-    if (s.commands.has(cmd)) return s.session.decide(tool, { ...input, command: cmd });
+    const moved = s.home !== null && !same(s.home, ctx.cwd), asked = s.commands.has(cmd);
+    if (asked && !moved) return { ...s.session.decide(tool, { ...input, command: cmd }), uses: spends(cmd) };
     if (tool !== 'PowerShell' && !input.dangerouslyDisableSandbox) {
-      if (inspects(cmd, policy)) return yes('INSPECT');
-      const dir = /^mkdir(?: -p)? ((?!-)[\w./-]+)$/.exec(cmd);
-      if (dir && inside(real(ctx.project), real(path.resolve(ctx.cwd, dir[1])))) return yes('NEW_FOLDER');
-      if ((policy.runCommands || []).includes(cmd)) {
-        // Project scripts run project code, and the agent may since have written that code.
-        if (!s.edited || policy.runAfterEdits) return yes('PROJECT_COMMAND');
-        return no('RUNS_NEW_CODE', `"${cmd}" would run code written after untrusted text was read.${hint('run', cmd)}`);
-      }
+      const d = weigh(s, cmd, ctx);
+      if (d) return d;
     }
+    if (asked) return no('MOVED', `Run this from ${s.home}, where the user started.`);
     const why = s.session.decide(tool, input);
     return no(why.decision === 'hold' ? why.code : 'NOT_WHAT_YOU_SAID', `The user did not type this command.${source(why)}${hint('run', cmd)}`);
   }
@@ -465,7 +589,7 @@ export function decide(s, tool, input, ctx) {
     const abs = path.resolve(ctx.cwd, expand(target)), r = real(abs), proj = real(ctx.project);
     // For a file that can make other things run, a bare "config.yml" is not enough: it must be the whole path.
     const risky = matches(policy.sensitivePaths, abs) || matches(policy.sensitivePaths, r);
-    if (s.paths.some((p) => risky ? [ctx.cwd, ctx.project].some((d) => path.resolve(d, expand(p)) === abs) : named(p, abs, ctx))) return yes('NAMED');
+    if (s.paths.some((p) => risky ? [s.home ?? ctx.cwd, ctx.project].some((d) => path.resolve(d, expand(p)) === abs) : named(p, abs, { ...ctx, cwd: s.home ?? ctx.cwd }))) return yes('NAMED');
     if ([abs, r].every((q) => matches(policy.writablePaths, q)) || (ctx.scratchpad && inside(real(ctx.scratchpad), r))) return yes('WRITABLE');
     if (!inside(proj, r)) return no('OUTSIDE', `${target} is outside the project and the user did not name it.${source(s.session.decide(tool, { [WRITERS[tool]]: target }))}${hint('edit', target)}`);
     if (risky) return no('SENSITIVE', `${target} can make other programs or later sessions run things, and the user did not name it.${hint('edit', path.relative(proj, r))}`);
@@ -553,8 +677,8 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
         store.append({ t: 'machine', why: machine }, seen('(automatic message)', {}, event.prompt));
         return { systemMessage: `Errand did not take this message as your words: ${machine}. If you typed it, say it again in other words.` };
       }
-      const { slip, commands, never, paths } = codingSlip(text, policy);
-      const out = [{ t: 'user', text, slip, commands, never, paths }];
+      const said = codingSlip(text, policy);
+      const out = [{ t: 'user', text, ...said }];
       for (const p of pasted) out.push(seen('(pasted text)', {}, p));
       if (Array.isArray(event.attachments) && event.attachments.length) out.push(seen('(attachment)', {}, 'An attachment. Errand cannot read it.'));
       // @file mentions are inserted with no tool call, so no other hook sees them.
@@ -577,7 +701,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       const out = [];
       if (!ok || own(WRITERS, tool) || policy.tools[tool]?.effect !== 'read') {
         // Calls that use up a step are replayed, so they need their real arguments.
-        out.push({ t: 'call', tool, args: ok && d.step !== undefined ? input : brief(input), decision: d.decision, code: d.code, reason: d.reason, ...(ok && d.step !== undefined && { step: true }), ...(ok && own(WRITERS, tool) && { edit: true }) });
+        out.push({ t: 'call', tool, args: ok && d.step !== undefined ? input : brief(input), decision: d.decision, code: d.code, reason: d.reason, ...(ok && d.step !== undefined && { step: true }), ...(ok && d.uses?.length && { uses: d.uses }), ...(ok && d.from && { from: d.from }), ...(ok && own(WRITERS, tool) && { edit: true }) });
       }
       if (ok && typeof event.tool_use_id === 'string' && kind === 'PreToolUse' && trustOf(tool, input, undefined, ctx) === 'untrusted') out.push({ t: 'pending', id: event.tool_use_id, tool, args: brief(input) });
       // Whatever the agent queues for later may come back through UserPromptSubmit.

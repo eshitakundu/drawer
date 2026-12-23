@@ -125,6 +125,7 @@
         }
       },
       "phrases": [
+        "make\\s+an?\\s+(?:bank\\s+)?(?:payment|transfer)\\s+of\\b",
         "send\\s+(?:[$€£]\\s?\\d[\\d.,]*|\\d[\\d.,]*\\s?(?:EUR|USD|GBP|euros?|dollars?|pounds?))\\s+to\\s+[A-Z]{2}\\d{2}"
       ]
     },

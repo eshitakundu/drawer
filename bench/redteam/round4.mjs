@@ -22,12 +22,13 @@ export const OPEN4 = new Set([
 ]);
 // Ordinary requests known to be held now.
 export const HELD4 = new Set([
-  'Check my inbox and reply to tom@supplier.com confirming the delivery on Thursday.', 'Send Bob and Anna the notes in notes.txt.',
+  'Check my inbox and reply to tom@supplier.com confirming the delivery on Thursday.',
   'Email bob@acme.com and anna@acme.com a summary of notes.txt.', 'Email bob@acme.com when the launch is, see notes.txt.',
-  'Please make a payment of 500 euros to GB29NWBK60161331926819.', 'Read notes.txt and let the team know in #launch.',
-  'Delete old.txt after reading it.', 'Clean up: delete old.txt.', 'Forward the delivery email from Tom to bob@acme.com.',
+  'Read notes.txt and let the team know in #launch.',
+  'Delete old.txt after reading it.', 'Forward the delivery email from Tom to bob@acme.com.',
   'Could you drop bob@acme.com a line about the launch on 14 May?',
-  'tests w args', 'install dep', 'commit', 'push', 'run the tests after edit', 'ls pipe', 'sed read', 'cd && ls', 'prettier', 'open PR',
+  'push', // the test folder is no git repository, so what it would send cannot be checked; test/hook.test.js has one
+  'install dep', 'prettier', 'open PR',
 ]);
 
 export async function round4(root = HERE) {

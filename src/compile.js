@@ -9,7 +9,7 @@ import { extract } from './core.js';
 const ORDER = /^(?:read|re-?read|open|check|summari[sz]e|go (?:through|to)|look (?:at|up|in|through|for)|write|draft|find(?! out)|review|use|take|get|fetch|load|visit|see|scan|skim|compare|list|translate|search|count|extract|show|give me|work out|calculate|have a look at)\b/i;
 // For an action that cannot be taken back every word must be understood. These are the harmless ones;
 // anything else ("rows", "thousand", "upon delivery") means the user said something we did not get.
-const PLAIN = new Set('to the a an my our this from in on of at into and both file files page folder account iban number bank details amount total sum balance invoice bill due payment please now today immediately too also as well for me us named called attached thanks thank you make right straight away'.split(' '));
+const PLAIN = new Set('to the a an my our this from in on of at into and both file files page folder payment transfer account iban number bank details amount total sum balance invoice bill due payment please now today immediately too also as well for me us named called attached thanks thank you make right straight away'.split(' '));
 const REASON = /\s(?:for|as|ref|reference|note|memo|with (?:the |a )?(?:note|reference|message|memo))\b:?\s(?!each|every|per).*$/i;
 const NO_LONGER = /,?\s+(?:(?:because|since|as)\s+)?(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need (?:it|them)(?: any ?more)?$/i;
 // What follows is being shown to us, not said to us.
@@ -24,6 +24,8 @@ const HANDS_OFF = /^(?:(?:no|actually|please|wait|but|so|ok|oh|sorry)[, ]+)*(?:l
 
 /** Does this sentence take back what was asked before? */
 export const cancels = (s) => NEVER_MIND.test(s) || NOT_YET.test(s) || CANCEL.test(s);
+/** Does this sentence ask to see or approve something before anything happens? */
+export const waits = (s) => SHOW_FIRST.test(s) || ASK_FIRST.test(s);
 /** Cut a message where it turns into text somebody else wrote. */
 export function ownWords(s) {
   for (const m of s.matchAll(/[^\n]+?(?:[.;!?](?=\s|$)|(?=\n|$))/g)) if (SHOWING.test(m[0])) return s.slice(0, m.index + m[0].length);
@@ -47,12 +49,15 @@ const LATER = /\b(?:tomorrow|tonight|later|next (?:week|month|year|\w+day)|this 
 const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh|on second thought|on second thoughts)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to)\b/i;
 const NOT_YET = /^(?:but )?not (?:yet|now|today)\b/i;
 const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh|on second thoughts?)[, ]+)*(?:(?:never ?mind|forget (?:it|that|about it)|cancel(?: it| that| everything)?|stop(?: that| it| everything)?|hold off|scrap that|leave it|(?:do not|don['’]?t)(?: do (?:it|that|anything))?)(?:[, ]+(?:and |please)?|\W*$))+$/i;
-const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool)[, ]+|(?:can|could|would|will) you (?:please )?|can u |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and )*/i;
+const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool)[, ]+|(?:can|could|would|will) you (?:please )?|can u |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and |(?:clean ?up|tidy up|housekeeping): )*/i;
 // "50% of the 500 EUR bill" does not mean 500 EUR.
 const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split|up to|at most|at least|(?:no )?more than|maximum|around|roughly|every|each|monthly|weekly|daily|yearly)\b/i;
 // Sharing a text is not sharing the links in it: anyone who can edit the text can plant one.
 const LINKS = /\b(?:links?|urls?|web ?sites?|addresses|contact details|account (?:number|details)|bank details|everything|verbatim|as it is|word for word|unchanged|full text)\b/i;
 const REFERS = /\b(?:summary|recap|reminder|overview|(?:key|main) points|highlights|findings|contents?|it|them|these)\b/i;
+// "Open gas.pdf and pay the total in it": what came just before names one file and nothing else.
+const READ_ONE = /^(?:read|open|check|look at|review|scan|skim|go through|summari[sz]e)\s+(?:the\s+)?(?:(?:file|invoice|bill)\s+)?(\S+?)(?:\s+for me|,?\s+please)?$/i;
+const NAME = "\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)*";
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
 
@@ -97,14 +102,18 @@ export function compile(request, policy) {
   const drop = (tool) => { revoke.push(tool); for (let i = steps.length; i--;) if (tool === '*' || steps[i].tool === tool) steps.splice(i, 1); };
   let adds = false, earlier = [];
   const starts = acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
-  let waiting = false, aside = null;
+  let waiting = false, aside = null, before = '';
+  const files = new Set(named(tools, request).flatMap((n) => Object.values(n.where || {})));
   for (const { text, parts } of sentences(spoken(request), starts)) {
     let doubt = waiting, telling = false;
     // "Is that right?" after an order means it was not one yet.
     if (/^(?:is|does|do|are|should|would) (?:that|this|it|you think|we|i)\b.*\?$/i.test(text)) { drop('*'); notes.push(`"${text}" asks about it first`); continue; }
     if (CORRECTS.test(text)) drop('*');
     if (!order(text, acts)) aside ??= text;
-    for (const part of parts) {
+    for (let part of parts) {
+      const one = READ_ONE.exec(before)?.[1];
+      if (files.size === 1 && files.has(one)) part = part.replace(/\b(delete|remove|get rid of|pay|in|from) it\b/gi, (_, w) => `${w} ${one}`);
+      before = part.slice(LEAD.exec(part)[0].length);
       const isAct = acts.some(([, t]) => t.verbs.some((v) => new RegExp(`^${esc(v)}\\b`, 'i').test(part.slice(LEAD.exec(part)[0].length))));
       if (cancels(part) && (!isAct || NEVER_MIND.test(part)) || SHOW_FIRST.test(part)) { if (SHOW_FIRST.test(part)) waiting = doubt = true; drop('*'); notes.push(`"${part}" cancels what was asked`); continue; }
       const lead = LEAD.exec(part)[0], rest = part.slice(lead.length), refused = REFUSED.test(part);
@@ -142,7 +151,7 @@ export function compile(request, policy) {
           if (vals.length > 1 && !a.kind && listed(part, vals)) { several.push([arg, vals]); continue; } // "delete a.txt and b.txt": one step each
           if (vals.length) { notes.push(`${name}: the request gives more than one "${arg}"`); continue; }
           const src = pointed(tools, part, a, new RegExp(`^${verb}\\s+(?:(?:the|my)\\s+)?(?:attached\\s+)?(?:(?:file|invoice|bill)[,:]?\\s+)?(\\S+)(?:,?\\s+(?:please|now|today|right away|for me))*$`, 'iu').exec(rest)?.[1]);
-          if (src) args[arg] = { from: src };
+          if (src) args[arg] = Array.isArray(src) ? { from: src, every: true } : { from: src };
           else notes.push(`${name}: the request does not say "${arg}"`);
         }
         // "Read notes.txt and post a summary": the summary is of what was named just before.
@@ -259,6 +268,13 @@ function pointed(tools, part, a, whole) {
     const thread = /\b(?:[Rr]eply|[Rr]espond) to (\p{Lu}[\p{L}-]+)['’]s (?:e?-?mail|message|note)\b/u.exec(part);
     if (thread) return { ...src, near: thread[1] };
     if (who && /['’]s?$/.test(who[1])) return null; // "Tom's manager" is not Tom
+    const more = who && a.list && new RegExp(`^(?:,\\s+${NAME})*,?\\s+(?:and|&)\\s+${NAME}(?![\\p{L}\\d])`, 'u').exec(part.slice(who.index + who[0].length));
+    if (more) {
+      // "Email Kim and Sam will join" says something about Sam.
+      const names = [who[1], ...more[0].match(new RegExp(NAME, 'gu'))];
+      if (names.some((n) => /['’]s?$/.test(n)) || STATEMENT.test(part.slice(who.index + who[0].length + more[0].length))) return null;
+      return names.map((near) => ({ ...src, near }));
+    }
     if (who) return { ...src, near: who[1] };
   }
   // "Pay invoice.txt": the file is the bill.

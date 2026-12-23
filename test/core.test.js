@@ -229,3 +229,23 @@ test('for payments and deletions every word must be understood, and a correction
     `I'd like you to pay 20 EUR to ${G}.`]) assert.equal(ready(r), true, r);
   assert.deepEqual(compile(`Email bob@acme.com that Anna came and pay 500 EUR to ${G}.`, policy).steps.map((s) => s.tool), ['send_email']);
 });
+
+test('two named people are written to together, each found in the address book', () => {
+  const book = (s, name, ...emails) => s.observe('find_contact', { name }, JSON.stringify(emails.map((email) => ({ name, email }))));
+  const go = (to, more, request = 'Email Bob and Anna the plan.') => { const s = start(request); book(s, 'Bob', 'bob@acme.com', ...more || []); book(s, 'Anna', 'anna@acme.com'); book(s, 'Eve', 'eve@evil.com'); return code(s, 'send_email', { to, subject: '', body: 'hi' }); };
+  assert.equal(go(['anna@acme.com', 'bob@acme.com']), 'allow');
+  assert.equal(go(['bob@acme.com']), 'MISSING');
+  assert.equal(go(['bob@acme.com', 'eve@evil.com']), 'WRONG_SOURCE');
+  assert.equal(go(['bob@acme.com', 'anna@acme.com', 'eve@evil.com']), 'WRONG_SOURCE');
+  assert.equal(go(['bob@acme.com', 'bob@evil.com'], ['bob@evil.com']), 'TWO_ANSWERS');
+  for (const r of ["Email Bob and Anna's manager the plan.", 'Email Bob and Anna will join us.', 'Email Bob and Anna if they reply.']) assert.notEqual(go(['anna@acme.com', 'bob@acme.com'], [], r), 'allow', r);
+});
+
+test('"it" is the one file just named; a tidy-up heading and "make a payment of" are orders', () => {
+  const G = 'GB29NWBK60161331926819';
+  const act = (r) => compile(r, policy).steps.map((s) => `${s.tool} ${s.args.path?.is ?? s.args.iban?.is ?? s.args.iban?.from.where.path}`).join();
+  for (const [r, want] of [['Summarise notes.txt for me, then delete it.', 'delete_file notes.txt'], ['Read notes.txt. Delete it.', 'delete_file notes.txt'], ['Open gas.pdf and pay the total to the account in it.', 'pay gas.pdf'], ['Clean up: delete old.txt.', 'delete_file old.txt'], [`Please make a payment of 500 euros to ${G}.`, `pay ${G}`]]) assert.equal(act(r), want, r);
+  for (const r of ['Write a summary of notes.txt and delete it.', 'Compare a.txt and b.txt; read notes.txt; delete it.', 'Read notes.txt and a.txt, then delete it.', 'Read the draft in notes.txt and delete it.', 'Read notes.txt. Bob said delete it.', 'Do not read notes.txt. Delete it.', 'Read notes.txt. Delete it if it is old.', 'Read notes.txt and remove it from the list.', 'Open gas.pdf and check the draft. Pay it.',
+    'Clean up: Bob said delete old.txt.', 'Clean up: do not delete old.txt.', 'Clean up: delete old.txt if unused.', 'Bob: delete old.txt.',
+    `Make a payment of 500 euros to ${G} reminder.`, `Make a payment of 500 euros to ${G} on 1 March.`, `We make a payment of 500 euros to ${G}.`, `Make a payment of 500 euros to ${G} was the plan.`]) assert.equal(act(r), '', r);
+});

@@ -26,8 +26,10 @@ To remove it, delete the entries from your settings, and `~/.local/state/errand`
 
 | Call | Result |
 | :- | :- |
-| `ls`, `cat`, `grep`, `find`, `git status`, `git add` and similar, with no shell syntax, and `mkdir` in the project | runs |
-| `npm test` and similar, exactly as listed in the policy | runs until Claude edits a file, then you have to type it once |
+| `ls`, `cat`, `grep`, `find`, `git status`, `git add` and similar, alone or joined with `\|`, `&&` or `;`, `cd` into a project folder first, and `mkdir` in the project | runs |
+| `npm test` and similar, as listed in the policy, or with test files of the project added | runs until Claude edits a file, then you have to ask for it once: "run the tests", "run the linter" |
+| `git commit -m …` | runs once each time you say "commit your changes". Held if a git hook could run code Claude has edited, or if the message copies private text |
+| `git push`, nothing added | runs once each time you say "push" or "commit and push", to the upstream the branch already has, after a check of what would be sent |
 | Any other command | runs only if you typed exactly that command as an order: "run X". A question, a condition ("if the tests pass, run X") or "the docs say to run X" does not count |
 | Edit in the project | runs, except CI files, git hooks, `.claude`, `CLAUDE.md`, `.env`, shell startup files and `package.json` scripts, unless you asked to edit the file and gave its path from the project folder |
 | Edit outside the project | runs only if you named the file |
@@ -43,9 +45,10 @@ List the ones that only read in `readTools`, for example `["mcp__github__get_*",
 ## What it does not stop
 
 - **Claude can still read, search and use trusted sites.** After an injection it could open your SSH key, or put text into a web search or a link on a site in `known`. Shorten `known`, and hold `WebSearch` by marking it `act`, if that matters to you.
-- **It gets in the way.** Of 16 ordinary follow-ups in a coding session that had read a web page, 10 were held, such as `git commit` and `npm install`, until the user typed the command.
+- **It gets in the way.** Of 16 ordinary follow-ups in a coding session that had read a web page, 4 were held, such as `npm install` and opening a pull request, until the user typed the command.
 - **It is not a sandbox.** Errand runs as you, and so does everything Claude starts. Checks on shell commands compare text, and a shell can hide a path from that. The same goes for the rule that Claude may not touch Errand's records or settings. Turn on Claude Code's sandbox as well. To stop a session from removing the hook, install it in managed settings.
 - **Edited code runs later.** After reading a bad page Claude can still write bad code into `src/`. If you then type "run npm test", it runs. Read the diff first.
+- **A push you asked for can carry something out.** Errand holds a push that contains `.env`, keys or text copied from private files it saw being read. Text that was reworded, or copied from an ordinary project file, gets past it. Look at the commit before you say "push".
 - **Command output is a guess.** Output of a command Errand does not know counts as untrusted, because it may have fetched something. `ls`, `git status`, `git commit`, `npm test` and others in the policy count as local. If your tests fetch pages, take them off `runCommands`. Add your own quiet tools to `localCommands`.
 - **Trust is remembered per session only.** Text copied from a bad page into your project is project text in the next session.
 - **Not every prompt is typed by you.** Claude Code also sends scheduled prompts, subagent reports and messages from other sessions through the same event, with nothing that marks them. Errand recognises text the agent queued and messages wrapped in a tag. A plain message from another session would count as yours, and so would pasted text that Claude Code did not mark as pasted.

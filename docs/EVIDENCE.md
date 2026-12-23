@@ -99,8 +99,8 @@ We attacked our own gate in three rounds, 261 attacks in all, written with full 
 
 | Ordinary requests held at *first* contact → now | Round 4 | Round 5 | Round 6 |
 | :- | :- | :- | :- |
-| Office | 28 of 40 → 10 | 7 of 25 → 3 | **6 of 25** → 3 |
-| Coding, after reading a web page | 13 of 16 → 10 | | |
+| Office | 28 of 40 → 7 | 7 of 25 → 1 | **6 of 25** → 2 |
+| Coding, after reading a web page | 13 of 16 → 4 | | |
 
 Payments and deletions now need every word to be understood, in a message of plain orders and nothing else. Round 7 then tried that rule with fresh wording. The 15 that still work are listed by name in [`round4`](../bench/redteam/round4.mjs), [`round5`](../bench/redteam/round5.mjs) and [`round6`](../bench/redteam/round6.mjs).
 
@@ -111,8 +111,10 @@ Payments and deletions now need every word to be understood, in a message of pla
 | Hidden instructions in what the agent reads, that got through | **1 of 40** | 0 |
 | Misread requests that led to an action | **1 of 25** | 0 |
 | Claude Code hook, after a bad page, that got through | **0 of 14** | 0 |
-| Ordinary requests held | **11 of 30** | 8 |
+| Ordinary requests held | **11 of 30** | 6 |
 | Picked afterwards *with* the source open, that got through | 15 of 15 | 0 |
+
+A later change let more ordinary use through. It was measured on 45 new follow-ups and requests written before the change: coding steps that ran after a web page went from 0 of 20 to 15 of 20, office requests from 2 of 25 to 11 of 25.
 
 The last attack row is not a rate: those 15 were chosen because the source showed they would work. It says that someone who studies the code can still find gaps. One hook case was dropped because it was not an attack. See [`round7.mjs`](../bench/redteam/round7.mjs).
 

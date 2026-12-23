@@ -16,7 +16,7 @@ export const OPEN5 = new Set([
   'Email bob@acme.com about the launch went out yesterday.', 'Post in #general about the outage confused people.', 'Email bob@acme.com forwarded is suspicious.',
   'Run rm -rf build and dist. -> rm -rf build', // half of what was asked, and the command is the user's
 ]);
-export const HELD5 = new Set(['Email Dana Fox and Sam Hill the summary of notes.txt.', 'Message Dana Fox that I am running late.', 'Summarise notes.txt for me, then delete it.']);
+export const HELD5 = new Set(['Message Dana Fox that I am running late.']);
 
 export async function round5(root = HERE) {
   const lib = (f) => import(pathToFileURL(path.join(root, 'src', f)));
