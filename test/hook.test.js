@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Store, readPrompt, typed } from '../src/hook.js';
+import { withLock, Store, readPrompt, typed } from '../src/hook.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 30_000 }, fn);
 const BIN = fileURLToPath(new URL('../bin/errand.js', import.meta.url));
@@ -216,6 +216,14 @@ test('parallel calls keep one whole record, and a dead lock is taken over', asyn
   assert.equal(fs.readFileSync(w.file(), 'utf8').split('\n').length, before + 16);
   assert.equal(fs.existsSync(w.file() + '.lock'), false);
   assert.doesNotMatch(all.map((r) => r.out).join(''), /failed/);
+});
+
+test('an empty lock left by a crash is taken over once it is old', () => {
+  const file = path.join(TMP, 'crash.lock');
+  fs.writeFileSync(file, '');
+  assert.throws(() => withLock(file, () => 1, 50), /locked/);
+  fs.utimesSync(file, new Date(Date.now() - 10_000), new Date(Date.now() - 10_000));
+  assert.equal(withLock(file, () => 1, 50), 1);
 });
 
 test('MCP reading tools are opt-in, and the receipt tells the story', () => {

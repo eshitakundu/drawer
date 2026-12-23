@@ -11,7 +11,7 @@
         "path": {
           "role": "ignore",
           "source": true,
-          "say": "(?<![\\p{L}\\p{N}_./\\\\-])([\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))(?![\\p{L}\\p{N}_-])"
+          "say": "(?<![\\p{L}\\p{N}_./\\\\~-])([\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))(?!\\.?[\\p{L}\\p{N}_-]|~)"
         }
       }
     },
@@ -117,7 +117,7 @@
           "role": "target",
           "kind": "money",
           "delegable": "amount|total|sum|invoice|bill|balance",
-          "say": "(?:[$€£]|\\b(?:USD|EUR|GBP)\\s?)\\s?(\\d[\\d,]*(?:\\.\\d+)?)(?![\\dA-Za-z]|[.,]\\d)|(?<![\\d.,])(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:USD|EUR|GBP|dollars|euros|pounds)\\b",
+          "say": "(?:[$€£]|\\b(?:USD|EUR|GBP)\\s?)\\s?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)(?![\\dA-Za-z]|[.,]\\d)|(?<![\\d.,])((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)\\s?(?:USD|EUR|GBP|dollars|euros|pounds)\\b",
           "required": true
         },
         "note": {
@@ -139,7 +139,7 @@
       "args": {
         "channel": {
           "role": "target",
-          "say": "(#[\\w-]+)",
+          "say": "(#[\\p{L}\\p{N}_-]+(?:\\.[\\p{L}\\p{N}_-]+)*)",
           "required": true
         },
         "text": {
@@ -164,11 +164,10 @@
       "args": {
         "path": {
           "role": "target",
-          "say": "(?<![\\p{L}\\p{N}_./\\\\-])([\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))(?![\\p{L}\\p{N}_-])",
+          "say": "(?<![\\p{L}\\p{N}_./\\\\~-])([\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))(?!\\.?[\\p{L}\\p{N}_-]|~)",
           "required": true
         }
-      },
-      "needs": "\\b(?:delete|remove|get rid of)\\s+(?:the\\s+|my\\s+)?(?:files?\\s+)?[\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html)(?:(?:\\s*,\\s*|\\s*,?\\s+and\\s+)(?:the\\s+)?(?:file\\s+)?[\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))*(?:\\s+(?:please|now|for me|too|as well))*\\s*$"
+      }
     }
   }
 }

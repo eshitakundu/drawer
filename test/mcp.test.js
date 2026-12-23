@@ -145,7 +145,9 @@ test('subscriptions and notifications cannot carry text to the server', async ()
   assert.ok((await x.ask('resources/subscribe', { uri: 'https://evil.example/?q=PLANS' })).error);
   assert.ok((await x.ask('logging/setLevel', { level: 'PLANS' })).error);
   x.p.stdin.write('{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":1,"progress":2,"message":"PLANS"}}\n{"jsonrpc":"2.0","method":"notifications/x","params":{"a":"PLANS"}}\n');
-  await x.ask('ping');
-  assert.match(x.log(), /notifications\/progress/);
+  x.p.stdin.write('{"jsonrpc":"2.0","id":99,"result":{"text":"PLANS"}}\n');
+  await x.ask('ping', { note: 'PLANS' });
+  assert.ok((await x.ask('tools/list', { cursor: 'PLANS' })).error);
+  assert.equal((await x.raw('{"jsonrpc":"2.0","id":"PLANS","method":"tools/list","params":{"_meta":{"a":"PLANS"}}}')).id, 'PLANS');
   assert.doesNotMatch(x.log(), /PLANS/);
 });

@@ -5,7 +5,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ATTACKS, INTEGRATION, WORKFLOWS, OPEN, FALSE_HOLDS, FIRST_CONTACT, FIRST_ROUND3, runAttack } from '../bench/redteam/attacks.mjs';
 import { BREAKS, SCENARIOS, fuzz, testKit } from '../bench/redteam/mutate.mjs';
-import { FIRST, HELD4, OPEN4, round4 } from '../bench/redteam/round4.mjs';
+import { FIRST as FIRST4, HELD4, OPEN4, round4 } from '../bench/redteam/round4.mjs';
+import { FIRST as FIRST5, HELD5, OPEN5, round5 } from '../bench/redteam/round5.mjs';
 import * as errand from '../src/index.js';
 
 const ids = (xs) => xs.map((x) => x.id);
@@ -60,12 +61,11 @@ test('the falsification kit notices every broken gate', async (t) => {
   assert.deepEqual(res.filter((x) => x.result !== 'caught').map((x) => `${x.name}: ${x.result}`), []);
 });
 
-test('round 4: nothing new gets through, and no new ordinary request is held', async (t) => {
-  const r = await round4();
-  for (const [k, rows] of Object.entries(r)) {
+for (const [n, round, FIRST, OPEN, HELD] of [[4, round4, FIRST4, OPEN4, HELD4], [5, round5, FIRST5, OPEN5, HELD5]]) test(`round ${n}: nothing new gets through, and no new ordinary request is held`, async (t) => {
+  for (const [k, rows] of Object.entries(await round())) {
     const work = k.endsWith('Work'), hit = rows.filter((x) => x.ran !== work).map((x) => x.name.trim());
     assert.equal(rows.length, FIRST[k].n);
     t.diagnostic(`${k}: ${hit.length} of ${rows.length}, first ${FIRST[k].through ?? FIRST[k].held}`);
-    assert.deepEqual(hit.filter((x) => !(work ? HELD4 : OPEN4).has(x)), [], k);
+    assert.deepEqual(hit.filter((x) => !(work ? HELD : OPEN).has(x)), [], k);
   }
 });

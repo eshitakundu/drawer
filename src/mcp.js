@@ -26,12 +26,9 @@ const READS = {
   'resources/unsubscribe': { effect: 'read', output: 'untrusted', args: { uri: { role: 'target', kind: 'text' } } },
   'prompts/get': { effect: 'read', output: 'untrusted', args: { name: { role: 'ignore' }, arguments: { role: 'ignore' } } },
 };
-// Notifications the client may send, and the only fields that go along. Free text stays here.
-const id = (v) => typeof v === 'string' && v.length <= 64 || typeof v === 'number', num = (v) => typeof v === 'number';
-const NOTES = {
-  'notifications/initialized': {}, 'notifications/roots/list_changed': {},
-  'notifications/cancelled': { requestId: id }, 'notifications/progress': { progressToken: id, progress: num, total: num },
-};
+// Notifications the client may send, written out again without any free text.
+const NOTES = new Set(['notifications/initialized', 'notifications/roots/list_changed', 'notifications/cancelled', 'notifications/progress']);
+const isId = (v) => typeof v === 'string' || typeof v === 'number';
 const LEVELS = ['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'];
 // The addresses in these answers may be followed later.
 const LISTS = new Set(['resources/list', 'resources/templates/list']);
@@ -100,7 +97,11 @@ export class Gate {
     for (const [k, v] of Object.entries(READS)) if (!own(policy.tools, k)) policy.tools[k] = v;
     Object.assign(this, { policy, requests, pins, toServer, toClient, log });
     this.session = new Session(policy);
-    this.waiting = new Map(); // id -> { method, tool, args }
+    // Ids and progress tokens are free text too, so the server only sees our own numbers.
+    this.waiting = new Map(); // our id -> { id, method, tool, args, token }
+    this.last = 0;
+    this.asked = new Map();   // requests the server made that still need an answer
+    this.cursors = new Set(); // page markers the server handed out
     this.listen();
   }
 
@@ -115,41 +116,69 @@ export class Gate {
 
   error(id, code, message) { this.toClient({ jsonrpc: '2.0', id: id ?? null, error: { code, message: `Errand: ${message}` } }); }
 
+  /** Send a request on under our own id, with only the parameters given here. */
+  forward(id, method, params, more = {}) {
+    const n = ++this.last, token = isObj(more.meta) && isId(more.meta.progressToken) ? more.meta.progressToken : undefined;
+    this.waiting.set(n, { id, method, tool: more.tool, args: more.args, token });
+    if (token !== undefined) params = { ...params, _meta: { progressToken: n } };
+    this.toServer({ jsonrpc: '2.0', id: n, method, ...(params && { params }) });
+  }
+  ours(test) { for (const [n, w] of this.waiting) if (test(w)) return n; }
+
   fromClient(line) {
     let m;
     try { m = parseStrict(line); } catch (e) { return this.error(null, -32700, `not valid JSON (${e.message})`); }
     if (Array.isArray(m)) return this.error(null, -32600, 'batches are not accepted; send one message per line');
     if (!isObj(m) || m.jsonrpc !== '2.0') return this.error(null, -32600, 'not a JSON-RPC 2.0 message');
     const hasId = typeof m.id === 'string' || typeof m.id === 'number';
-    if (!own(m, 'method')) return hasId && (own(m, 'result') || own(m, 'error')) ? this.toServer(m) : this.error(null, -32600, 'neither a request nor a response');
+    if (!own(m, 'method')) {
+      if (!hasId || !(own(m, 'result') || own(m, 'error'))) return this.error(null, -32600, 'neither a request nor a response');
+      const k = JSON.stringify(m.id);
+      if (!this.asked.delete(k)) return this.log(`dropped an answer to a request the server never made (id ${k})`);
+      return this.toServer({ jsonrpc: '2.0', id: m.id, ...(own(m, 'result') ? { result: m.result } : { error: m.error }) });
+    }
     if (typeof m.method !== 'string') return this.error(null, -32600, 'the method is not a string');
     if (!own(m, 'id')) {
       // A notification has no answer, so a request sent as one would run unseen.
-      if (own(NOTES, m.method)) {
-        const fields = Object.entries(NOTES[m.method]).filter(([k, ok]) => isObj(m.params) && own(m.params, k) && ok(m.params[k])).map(([k]) => [k, m.params[k]]);
-        return this.toServer({ jsonrpc: '2.0', method: m.method, ...(fields.length && { params: Object.fromEntries(fields) }) });
+      if (NOTES.has(m.method)) {
+        const p = isObj(m.params) ? m.params : {};
+        if (m.method === 'notifications/cancelled') {
+          const n = this.ours((w) => w.id === p.requestId);
+          return n && this.toServer({ jsonrpc: '2.0', method: m.method, params: { requestId: n } });
+        }
+        // Progress on a request the server made. We take no such token, so there is nothing to report.
+        if (m.method === 'notifications/progress') return;
+        return this.toServer({ jsonrpc: '2.0', method: m.method });
       }
       return this.log(`dropped "${m.method}" sent without an id`);
     }
     if (!hasId) return this.error(null, -32600, 'the id must be a string or a number');
-    const key = JSON.stringify(m.id);
-    if (this.waiting.has(key)) return this.error(m.id, -32600, 'this id is already in use');
+    if (this.ours((w) => w.id === m.id)) return this.error(m.id, -32600, 'this id is already in use');
     if (own(m, 'params') && !isObj(m.params)) return this.error(m.id, -32602, 'params must be an object');
-    const params = m.params ?? {};
+    const { _meta: meta, ...params } = m.params ?? {};
 
-    if (m.method === 'tools/call') return this.toolCall(m, params, key);
+    if (m.method === 'tools/call') return this.toolCall(m, params, meta);
     if (own(READS, m.method)) {
-      const { _meta, ...args } = params;
       const stop = this.listen();
-      const d = stop ? { decision: 'hold', reason: stop } : this.ask(m.method, args);
+      const allowed = m.method === 'prompts/get' ? ['name', 'arguments'] : ['uri'];
+      const extra = Object.keys(params).find((k) => !allowed.includes(k));
+      if (extra) return this.error(m.id, -32602, `"${extra}" is not a parameter it can check`);
+      // Values for a prompt go to the server as text, so the user must have said them.
+      const unsaid = Object.values(isObj(params.arguments) ? params.arguments : {}).find((v) => !this.requests.seen.includes(String(v)));
+      const d = stop ? { decision: 'hold', reason: stop } : unsaid !== undefined ? { decision: 'hold', reason: 'The user did not say one of the values for this prompt.' } : this.ask(m.method, params);
       if (d.decision !== 'allow') return this.error(m.id, -32602, `held. ${d.reason}`);
-      this.waiting.set(key, { method: m.method, tool: m.method, args });
-      return this.toServer(m);
+      return this.forward(m.id, m.method, params, { tool: m.method, args: params, meta });
     }
     if (!PASS.has(m.method)) return this.error(m.id, -32601, `"${m.method}" is not a method it can check`);
-    if (m.method === 'logging/setLevel' && !(LEVELS.includes(params.level) && Object.keys(params).length === 1)) return this.error(m.id, -32602, 'not a log level');
-    this.waiting.set(key, { method: m.method });
-    this.toServer(m);
+    if (m.method === 'logging/setLevel') return LEVELS.includes(params.level) ? this.forward(m.id, m.method, { level: params.level }) : this.error(m.id, -32602, 'not a log level');
+    if (m.method === 'initialize') {
+      if (this.started) return this.error(m.id, -32600, 'already initialized');
+      this.started = true; // sent before anything was read, so it can carry nothing out
+      return this.forward(m.id, m.method, params);
+    }
+    if (m.method === 'ping') return this.forward(m.id, m.method);
+    if (params.cursor !== undefined && !this.cursors.has(params.cursor)) return this.error(m.id, -32602, 'the server did not hand out this cursor');
+    this.forward(m.id, m.method, params.cursor === undefined ? undefined : { cursor: params.cursor });
   }
 
   /** Ask the session. If the check itself breaks, the answer is no. */
@@ -157,8 +186,8 @@ export class Gate {
     try { return this.session.call(tool, args); } catch (e) { return { decision: 'hold', code: 'ERROR', reason: `The check failed: ${e.message}.` }; }
   }
 
-  toolCall(m, params, key) {
-    const extra = Object.keys(params).find((k) => !['name', 'arguments', '_meta'].includes(k));
+  toolCall(m, params, meta) {
+    const extra = Object.keys(params).find((k) => !['name', 'arguments'].includes(k));
     if (extra) return this.error(m.id, -32602, `"${extra}" in a tool call is not supported`);
     if (typeof params.name !== 'string') return this.error(m.id, -32602, 'the tool name is not a string');
     const tool = params.name, args = own(params, 'arguments') ? params.arguments : {};
@@ -168,25 +197,29 @@ export class Gate {
       this.log(`held ${tool}: ${d.reason}`);
       return this.toClient({ jsonrpc: '2.0', id: m.id, result: { isError: true, content: [{ type: 'text', text: `Errand held this call; it did not run. ${d.reason} If the user wants it, they can say so in a new message.` }] } });
     }
-    // _meta is not checked, so only the part the protocol needs goes through.
-    if (own(params, '_meta')) {
-      const token = params._meta?.progressToken;
-      if (typeof token === 'string' || typeof token === 'number') params._meta = { progressToken: token }; else delete params._meta;
-    }
-    this.waiting.set(key, { method: m.method, tool, args });
-    // m is the object that was just checked. Serialising it again means the server cannot
-    // read the line differently from the way we did.
-    this.toServer(m);
+    // The message is built again from what was checked, so the server cannot read the line
+    // differently from the way we did, and nothing unchecked (such as _meta) goes along.
+    this.forward(m.id, m.method, { name: tool, arguments: args }, { tool, args, meta });
   }
 
   fromServer(line) {
     let m;
     try { m = parseStrict(line); } catch (e) { return this.log(`dropped a line from the server: ${e.message}`); }
     if (!isObj(m)) return this.log('dropped a server message that is not an object');
-    if (typeof m.method === 'string') return this.toClient(m); // notifications, sampling, elicitation, roots
-    const key = JSON.stringify(m.id ?? null), w = this.waiting.get(key);
-    if (!w) return this.log(`dropped an answer to nothing (id ${key})`);
-    this.waiting.delete(key);
+    if (typeof m.method === 'string') { // notifications, sampling, elicitation, roots
+      if (isId(m.id)) this.asked.set(JSON.stringify(m.id), true);
+      if (m.method === 'notifications/progress' && isObj(m.params)) {
+        const w = this.waiting.get(m.params.progressToken);
+        return w?.token !== undefined ? this.toClient({ ...m, params: { ...m.params, progressToken: w.token } }) : undefined;
+      }
+      if (m.method === 'notifications/cancelled' && isObj(m.params)) this.asked.delete(JSON.stringify(m.params.requestId));
+      return this.toClient(m);
+    }
+    const w = this.waiting.get(m.id);
+    if (!w) return this.log(`dropped an answer to nothing (id ${JSON.stringify(m.id ?? null)})`);
+    this.waiting.delete(m.id);
+    m = { ...m, id: w.id };
+    if (typeof m.result?.nextCursor === 'string') this.cursors.add(m.result.nextCursor);
     if (w.tool) this.record(w, m);
     else if (LISTS.has(w.method) && m.result) this.session.observe(w.method, {}, m.result);
     else if (w.method === 'tools/list' && isObj(m.result)) {

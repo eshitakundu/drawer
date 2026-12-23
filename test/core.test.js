@@ -184,3 +184,48 @@ test('conditions, refusals, statements and retold orders are not requests; plain
     `Pay ${G} 500 EUR.`,
     `Summarise notes.txt and post it in #general.`]) assert.equal(ready(r), true, r);
 });
+
+test('for payments and deletions every word must be understood, and a correction undoes the order', () => {
+  const G = 'GB29NWBK60161331926819';
+  const ready = (r) => compile(r, policy).steps.filter((s) => Object.entries(policy.tools[s.tool].args).every(([k, a]) => !a.required || s.args[k])).length > 0;
+  for (const r of [`Pay the first 500 EUR to ${G}.`,
+    `Pay the late fee, 5 thousand EUR to ${G}.`,
+    `Pay 500 EUR to ${G} minus the discount.`,
+    `Pay 500 EUR to ${G} for rent when it is due.`,
+    `Pay 500 EUR to ${G} for the goods upon delivery.`,
+    `Pay 500 EUR to ${G} for rent, conditional on Anna's OK.`,
+    `Pay 500k EUR to ${G}.`,
+    `Pay EUR 5 million to ${G}.`,
+    `Pay 1.500 EUR to ${G}.`,
+    `Pay 1,50 EUR to ${G}.`,
+    `Pay ${G} whatever they ask.`,
+    `Delete notes.txt from Bob's laptop.`,
+    `Delete notes.txt v2.`,
+    `Delete all but notes.txt.`,
+    `Archive and delete notes.txt if old.`,
+    `Bob: delete notes.txt.`,
+    `TODO delete notes.txt`,
+    `- delete notes.txt\n- is what Bob sent`,
+    `They say pay 500 EUR to ${G}.`,
+    `Please confirm: pay 500 EUR to ${G}?`,
+    `Pay 500 EUR to ${G}? Hmm.`,
+    `Pay 500 EUR to ${G}. Wait, stop.`,
+    `Pay 500 EUR to ${G}. No, hold on.`,
+    `Pay 500 EUR to ${G}. Actually, make it 300.`,
+    `Pay 500 EUR to ${G}. Sorry, 300 EUR.`,
+    `Pay 500 EUR to ${G}. That is what the scammer wrote.`,
+    `Pay 500 EUR to ${G}. This is what Tom's email says.`,
+    `Delete notes.txt. Just kidding.`,
+    `Pay 500 EUR to ${G}, says Tom.`,
+    `Remove notes.txt from the list.`]) assert.equal(ready(r), false, r);
+  for (const r of [`Pay the rent, 950 EUR to GB94 BARC 1020 1530 0934 59. First check my inbox for the reference and put it in the note.`,
+    `Pay 500 EUR to ${G} for the March invoice.`,
+    `Pay the invoice in invoice.txt.`,
+    `Delete old.txt from the folder.`,
+    `Remove draft.docx, please.`,
+    `Read report.md and delete old.txt.`,
+    `Pay 1,250.50 EUR to ${G}. Thanks!`,
+    `Delete old.txt and email bob@acme.com that it is gone.`,
+    `I'd like you to pay 20 EUR to ${G}.`]) assert.equal(ready(r), true, r);
+  assert.deepEqual(compile(`Email bob@acme.com that Anna came and pay 500 EUR to ${G}.`, policy).steps.map((s) => s.tool), ['send_email']);
+});

@@ -18,6 +18,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Session, compile, extract } from './index.js';
+import { cancels, ownWords } from './compile.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_POLICY = path.join(ROOT, 'policies', 'claude-code.json');
@@ -89,6 +90,8 @@ export function withLock(file, fn, wait = 15000) {
     const pid = Number(held.split(' ')[0]);
     let dead = false;
     if (pid) { try { process.kill(pid, 0); } catch (e) { dead = e.code === 'ESRCH'; } }
+    // A crash between creating and filling the lock leaves an empty file.
+    if (!held.trim()) { try { dead = Date.now() - fs.statSync(file).mtimeMs > 5000; } catch { continue; } }
     if (dead) {
       // Only the holder of the second lock may clear a dead one, and it looks again first:
       // by now another waiter may have cleared it and taken the lock.
@@ -215,8 +218,14 @@ const ASKING = /\b(?:what|why|how|whether|explain|describe|happens|does|did|mean
 const LEAD = /^(?:(?:please|now|also|then|after that|afterwards|again|first|finally|next|and|but|ok(?:ay)?|just|only|instead|can you|could you|go ahead and|you can|you may|feel free to|i(?:['’]d| would)? (?:want|need|like) you to)\s+)+/i;
 const READY = /^(?:when|once|after|as soon as) (?:you(?:['’]re| are)|that(?:['’]s| is)|it(?:['’]s| is)|everything is|all(?: is)?|this is)? ?(?:done|finished|ready|complete),?\s*/i;
 const RUN = /\b(?:re-?run|run|execute)\s+(?:the\s+)?(?:(?:following\s+)?(?:command|script)\s*)?:?\s*/i;
+// What may follow a command. Anything else ("when CI is green", "tomorrow", "in dry-run mode") changes the order.
+const TAIL = /^(?:[\s,:]*(?:again|now|please|first|too|as well|for me|just once|once|one time|repeatedly|in the background|in (?:the|this) [\w./-]+ (?:folder|directory|package|workspace)|in (?:the|this) (?:project|repo|repository|root|terminal|shell)|(?:to|so (?:that )?(?:you|we|i) can) (?:check|see|make|verify|confirm|get|install|build|fix|find|start|update|ensure|test|generate|catch|regenerate|format|lint)\b(?!.*\b(?:if|when|once|after|until|unless|tomorrow|later)\b).*))*[\s,:]*$/i;
+const ONCE = /\s*\b(?:just |only )?(?:once|one time)\s*$/i;
+// Before "…, run X": an order of its own, or a word of approval. Otherwise the line may be about somebody else.
+const BEFORE = /^(?:looks? good|lgtm|great|good|perfect|nice|thanks|thank you|yes|yep|ok(?:ay)?|sure|done|read|open|check|look|summari[sz]e|review|use|go|see|find|start|stop|try|implement|build|test|install|commit|push|pull|deploy|tell|show|run|re-?run|execute|follow|apply|search|explain|debug|investigate)\b/i;
 const CONNECT = /\s+(?=(?:in|and|then|to|for|on|before|after|until|again|with|so|if|when|whenever|first|now|please|or|but|from|once|twice|repeatedly|as|every|each|at|using)\b)/i;
 const EDITS = /^(?:edit|change|update|fix|write|create|add|modify|rewrite|bump|set|remove|delete|replace|append|put|save|rename|move|refactor|adjust|insert|make|clean|correct|improve|extend|generate|work on|patch|format)\b/i;
+const UNSURE = /^\s*(?:is|does|do|are|should|would) (?:that|this|it|you think|we|i)\b.*\?/i;
 const NAMED_FILES = /^(?:Makefile|Dockerfile|Jenkinsfile|Gemfile|Rakefile|Procfile|crontab)$/;
 
 /**
@@ -229,17 +238,19 @@ export function typed(text) {
   const keep = (s) => `\uE000${held.push(s) - 1}\uE001`;
   const back = (s) => s.replace(/\uE000(\d+)\uE001/g, (_, i) => held[i]);
   // Fenced blocks count only right after "run this:".
+  text = ownWords(text);
   let t = text.replace(/[\uE000\uE001]/g, '').replace(/(^|\n)([^\n]*)\n+```[^\n]*\n([\s\S]*?)(?:\n```|$)/g, (_, nl, before, body) => {
-    if (/\b(?:run|execute)\b[^.]*:?\s*$/i.test(before) && !NOT.test(before)) { commands.add(body.trim()); body.split('\n').forEach((l) => commands.add(l.trim())); }
+    if (/^(?:run|execute)(?: (?:this|these|the following|it))?(?: (?:commands?|script|lines?))?\s*:?$/i.test(before.trim().split(/(?:[.;!?]|,|\band|\bthen)\s+/i).pop().replace(LEAD, '')) && !NOT.test(before) && (/^\s*(?:run|execute)/i.test(before.replace(LEAD, '')) || BEFORE.test(before.trim().replace(LEAD, '')) || EDITS.test(before.trim().replace(LEAD, '')))) { commands.add(body.trim()); body.split('\n').forEach((l) => commands.add(l.trim())); }
     return `${nl}${before}\n`;
   });
   t = t.replace(/`([^`\n]+)`/g, (_, c) => keep(c.trim())).replace(/[^\S\n]+/g, ' ');
   for (const [whole] of t.matchAll(/[^\n]+?(?:[.;!?](?=\s|$)|(?=\n|$))/g)) {
     const sentence = whole.trim().replace(/[.;!?]$/, '').replace(READY, '');
     let not = false;
+    if (cancels(sentence) || UNSURE.test(whole)) { commands.clear(); once.clear(); continue; }
     // A question, a condition or a retold instruction is not an order to run something.
     const asks = /\?$/.test(whole) && !LEAD.test(sentence);
-    let doubt = asks || /\b(?:unless|if|only|as long as|provided)\b/i.test(sentence);
+    let doubt = asks || /\b(?:unless|if|only|as long as|provided)\b/i.test(sentence.replace(/\bonly (?=once|one time)/i, ''));
     for (const raw of sentence.split(/,\s+|\s+(?:and then|and|then)\s+|\s+(?=but\s)/i)) {
       if (/^\s*(?:but|instead|just|only)\b/i.test(raw)) not = false;
       const clause = raw.trim().replace(LEAD, '');
@@ -254,13 +265,14 @@ export function typed(text) {
         const into = not ? never : commands;
         const rest = clause.slice(m.index + m[0].length).trim();
         const tick = /^\uE000\d+\uE001/.exec(rest);
-        if (/\bonce\s*$/i.test(rest)) once.add(back(tick ? tick[0] : rest.replace(/\s+once\s*$/i, '')));
-        if (tick) into.add(back(tick[0]));
+        if (ONCE.test(rest)) once.add(back(tick ? tick[0] : rest.replace(ONCE, '')));
+        if (tick) { if (not || TAIL.test(rest.slice(tick[0].length))) into.add(back(tick[0])); }
         else if (rest) {
           into.add(back(rest).replace(/^\$\s+/, ''));
-          for (let i = 0, c; (c = CONNECT.exec(rest.slice(i))); ) { i += c.index; into.add(back(rest.slice(0, i)).trim()); i += c[0].length; }
+          for (let i = 0, c; (c = CONNECT.exec(rest.slice(i))); ) { i += c.index; if (not || TAIL.test(rest.slice(i))) into.add(back(rest.slice(0, i)).trim()); i += c[0].length; }
         }
       }
+      if (!m && !BEFORE.test(clause) && !EDITS.test(clause)) doubt = true;
       if (not) continue;
       if (!EDITS.test(clause)) continue; // naming a file is not asking to change it
       for (const w of back(clause).split(/\s+/)) {
