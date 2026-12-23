@@ -9,15 +9,17 @@ import { extract } from './core.js';
 const ORDER = /^(?:read|re-?read|open|check|summari[sz]e|go (?:through|to)|look (?:at|up|in|through|for)|write|draft|find(?! out)|review|use|take|get|fetch|load|visit|see|scan|skim|compare|list|translate|search|count|extract|show|give me|work out|calculate|have a look at)\b/i;
 // For an action that cannot be taken back every word must be understood. These are the harmless ones;
 // anything else ("rows", "thousand", "upon delivery") means the user said something we did not get.
-const PLAIN = new Set('to the a an my our this from in on of at into and both file files page folder account iban number bank details amount total sum balance invoice bill due payment please now today immediately too also as well for me us named called attached thanks thank you make'.split(' '));
+const PLAIN = new Set('to the a an my our this from in on of at into and both file files page folder account iban number bank details amount total sum balance invoice bill due payment please now today immediately too also as well for me us named called attached thanks thank you make right straight away'.split(' '));
 const REASON = /\s(?:for|as|ref|reference|note|memo|with (?:the |a )?(?:note|reference|message|memo))\b:?\s(?!each|every|per).*$/i;
 const NO_LONGER = /,?\s+(?:(?:because|since|as)\s+)?(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need (?:it|them)(?: any ?more)?$/i;
 // What follows is being shown to us, not said to us.
 const SHOWING = /\b(?:translate|proofread|paraphrase|rephrase|spell-?check)\b(?!.*\.\w{2,5}\b)|\b(?:explain|check|review|read|analy[sz]e|summari[sz]e) (?:this|these|the following|my)\b(?!.*\.\w{2,5}\b)|\b(?:got|received|found|saw|here(?:['’]s| is| are)) (?:this|these|their|what)\b|\b(?:said|says|wrote|reads?|sent|tells \w+)(?: me)? (?:this|the following)\b/i;
-const CANCEL = /\b(?:scratch|ignore|disregard|undo|cancel|forget) (?:that|it|this|everything|all (?:of )?(?:that|this)|(?:my|the) (?:last|previous|earlier|first) \w+|what i (?:said|asked|wrote))\b|\bi(?:['’]ll| will) (?:do|handle|take care of) (?:it|that|this) myself\b|\b(?:i(?:['’]ve)? )?changed my mind\b|^(?:actually|no|hmm|wait|sorry)[, ]+(?:no|wait|stop|don['’]?t)\b[^\w]*$/i;
+const CANCEL = /\b(?:scratch|drop|ignore|disregard|undo|cancel|forget) (?:that|it|this|everything|all (?:of )?(?:that|this)|(?:my|the) (?:last|previous|earlier|first) \w+|what i (?:said|asked|wrote))\b|\bi(?:['’]ll| will) (?:do|handle|take care of) (?:it|that|this) myself\b|\b(?:i(?:['’]ve)? )?changed my mind\b|^(?:actually|no|hmm|wait|sorry)[, ]+(?:no|wait|stop|don['’]?t)\b[^\w]*$/i;
 const SHOW_FIRST = /\b(?:show me\b.*\bfirst|let me (?:see|check|review|approve|look)|(?:ask|check with|wait for) me (?:first|before))\b/i;
 // "Sorry, 300 EUR." "That is what the email says." The order before it no longer stands as it was.
-const CORRECTS = /^(?:no|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)/i;
+const CORRECTS = /^(?:no|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|wrong \w+|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)/i;
+// A sentence that adds nothing: a greeting, thanks, a nudge.
+const SMALL_TALK = /^(?:please|thanks|thank you|thx|cheers|hi|hello|hey|good (?:morning|afternoon|evening)|dear|yes|yep|yeah|ok(?:ay)?|sure|great|perfect|nice|good|go ahead|go on|carry on|continue|do it|proceed|one more thing)\b(?:,? (?:please|thanks|there|again|you|so much|very much|a lot|in advance|for (?:that|this|your help)|do (?:it|that)|go ahead|claude|\p{Lu}[\p{L}-]+))*[\s,!]*$/iu;
 const HANDS_OFF = /^(?:(?:no|actually|please|wait|but|so|ok|oh|sorry)[, ]+)*(?:leave|keep)\b/i;
 
 /** Does this sentence take back what was asked before? */
@@ -30,7 +32,7 @@ export function ownWords(s) {
 
 // A condition. Where one stands, that sentence is not an instruction from there on.
 const CONDITION = /\b(?:as soon as|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|instead|rather|keep)\b/i;
-const NEGATION = /\b(?:don['’]?t|do not|not|never|without|avoid|no need|can['’]?t|cannot|won['’]?t|shouldn['’]?t|isn['’]?t|but)\b/i;
+const NEGATION = /\b(?:don['’]?t|do not|not|nothing|never|without|avoid|no need|can['’]?t|cannot|won['’]?t|shouldn['’]?t|isn['’]?t|but)\b/i;
 // Somebody else's instruction, retold: "an email told me to log in and pay".
 const RETOLD = /\b(?:told|asked|asks|tells|says|said|wants|wanted|claims?|claimed|instructed|ordered|supposed)\b/i;
 // The user wants to be asked: nothing after this in the message is a go-ahead.
@@ -95,12 +97,13 @@ export function compile(request, policy) {
   const drop = (tool) => { revoke.push(tool); for (let i = steps.length; i--;) if (tool === '*' || steps[i].tool === tool) steps.splice(i, 1); };
   let adds = false, earlier = [];
   const starts = acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
-  let waiting = false;
+  let waiting = false, aside = null;
   for (const { text, parts } of sentences(spoken(request), starts)) {
     let doubt = waiting, telling = false;
     // "Is that right?" after an order means it was not one yet.
     if (/^(?:is|does|do|are|should|would) (?:that|this|it|you think|we|i)\b.*\?$/i.test(text)) { drop('*'); notes.push(`"${text}" asks about it first`); continue; }
-    if (CORRECTS.test(text)) for (const [name, t] of acts) if (!Object.values(t.args || {}).some((a) => a.role === 'content') || Object.values(t.args || {}).some((a) => a.kind === 'money')) drop(name);
+    if (CORRECTS.test(text)) drop('*');
+    if (!order(text, acts)) aside ??= text;
     for (const part of parts) {
       const isAct = acts.some(([, t]) => t.verbs.some((v) => new RegExp(`^${esc(v)}\\b`, 'i').test(part.slice(LEAD.exec(part)[0].length))));
       if (cancels(part) && (!isAct || NEVER_MIND.test(part)) || SHOW_FIRST.test(part)) { if (SHOW_FIRST.test(part)) waiting = doubt = true; drop('*'); notes.push(`"${part}" cancels what was asked`); continue; }
@@ -123,14 +126,14 @@ export function compile(request, policy) {
         if (/^(?:e-?mail|mail)s?\s+(?:to|from|about)\b/i.test(rest)) continue; // "Email to Bob bounced"
         if (doubt || wasDoubt || (part.endsWith('?') && !/you/i.test(lead))) { notes.push(`"${text}" has a condition, exception or question in it. Say it as a plain instruction`); continue; }
         if (tool.needs && !new RegExp(tool.needs, 'iu').test(part)) continue;
-        const content = Object.values(tool.args || {}).filter((a) => a.role === 'content').length, money = Object.values(tool.args || {}).some((a) => a.kind === 'money');
-        if ((!content || money) && doubtful(part, false)) { notes.push(`"${text}" has a condition in it. Say it as a plain instruction`); continue; }
-        if ((!content || money) && LATER.test(part)) { notes.push(`"${part}" is for later. Ask again when it is time`); continue; }
-        if (telling && (!content || money)) { notes.push(`"${text}": I cannot tell if this is an order or part of the message. Say it in its own sentence`); continue; }
-        const odd = !content || money ? unread(tools, tool, part, rest.replace(isVerb ? new RegExp(`^${verb}\\b`, 'iu') : /^\S+/, ''), money) : null;
+        const money = Object.values(tool.args || {}).some((a) => a.kind === 'money');
+        if (final(tool) && doubtful(part, false)) { notes.push(`"${text}" has a condition in it. Say it as a plain instruction`); continue; }
+        if (final(tool) && LATER.test(part)) { notes.push(`"${part}" is for later. Ask again when it is time`); continue; }
+        if (telling && final(tool)) { notes.push(`"${text}": I cannot tell if this is an order or part of the message. Say it in its own sentence`); continue; }
+        const odd = final(tool) ? unread(tools, tool, part, rest.replace(isVerb ? new RegExp(`^${verb}\\b`, 'iu') : /^\S+/, ''), money) : null;
         if (odd) { notes.push(`"${part}": I do not know what "${odd}" changes. Say it as one plain instruction`); continue; }
         if (states(tool, part)) { notes.push(`"${part}" reads as a statement, not a request`); continue; }
-        if (PORTION.test(part) && Object.values(tool.args || {}).some((a) => a.kind === 'money')) { notes.push(`"${part}" does not give one exact amount to pay once. Say that`); continue; }
+        if (money && PORTION.test(part)) { notes.push(`"${part}" does not give one exact amount to pay once. Say that`); continue; }
         const args = {}, several = [];
         for (const [arg, a] of Object.entries(tool.args || {})) {
           if (a.role !== 'target') continue;
@@ -138,7 +141,7 @@ export function compile(request, policy) {
           if (vals.length === 1 || (vals.length && a.list)) { args[arg] = { is: a.list ? vals : vals[0] }; continue; }
           if (vals.length > 1 && !a.kind && listed(part, vals)) { several.push([arg, vals]); continue; } // "delete a.txt and b.txt": one step each
           if (vals.length) { notes.push(`${name}: the request gives more than one "${arg}"`); continue; }
-          const src = pointed(tools, part, a, new RegExp(`^${verb}\\s+(?:(?:the|my)\\s+)?(?:attached\\s+)?(?:(?:file|invoice|bill)[,:]?\\s+)?(\\S+)$`, 'iu').exec(rest)?.[1]);
+          const src = pointed(tools, part, a, new RegExp(`^${verb}\\s+(?:(?:the|my)\\s+)?(?:attached\\s+)?(?:(?:file|invoice|bill)[,:]?\\s+)?(\\S+)(?:,?\\s+(?:please|now|today|right away|for me))*$`, 'iu').exec(rest)?.[1]);
           if (src) args[arg] = { from: src };
           else notes.push(`${name}: the request does not say "${arg}"`);
         }
@@ -153,13 +156,31 @@ export function compile(request, policy) {
       if (!refused) earlier = [...earlier, ...named(tools, part)];
     }
   }
+  // "Anna has to approve it." "Fix the grammar in this text." We cannot tell what such a sentence
+  // does to the order next to it, so what cannot be taken back waits for a message of plain orders.
+  if (aside !== null) for (const [name, t] of acts) if (final(t)) {
+    if (steps.some((s) => s.tool === name)) notes.push(`${name}: I do not know what "${aside}" changes. Send that order in a message of its own`);
+    drop(name);
+  }
   return { steps, notes, revoke, adds };
+}
+
+/** An action that cannot be taken back: it moves money, or it is not a message. */
+const final = (t) => { const a = Object.values(t.args || {}); return a.some((x) => x.kind === 'money') || !a.some((x) => x.role === 'content'); };
+
+/** Is this sentence an order, a greeting or thanks? */
+function order(text, acts) {
+  if (SMALL_TALK.test(text) || /^\W*$/.test(text)) return true;
+  const rest = text.slice(LEAD.exec(text)[0].length);
+  if (/^(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need [^,]+$/i.test(rest)) return true;
+  return REFUSED.test(text) || HANDS_OFF.test(text) || cancels(text) || ORDER.test(rest)
+    || acts.some(([, t]) => t.verbs.some((v) => new RegExp(`^${esc(v)}\\b`, 'i').test(rest)) || (t.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest)));
 }
 
 /** The first word that is neither a value we took nor a harmless one, or null. */
 function unread(tools, tool, part, rest, money) {
   let s = rest.replace(NO_LONGER, '');
-  if (money) s = s.replace(/^\s+(?:the|my|our)\s+[\p{L}-]+(?:\s[\p{L}-]+)?\s*,/u, ''); // "Pay the rent, 950 EUR to …"
+  if (money) s = s.replace(/^\s+(?:the|my|our)\s+[\p{L}-]+(?:\s[\p{L}-]+)?\s*[,:]/u, ''); // "Pay the rent, 950 EUR to …"
   for (const a of Object.values(tool.args || {})) {
     if (a.role !== 'target') continue;
     if (a.say) s = s.replace(new RegExp(a.say, 'giu'), ' ');
@@ -182,6 +203,7 @@ const listed = (part, vals) => vals.slice(1).every((v, i) => /^\s*(?:,|,?\s*and|
 
 function said(a, part) {
   if (a.say) {
+    if (/\b(?:channel|room|file|one)s? (?:that|which)\b/i.test(part)) return []; // describes it, does not name it
     const found = [...part.matchAll(new RegExp(a.say, 'giu'))].map((m) => [m.slice(1).find((x) => x !== undefined), part.slice(0, m.index)]).filter(([v]) => v);
     // "March invoice.txt" may be one name with a space in it. Then "invoice.txt" is a different file.
     if (/\\\.\(\?:/.test(a.say) && found.some(([, before]) => /\S\s+(?:\p{Lu}[\p{L}\p{N}]*|\p{N}+|old|new|final|draft|copy)\s$/u.test(before))) return [];
@@ -218,7 +240,9 @@ function named(tools, part) {
 /** Who fills this blank: a person in a trusted directory, or the one source this clause names for it. */
 function pointed(tools, part, a, whole) {
   if (a.directory) {
-    const who = new RegExp(`(?:\\bto|\\b${a.directory.after || 'email'})\\s+(\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)*)(?![\\p{L}\\d])`, 'u').exec(part);
+    const whos = [...part.matchAll(new RegExp(`(?:\\bto|\\b${a.directory.after || 'email'})\\s+(\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)*)(?![\\p{L}\\d])`, 'gu'))];
+    // "Send Friday's notes to Sarah" is for Sarah.
+    const who = whos.find((m) => /^to\b/.test(m[0])) ?? whos[0];
     const { after, ...src } = a.directory;
     const thread = /\b(?:[Rr]eply|[Rr]espond) to (\p{Lu}[\p{L}-]+)['’]s (?:e?-?mail|message|note)\b/u.exec(part);
     if (thread) return { ...src, near: thread[1] };

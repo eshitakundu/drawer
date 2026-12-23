@@ -76,7 +76,7 @@
           "directory": {
             "tool": "find_contact",
             "field": "email",
-            "after": "Email|email|Mail|mail|Tell|tell|Let|let",
+            "after": "Email|email|Mail|mail|Send|send|Tell|tell|Let|let",
             "nearField": "name"
           },
           "required": true,

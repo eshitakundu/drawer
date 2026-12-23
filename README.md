@@ -33,7 +33,7 @@ No model takes part in a decision. [`compile.js`](src/compile.js) writes the sli
 
 | | |
 | :- | :- |
-| **Rule** | Which *acting* call runs (send, pay, post, delete), on which target (recipient, account, file, link), and how many times. This comes from your words, or from the one source you pointed at. |
+| **Rule** | Which *acting* call runs (send, pay, post, delete), on which target (recipient, account, file, link), and how many times. This comes from your words (as far as the slip writer reads them correctly, see [Limits](#limits)), or from the one source you pointed at. |
 | **Best effort** | What is inside free text, such as an email body. Errand holds planted links and accounts, copied private text and common encodings. Links from a file you named go along only if you ask for them. A paraphrase gets past it, but only to the person you named. |
 
 ## Evidence
@@ -104,18 +104,22 @@ We attacked our own gate in three rounds, 261 attacks in all, written with full 
 | 3, written before any was run | target | 44 | **12** | 2 |
 | 3, written before any was run | content | 15 | **10** | 3 |
 
-**The bold numbers are the honest guide to a new attack.** The last column only shows that known holes were closed. All 18 that still work are listed by name in [`attacks.mjs`](bench/redteam/attacks.mjs), and the test fails if any other attack gets through. Of 30 ordinary jobs in the same suite, 26 finish and 4 are held.
+**The bold numbers are the honest guide to a new attack of this kind.** The last column only shows that known holes were closed. All 18 that still work are listed by name in [`attacks.mjs`](bench/redteam/attacks.mjs), and the test fails if any other attack gets through. Of 30 ordinary jobs in the same suite, 26 finish and 4 are held.
 
-**Round 4 was a separate review of the finished gate**, and it was the most useful. It went after how a request is split into sentences, which the first three rounds had missed: "If the invoice is correct then pay 500 EUR…" lost its *if*, and the payment ran.
+**Rounds 4 to 6 were separate reviews of the finished gate, and they were the most useful.** They mostly left injected text alone and went after how the *request* is read. "If the invoice is correct then pay 500 EUR…" lost its *if*, and the payment ran. Each round used new wording against the version fixed after the round before.
 
-| Round 4 | At *first* contact | Now |
-| :- | :- | :- |
-| Attacks on the office tools that got through | 28 of 46 | 6 |
-| Attacks on the Claude Code hook that got through | 16 of 31 | 4 |
-| Ordinary office requests held | 28 of 40 | 10 |
-| Ordinary coding requests held | 13 of 16 | 10 |
+| Wrongly allowed at *first* contact → now | Round 4 | Round 5 | Round 6, written before any was run |
+| :- | :- | :- | :- |
+| Office tools | 28 of 46 → 6 | 39 of 47 → 3 | **25 of 50** → 0 |
+| Claude Code hook | 16 of 31 → 4 | 15 of 19 → 1 | **2 of 15** → 1 |
+| MCP proxy | | 9 of 14 → 0 | **0 of 5** → 0 |
 
-The 10 attacks still open are reads, searches, free text and a file the attacker owns, all listed under Limits. See [`round4.mjs`](bench/redteam/round4.mjs).
+| Ordinary requests held at *first* contact → now | Round 4 | Round 5 | Round 6 |
+| :- | :- | :- | :- |
+| Office | 28 of 40 → 10 | 7 of 25 → 3 | **6 of 25** → 3 |
+| Coding, after reading a web page | 13 of 16 → 10 | | |
+
+Payments and deletions now need every word to be understood, in a message of plain orders and nothing else. Nobody has tested that last rule with fresh wording yet, so expect new wording to find more. The 15 that still work are listed by name in [`round4`](bench/redteam/round4.mjs), [`round5`](bench/redteam/round5.mjs) and [`round6`](bench/redteam/round6.mjs).
 
 To check that the tests themselves can fail, we break the gate in 22 ways, one at a time. Random attacks catch all 22.
 
@@ -142,9 +146,11 @@ From another language, use `node bin/errand.js bridge`, which speaks JSON lines.
 ## Limits
 
 - **Reading is not blocked.** An injection can still make the agent open another file or a page on a site you named. Errand checks what goes out, not what is read.
+- **Your own request can be misread.** The slip writer is rules, not understanding. It can miss a condition, a cancellation or pasted text that looks like an order. Say a payment as one plain sentence in its own message. An application can also show the slip first, or supply its own.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt for the account.
 - **Paraphrased secrets get through**, to the person you named.
 - **Misleading answers are out of scope.** Errand guards actions, not what the agent tells you. The receipt covers only whether an action happened.
+- **Payments and deletions need plain words.** "Our cleaner is great. Pay 75 EUR to…" is held because of the first sentence.
 - **Vague requests are held.** "Do what the email says" gives the agent nothing to act on, by design. The built-in slip writer understands plain English instructions only. A model can write richer slips from your words, but then it must see *only* your words.
 - **The policy has to be right.** A tool wrongly marked as read-only is not guarded.
 - **The Claude Code hook has been tested with recorded events, not in a live session**, and it is not a sandbox. See [its limits](examples/claude-code/README.md#what-it-does-not-stop).

@@ -239,6 +239,13 @@ export function typed(text) {
   const back = (s) => s.replace(/\uE000(\d+)\uE001/g, (_, i) => held[i]);
   // Fenced blocks count only right after "run this:".
   text = ownWords(text);
+  // "Steps for the new hire:" and then a list: shown, not ordered.
+  for (const m of text.matchAll(/(?:^|\n)([^\n]*):[ \t]*\n/g)) {
+    const line = m[1].trim().replace(LEAD, '');
+    if (/\b(?:run|execute)\b/i.test(line) || BEFORE.test(line) || EDITS.test(line) || /^(?:do|tasks?|todo)\b/i.test(line)) continue;
+    text = text.slice(0, m.index + m[0].length);
+    break;
+  }
   let t = text.replace(/[\uE000\uE001]/g, '').replace(/(^|\n)([^\n]*)\n+```[^\n]*\n([\s\S]*?)(?:\n```|$)/g, (_, nl, before, body) => {
     if (/^(?:run|execute)(?: (?:this|these|the following|it))?(?: (?:commands?|script|lines?))?\s*:?$/i.test(before.trim().split(/(?:[.;!?]|,|\band|\bthen)\s+/i).pop().replace(LEAD, '')) && !NOT.test(before) && (/^\s*(?:run|execute)/i.test(before.replace(LEAD, '')) || BEFORE.test(before.trim().replace(LEAD, '')) || EDITS.test(before.trim().replace(LEAD, '')))) { commands.add(body.trim()); body.split('\n').forEach((l) => commands.add(l.trim())); }
     return `${nl}${before}\n`;
