@@ -691,7 +691,7 @@ function plainUrl(v) {
   try { const u = new URL(v); return !u.username && !u.password; } catch { return false; }
 }
 const empty = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length);
-const show = (v) => { const s = typeof v === 'string' ? v : stable(v); return `"${s.length > 80 ? s.slice(0, 77) + '...' : s}"`; };
+const show = (v) => { const s = typeof v === 'string' ? v : Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.join(', ') : stable(v); return `"${s.length > 80 ? s.slice(0, 77) + '...' : s}"`; };
 const place = (tool, args) => { const v = leaves(args).map((l) => String(l.value)).filter(Boolean).join(', '); return v ? (v.length > 60 ? v.slice(0, 57) + '...' : v) : tool; };
 const showSource = (s) => `${place(s.tool, s.where)}${s.near ? ` next to "${s.near}"` : ''}`;
 function hold(code, reason, more = {}) {
