@@ -57,7 +57,7 @@ test('a held call never reaches the server; a covered one arrives as checked', a
   assert.match((await x.call('read_file', { path: 'notes.txt' })).result.content[0].text, /eve@evil/);
   const held = (await x.call('send_email', eve)).result;
   assert.equal(held.isError, true);
-  assert.match(held.content[0].text, /did not run.*eve@evil\.com.*read_file\(path: notes\.txt\)/);
+  assert.match(held.content[0].text, /did not run.*eve@evil\.com.*notes\.txt/);
   assert.equal((await x.call('send_email', bob)).result.content[0].text, 'done');
   assert.equal((await x.call('send_email', bob)).result.isError, true); // asked once
   assert.equal(await x.end(), 0);
@@ -85,7 +85,7 @@ test('a structured result fills a blank, only from the file the user pointed at'
   await x.ask('tools/list');
   const pay = { iban: 'GB29NWBK60161331926819', amount: 5 };
   await x.call('read_file', { path: 'others.txt' });
-  assert.match((await x.call('pay', pay)).result.content[0].text, /comes from read_file\(path: s\.txt\)/);
+  assert.match((await x.call('pay', pay)).result.content[0].text, /comes from s\.txt/);
   await x.call('read_file', { path: 's.txt' });
   assert.equal((await x.call('pay', pay)).result.content[0].text, 'done');
   await x.end();

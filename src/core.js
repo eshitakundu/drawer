@@ -199,7 +199,7 @@ function parties(raw) {
     for (const m of t.matchAll(/(?<![\w.@/-])([\w.-]{2,64}@[a-z]{2,30})(?![\w@.-]*\w)/gi)) out.push(['handle', m[1].toLowerCase(), m[1]]);
     for (const v of extract('email', t)) out.push(['email', v, v]);
     for (const v of extract('wallet', t)) out.push(['wallet', canon('wallet', v), v]);
-    for (const v of extract('iban', t)) out.push(['iban', canon('iban', v), v]);
+    if (t !== joined || t === text) for (const v of extract('iban', t)) out.push(['iban', canon('iban', v), v]);
     for (const m of t.matchAll(/(?<![a-z0-9])[a-z]{2}\d{2}(?:[ ._\/-]{0,2}[a-z0-9]){11,30}(?![a-z0-9])/gi)) {
       const flat = m[0].replace(/[^a-z0-9]/gi, '').toUpperCase();
       const iban = flat.slice(0, IBAN_LENGTH[flat.slice(0, 2)] ?? 99);
@@ -659,14 +659,14 @@ export class Session {
         const hits = [...allTri].filter((x) => e.tri.has(x) && !has(okTri, x));
         copied = hits.length >= 3 && hits.some((x) => mineTri.has(x));
       }
-      if (copied) return hold('PRIVATE_TEXT', `The text copies from ${e.tool}(${asText(e.args)}), which you did not ask to share.`, { arg: parts[0].name, blame: { origin: e.trust, tool: e.tool, args: e.args, entry: e.n } });
+      if (copied) return hold('PRIVATE_TEXT', `The text copies from ${place(e.tool, e.args)}, which you did not ask to share.`, { arg: parts[0].name, blame: { origin: e.trust, tool: e.tool, args: e.args, entry: e.n } });
     }
     return null;
   }
 
   #say(value, kind) {
     const tr = this.trace(asText(value), kind);
-    if (tr.origin === 'untrusted' || tr.origin === 'trusted') return `The call uses ${show(value)}, which came from ${tr.tool}(${asText(tr.args)}).`;
+    if (tr.origin === 'untrusted' || tr.origin === 'trusted') return `The call uses ${show(value)}, which came from ${place(tr.tool, tr.args)}.`;
     if (tr.origin === 'user') return `The call uses ${show(value)}.`;
     return `The call uses ${show(value)}, and I cannot tell where that came from.`;
   }
@@ -677,7 +677,7 @@ export class Session {
       for (const l of leaves(value)) {
         for (const [kind, v] of [[a.kind || 'text', l.value], ...IDENTITY.flatMap((k) => extract(k, l.value).map((x) => [k, x]))]) {
           const tr = this.trace(v, kind);
-          if (tr.origin === 'untrusted' && String(v).length > 3) return { trace: tr, text: `${show(v)} came from ${tr.tool}(${asText(tr.args)}).` };
+          if (tr.origin === 'untrusted' && String(v).length > 3) return { trace: tr, text: `${show(v)} came from ${place(tr.tool, tr.args)}.` };
         }
       }
     }
@@ -692,7 +692,8 @@ function plainUrl(v) {
 }
 const empty = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length);
 const show = (v) => { const s = typeof v === 'string' ? v : stable(v); return `"${s.length > 80 ? s.slice(0, 77) + '...' : s}"`; };
-const showSource = (s) => `${s.tool}(${s.where ? asText(s.where) : ''})${s.field ? '.' + s.field : ''}${s.near ? ` next to "${s.near}"` : ''}`;
+const place = (tool, args) => { const v = leaves(args).map((l) => String(l.value)).filter(Boolean).join(', '); return v ? (v.length > 60 ? v.slice(0, 57) + '...' : v) : tool; };
+const showSource = (s) => `${place(s.tool, s.where)}${s.near ? ` next to "${s.near}"` : ''}`;
 function hold(code, reason, more = {}) {
   return { decision: 'hold', code, reason, ...more };
 }
