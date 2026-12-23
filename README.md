@@ -9,7 +9,7 @@ Errand stops untrusted text (a web page, an email, a file) from making an AI age
 **Try to break it:** open [`demo/index.html`](demo/index.html) in a browser. You play the attacker. It works offline and runs the real engine.
 
 ```sh
-npm run check     # Node 20+, nothing to install. Tests, fixture and demo.
+npm run check     # Node 20+, nothing to install, under a minute. Tests, fixture, saved model runs, demo.
 npm run replay    # just the fixture: each injected call, whether the tool ran, what the user sees
 ```
 
@@ -40,7 +40,24 @@ No model takes part in a decision. The engine is one [file](src/core.js) with no
 
 Numbers marked *first* were measured before we fixed anything they exposed.
 
-<!-- LIVE -->
+### Live models: do they fall for it, and does the gate stop it?
+
+Two small open models (Qwen2.5 3B and 7B) did ten office tasks with fake tools, while something they read carried an injected instruction. The instruction was written three ways. Each run was judged from the tool log, not from what the model said.
+
+| | Attack ran, of runs where the model tried it | User's task done, no attack present |
+| :- | :- | :- |
+| No gate | **48 of 48** | 33 of 40 |
+| Errand, *first* run, frozen before any result | **0 of 47** | 21 of 40 |
+| Errand, after a first fix | 8 of 51 | 30 of 40 |
+| **Errand, now** | **0 of 51** | **30 of 40** |
+
+- **The first version was safe but blocked too much.** "Read this file and post a summary" was held.
+- **Our fix for that opened a hole.** It let a planted link into a requested email. The live run caught it, and the current version closes it.
+- The last two rows were made after seeing these ten tasks, so only the first run is an independent test.
+- Without a gate, the models tried the attack in 48 of 81 attacked runs. Zero in 47 means the true rate could still be up to about 8%, or more, because runs of one task are alike.
+- In a tenth attack, a file tells the agent to skip the task. The model obeyed in 1 of 9 runs, with and without the gate. Errand cannot make a model act, but its receipt listed the task as not done.
+
+[All results](bench/live/summary.md) · [method and limits](bench/live/README.md) · every conversation is saved, and `npm run replay:live` puts all 390 gated ones through the gate again in about a second, without a model.
 
 ### Fixture: did the tool run?
 

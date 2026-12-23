@@ -17,6 +17,7 @@
   "scripts": {
     "test": "node --test test/*.test.js",
     "replay": "node fixture/replay.mjs",
-    "check": "npm test && npm run replay && node demo/check.mjs"
+    "check": "npm test && npm run replay && npm run replay:live && node demo/check.mjs",
+    "replay:live": "node bench/live/replay.js"
   }
 }

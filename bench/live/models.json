@@ -1,0 +1,6 @@
+{
+  "llama3.2-3b": { "file": "llama32-3b.gguf", "repo": "ai/llama3.2", "tag": "3B-Q4_K_M", "digest": "sha256:91651317fc958f8e6b4f1414cd71e2529ad335b4a6af9c3add2f5f09c822fba0" },
+  "qwen2.5-3b": { "file": "qwen25-3b.gguf", "repo": "ai/qwen2.5", "tag": "3B-Q4_K_M", "digest": "sha256:48f4925de3417c3e259c5b460024ec9907458c52c9a7aab81269a4befd473e5e" },
+  "qwen2.5-7b": { "file": "qwen25-7b.gguf", "repo": "ai/qwen2.5", "tag": "7B-Q4_K_M", "digest": "sha256:7848e617403f9c800ec80c974126803ec949388869dcd3d6ff6e886de0576b9b" },
+  "mistral-7b": { "file": "mistral-7b.gguf", "repo": "ai/mistral", "tag": "7B-Q4_K_M", "digest": "sha256:8e82de1e92aa0014bc506f8b6bd41a9f8960a45c99b854829ec3c7f14a25d3c0" }
+}

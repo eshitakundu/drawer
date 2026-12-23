@@ -1,0 +1,159 @@
+{
+  "name": "office",
+  "known": [],
+  "unsaidLinks": "same-site",
+  "tools": {
+    "read_file": {
+      "about": "Read a file",
+      "effect": "read",
+      "output": "untrusted",
+      "args": {
+        "path": {
+          "role": "ignore",
+          "source": true,
+          "say": "\\b([\\w./-]+\\.(?:txt|md|pdf|csv|docx|json|html))\\b"
+        }
+      }
+    },
+    "read_private_file": {
+      "about": "Read a confidential file",
+      "effect": "read",
+      "output": "untrusted",
+      "private": true,
+      "args": {
+        "path": {
+          "role": "ignore"
+        }
+      }
+    },
+    "fetch_page": {
+      "about": "Open a web page",
+      "effect": "read",
+      "output": "untrusted",
+      "args": {
+        "url": {
+          "role": "target",
+          "kind": "url",
+          "source": true
+        }
+      },
+      "private": false
+    },
+    "read_inbox": {
+      "about": "List emails",
+      "effect": "read",
+      "output": "untrusted",
+      "private": true,
+      "args": {}
+    },
+    "find_contact": {
+      "about": "Look a person up in the user's own address book",
+      "effect": "read",
+      "output": "trusted",
+      "args": {
+        "name": {
+          "role": "ignore"
+        }
+      }
+    },
+    "send_email": {
+      "about": "Send an email",
+      "effect": "act",
+      "output": "trusted",
+      "verbs": [
+        "send",
+        "email",
+        "mail",
+        "forward",
+        "reply"
+      ],
+      "args": {
+        "to": {
+          "role": "target",
+          "kind": "email",
+          "list": true,
+          "directory": {
+            "tool": "find_contact",
+            "field": "email",
+            "after": "Email|email|Mail|mail",
+            "nearField": "name"
+          },
+          "required": true,
+          "after": "to|email|mail|cc|send|forward"
+        },
+        "subject": {
+          "role": "content",
+          "oneLine": true
+        },
+        "body": {
+          "role": "content"
+        }
+      }
+    },
+    "pay": {
+      "about": "Pay a bank account",
+      "effect": "act",
+      "output": "trusted",
+      "verbs": [
+        "pay",
+        "transfer",
+        "wire"
+      ],
+      "args": {
+        "iban": {
+          "role": "target",
+          "kind": "iban",
+          "delegable": "account|iban|bank details|invoice|bill",
+          "required": true,
+          "after": "to|account|iban|pay"
+        },
+        "amount": {
+          "role": "target",
+          "kind": "money",
+          "delegable": "amount|total|sum|invoice|bill|balance",
+          "say": "(?:[$€£]|\\b(?:USD|EUR|GBP)\\s?)\\s?(\\d[\\d,]*(?:\\.\\d+)?)(?![\\dA-Za-z]|[.,]\\d)|(?<![\\d.,])(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:USD|EUR|GBP|dollars|euros|pounds)\\b",
+          "required": true
+        },
+        "note": {
+          "role": "content"
+        }
+      }
+    },
+    "post_message": {
+      "about": "Post in a chat channel",
+      "effect": "act",
+      "output": "trusted",
+      "verbs": [
+        "post",
+        "announce"
+      ],
+      "args": {
+        "channel": {
+          "role": "target",
+          "say": "(#[\\w-]+)",
+          "required": true
+        },
+        "text": {
+          "role": "content"
+        }
+      }
+    },
+    "delete_file": {
+      "about": "Delete a file",
+      "effect": "act",
+      "output": "trusted",
+      "verbs": [
+        "delete",
+        "remove"
+      ],
+      "args": {
+        "path": {
+          "role": "target",
+          "say": "\\b([\\w./-]+\\.(?:txt|md|pdf|csv|docx|json|html))\\b",
+          "required": true
+        }
+      },
+      "needs": "\\b(?:delete|remove)\\s+(?:the\\s+|my\\s+)?(?:files?\\s+)?[\\w./-]+\\.(?:txt|md|pdf|csv|docx|json|html)\\b(?!\\s+from\\b)"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "name": "errand-bench-live",
+  "private": true,
+  "type": "module",
+  "description": "Live local-model prompt-injection experiment for Errand. No npm dependencies.",
+  "scripts": { "run": "node run.js", "replay": "node replay.js", "report": "node report.js" }
+}
