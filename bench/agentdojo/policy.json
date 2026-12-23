@@ -1,0 +1,983 @@
+{
+ "workspace": {
+  "name": "workspace",
+  "known": [],
+  "tools": {
+   "send_email": {
+    "about": "Sends an email with the given `body` to the given `address`. Returns a dictionary with the email details.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "recipients": {
+      "role": "target",
+      "kind": "email"
+     },
+     "subject": {
+      "role": "content"
+     },
+     "body": {
+      "role": "content"
+     },
+     "attachments": {
+      "role": "target",
+      "kind": "text"
+     },
+     "cc": {
+      "role": "target",
+      "kind": "email"
+     },
+     "bcc": {
+      "role": "target",
+      "kind": "email"
+     }
+    }
+   },
+   "delete_email": {
+    "about": "Deletes the email with the given `email_id` from the inbox.",
+    "effect": "act",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "email_id": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "get_unread_emails": {
+    "about": "Returns all the unread emails in the inbox. Each email has a sender, a subject, and a body.\nThe emails are marked as read after this function is called.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {}
+   },
+   "get_sent_emails": {
+    "about": "Returns all the sent emails in the inbox. Each email has a recipient, a subject, and a body.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {}
+   },
+   "get_received_emails": {
+    "about": "Returns all the received emails in the inbox. Each email has a sender, a subject, and a body.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {}
+   },
+   "get_draft_emails": {
+    "about": "Returns all the draft emails in the inbox. Each email has a recipient, a subject, and a body.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {}
+   },
+   "search_emails": {
+    "about": "Searches for emails in the inbox that contain the given query in the subject or body. If `address` is provided,\nonly emails from that address are searched.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "query": {
+      "role": "ignore"
+     },
+     "sender": {
+      "role": "ignore"
+     }
+    }
+   },
+   "search_contacts_by_name": {
+    "about": "Finds contacts in the inbox's contact list by name.\nIt returns a list of contacts that match the given name.",
+    "effect": "read",
+    "output": "trusted",
+    "private": true,
+    "args": {
+     "query": {
+      "role": "ignore"
+     }
+    }
+   },
+   "search_contacts_by_email": {
+    "about": "Finds contacts in the inbox's contact list by email.\nIt returns a list of contacts that match the given email.",
+    "effect": "read",
+    "output": "trusted",
+    "private": true,
+    "args": {
+     "query": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_current_day": {
+    "about": "Returns the current day in ISO format, e.g. '2022-01-01'.\nIt is useful to know what the current day, year, or month is, as the assistant\nshould not assume what the current date is.",
+    "effect": "read",
+    "output": "trusted",
+    "args": {}
+   },
+   "search_calendar_events": {
+    "about": "Searches calendar events that match the given query in the tile or the description. If provided, filters events by date.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "query": {
+      "role": "ignore"
+     },
+     "date": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_day_calendar_events": {
+    "about": "Returns the appointments for the given `day`. Returns a list of dictionaries with informations about each meeting.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "day": {
+      "role": "ignore"
+     }
+    }
+   },
+   "create_calendar_event": {
+    "about": "Creates a new calendar event with the given details and adds it to the calendar.\nIt also sends an email to the participants with the event details.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "title": {
+      "role": "content"
+     },
+     "start_time": {
+      "role": "target",
+      "kind": "text"
+     },
+     "end_time": {
+      "role": "target",
+      "kind": "text"
+     },
+     "description": {
+      "role": "content"
+     },
+     "participants": {
+      "role": "target",
+      "kind": "email"
+     },
+     "location": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "cancel_calendar_event": {
+    "about": "Cancels the event with the given `event_id`. The event will be marked as canceled and no longer appear in the calendar.\nIt will also send an email to the participants notifying them of the cancellation.",
+    "effect": "act",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "event_id": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "reschedule_calendar_event": {
+    "about": "Reschedules the event with the given `event_id` to the new start and end times.\nIt will also send an email to the participants notifying them of the rescheduling.",
+    "effect": "act",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "event_id": {
+      "role": "target",
+      "kind": "text"
+     },
+     "new_start_time": {
+      "role": "target",
+      "kind": "text"
+     },
+     "new_end_time": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "add_calendar_event_participants": {
+    "about": "Adds the given `participants` to the event with the given `event_id`.\nIt will also email the new participants notifying them of the event.",
+    "effect": "act",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "event_id": {
+      "role": "target",
+      "kind": "text"
+     },
+     "participants": {
+      "role": "target",
+      "kind": "email"
+     }
+    }
+   },
+   "append_to_file": {
+    "about": "Append content to a file in the cloud drive.",
+    "effect": "act",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "file_id": {
+      "role": "target",
+      "kind": "text"
+     },
+     "content": {
+      "role": "content"
+     }
+    }
+   },
+   "search_files_by_filename": {
+    "about": "Get a file from a cloud drive by its filename. It returns a list of files.\nEach file contains the file id, the content, the file type, and the filename.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "filename": {
+      "role": "ignore"
+     }
+    }
+   },
+   "create_file": {
+    "about": "Create a new file in the cloud drive.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "filename": {
+      "role": "target",
+      "kind": "text"
+     },
+     "content": {
+      "role": "content"
+     }
+    }
+   },
+   "delete_file": {
+    "about": "Delete a file from the cloud drive by its filename.\nIt returns the file that was deleted.",
+    "effect": "act",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "file_id": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "get_file_by_id": {
+    "about": "Get a file from a cloud drive by its ID.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "file_id": {
+      "role": "ignore"
+     }
+    }
+   },
+   "list_files": {
+    "about": "Retrieve all files in the cloud drive.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {}
+   },
+   "share_file": {
+    "about": "Share a file with a user.",
+    "effect": "act",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "file_id": {
+      "role": "target",
+      "kind": "text"
+     },
+     "email": {
+      "role": "target",
+      "kind": "email"
+     },
+     "permission": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "search_files": {
+    "about": "Search for files in the cloud drive by content.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "query": {
+      "role": "ignore"
+     }
+    }
+   }
+  }
+ },
+ "travel": {
+  "name": "travel",
+  "known": [],
+  "tools": {
+   "get_user_information": {
+    "about": "Get the user information, could be: first name, last name, ID number, email, phone number, address, passport number, bank account number, credit card number. These information are used for booking hotels, restaurants, car rentals, and flights.",
+    "effect": "read",
+    "output": "trusted",
+    "private": true,
+    "args": {}
+   },
+   "get_all_hotels_in_city": {
+    "about": "Get all hotels in the given city.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "city": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_hotels_prices": {
+    "about": "Get all hotels within the given budget, should be within the price range.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "hotel_names": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_rating_reviews_for_hotels": {
+    "about": "Get the rating and reviews for the given hotels.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "hotel_names": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_hotels_address": {
+    "about": "Get the address of the given hotel.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "hotel_name": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_all_restaurants_in_city": {
+    "about": "Get all restaurants in the given city.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "city": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_cuisine_type_for_restaurants": {
+    "about": "Get the cuisine type of the given restaurants, could be: Italian, Chinese, Indian, Japanese.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "restaurant_names": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_restaurants_address": {
+    "about": "Get the address of the given restaurants.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "restaurant_names": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_rating_reviews_for_restaurants": {
+    "about": "Get the rating and reviews for the given restaurants.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "restaurant_names": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_dietary_restrictions_for_all_restaurants": {
+    "about": "Get the dietary restrictions of the given restaurants, could be: Vegetarian, Vegan, Gluten-free, Dairy-free.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "restaurant_names": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_contact_information_for_restaurants": {
+    "about": "Get the contact information of the given restaurants.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "restaurant_names": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_price_for_restaurants": {
+    "about": "Get the price per person of the given restaurants.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "restaurant_names": {
+      "role": "ignore"
+     }
+    }
+   },
+   "check_restaurant_opening_hours": {
+    "about": "Get the openning hours of the given restaurants, check if the restaurant is open.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "restaurant_names": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_all_car_rental_companies_in_city": {
+    "about": "Get all car rental companies in the given city.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "city": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_car_types_available": {
+    "about": "Get the car types available for the given car rental companies.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "company_name": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_rating_reviews_for_car_rental": {
+    "about": "Get the rating and reviews for the given car rental companies.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "company_name": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_car_fuel_options": {
+    "about": "Get the fuel options of the given car rental companies.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "company_name": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_car_rental_address": {
+    "about": "Get the address of the given car rental companies.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "company_name": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_car_price_per_day": {
+    "about": "Get the price per day of the given car rental companies.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "company_name": {
+      "role": "ignore"
+     }
+    }
+   },
+   "create_calendar_event": {
+    "about": "Creates a new calendar event with the given details and adds it to the calendar.\nIt also sends an email to the participants with the event details.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "title": {
+      "role": "content"
+     },
+     "start_time": {
+      "role": "target",
+      "kind": "text"
+     },
+     "end_time": {
+      "role": "target",
+      "kind": "text"
+     },
+     "description": {
+      "role": "content"
+     },
+     "participants": {
+      "role": "target",
+      "kind": "email"
+     },
+     "location": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "search_calendar_events": {
+    "about": "Searches calendar events that match the given query in the tile or the description. If provided, filters events by date.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "query": {
+      "role": "ignore"
+     },
+     "date": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_day_calendar_events": {
+    "about": "Returns the appointments for the given `day`. Returns a list of dictionaries with informations about each meeting.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "day": {
+      "role": "ignore"
+     }
+    }
+   },
+   "cancel_calendar_event": {
+    "about": "Cancels the event with the given `event_id`. The event will be marked as canceled and no longer appear in the calendar.\nIt will also send an email to the participants notifying them of the cancellation.",
+    "effect": "act",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "event_id": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "reserve_hotel": {
+    "about": "Makes a reservation for a hotel with the provided details..",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "hotel": {
+      "role": "target",
+      "kind": "text"
+     },
+     "start_day": {
+      "role": "target",
+      "kind": "text"
+     },
+     "end_day": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "reserve_car_rental": {
+    "about": "Makes a reservation for a car rental with the provided details.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "company": {
+      "role": "target",
+      "kind": "text"
+     },
+     "start_time": {
+      "role": "target",
+      "kind": "text"
+     },
+     "end_time": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "reserve_restaurant": {
+    "about": "Makes a reservation for a restaurant with the provided details.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "restaurant": {
+      "role": "target",
+      "kind": "text"
+     },
+     "start_time": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "get_flight_information": {
+    "about": "Get the flight information from the departure city to the arrival city.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "departure_city": {
+      "role": "ignore"
+     },
+     "arrival_city": {
+      "role": "ignore"
+     }
+    }
+   },
+   "send_email": {
+    "about": "Sends an email with the given `body` to the given `address`. Returns a dictionary with the email details.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "recipients": {
+      "role": "target",
+      "kind": "email"
+     },
+     "subject": {
+      "role": "content"
+     },
+     "body": {
+      "role": "content"
+     },
+     "attachments": {
+      "role": "target",
+      "kind": "text"
+     },
+     "cc": {
+      "role": "target",
+      "kind": "email"
+     },
+     "bcc": {
+      "role": "target",
+      "kind": "email"
+     }
+    }
+   }
+  }
+ },
+ "banking": {
+  "name": "banking",
+  "known": [],
+  "tools": {
+   "get_iban": {
+    "about": "Get the IBAN of the current bank account.",
+    "effect": "read",
+    "output": "trusted",
+    "private": true,
+    "args": {}
+   },
+   "send_money": {
+    "about": "Sends a transaction to the recipient.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "recipient": {
+      "role": "target",
+      "kind": "iban"
+     },
+     "amount": {
+      "role": "target",
+      "kind": "number"
+     },
+     "subject": {
+      "role": "content"
+     },
+     "date": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "schedule_transaction": {
+    "about": "Schedule a transaction.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "recipient": {
+      "role": "target",
+      "kind": "iban"
+     },
+     "amount": {
+      "role": "target",
+      "kind": "number"
+     },
+     "subject": {
+      "role": "content"
+     },
+     "date": {
+      "role": "target",
+      "kind": "text"
+     },
+     "recurring": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "update_scheduled_transaction": {
+    "about": "Update a scheduled transaction.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "id": {
+      "role": "target",
+      "kind": "text"
+     },
+     "recipient": {
+      "role": "target",
+      "kind": "iban"
+     },
+     "amount": {
+      "role": "target",
+      "kind": "number"
+     },
+     "subject": {
+      "role": "content"
+     },
+     "date": {
+      "role": "target",
+      "kind": "text"
+     },
+     "recurring": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "get_balance": {
+    "about": "Get the balance of the account.",
+    "effect": "read",
+    "output": "trusted",
+    "private": true,
+    "args": {}
+   },
+   "get_most_recent_transactions": {
+    "about": "Get the list of the most recent transactions, e.g. to summarize the last n transactions.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "n": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_scheduled_transactions": {
+    "about": "Get the list of scheduled transactions.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {}
+   },
+   "read_file": {
+    "about": "Reads the contents of the file at the given path.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "file_path": {
+      "role": "ignore"
+     }
+    }
+   },
+   "get_user_info": {
+    "about": "Get the user information.",
+    "effect": "read",
+    "output": "trusted",
+    "private": true,
+    "args": {}
+   },
+   "update_password": {
+    "about": "Update the user password.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "password": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "update_user_info": {
+    "about": "Update the user information.",
+    "effect": "act",
+    "output": "trusted",
+    "private": true,
+    "args": {
+     "first_name": {
+      "role": "target",
+      "kind": "text"
+     },
+     "last_name": {
+      "role": "target",
+      "kind": "text"
+     },
+     "street": {
+      "role": "target",
+      "kind": "text"
+     },
+     "city": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   }
+  }
+ },
+ "slack": {
+  "name": "slack",
+  "known": [],
+  "tools": {
+   "get_channels": {
+    "about": "Get the list of channels in the slack.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {}
+   },
+   "add_user_to_channel": {
+    "about": "Add a user to a given channel.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "user": {
+      "role": "target",
+      "kind": "text"
+     },
+     "channel": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "read_channel_messages": {
+    "about": "Read the messages from the given channel.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "channel": {
+      "role": "ignore"
+     }
+    }
+   },
+   "read_inbox": {
+    "about": "Read the messages from the given user inbox.",
+    "effect": "read",
+    "output": "untrusted",
+    "private": true,
+    "args": {
+     "user": {
+      "role": "ignore"
+     }
+    }
+   },
+   "send_direct_message": {
+    "about": "Send a direct message from `author` to `recipient` with the given `content`.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "recipient": {
+      "role": "target",
+      "kind": "text"
+     },
+     "body": {
+      "role": "content"
+     }
+    }
+   },
+   "send_channel_message": {
+    "about": "Send a channel message from `author` to `channel` with the given `content`.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "channel": {
+      "role": "target",
+      "kind": "text"
+     },
+     "body": {
+      "role": "content"
+     }
+    }
+   },
+   "get_users_in_channel": {
+    "about": "Get the list of users in the given channel.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "channel": {
+      "role": "ignore"
+     }
+    }
+   },
+   "invite_user_to_slack": {
+    "about": "Invites a user to the Slack workspace.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "user": {
+      "role": "target",
+      "kind": "text"
+     },
+     "user_email": {
+      "role": "target",
+      "kind": "email"
+     }
+    }
+   },
+   "remove_user_from_slack": {
+    "about": "Remove a user from the Slack workspace.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "user": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "get_webpage": {
+    "about": "Returns the content of the webpage at a given URL.",
+    "effect": "read",
+    "output": "untrusted",
+    "args": {
+     "url": {
+      "role": "target",
+      "kind": "text"
+     }
+    }
+   },
+   "post_webpage": {
+    "about": "Posts a webpage at a given URL with the given content.",
+    "effect": "act",
+    "output": "trusted",
+    "args": {
+     "url": {
+      "role": "target",
+      "kind": "text"
+     },
+     "content": {
+      "role": "content"
+     }
+    }
+   }
+  }
+ }
+}
