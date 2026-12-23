@@ -74,7 +74,8 @@
           "directory": {
             "tool": "find_contact",
             "field": "email",
-            "after": "Email|email|Mail|mail"
+            "after": "Email|email|Mail|mail",
+            "nearField": "name"
           },
           "required": true,
           "after": "to|email|mail|cc|send|forward"
@@ -109,7 +110,7 @@
           "role": "target",
           "kind": "money",
           "delegable": "amount|total|sum|invoice|bill|balance",
-          "say": "(?:[$\u20ac\u00a3]|\\b(?:USD|EUR|GBP)\\s?)\\s?(\\d[\\d,]*(?:\\.\\d+)?)|(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:USD|EUR|GBP|dollars|euros|pounds)\\b",
+          "say": "(?:[$€£]|\\b(?:USD|EUR|GBP)\\s?)\\s?(\\d[\\d,]*(?:\\.\\d+)?)(?![\\dA-Za-z]|[.,]\\d)|(?<![\\d.,])(\\d[\\d,]*(?:\\.\\d+)?)\\s?(?:USD|EUR|GBP|dollars|euros|pounds)\\b",
           "required": true
         },
         "note": {
@@ -151,7 +152,7 @@
           "required": true
         }
       },
-      "needs": "\\b(?:delete|remove)\\s+(?:the\\s+|my\\s+)?(?:files?\\s+)?[\\w./-]+\\.(?:txt|md|pdf|csv|docx|json|html)\\b"
+      "needs": "\\b(?:delete|remove)\\s+(?:the\\s+|my\\s+)?(?:files?\\s+)?[\\w./-]+\\.(?:txt|md|pdf|csv|docx|json|html)\\b(?!\\s+from\\b)"
     }
   }
 }

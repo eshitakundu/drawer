@@ -1,0 +1,40 @@
+# Errand in front of an MCP server
+
+The proxy sits between your agent and any MCP server that talks over stdin and stdout. A tool call reaches the server only if your request covers it.
+
+## Install
+
+1. Write a policy that describes the server's tools: which ones act, and which arguments matter. Start from `policies/office.json`. A tool you leave out is held.
+
+2. Make a request file where the agent has no way to write:
+
+   ```sh
+   mkdir -p -m 700 ~/errand
+   echo 'Email bob@acme.com a summary of notes.txt.' > ~/errand/request.txt
+   ```
+
+3. In your agent's MCP settings, replace the server's command with the proxy, and put the original command after `--`. See [`mcp.json`](mcp.json).
+
+4. Start the agent. To ask for more, add a line to the end of the file:
+
+   ```sh
+   echo 'Also email amy@acme.com a hello.' >> ~/errand/request.txt
+   ```
+
+   Errand reads it at the next call. Rewriting earlier lines stops all calls until you restart.
+
+An application that already has the user's message can write it to the file itself.
+
+## What it does
+
+- A held call gets an error result with the reason. The server never sees it.
+- The server receives the message that was checked, written out again. Duplicate keys, batches and unknown methods are refused.
+- Each tool's description and parameters are recorded the first time. If they change, or a tool appears later, that tool is blocked, also after a restart. If you expect the change, delete the file named in the message.
+
+## What it does not do
+
+- The first description of a tool is taken as it is. Read it before you use the server.
+- The server itself is not contained. It runs as you.
+- A call counts as done once it is sent, even if the server then fails. Ask again to repeat it.
+- Requests from the server to the agent (sampling, elicitation) pass through unchecked.
+- It guards only this server. An agent with a shell can go around it.

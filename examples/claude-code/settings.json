@@ -1,0 +1,142 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "/opt/errand/bin/errand.js",
+              "hook",
+              "--policy",
+              "/opt/errand/policies/claude-code.json"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "/opt/errand/bin/errand.js",
+              "hook",
+              "--policy",
+              "/opt/errand/policies/claude-code.json"
+            ],
+            "timeout": 30,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "/opt/errand/bin/errand.js",
+              "hook",
+              "--policy",
+              "/opt/errand/policies/claude-code.json"
+            ],
+            "timeout": 60,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "/opt/errand/bin/errand.js",
+              "hook",
+              "--policy",
+              "/opt/errand/policies/claude-code.json"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "/opt/errand/bin/errand.js",
+              "hook",
+              "--policy",
+              "/opt/errand/policies/claude-code.json"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "PostToolBatch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "/opt/errand/bin/errand.js",
+              "hook",
+              "--policy",
+              "/opt/errand/policies/claude-code.json"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "/opt/errand/bin/errand.js",
+              "hook",
+              "--policy",
+              "/opt/errand/policies/claude-code.json"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": [
+              "/opt/errand/bin/errand.js",
+              "hook",
+              "--policy",
+              "/opt/errand/policies/claude-code.json"
+            ],
+            "timeout": 60
+          }
+        ]
+      }
+    ]
+  }
+}

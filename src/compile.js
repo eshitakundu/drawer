@@ -6,8 +6,9 @@
 import { extract } from './core.js';
 
 // Words that turn an instruction into something else. One of these in a clause means no step.
-const UNSURE = /\b(?:don['’]?t|do not|not|never|without|avoid|no need|can['’]?t|cannot|won['’]?t|shouldn['’]?t|isn['’]?t|if|unless|when|whenever|except|excluding|but|keep|instead|rather|once|until|before|after)\b/i;
-const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to)\b/i;
+const UNSURE = /\b(?:don['’]?t|do not|not|never|without|avoid|no need|can['’]?t|cannot|as soon as|provided|assuming|in case|pending|subject to|won['’]?t|shouldn['’]?t|isn['’]?t|if|unless|when|whenever|except|excluding|but|keep|instead|rather|once|until|after)\b/i;
+const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh|on second thought|on second thoughts)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to)\b/i;
+const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh|on second thoughts?)[, ]+)*(?:(?:never ?mind|forget (?:it|that|about it)|cancel(?: it| that| everything)?|stop(?: that| it| everything)?|hold off|scrap that|leave it|(?:do not|don['’]?t)(?: do (?:it|that|anything))?)(?:[, ]+(?:and |please)?|\W*$))+$/i;
 const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks)[, ]+|(?:can|could|would|will) you (?:please )?|i(?:['’]d like| want| need) you to )*/i;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
@@ -19,6 +20,8 @@ function spoken(request) {
     .replace(/"[^"]*(?:"|$)|“[^”]*(?:”|$)|«[^»]*(?:»|$)|„[^“”]*(?:[“”]|$)/g, gap)
     .replace(/(^|[\s(:])(['‘])(?=\S)[\s\S]*?\S['’](?=[\s.,;:!?)]|$)/g, gap)
     .replace(/^[ \t]*(?:>|\|).*$/gm, gap);
+  const mail = /^[ \t]*(?:-{2,} ?(?:original|forwarded) message|begin forwarded message|(?:from|sent|to|subject): .+\r?\n[ \t]*(?:from|sent|date|to|subject): )/im.exec(s);
+  if (mail) s = s.slice(0, mail.index);
   // "Summarise this:" followed by lines: the rest is pasted material.
   const paste = /:[ \t]*\r?\n/.exec(s);
   if (paste) s = s.slice(0, paste.index + 1);
@@ -35,16 +38,21 @@ export function compile(request, policy) {
   const tools = Object.entries(policy.tools);
   const acts = tools.filter(([, t]) => t.effect !== 'read' && t.verbs);
   const steps = [], notes = [], revoke = [];
+  const drop = (tool) => { revoke.push(tool); for (let i = steps.length; i--;) if (tool === '*' || steps[i].tool === tool) steps.splice(i, 1); };
+  let adds = false;
   for (const part of clauses(spoken(request), acts.flatMap(([, t]) => t.verbs))) {
+    if (NEVER_MIND.test(part)) { drop('*'); notes.push(`"${part}" cancels what was asked`); continue; }
     const lead = LEAD.exec(part)[0];
+    if (/\balso\b/i.test(lead)) adds = true;
     for (const [name, tool] of acts) {
       const verb = `(?:${tool.verbs.map(esc).join('|')})`;
       if (REFUSED.test(part)) {
-        if (new RegExp(`\\b${verb}`, 'i').test(part)) { revoke.push(name); notes.push(`"${part}" says not to ${name}`); }
+        if (new RegExp(`\\b${verb}`, 'i').test(part)) { drop(name); notes.push(`"${part}" says not to ${name}`); }
         continue;
       }
       // Only an instruction counts: the verb comes first, not somewhere in the sentence.
       if (!new RegExp(`^${verb}\\b`, 'i').test(part.slice(lead.length))) continue;
+      if (/^(?:e-?mail|mail)s?\s+(?:to|from|about)\b/i.test(part.slice(lead.length))) continue; // "Email to Bob bounced"
       if (UNSURE.test(part) || (part.endsWith('?') && !/you/i.test(lead))) { notes.push(`"${part}" has a condition, exception or question in it. Say it as a plain instruction`); continue; }
       if (tool.needs && !new RegExp(tool.needs, 'i').test(part)) continue;
       const args = {};
@@ -62,7 +70,7 @@ export function compile(request, policy) {
       steps.push({ tool: name, args, max: 1 });
     }
   }
-  return { steps, notes, revoke };
+  return { steps, notes, revoke, adds };
 }
 
 function said(a, part) {
@@ -72,13 +80,14 @@ function said(a, part) {
   if (!a.after) return all;
   // "Email bob@x about sue@y": only values in the right position are targets.
   const out = [];
-  let end = -1;
+  let end = -1, groups = 0;
   for (const v of all.map((x) => [part.indexOf(x), x]).sort((x, y) => x[0] - y[0])) {
     const before = part.slice(0, v[0]);
-    const joined = end >= 0 && /^\s*(?:,|and|&|, and)\s*$/i.test(part.slice(end, v[0]));
-    if (joined || new RegExp(`(?:${a.after})\\s*:?\\s*$`, 'i').test(before)) { out.push(v[1]); end = v[0] + v[1].length; }
+    if (/^\s+(?:is|was|has|had|will|says?|said|asked|asks|wants?|needs?)\b/i.test(part.slice(v[0] + v[1].length)) && end >= 0) continue; // starts a new sentence
+    const joined = end >= 0 && /^\s*(?:,|and|&|, and)?(?:\s*(?:and\s+)?cc)?\s*$/i.test(part.slice(end, v[0]));
+    if (joined || new RegExp(`\\b(?:${a.after})\\s*:?\\s*$`, 'i').test(before)) { if (!joined) groups++; out.push(v[1]); end = v[0] + v[1].length; }
   }
-  return out;
+  return groups > 1 ? [] : out; // two separate places that could be the target: ask
 }
 
 /** The files and pages this clause names. */
@@ -98,7 +107,7 @@ function pointed(tools, part, a) {
     const { after, ...src } = a.directory;
     if (who) return { ...src, near: who[1] };
   }
-  if (!a.delegable || !new RegExp(`\\b(?:${a.delegable})\\b`, 'i').test(part)) return null;
+  if (!a.delegable || !new RegExp(`\\b(?:${a.delegable})\\b[^,;]{0,24}?\\b(?:in|from|on|at|listed in|given in)\\s+(?:the\\s+)?(?:file\\s+|page\\s+|attached\\s+)?[\\w./:-]+`, 'i').test(part)) return null;
   const src = named(tools, part);
   return src.length === 1 ? src[0] : null;
 }

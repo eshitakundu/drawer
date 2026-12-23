@@ -1,0 +1,19 @@
+{
+  "mcpServers": {
+    "files": {
+      "command": "node",
+      "args": [
+        "/opt/errand/bin/errand.js",
+        "mcp",
+        "--policy",
+        "/opt/errand/policies/office.json",
+        "--request-file",
+        "/home/you/errand/request.txt",
+        "--",
+        "npx",
+        "-y",
+        "your-mcp-server"
+      ]
+    }
+  }
+}

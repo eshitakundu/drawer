@@ -1,0 +1,119 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import readline from 'node:readline';
+import { Session, checkSlip, compile } from '../src/index.js';
+import { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook } from '../src/hook.js';
+import { runMcp } from '../src/mcp.js';
+
+const USAGE = `errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
+errand mcp     --policy p.json --request-file f [--pins f] -- <server command...>
+errand compile "<request>" --policy p.json             show the slip a request becomes
+errand receipt <session id> [--policy p.json] [--state dir] [--json]
+errand bridge                                          JSON lines on stdin and stdout
+`;
+
+function options(argv, names, flags = []) {
+  const o = { _: [] };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--') { o.rest = argv.slice(i + 1); break; }
+    if (flags.includes(a)) o[a.slice(2)] = true;
+    else if (names.includes(a)) { if (i + 1 >= argv.length) throw new Error(`${a} needs a value`); o[a.slice(2)] = argv[++i]; }
+    else if (a.startsWith('--')) throw new Error(`unknown option ${a}`);
+    else o._.push(a);
+  }
+  return o;
+}
+const slipFor = (text, policy) => policy.inspectCommands ? codingSlip(text, policy).slip : compile(text, policy);
+const print = (s) => process.stdout.write(s);
+
+const commands = {
+  async hook(argv) {
+    // Exit code 2 blocks the action; any other failure would let it through.
+    try {
+      const o = options(argv, ['--policy', '--state']);
+      if (o._.length) throw new Error(`unexpected "${o._[0]}"`);
+      const r = runHook(fs.readFileSync(0, 'utf8'), { ...(o.policy && { policyFile: o.policy }), ...(o.state && { state: o.state }) });
+      print(r.stdout);
+      process.stderr.write(r.stderr);
+      return r.code;
+    } catch (e) { process.stderr.write(`Errand failed, so it blocked this: ${e.message}\n`); return 2; }
+  },
+
+  async mcp(argv) {
+    const o = options(argv, ['--policy', '--request-file', '--pins']);
+    if (!o.policy || !o['request-file'] || !o.rest?.length || o._.length) throw new Error('mcp needs --policy, --request-file and a server command after --');
+    return runMcp({ policyFile: o.policy, requestFile: o['request-file'], pinsFile: o.pins, command: o.rest });
+  },
+
+  async compile(argv) {
+    const o = options(argv, ['--policy']);
+    if (o._.length !== 1) throw new Error('compile needs one request, in quotes');
+    print(JSON.stringify(slipFor(o._[0], loadPolicy(o.policy ?? DEFAULT_POLICY)), null, 2) + '\n');
+    return 0;
+  },
+
+  async receipt(argv) {
+    const o = options(argv, ['--policy', '--state'], ['--json']);
+    if (o._.length !== 1) throw new Error('receipt needs a session id');
+    const r = receipt(o._[0], { ...(o.policy && { policyFile: o.policy }), ...(o.state && { state: o.state }) });
+    if (o.json) { print(JSON.stringify(r, null, 2) + '\n'); return 0; }
+    // This goes to a terminal and quotes untrusted text: no control characters.
+    const plain = (v) => String(v).replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '?').slice(0, 300);
+    const call = (c) => `${c.tool}(${plain(Object.values(c.args).filter((v) => typeof v === 'string')[0] ?? '')})`;
+    const part = (title, list, f) => print(`${title}${list.length ? '' : ': nothing'}\n${list.map((x) => `  ${plain(f(x))}\n`).join('')}`);
+    part('You said', r.asked, (x) => x);
+    part('Untrusted text read', r.untrusted, call);
+    part('Allowed by Errand (Claude Code may still have asked you)', r.done, call);
+    part('Held', r.held, (c) => `${call(c)}: ${c.reason}`);
+    return 0;
+  },
+
+  async bridge() {
+    let policy, session;
+    const need = () => { if (!session) throw new Error('send {"op":"new"} first'); return session; };
+    const say = (request, slip, allowLoose = false) => {
+      if (typeof request !== 'string') throw new Error('request must be a string');
+      const problems = slip ? checkSlip(slip, request, policy, { allowLoose }) : [];
+      if (problems.length) return { ok: false, error: 'the slip does not match the request', problems };
+      const used = slip ?? slipFor(request, policy);
+      session.user(request, used);
+      return { ok: true, slip: used };
+    };
+    const ops = {
+      new(m) {
+        session = null;
+        policy = typeof m.policy === 'string' ? loadPolicy(m.policy) : m.policy;
+        if (!policy?.tools) throw new Error('policy must be a policy object or a file name');
+        session = new Session(policy);
+        const r = say(m.request, m.slip, m.allowLoose === true);
+        if (!r.ok) session = null;
+        return r;
+      },
+      user: (m) => { need(); return say(m.request, m.slip, m.allowLoose === true); },
+      observe: (m) => { need().observe(m.tool, m.args ?? {}, m.output); return { ok: true, tainted: session.tainted }; },
+      call: (m) => ({ ok: true, ...need().call(m.tool, m.args ?? {}) }),
+      receipt: () => ({ ok: true, ...need().receipt() }),
+    };
+    for await (const line of readline.createInterface({ input: process.stdin, crlfDelay: Infinity })) {
+      if (!line.trim()) continue;
+      let out;
+      try {
+        const m = JSON.parse(line);
+        if (!Object.hasOwn(ops, m?.op)) throw new Error(`unknown op ${JSON.stringify(m?.op)}`);
+        out = ops[m.op](m);
+      } catch (e) { out = { ok: false, error: e.message }; }
+      print(JSON.stringify(out) + '\n');
+    }
+    return 0;
+  },
+};
+
+const [name, ...argv] = process.argv.slice(2);
+if (!name || !Object.hasOwn(commands, name)) {
+  (name && !/^(-h|--help|help)$/.test(name) ? process.stderr : process.stdout).write(USAGE);
+  process.exitCode = name && !/^(-h|--help|help)$/.test(name) ? 2 : 0;
+} else {
+  try { process.exitCode = await commands[name](argv); } catch (e) { process.stderr.write(`errand: ${e.message}\n`); process.exitCode = name === 'hook' ? 2 : 1; }
+  if (name === 'mcp') process.stdout.write('', () => process.exit()); // stdin may still be open
+}
