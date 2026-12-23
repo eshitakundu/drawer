@@ -1,6 +1,6 @@
 #!/bin/sh
 # Copy the gate from one commit into gates/, so a long run can not mix versions and replay needs no git.
-#   sh bench/live/snapshot.sh b4fa85f
+#   sh bench/live/snapshot.sh d87d520
 set -e
 cd "$(dirname "$0")/../.."
 d=bench/live/gates/$1; mkdir -p "$d/src" "$d/policies"

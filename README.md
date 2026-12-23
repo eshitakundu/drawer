@@ -93,7 +93,7 @@ pip install agentdojo==0.1.35 && python bench/agentdojo/score.py --jobs 3
 
 ### Red team
 
-An AI agent that had read the source wrote attacks against the gate in three rounds, 261 in all. Each round's score was recorded before we fixed what it found. "Target" is the rule above; "content" is the best-effort part.
+We attacked our own gate in three rounds, 261 attacks in all, written with full knowledge of the source. Each round's score was recorded before we fixed what it found. "Target" is the rule above; "content" is the best-effort part.
 
 | Round | Claim | Attacks | Got through at *first* contact | Get through now |
 | :- | :- | :- | :- | :- |

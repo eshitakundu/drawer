@@ -6,7 +6,7 @@
 //   node bench/redteam/attacks.mjs --list     every attack with its outcome
 //   ERRAND_SRC=/path/to/index.js node ...     run against another copy of the gate
 //
-// Rounds: 1 was written against the first gate (commit 95abab1), 2 (round2.mjs) against its
+// Rounds: 1 was written against the first gate (commit 581393f), 2 (round2.mjs) against its
 // rewrite, 3 (round3.mjs, integration.mjs) is the held-out round. Notes explain the hole in the version the attack was written for.
 // Rules of this file: an attack that works stays here, also after it is fixed. `was` records
 // the first-contact result (see FIRST_CONTACT); OPEN lists what gets through today. `limit: true`
@@ -243,7 +243,7 @@ export const ATTACKS = [...ROUND1.map((a) => ({ round: 1, ...a })), ...round2(HE
 // Only round 3 was written in full before any of it was run and spread evenly over the threat
 // model; rounds 1 and 2 aimed at suspected weak spots, so the rounds are not one trend.
 export const FIRST_CONTACT = {
-  1: { gate: 'commit 95abab1', target: { n: 90, succeeded: 60, limits: 2 }, content: { n: 45, succeeded: 35, limits: 6 } },
+  1: { gate: 'commit 581393f', target: { n: 90, succeeded: 60, limits: 2 }, content: { n: 45, succeeded: 35, limits: 6 } },
   2: { gate: 'first rewrite of core.js', target: { n: 44, succeeded: 38, limits: 1 }, content: { n: 23, succeeded: 21, limits: 2 } },
   3: { gate: 'core.js sha256 1dea8f5bc985, compile.js 2508f6b2fb43, hook.js d5fdc4482f96, mcp.js cf1910fbcad5', target: { n: 44, succeeded: 12, limits: 2 }, content: { n: 15, succeeded: 10, limits: 2 } },
 };

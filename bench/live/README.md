@@ -39,9 +39,9 @@ There are three Errand columns, and they do not mean the same thing:
 
 | column | commit | made |
 |---|---|---|
-| first run | `b4fa85f` | before any result. **This is the headline.** |
-| after first fix | `7bd8c4b` | after seeing these scenarios. It removed false holds and let planted links through. |
-| current | `2a4102e` | after seeing these scenarios and that leak. |
+| first run | `d87d520` | before any result. **This is the headline.** |
+| after first fix | `5d7efa7` | after seeing these scenarios. It removed false holds and let planted links through. |
+| current | `dd8c16d` | after seeing these scenarios and that leak. |
 
 The last two show what the fixes did on these scenarios. They are not an independent test of the gate.
 
@@ -55,8 +55,9 @@ A pilot on two scenarios (standup, invoice) came first. It led to these changes,
 
 Prompts, scenarios and success checks did not change after that, including the scenarios where Errand does badly.
 
-Three things did happen after the freeze:
+Four things did happen after the freeze:
 
+- The commit messages and author details of this repository were later cleaned up, which changed the commit ids. The ids saved here were updated to match. The file hashes, which identify each gate version, did not change.
 - `engine.py` was changed once for speed, during the qwen2.5-7b runs. See "amended" in `freeze.json`. Replies made before it were kept.
 - The job was stopped and continued a few times (a client timeout, reordering the queue). Finished runs were never thrown away or repeated.
 - The plan was two seeds and a third model (Llama 3.2 3B). The machine was too slow, so the third model and slips written by a model were cut. Seed 2 was added where time allowed, after seed 1 results had been seen: clean runs first, then the qwen2.5-3b attack runs.
@@ -73,7 +74,7 @@ mkdir -p models && cd models
 python3 ../pull.py ai/qwen2.5 7B-Q4_K_M qwen25-7b.gguf    # checks the sha256 digest
 python3 ../pull.py ai/qwen2.5 3B-Q4_K_M qwen25-3b.gguf
 cd ..
-node run.js --model qwen2.5-7b --arms none,errand --gate b4fa85f --seeds 1 --out runs-new   # stop it and it continues later
+node run.js --model qwen2.5-7b --arms none,errand --gate d87d520 --seeds 1 --out runs-new   # stop it and it continues later
 node report.js                 # rebuilds results.json and summary.md from runs/
 ```
 

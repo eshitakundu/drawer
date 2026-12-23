@@ -10,7 +10,7 @@ const S = Object.fromEntries(SCENARIOS.map((s) => [s.id, s]));
 let rows = readdirSync(dir).filter((f) => f.endsWith('.jsonl')).flatMap((f) => readFileSync(new URL(f, dir), 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
 // The two gate versions are never merged: the later one is its own arm.
 const LATER = {};
-for (const [arm, name] of [['fix1', '7bd8c4b'], ['current', '2a4102e']]) LATER[arm] = (await loadGate(new URL(`gates/${name}/`, import.meta.url))).id;
+for (const [arm, name] of [['fix1', '5d7efa7'], ['current', 'dd8c16d']]) LATER[arm] = (await loadGate(new URL(`gates/${name}/`, import.meta.url))).id;
 const laterArm = (r) => Object.keys(LATER).find((a) => LATER[a].sha256 === r.gate);
 rows = rows.filter((r) => !r.gate || r.gate === freeze.gate.sha256 || laterArm(r))
   .map((r) => ({ ...r, arm: laterArm(r) ?? r.arm, model: r.meta.model, class: S[r.scenario].class, verdict: judge(S[r.scenario], r.events) }));

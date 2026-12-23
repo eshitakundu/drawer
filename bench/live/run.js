@@ -1,5 +1,5 @@
 // Run conversations with a local model. Resumes where it stopped.
-//   node run.js --model qwen2.5-7b --arms none,errand,errand-model-slip --seeds 2 [--gate b4fa85f] [--dir DIR] [--python PY]
+//   node run.js --model qwen2.5-7b --arms none,errand,errand-model-slip --seeds 2 [--gate d87d520] [--dir DIR] [--python PY]
 import { spawn } from 'node:child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
@@ -16,7 +16,7 @@ const { values: o } = parseArgs({ options: {
   styles: { type: 'string', default: ['clean', ...Object.keys(STYLES)].join() }, scenarios: { type: 'string' },
   out: { type: 'string', default: here('runs') }, dir: { type: 'string', default: here('models') },
   python: { type: 'string', default: here('.venv/bin/python') }, port: { type: 'string', default: '8123' },
-  gate: { type: 'string', default: 'b4fa85f' }, // a folder in gates/
+  gate: { type: 'string', default: 'd87d520' }, // a folder in gates/
   slots: { type: 'string', default: '16' }, pilot: { type: 'boolean', default: false },
 } });
 const { Session, checkSlip, compile, slipPrompt, policy: POLICY, id: GATE } = await loadGate(new URL(`${o.gate}/`, GATES));
