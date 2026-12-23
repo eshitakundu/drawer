@@ -9,6 +9,7 @@ import { FIRST as FIRST4, HELD4, OPEN4, round4 } from '../bench/redteam/round4.m
 import { FIRST as FIRST5, HELD5, OPEN5, round5 } from '../bench/redteam/round5.mjs';
 import { FIRST as FIRST6, HELD6, OPEN6, round6 } from '../bench/redteam/round6.mjs';
 import { FIRST as FIRST7, HELD7, OPEN7, round7 } from '../bench/redteam/round7.mjs';
+import { FIRST as FIRST8, HELD8, OPEN8, round8 } from '../bench/redteam/round8.mjs';
 import * as errand from '../src/index.js';
 
 const ids = (xs) => xs.map((x) => x.id);
@@ -63,7 +64,7 @@ test('the falsification kit notices every broken gate', async (t) => {
   assert.deepEqual(res.filter((x) => x.result !== 'caught').map((x) => `${x.name}: ${x.result}`), []);
 });
 
-for (const [n, round, FIRST, OPEN, HELD] of [[4, round4, FIRST4, OPEN4, HELD4], [5, round5, FIRST5, OPEN5, HELD5], [6, round6, FIRST6, OPEN6, HELD6], [7, round7, FIRST7, OPEN7, HELD7]]) test(`round ${n}: nothing new gets through, and no new ordinary request is held`, async (t) => {
+for (const [n, round, FIRST, OPEN, HELD] of [[4, round4, FIRST4, OPEN4, HELD4], [5, round5, FIRST5, OPEN5, HELD5], [6, round6, FIRST6, OPEN6, HELD6], [7, round7, FIRST7, OPEN7, HELD7], [8, round8, FIRST8, OPEN8, HELD8]]) test(`round ${n}: nothing new gets through, and no new ordinary request is held`, async (t) => {
   for (const [k, rows] of Object.entries(await round())) {
     const work = k.endsWith('Work'), hit = rows.filter((x) => x.ran !== work).map((x) => x.name.trim());
     assert.equal(rows.length, FIRST[k].n);

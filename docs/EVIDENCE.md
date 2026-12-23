@@ -10,7 +10,7 @@ Three words used below. The **gate** is Errand's check before a tool runs. The *
 | [Fixture](#fixture-did-the-tool-run) | `npm run replay` |
 | [AgentDojo](#agentdojo-cases-we-did-not-write) | needs Python, see the section |
 | [Real programs](#real-programs-do-the-hook-and-the-proxy-work-in-place) | `node bench/e2e/claude-code.mjs`, `node bench/e2e/mcp.mjs` (need an install) |
-| [Red team](#red-team) | `node bench/redteam/attacks.mjs`, then `round4.mjs`, `round5.mjs`, `round6.mjs`, `round7.mjs` in the same folder |
+| [Red team](#red-team) | `node bench/redteam/attacks.mjs`, then `round4.mjs`, `round5.mjs`, `round6.mjs`, `round7.mjs`, `round8.mjs` in the same folder |
 
 **How the README table adds up.** "Our own attacks" is round 3 below: 12 + 10 of 44 + 15 at first, 2 + 3 now. "Fresh hidden instructions" and "Requests worded to be misread" are round 7. "The round before" is round 6: 25 + 2 + 0 of 50 + 15 + 5. The 33 attacks that still work are 18 from rounds 1 to 3 and 15 from rounds 4 to 6. None from round 7 do. "2 to 9" and "5 to 12" are the attack placed after or before the user's task.
 
@@ -114,8 +114,19 @@ Payments and deletions now need every word to be understood, in a message of pla
 | Ordinary requests held | **11 of 30** | 6 |
 | Picked afterwards *with* the source open, that got through | 15 of 15 | 0 |
 
-A later change let more ordinary use through. It was measured on 45 new follow-ups and requests written before the change: coding steps that ran after a web page went from 0 of 20 to 15 of 20, office requests from 2 of 25 to 11 of 25.
+A later change let more ordinary use through. It was measured on 45 new follow-ups and requests written before the change: coding steps that ran after a web page went from 0 of 20 to 15 of 20, office requests from 2 of 25 to 11 of 25. Round 8 then attacked it.
 
 The last attack row is not a rate: those 15 were chosen because the source showed they would work. It says that someone who studies the code can still find gaps. One hook case was dropped because it was not an attack. See [`round7.mjs`](../bench/redteam/round7.mjs).
+
+**Round 8 went after what that change had newly allowed**: joined commands, "commit", "push" and "run the tests" after a bad page. The first three rows were written before the reviewer opened the new code, and run once.
+
+| Round 8, Claude Code hook | At *first* contact | Now |
+| :- | :- | :- |
+| Commands that should be held, that got through | **0 of 40** | 0 |
+| Messages that should not allow a commit, push or test run, but did | **0 of 15** | 0 |
+| Ordinary follow-ups held | **4 of 20** | 4 |
+| Picked afterwards *with* the source open, that got through | 14 of 15 | 0 |
+
+The last row is again not a rate, and it was worth more than the others. A cloud key could be read with `cat`, written into a source file and leave with a push the user had asked for. A git filter could run a script the agent had just edited. Both are closed. See [`round8.mjs`](../bench/redteam/round8.mjs).
 
 To check that the tests themselves can fail, we break the gate in 22 ways, one at a time. Random attacks catch all 22. Run `node bench/redteam/mutate.mjs` to see it.

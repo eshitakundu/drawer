@@ -41,6 +41,8 @@ const FORMS = {
   sed: /^-n\0\d+(?:,(?:\d+|\$))?p(?:\0[^-\0][^\0]*)*$/,
   sort: /^(?:(?:-[bfghnruV]+|-k\d[\d.,bfghnru]*|[^-\0][^\0]*)(?:\0|$))*$/,
   uniq: /^(?:-[cdiu]+(?:\0|$))*$/, // a second file name would be written to
+  // No -f or -L (a program from a file), and nothing that prints the environment, where keys live.
+  jq: /^(?!(?:[^]*[^.\w])?(?:env|import|include)\b|[^]*\$(?:ENV|__prog))(?:(?:-[acCejMnrRsS]+|--(?:arg|argjson|compact-output|exit-status|join-output|null-input|raw-input|raw-output|slurp|sort-keys|tab)|[^-\0][^\0]*)(?:\0|$))+$/,
   'git add': /^(?:(?:-[AuvnN]+|--all|--update|--verbose|--dry-run|--|[^-\0][^\0]*)(?:\0|$))+$/, // -e and -p open an editor, which reads the pipe
 };
 
@@ -84,6 +86,31 @@ function git(dir, ...args) {
   return r.status === 0 ? r.stdout : null;
 }
 
+/**
+ * Name a program of this project that an ordinary git command (add, status, diff, commit) would start: a
+ * filter, a diff driver, a file monitor or the index hook. Null if there is none.
+ */
+export function gitProgram(dir) {
+  const top = git(dir, 'rev-parse', '--show-toplevel'), config = git(dir, 'config', '--list', '-z'), hooks = git(dir, 'rev-parse', '--git-path', 'hooks');
+  if (top === null) return null; // not a repository, so git starts nothing
+  if (config === null || hooks === null) return 'that Errand could not check';
+  if (fs.existsSync(path.resolve(dir, hooks.replace(/\n$/, ''), 'post-index-change'))) return 'post-index-change';
+  const file = (w) => { try { return fs.statSync(path.resolve(top.replace(/\n$/, ''), w)).isFile() && !path.isAbsolute(path.relative(top.trim(), w)); } catch { return false; } };
+  for (const entry of config.split('\0')) {
+    const at = entry.indexOf('\n'), key = entry.slice(0, at), value = entry.slice(at + 1);
+    if (!/^(?:diff\.external|core\.fsmonitor|filter\..*\.(?:clean|smudge|process)|diff\..*\.(?:textconv|command))$/i.test(key)) continue;
+    // git-lfs and other installed tools are fine. A script of the project may have been edited.
+    if (/[$`]|^\s*(?:npm|npx|yarn|pnpm|bun|make|cargo|go)\b/.test(value) || value.split(/[\s"'();=]+/).some((w) => w && !path.isAbsolute(w) && file(w)) || value.includes(top.trim() + '/')) return `${key} in the git config`;
+  }
+  return null;
+}
+
+/** Files of the repository, tracked or not, that match these patterns. Null if git cannot say. */
+export function filesLike(dir, globs) {
+  const list = git(dir, 'ls-files', '-z', '--cached', '--others', '--', ...globs.map((g) => `:(glob,icase)${g}`), ':(exclude,glob)**/node_modules/**');
+  return list === null ? null : [...new Set(list.split('\0').filter((f) => f && !f.endsWith('/')))];
+}
+
 /** Name a git hook that a commit or push here could start, or null. */
 export function gitHook(dir) {
   const where = git(dir, 'rev-parse', '--git-path', 'hooks'), config = git(dir, 'config', '--list', '--name-only');
@@ -96,6 +123,9 @@ export function gitHook(dir) {
 
 /** What a plain "git push" would send: the files, and every added line and message. Null if git cannot say. */
 export function outgoing(dir) {
+  // With these settings "git push" sends more than the current branch.
+  const config = git(dir, 'config', '--list', '-z');
+  if (config === null || /(?:^|\0)(?:push\.default\nmatching|remote\.[^\n\0]*\.(?:push|mirror)\n)/i.test(config)) return null;
   const log = (...a) => git(dir, 'log', '--diff-merges=first-parent', ...a, '@{push}..HEAD');
   const files = log('--format=', '--name-only', '-z'), patch = log('--format=%B', '-p', '-U0', '--text', '--no-ext-diff', '--no-textconv', '--no-color');
   if (files === null || patch === null) return null;

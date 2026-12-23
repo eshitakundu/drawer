@@ -29,7 +29,7 @@ To remove it, delete the entries from your settings, and `~/.local/state/errand`
 | `ls`, `cat`, `grep`, `find`, `git status`, `git add` and similar, alone or joined with `\|`, `&&` or `;`, `cd` into a project folder first, and `mkdir` in the project | runs |
 | `npm test` and similar, as listed in the policy, or with test files of the project added | runs until Claude edits a file, then you have to ask for it once: "run the tests", "run the linter" |
 | `git commit -m …` | runs once each time you say "commit your changes". Held if a git hook could run code Claude has edited, or if the message copies private text |
-| `git push`, nothing added | runs once each time you say "push" or "commit and push", to the upstream the branch already has, after a check of what would be sent |
+| `git push`, nothing added | runs once each time you say "push" or "commit and push", to the upstream the branch already has, after a check of what would be sent. Not in the background or while a commit is still running |
 | Any other command | runs only if you typed exactly that command as an order: "run X". A question, a condition ("if the tests pass, run X") or "the docs say to run X" does not count |
 | Edit in the project | runs, except CI files, git hooks, `.claude`, `CLAUDE.md`, `.env`, shell startup files and `package.json` scripts, unless you asked to edit the file and gave its path from the project folder |
 | Edit outside the project | runs only if you named the file |

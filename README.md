@@ -49,7 +49,7 @@ No model takes part in a decision. [`compile.js`](src/compile.js) writes the sli
 
 What to take from this:
 
-- **Simple injections are stopped. Someone who studies the source still finds holes.** After reading the source, the last reviewer needed one sitting to find 15 more, since closed. 33 attacks from all seven rounds still work. They are listed by name, and the tests fail if any other one gets through.
+- **Simple injections are stopped. Someone who studies the source still finds holes.** In each of the last two rounds, a reviewer with the source open needed one sitting to find about 15 more, since closed. 33 attacks from all eight rounds still work. They are listed by name, and the tests fail if any other one gets through.
 - **The weakest part is how your request is read.** "If the invoice is correct then pay 500 EUR…" once lost its *if*, and the payment ran. Payments and deletions now need every word to be understood.
 - **It blocks real work.** It holds 23 of 97 clean AgentDojo tasks.
 - Zero in 47 means the true rate could still be up to about 8%, or more, because runs of one task are alike. The AgentDojo row is not an AgentDojo attack success rate and cannot be compared with one.

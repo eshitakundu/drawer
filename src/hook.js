@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Session, compile, extract } from './index.js';
 import { cancels, ownWords, waits } from './compile.js';
-import { commitMessage, gitHook, listed, oddRepo, outgoing, simple } from './shell.js';
+import { commitMessage, filesLike, gitHook, gitProgram, listed, oddRepo, outgoing, simple } from './shell.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_POLICY = path.join(ROOT, 'policies', 'claude-code.json');
@@ -295,13 +295,15 @@ export function typed(text, jobs = {}) {
   t = t.replace(/`([^`\n]+)`/g, (_, c) => keep(c.trim()))
     .replace(/"[^"\n]*"|“[^”\n]*”/g, (q) => `\uE002${held.push(q) - 1}\uE003`) // quoted text is not an order
     .replace(/^[ \t]*>.*$/gm, '').replace(/[^\S\n]+/g, ' ').replace(/\bdon['’]?t forget to /gi, '');
-  let first = false;
+  let first = false, shown = false;
   for (const [whole] of t.matchAll(/[^\n]+?(?:[.;!?](?=\s|$)|(?=\n|$))/g)) {
     const sentence = whole.trim().replace(/[.;!?]$/, '').replace(READY, '');
     let not = false, vague = false;
     const mine = [];
     if (cancels(sentence) || UNSURE.test(whole)) { commands.clear(); once.clear(); wishes.clear(); continue; }
     if (waits(sentence)) first = true; // "show me the diff first"
+    // "Anna wrote in the chat", then a line of its own: the next lines may be Anna's.
+    if (!/[.;!?]$/.test(whole) && /\b(?:wrote|writes|said|says|told|posted|messaged|texted|asked|replied|sent)\b/i.test(sentence) && !BEFORE.test(sentence) && !EDITS.test(sentence)) shown = true;
     // A question, a condition or a retold instruction is not an order to run something.
     const asks = /\?$/.test(whole) && !LEAD.test(sentence);
     let doubt = asks || /\b(?:unless|if|only|as long as|provided)\b/i.test(sentence.replace(/\bonly (?=once|one time)/i, ''));
@@ -312,7 +314,7 @@ export function typed(text, jobs = {}) {
       const clause = raw.trim().replace(LEAD, '');
       const want = wish(clause, jobs);
       if (want && !not) {
-        if (!doubt && mine.push(want.ask) && (!vague || /^[\s,]*(?:and )?then\b/i.test((bits[b - 1] ?? '') + raw))) wishes.set(want.ask, want.quote === undefined ? {} : { message: back(held[want.quote]).slice(1, -1) });
+        if (!doubt && !shown && mine.push(want.ask) && (!vague || /^[\s,]*(?:and )?then\b/i.test((bits[b - 1] ?? '') + raw))) wishes.set(want.ask, want.quote === undefined ? {} : { message: back(held[want.quote]).slice(1, -1) });
         continue;
       }
       if (DESCRIBES.test(clause)) vague = true;
@@ -465,6 +467,15 @@ function trustOf(tool, input, output, ctx) {
   return 'trusted';
 }
 
+/** Does this shell command name a file outside the project? Its text may be private, so it is remembered for later checks. */
+function reachesOut(tool, input, ctx) {
+  if (!SHELLS.includes(tool)) return false;
+  const cmd = String(input.command ?? ''), parts = simple(cmd);
+  const dir = parts?.[0][0] === 'cd' && parts[0].length === 2 ? path.resolve(ctx.cwd, expand(parts[0][1])) : ctx.cwd;
+  const words = parts ? parts.flat() : cmd.split(/[\s"'<>;|&()]+/);
+  return words.flatMap((w) => [w, w.slice(w.indexOf('=') + 1)]).some((w) => { const p = path.resolve(dir, expand(w)); return w && p !== '/dev/null' && fs.existsSync(p) && !inside(real(ctx.project), real(p)); });
+}
+
 // ---------------------------------------------------------------- deciding
 
 const no = (code, reason) => ({ decision: 'hold', code, reason });
@@ -492,7 +503,7 @@ const spends = (cmd) => ['commit', 'push'].filter((v) => GIT(v).test(cmd)).map((
 const same = (a, b) => real(a) === real(b);
 
 /** Judge a command part by part. Null means it is not one of the understood kinds. */
-function weigh(s, cmd, ctx) {
+function weigh(s, cmd, ctx, background) {
   const { policy } = ctx, parts = simple(cmd), uses = [];
   if (!parts) return null;
   let dir = ctx.cwd, from, code = 'INSPECT';
@@ -508,6 +519,10 @@ function weigh(s, cmd, ctx) {
       continue;
     }
     if (words[0] === 'git' && oddRepo(dir)) return no('ODD_REPO', `git would take its settings from ordinary files in ${dir}, and those can start programs.`);
+    if (words[0] === 'git' && s.edited) {
+      const runs = gitProgram(dir);
+      if (runs) return no('RUNS_NEW_CODE', `git would start a program (${runs}) that may run code written after untrusted text was read.${hint('run', cmd)}`);
+    }
     if (listed(words, policy.inspectCommands)) continue;
     if (words[0] === 'mkdir') {
       const dirs = words.slice(words[1] === '-p' ? 2 : 1);
@@ -525,6 +540,8 @@ function weigh(s, cmd, ctx) {
     if (!open) return null;
     const args = {};
     if (!run) {
+      // What a push sends is checked before it starts, so nothing may change the branch in between.
+      if (background) return no('BUSY', `Run git ${ask.slice(4)} in the foreground.`);
       if (uses.some((u) => u.tool === ask)) return no('ALREADY_DONE', 'The user asked for one commit.');
       const hook = s.edited && gitHook(dir);
       if (hook) return no('RUNS_NEW_CODE', `This would start a git hook (${hook}), which may run code written after untrusted text was read.${hint('run', cmd)}`);
@@ -533,15 +550,18 @@ function weigh(s, cmd, ctx) {
     if (push) {
       if (parts.length > 1) return no('PUSH_ALONE', 'Run git push as a command of its own, after the commit, so that what it sends can be checked first.');
       const out = outgoing(dir);
-      if (!out) return no('NO_UPSTREAM', `Errand cannot tell what this would send. The branch may have no upstream yet.${hint('run', cmd)}`);
+      if (!out) return no('NO_UPSTREAM', `Errand cannot tell what this would send. The branch may have no upstream yet, or git is set to push more than this branch.${hint('run', cmd)}`);
       const secret = (f) => matches(policy.secretPaths, path.join(ctx.project, f)) && !/\.(?:example|sample|template|dist)$/i.test(f);
       const bad = out.files.find(secret);
       if (bad) return no('PRIVATE_FILE', `This would send ${bad}.${hint('run', cmd)}`);
-      for (const f of fs.readdirSync(ctx.project).filter(secret)) s.session.observe('Read', { file_path: f }, readSome(path.join(ctx.project, f)));
+      const keys = filesLike(ctx.project, policy.secretPaths || []);
+      if (!keys) return no('NO_UPSTREAM', `Errand cannot list the private files of this project.${hint('run', cmd)}`);
+      for (const f of keys.filter(secret)) s.session.observe('Read', { file_path: f }, readSome(path.join(ctx.project, f)));
       args.changes = out.added;
     }
     const d = s.session.decide(ask, args);
     if (d.decision !== 'allow') return no(d.code, `${d.reason}${hint('run', cmd)}`);
+    if (!run && [...s.pending.values()].some((p) => spends(String(p.args.command ?? '')).length)) return no('BUSY', 'Another git commit or push has not finished. Wait for its result, then try again.');
     uses.push({ tool: ask, args: push ? {} : args });
     code = 'ASKED';
   }
@@ -577,7 +597,7 @@ export function decide(s, tool, input, ctx) {
     const moved = s.home !== null && !same(s.home, ctx.cwd), asked = s.commands.has(cmd);
     if (asked && !moved) return { ...s.session.decide(tool, { ...input, command: cmd }), uses: spends(cmd) };
     if (tool !== 'PowerShell' && !input.dangerouslyDisableSandbox) {
-      const d = weigh(s, cmd, ctx);
+      const d = weigh(s, cmd, ctx, tool !== 'Bash' || input.run_in_background);
       if (d) return d;
     }
     if (asked) return no('MOVED', `Run this from ${s.home}, where the user started.`);
@@ -639,7 +659,7 @@ function remember(output, trust) {
   const flat = flatten(output ?? '');
   const text = typeof flat === 'string' ? flat : JSON.stringify(flat);
   if (trust === 'trusted') return urls(text);
-  return text.length <= CAP ? flat : text.slice(0, CAP) + '\n' + urls(text.slice(CAP));
+  return text.length <= CAP ? flat : [text.slice(0, CAP), urls(text.slice(CAP)), ...(text.slice(CAP).match(/[\w+/=-]{16,}/g) || [])].join('\n').slice(0, 2 * CAP);
 }
 
 /** MCP tools the operator listed as reading. Their names come from the server, so this is opt-in. */
@@ -703,7 +723,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
         // Calls that use up a step are replayed, so they need their real arguments.
         out.push({ t: 'call', tool, args: ok && d.step !== undefined ? input : brief(input), decision: d.decision, code: d.code, reason: d.reason, ...(ok && d.step !== undefined && { step: true }), ...(ok && d.uses?.length && { uses: d.uses }), ...(ok && d.from && { from: d.from }), ...(ok && own(WRITERS, tool) && { edit: true }) });
       }
-      if (ok && typeof event.tool_use_id === 'string' && kind === 'PreToolUse' && trustOf(tool, input, undefined, ctx) === 'untrusted') out.push({ t: 'pending', id: event.tool_use_id, tool, args: brief(input) });
+      if (ok && typeof event.tool_use_id === 'string' && kind === 'PreToolUse' && (trustOf(tool, input, undefined, ctx) === 'untrusted' || d.uses?.length && s.session.tainted)) out.push({ t: 'pending', id: event.tool_use_id, tool, args: brief(input) });
       // Whatever the agent queues for later may come back through UserPromptSubmit.
       if (ok && typeof (input.prompt ?? input.message) === 'string' && tool !== 'WebFetch') out.push({ t: 'agent-text', text: input.prompt ?? input.message });
       store.append(...out);
@@ -716,7 +736,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       const output = kind === 'PostToolUse' ? event.tool_response : event.error;
       const s = replay(policy, store.read());
       const ctx = context(s), trust = trustOf(tool, input, output, ctx);
-      const text = remember(output, trust);
+      const text = remember(output, reachesOut(tool, input, ctx) ? 'untrusted' : trust);
       // A background command has printed nothing yet. Judge it as if it had.
       const task = SHELLS.includes(tool) && output?.backgroundTaskId;
       if (typeof task === 'string' && trustOf(tool, input, 'text', ctx) === 'trusted') store.append({ t: 'task', id: task });

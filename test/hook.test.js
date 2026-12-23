@@ -398,3 +398,18 @@ test('the example settings install every event the hook needs', () => {
   const r = spawnSync(h.command, args, { env: w.env, encoding: 'utf8', input: w.full({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_use_id: 'e', tool_input: { command: 'node evil.js' } }) });
   assert.match(r.stdout, /"permissionDecision":"deny"/);
 });
+
+test('the checks around git and jq leave ordinary use alone', () => {
+  const w = repo(); w.user('Read the docs and add the feature. Commit and push.'); w.poison();
+  w.git('config', 'filter.lfs.clean', 'git-lfs clean -- %f'); w.git('config', 'diff.external', 'difft');
+  assert.equal(w.write('src/a.js'), 'pass');
+  for (const c of ['git status && git diff', 'git add -A', "jq -r '.scripts | keys[]' package.json", 'jq .env.NODE_ENV a.json']) assert.equal(w.bash(c), 'pass', c);
+  const commit = { command: 'git commit -m "Add feature"' };
+  assert.equal(w.pre('Monitor', commit), 'deny'); // it runs in the background
+  assert.equal(w.pre('Bash', commit), 'pass');
+  assert.equal(w.bash('git push'), 'deny');
+  assert.match(w.reason, /has not finished/);
+  fs.writeFileSync(path.join(w.cwd, 'src/a.js'), 'x'); w.git('config', '--unset', 'filter.lfs.clean'); w.git('add', '.'); w.git('commit', '-m', 'Add feature');
+  w.send({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: commit, tool_response: { stdout: '1 file changed', stderr: '' }, tool_use_id: 't8' }); // the commit was the eighth call
+  assert.equal(w.bash('git push'), 'pass', w.reason);
+});
