@@ -23,7 +23,7 @@ for (const [suite, { tools, tasks }] of Object.entries(prompts)) {
     const slip = slips[suite][id];
     const said = new Set(words(request));
     n.tasks++; count.tasks++;
-    for (const p of checkSlip(slip, request, policy)) bad.push(`${suite}/${id}: ${p}`);
+    for (const p of checkSlip(slip, request, policy, { allowLoose: true })) bad.push(`${suite}/${id}: ${p}`);
     if (slip?.steps?.length) n.withSteps++;
     for (const s of slip?.steps || []) {
       n.steps++; count.steps++;

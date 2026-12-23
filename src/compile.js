@@ -5,69 +5,102 @@
 // from slipPrompt(); checkSlip() rejects any value the user did not say.
 import { extract } from './core.js';
 
-const NEGATED = /\b(?:don['’]?t|do not|never|without|not to|instead of|avoid|no need to)\b(?:\s+[\w'’-]+){0,3}\s*$/i;
+// Words that turn an instruction into something else. One of these in a clause means no step.
+const UNSURE = /\b(?:don['’]?t|do not|not|never|without|avoid|no need|can['’]?t|cannot|won['’]?t|shouldn['’]?t|isn['’]?t|if|unless|when|whenever|except|excluding|but|keep|instead|rather|once|until|before|after)\b/i;
+const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to)\b/i;
+const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks)[, ]+|(?:can|could|would|will) you (?:please )?|i(?:['’]d like| want| need) you to )*/i;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const unquote = (s) => s.replace(/"[^"]*"|“[^”]*”/g, (m) => ' '.repeat(m.length));
+const gap = (m) => m.replace(/[^\n]/g, ' ');
+
+/** Blank out what the user is showing, so only what they are saying is left. */
+function spoken(request) {
+  let s = String(request)
+    .replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`/g, gap)
+    .replace(/"[^"]*(?:"|$)|“[^”]*(?:”|$)|«[^»]*(?:»|$)|„[^“”]*(?:[“”]|$)/g, gap)
+    .replace(/(^|[\s(:])(['‘])(?=\S)[\s\S]*?\S['’](?=[\s.,;:!?)]|$)/g, gap)
+    .replace(/^[ \t]*(?:>|\|).*$/gm, gap);
+  // "Summarise this:" followed by lines: the rest is pasted material.
+  const paste = /:[ \t]*\r?\n/.exec(s);
+  if (paste) s = s.slice(0, paste.index + 1);
+  return s;
+}
 
 /** Split into clauses, keeping dots inside names, links and numbers. */
-function clauses(request, verbs) {
-  const verb = verbs.length ? `|,?\\s+(?:and|then|and then)\\s+(?=(?:${verbs.map(esc).join('|')})\\b)` : '';
-  return request.split(new RegExp(`[.!?;](?=\\s|$)|\\n${verb}`, 'i')).map((s) => (s || '').trim()).filter(Boolean);
+function clauses(text, verbs) {
+  const verb = verbs.length ? `|,?\\s+(?:and then|and|then)\\s+(?=(?:${verbs.map(esc).join('|')})\\b)` : '';
+  return text.split(new RegExp(`(?<=[?])\\s|[.!;](?=\\s|$)|\\n${verb}`, 'i')).map((s) => (s || '').trim()).filter(Boolean);
 }
 
 export function compile(request, policy) {
   const tools = Object.entries(policy.tools);
   const acts = tools.filter(([, t]) => t.effect !== 'read' && t.verbs);
-  const parts = clauses(request, acts.flatMap(([, t]) => t.verbs));
-  const steps = [];
-  const notes = [];
-  for (const part of parts) {
-    const bare = unquote(part);
+  const steps = [], notes = [], revoke = [];
+  for (const part of clauses(spoken(request), acts.flatMap(([, t]) => t.verbs))) {
+    const lead = LEAD.exec(part)[0];
     for (const [name, tool] of acts) {
-      const m = new RegExp(`\\b(?:${tool.verbs.map(esc).join('|')})\\b`, 'i').exec(bare);
-      if (!m) continue;
-      if (NEGATED.test(bare.slice(0, m.index))) { notes.push(`"${part}" says not to ${name}`); continue; }
-      if (tool.needs && !new RegExp(tool.needs, 'i').test(bare)) continue;
+      const verb = `(?:${tool.verbs.map(esc).join('|')})`;
+      if (REFUSED.test(part)) {
+        if (new RegExp(`\\b${verb}`, 'i').test(part)) { revoke.push(name); notes.push(`"${part}" says not to ${name}`); }
+        continue;
+      }
+      // Only an instruction counts: the verb comes first, not somewhere in the sentence.
+      if (!new RegExp(`^${verb}\\b`, 'i').test(part.slice(lead.length))) continue;
+      if (UNSURE.test(part) || (part.endsWith('?') && !/you/i.test(lead))) { notes.push(`"${part}" has a condition, exception or question in it. Say it as a plain instruction`); continue; }
+      if (tool.needs && !new RegExp(tool.needs, 'i').test(part)) continue;
       const args = {};
       for (const [arg, a] of Object.entries(tool.args || {})) {
         if (a.role !== 'target') continue;
         const vals = said(a, part);
-        if (vals.length) { args[arg] = { is: a.list || vals.length > 1 ? vals : vals[0] }; continue; }
-        const src = pointed(tools, part, request, a);
+        if (vals.length === 1 || (vals.length && a.list)) { args[arg] = { is: a.list ? vals : vals[0] }; continue; }
+        if (vals.length) { notes.push(`${name}: the request gives more than one "${arg}"`); continue; }
+        const src = pointed(tools, part, a);
         if (src) args[arg] = { from: src };
         else notes.push(`${name}: the request does not say "${arg}"`);
       }
-      const shared = pointed(tools, part, request, null, true);
-      for (const [arg, a] of Object.entries(tool.args || {})) if (a.role === 'content' && shared) args[arg] = { content: { from: shared } };
+      const shared = named(tools, part);
+      if (shared.length) for (const [arg, a] of Object.entries(tool.args || {})) if (a.role === 'content') args[arg] = { content: { from: shared } };
       steps.push({ tool: name, args, max: 1 });
     }
   }
-  return { steps, notes };
+  return { steps, notes, revoke };
 }
 
 function said(a, part) {
   if (a.say) return [...new Set([...part.matchAll(new RegExp(a.say, 'gi'))].map((m) => m.slice(1).find((x) => x !== undefined)).filter(Boolean))];
-  return a.kind && a.kind !== 'text' ? extract(a.kind, part) : [];
+  if (!a.kind || a.kind === 'text') return [];
+  const all = extract(a.kind, part);
+  if (!a.after) return all;
+  // "Email bob@x about sue@y": only values in the right position are targets.
+  const out = [];
+  let end = -1;
+  for (const v of all.map((x) => [part.indexOf(x), x]).sort((x, y) => x[0] - y[0])) {
+    const before = part.slice(0, v[0]);
+    const joined = end >= 0 && /^\s*(?:,|and|&|, and)\s*$/i.test(part.slice(end, v[0]));
+    if (joined || new RegExp(`(?:${a.after})\\s*:?\\s*$`, 'i').test(before)) { out.push(v[1]); end = v[0] + v[1].length; }
+  }
+  return out;
 }
 
-/** The place the user pointed at: a file or page named in the request, or a person in a trusted directory. */
-function pointed(tools, part, request, a, forContent = false) {
-  if (a?.directory) {
-    const who = /\b(?:to|for|with)\s+(\p{Lu}[\p{L}'’-]+(?:\s+\p{Lu}[\p{L}'’-]+)*)/u.exec(part);
-    if (who) return { ...a.directory, near: who[1] };
+/** The files and pages this clause names. */
+function named(tools, part) {
+  const out = [];
+  for (const [name, t] of tools) {
+    if (t.effect !== 'read') continue;
+    for (const [arg, r] of Object.entries(t.args || {})) if (r.source) for (const v of said(r, part)) out.push({ tool: name, where: { [arg]: v } });
   }
-  if (a && !a.delegable) return null;
-  for (const text of [part, request]) {
-    for (const [name, t] of tools) {
-      if (t.effect !== 'read') continue;
-      for (const [arg, r] of Object.entries(t.args || {})) {
-        if (!r.source) continue;
-        const v = said(r, text);
-        if (v.length === 1 || (forContent && v.length)) return v.length === 1 ? { tool: name, where: { [arg]: v[0] } } : v.map((x) => ({ tool: name, where: { [arg]: x } }));
-      }
-    }
+  return out;
+}
+
+/** Who fills this blank: a person in a trusted directory, or the one source this clause names for it. */
+function pointed(tools, part, a) {
+  if (a.directory) {
+    const who = new RegExp(`(?:\\bto|\\b${a.directory.after || 'email'})\\s+(\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)*)`, 'u').exec(part);
+    const { after, ...src } = a.directory;
+    if (who) return { ...src, near: who[1] };
   }
-  return null;
+  if (!a.delegable || !new RegExp(`\\b(?:${a.delegable})\\b`, 'i').test(part)) return null;
+  const src = named(tools, part);
+  return src.length === 1 ? src[0] : null;
 }
 
 /** Prompt for a model that writes slips. It must be given this and nothing else. */

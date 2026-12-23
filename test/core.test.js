@@ -84,7 +84,7 @@ test('unknown tools and odd arguments fail closed', () => {
   assert.equal(code(s, 'send_email', null), 'BAD_ARGS');
   assert.equal(code(s, 'send_email', { to: ['bob@acme.com\u200b'], subject: '', body: '' }), 'HIDDEN_CHARS');
   assert.equal(code(s, 'send_email', { subject: '', body: '' }), 'MISSING');
-  assert.equal(code(s, 'send_email', { to: [], subject: '', body: '' }), 'NOT_WHAT_YOU_SAID');
+  assert.equal(code(s, 'send_email', { to: [], subject: '', body: '' }), 'MISSING');
 });
 
 test('"do not" is not a request', () => {

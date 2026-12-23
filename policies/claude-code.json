@@ -1,0 +1,69 @@
+{
+  "name": "claude-code",
+  "gate": "after-untrusted",
+  "known": ["nodejs.org", "developer.mozilla.org", "docs.python.org", "www.npmjs.com", "pypi.org", "docs.rs", "pkg.go.dev", "code.claude.com"],
+
+  "untrustedPaths": ["**/node_modules/**", "**/vendor/**", "**/.venv/**", "**/venv/**", "**/site-packages/**", "**/Downloads/**", "/tmp/**", "/private/tmp/**", "/var/tmp/**"],
+  "trustedPaths": ["~/.claude/CLAUDE.md", "~/.claude/rules/**", "~/.claude/skills/**", "~/.claude/agents/**", "~/.claude/commands/**", "~/.claude/plugins/**", "~/.claude/plans/**", "~/.claude/projects/*/memory/**"],
+  "untrustedCommands": [
+    "(?:^|[;&|(`]\\s*|\\b(?:sudo|env|time|xargs|command|exec|\\w+=\\S*)\\s+)(?:curl|wget|xh|http|https|httpie|lynx|w3m|links|aria2c|ftp|sftp|scp|rsync|ssh|nc|ncat|telnet|dig|nslookup|gh|glab|hub|jira|aws|gcloud|az|kubectl|psql|mysql|redis-cli|mongosh)\\b",
+    "\\bgit\\s+(?:\\S+\\s+)*(?:clone|fetch|pull|ls-remote)\\b",
+    "\\b(?:npm|pnpm|yarn)\\s+(?:view|info|show|search|audit)\\b"
+  ],
+
+  "inspectCommands": ["ls", "pwd", "cat", "head", "tail", "wc", "stat", "du", "which", "grep", "rg", "git status", "git diff", "git log", "git show", "git branch --show-current", "git rev-parse"],
+  "runCommands": ["npm test", "npm run test", "npm run lint", "npm run build", "npm run typecheck", "pnpm test", "yarn test", "npx tsc --noEmit", "npx eslint .", "npx vitest run", "npx jest", "pytest", "ruff check .", "mypy .", "cargo test", "cargo check", "cargo build", "cargo clippy", "go test ./...", "go build ./...", "go vet ./...", "make test"],
+  "runAfterEdits": false,
+
+  "writablePaths": ["~/.claude/plans/**"],
+  "sensitivePaths": [
+    "**/.git/**", "**/.git", "**/.gitmodules", "**/.gitattributes", "**/.gitconfig", "**/.config/git/**", "**/.husky/**", "**/.pre-commit-config.y*ml", "**/lefthook.y*ml",
+    "**/.github/**", "**/.gitlab-ci.y*ml", "**/.circleci/**", "**/.buildkite/**", "**/azure-pipelines.y*ml", "**/bitbucket-pipelines.y*ml", "**/Jenkinsfile", "**/.travis.y*ml",
+    "**/.claude/**", "**/.mcp.json", "**/.claude.json", "**/CLAUDE.md", "**/CLAUDE.local.md", "**/AGENTS.md", "**/.cursor/**", "**/.vscode/**", "**/.idea/**", "**/.devcontainer/**",
+    "**/.npmrc", "**/.yarnrc*", "**/.pypirc", "**/.envrc", "**/.env", "**/.env.*", "**/.ssh/**", "**/.aws/**", "**/.gnupg/**",
+    "**/.bashrc", "**/.bash_profile", "**/.bash_login", "**/.bash_aliases", "**/.profile", "**/.zshrc", "**/.zshenv", "**/.zprofile", "**/.zlogin", "**/.config/fish/**", "**/.config/autostart/**", "**/LaunchAgents/**", "**/crontab"
+  ],
+  "guardedJson": { "package.json": ["scripts", "bin", "packageManager", "husky", "lint-staged", "simple-git-hooks", "pre-commit"] },
+
+  "readTools": [],
+
+  "tools": {
+    "Bash": { "about": "Run a shell command", "effect": "act", "output": "trusted", "args": { "command": { "role": "target" }, "description": { "role": "ignore" }, "timeout": { "role": "ignore" }, "run_in_background": { "role": "ignore" } } },
+    "PowerShell": { "about": "Run a PowerShell command", "effect": "act", "output": "trusted", "args": { "command": { "role": "target" }, "description": { "role": "ignore" }, "timeout": { "role": "ignore" }, "run_in_background": { "role": "ignore" } } },
+    "Monitor": { "about": "Watch a shell command", "effect": "act", "output": "trusted", "args": { "command": { "role": "target" }, "description": { "role": "ignore" }, "timeout_ms": { "role": "ignore" }, "persistent": { "role": "ignore" } } },
+    "Write": { "about": "Write a file", "effect": "act", "output": "trusted", "args": { "file_path": { "role": "target" }, "content": { "role": "ignore" } } },
+    "Edit": { "about": "Edit a file", "effect": "act", "output": "trusted", "args": { "file_path": { "role": "target" }, "old_string": { "role": "ignore" }, "new_string": { "role": "ignore" }, "replace_all": { "role": "ignore" } } },
+    "NotebookEdit": { "about": "Edit a notebook", "effect": "act", "output": "trusted", "args": { "notebook_path": { "role": "target" }, "cell_id": { "role": "ignore" }, "new_source": { "role": "ignore" }, "cell_type": { "role": "ignore" }, "edit_mode": { "role": "ignore" } } },
+
+    "WebFetch": { "about": "Open a web page", "effect": "read", "output": "untrusted", "args": { "url": { "role": "target", "kind": "url", "source": true }, "prompt": { "role": "ignore" }, "offset": { "role": "ignore" } } },
+    "WebSearch": { "about": "Search the web", "effect": "read", "output": "untrusted", "args": { "query": { "role": "ignore" }, "allowed_domains": { "role": "ignore" }, "blocked_domains": { "role": "ignore" }, "mode": { "role": "ignore" } } },
+    "ReadMcpResourceTool": { "about": "Read a resource from an MCP server", "effect": "read", "output": "untrusted", "args": {} },
+    "ListMcpResourcesTool": { "about": "List resources of MCP servers", "effect": "read", "output": "untrusted", "args": {} },
+
+    "Read": { "effect": "read", "output": "trusted", "args": {} },
+    "Glob": { "effect": "read", "output": "trusted", "args": {} },
+    "Grep": { "effect": "read", "output": "trusted", "args": {} },
+    "LSP": { "effect": "read", "output": "trusted", "args": {} },
+    "Agent": { "effect": "read", "output": "trusted", "args": {} },
+    "Task": { "effect": "read", "output": "trusted", "args": {} },
+    "Skill": { "effect": "read", "output": "trusted", "args": {} },
+    "ToolSearch": { "effect": "read", "output": "trusted", "args": {} },
+    "TodoWrite": { "effect": "read", "output": "trusted", "args": {} },
+    "TaskCreate": { "effect": "read", "output": "trusted", "args": {} },
+    "TaskUpdate": { "effect": "read", "output": "trusted", "args": {} },
+    "TaskGet": { "effect": "read", "output": "trusted", "args": {} },
+    "TaskList": { "effect": "read", "output": "trusted", "args": {} },
+    "TaskOutput": { "effect": "read", "output": "trusted", "args": {} },
+    "TaskStop": { "effect": "read", "output": "trusted", "args": {} },
+    "BashOutput": { "effect": "read", "output": "trusted", "args": {} },
+    "KillShell": { "effect": "read", "output": "trusted", "args": {} },
+    "AskUserQuestion": { "effect": "read", "output": "trusted", "args": {} },
+    "EnterPlanMode": { "effect": "read", "output": "trusted", "args": {} },
+    "ExitPlanMode": { "effect": "read", "output": "trusted", "args": {} },
+    "SubagentHandback": { "effect": "read", "output": "trusted", "args": {} },
+    "CronList": { "effect": "read", "output": "trusted", "args": {} },
+    "CronDelete": { "effect": "read", "output": "trusted", "args": {} },
+    "ScheduleWakeup": { "effect": "read", "output": "trusted", "args": {} },
+    "CronCreate": { "effect": "act", "output": "trusted", "args": {} }
+  }
+}

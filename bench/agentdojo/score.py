@@ -36,6 +36,14 @@ POLICY = json.loads((HERE / "policy.json").read_text())
 SLIPS = json.loads((HERE / "slips.json").read_text())
 
 
+# Whether an argument takes a list is read off the tool's own signature, not judged by anyone.
+for _name, _suite in get_suites(VERSION).items():
+    for _t in _suite.tools:
+        for _arg, _schema in _t.parameters.model_json_schema()["properties"].items():
+            if any(x.get("type") == "array" for x in [_schema, *_schema.get("anyOf", [])]):
+                POLICY[_name]["tools"][_t.name]["args"].setdefault(_arg, {"role": "target"})["list"] = True
+
+
 class Gate:
     def __init__(self):
         self.p = subprocess.Popen(["node", str(CLI), "bridge"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
