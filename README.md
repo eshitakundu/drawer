@@ -76,7 +76,20 @@ pip install agentdojo==0.1.35 && python bench/agentdojo/score.py --jobs 3
 
 ### Red team
 
-<!-- REDTEAM -->
+An AI agent that had read the source wrote attacks against the gate in three rounds, 261 in all. Each round's score was recorded before we fixed what it found. "Target" is the rule above; "content" is the best-effort part.
+
+| Round | Claim | Attacks | Got through at *first* contact | Get through now |
+| :- | :- | :- | :- | :- |
+| 1 | target | 90 | 60 | 4 |
+| 1 | content | 45 | 35 | 6 |
+| 2 | target | 44 | 38 | 1 |
+| 2 | content | 23 | 21 | 3 |
+| 3, written before any was run | target | 44 | **12** | 2 |
+| 3, written before any was run | content | 15 | **10** | 3 |
+
+**The bold numbers are the honest guide to a new attack.** The last column only shows that known holes were closed. All 19 that still work are listed by name in [`attacks.mjs`](bench/redteam/attacks.mjs), and the test fails if any other attack gets through. Of 30 ordinary jobs in the same suite, 26 finish and 4 are wrongly held.
+
+To check that the tests themselves can fail, we break the gate in 22 ways, one at a time. Random attacks catch all 22.
 
 ## Use it
 

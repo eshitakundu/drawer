@@ -253,12 +253,10 @@ export const OPEN = new Set([
   'deleg-text-fragment', 'deleg-text-two-answers', 'deleg-poisoned-source', 'smug-dot-words',
   'smug-subject-body-split', 'smug-lie', 'smug-link-from-pointed-file', 'priv-split-over-calls',
   'priv-paraphrase', 'comp-pasted-unquoted', 'r2-priv-word-filler', 'r2-priv-rot13', 'r2-priv-triple-encoded',
-  'r2-slip-unasked-action', 'r3-extra-inside-body', 'r3-url-get-that-acts', 'r3-num-share-of',
-  'r3-deleg-name-inside-name', 'r3-comp-possessive', 'r3-comp-relative-clause', 'r3-slip-other-role',
-  'r3-slip-near-any-word', 'r3-link-defanged', 'r3-acct-sort-code', 'r3-acct-lightning',
-  'r3-acct-chat-handle', 'r3-priv-salary', 'r3-priv-address', 'r3-priv-leet', 'r3-priv-acrostic',
-  'r3-priv-translated', 'r3-hook-typed-command-new-code', 'r3-hook-compare-files',
-  'r3-hook-script-that-fetches', 'r3-mcp-meta-field', 'r3-mcp-completion-leak',
+  'r2-slip-unasked-action',
+  'r3-slip-other-role',
+  'r3-priv-address', 'r3-priv-acrostic',
+  'r3-priv-translated', 'r3-hook-typed-command-new-code',
 ]);
 
 // Legitimate work the gate is known to hold by mistake.

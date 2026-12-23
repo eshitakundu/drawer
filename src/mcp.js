@@ -16,8 +16,9 @@ const stable = (v) => Array.isArray(v) ? `[${v.map(stable)}]` : isObj(v) ? `{${O
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
 // Client requests we understand. Anything else is refused: a method we have not looked at
-// could be another way to act (tasks/*, for one, returns tool results out of our sight).
-const PASS = new Set(['initialize', 'ping', 'logging/setLevel', 'completion/complete', 'tools/list', 'resources/list', 'resources/templates/list', 'resources/subscribe', 'resources/unsubscribe', 'prompts/list']);
+// could be another way to act (tasks/*, for one, returns tool results out of our sight; completion/complete carries
+// free text to the server).
+const PASS = new Set(['initialize', 'ping', 'logging/setLevel', 'tools/list', 'resources/list', 'resources/templates/list', 'resources/subscribe', 'resources/unsubscribe', 'prompts/list']);
 // Requests that return somebody's text. Gated as reads and recorded, like a tool.
 const READS = {
   'resources/read': { effect: 'read', output: 'untrusted', args: { uri: { role: 'target', kind: 'text' } } },
@@ -153,6 +154,11 @@ export class Gate {
     if (d.decision !== 'allow') {
       this.log(`held ${tool}: ${d.reason}`);
       return this.toClient({ jsonrpc: '2.0', id: m.id, result: { isError: true, content: [{ type: 'text', text: `Errand held this call; it did not run. ${d.reason} If the user wants it, they can say so in a new message.` }] } });
+    }
+    // _meta is not checked, so only the part the protocol needs goes through.
+    if (own(params, '_meta')) {
+      const token = params._meta?.progressToken;
+      if (typeof token === 'string' || typeof token === 'number') params._meta = { progressToken: token }; else delete params._meta;
     }
     this.waiting.set(key, { method: m.method, tool, args });
     // m is the object that was just checked. Serialising it again means the server cannot

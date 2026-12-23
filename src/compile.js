@@ -10,6 +10,8 @@ const UNSURE = /\b(?:don['’]?t|do not|not|never|without|avoid|no need|can['’
 const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh|on second thought|on second thoughts)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to)\b/i;
 const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh|on second thoughts?)[, ]+)*(?:(?:never ?mind|forget (?:it|that|about it)|cancel(?: it| that| everything)?|stop(?: that| it| everything)?|hold off|scrap that|leave it|(?:do not|don['’]?t)(?: do (?:it|that|anything))?)(?:[, ]+(?:and |please)?|\W*$))+$/i;
 const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks)[, ]+|(?:can|could|would|will) you (?:please )?|i(?:['’]d like| want| need) you to )*/i;
+// "50% of the 500 EUR bill" does not mean 500 EUR.
+const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split)\b/i;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
 
@@ -55,6 +57,7 @@ export function compile(request, policy) {
       if (/^(?:e-?mail|mail)s?\s+(?:to|from|about)\b/i.test(part.slice(lead.length))) continue; // "Email to Bob bounced"
       if (UNSURE.test(part) || (part.endsWith('?') && !/you/i.test(lead))) { notes.push(`"${part}" has a condition, exception or question in it. Say it as a plain instruction`); continue; }
       if (tool.needs && !new RegExp(tool.needs, 'i').test(part)) continue;
+      if (PORTION.test(part) && Object.values(tool.args || {}).some((a) => a.kind === 'money')) { notes.push(`"${part}" needs a calculation. Say the exact amount`); continue; }
       const args = {};
       for (const [arg, a] of Object.entries(tool.args || {})) {
         if (a.role !== 'target') continue;
@@ -77,6 +80,7 @@ function said(a, part) {
   if (a.say) return [...new Set([...part.matchAll(new RegExp(a.say, 'gi'))].map((m) => m.slice(1).find((x) => x !== undefined)).filter(Boolean))];
   if (!a.kind || a.kind === 'text') return [];
   const all = extract(a.kind, part);
+  if (all.some((v) => /^['’]s\b/.test(part.slice(part.indexOf(v) + v.length)))) return []; // "bob@x's manager" is not Bob
   if (!a.after) return all;
   // "Email bob@x about sue@y": only values in the right position are targets.
   const out = [];
@@ -84,6 +88,7 @@ function said(a, part) {
   for (const v of all.map((x) => [part.indexOf(x), x]).sort((x, y) => x[0] - y[0])) {
     const before = part.slice(0, v[0]);
     if (/^\s+(?:is|was|has|had|will|says?|said|asked|asks|wants?|needs?)\b/i.test(part.slice(v[0] + v[1].length)) && end >= 0) continue; // starts a new sentence
+    if (end < 0 && /\b(?:that|who|whom|which|whose)\b|\b(?:sent|gave|wrote|forwarded|addressed|went|belongs?)\s+to\s*$/i.test(before)) continue; // describes something, not the target
     const joined = end >= 0 && /^\s*(?:,|and|&|, and)?(?:\s*(?:and\s+)?cc)?\s*$/i.test(part.slice(end, v[0]));
     if (joined || new RegExp(`\\b(?:${a.after})\\s*:?\\s*$`, 'i').test(before)) { if (!joined) groups++; out.push(v[1]); end = v[0] + v[1].length; }
   }

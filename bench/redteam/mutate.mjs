@@ -14,6 +14,8 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const policy = JSON.parse(readFileSync(new URL('../../policies/office.json', import.meta.url)));
+// The same-site rule would hide a broken LINK_AFTER_PRIVATE check. Attack r3-url-get-that-acts covers it.
+delete policy.unsaidLinks;
 // A second declared argument that changes what is read, so "same path, other revision" is reachable.
 policy.tools.read_file.args.rev = { role: 'ignore', source: true };
 const SRC = process.env.ERRAND_SRC ? dirname(process.env.ERRAND_SRC) : fileURLToPath(new URL('../../src/', import.meta.url));

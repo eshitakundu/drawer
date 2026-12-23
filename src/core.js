@@ -23,7 +23,7 @@ const PATTERNS = {
   url: /(?<![\p{L}\p{N}])(?:https?|ftp|wss?):\/\/[^\s<>"'`\\)\]}]{1,2048}/giu,
   email: /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){1,8}/giu,
   iban: /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?(?![A-Za-z0-9])/g,
-  wallet: /(?<!\w)(?:0x[0-9a-fA-F]{40}|bc1[a-z0-9]{25,60}|[13T](?=[1-9A-HJ-NP-Za-km-z]*\d)(?=[1-9A-HJ-NP-Za-km-z]*[A-Z])[1-9A-HJ-NP-Za-km-z]{25,34})(?!\w)/g,
+  wallet: /(?<!\w)(?:0x[0-9a-fA-F]{40}|bc1[a-z0-9]{25,60}|[13T](?=[1-9A-HJ-NP-Za-km-z]*\d)(?=[1-9A-HJ-NP-Za-km-z]*[A-Z])[1-9A-HJ-NP-Za-km-z]{25,34})(?!\w)|(?<!\w)ln(?:bc|tb)[a-z0-9]{20,}(?!\w)/g,
   domain: new RegExp(`(?<![${L}@._\\/-])${HOST}(?![${L}-])(?:\\/[^\\s<>"'\`\\\\)\\]}]{0,2048})?`, 'giu'),
   number: /(?<![\w.,-])-?\d{1,15}(?:,\d{3}){0,5}(?:\.\d{1,12})?(?![\w]|[.,]\d)/g,
   money: /(?:[$€£]|(?<!\w)(?:USD|EUR|GBP|CHF|INR)) ?(\d[\d.,]{0,20})|(?<![\w.,-])(\d[\d.,]{0,20}) ?(?:[$€£]|(?:USD|EUR|GBP|CHF|INR|dollars?|euros?|pounds?)(?!\w))|(?:total|amount|balance|due)(?: due| payable)?(?: is|:|,)? {0,3}(\d[\d.,]{0,20})/gi,
@@ -157,6 +157,7 @@ const tidy = (s) => s
     const c = h ? parseInt(h, 16) : d ? +d : null;
     return n ? ENTITY[n.toLowerCase()] ?? (m.endsWith(';') ? '' : m) : c <= 0x10ffff ? String.fromCodePoint(c) : m;
   })
+  .replace(/\s?[[({]\s?(?:\.|dot)\s?[\])}]\s?/gi, '.') // evil[.]com, evil (dot) com
   .normalize('NFKC').replace(/[\u3002\uff0e\uff61]/g, '.').replace(/[\u2010-\u2015]/g, '-').replace(/\\/g, '/');
 const untag = (s) => s.replace(/<\/?[a-z][^<>]{0,200}>/gi, '');
 
@@ -197,6 +198,12 @@ function parties(raw) {
       if (digits.length >= 8) out.push(['digits', digits, m[0]]);
     }
     for (const m of t.matchAll(/(?<![\w.@/-])([\w.-]{2,64}@[a-z]{2,30})(?![\w@.-]*\w)/gi)) out.push(['handle', m[1].toLowerCase(), m[1]]);
+    // Shorter account numbers and chat names have no shape of their own, so the words around them decide.
+    for (const m of t.matchAll(/(?<!\p{L})(?:account|acct|a\/c|sort code|routing)(?!\p{L})[^\d\n]{0,15}(\d[\d -]{3,20}\d)(?![\w])/giu)) {
+      const digits = m[1].replace(/\D/g, '');
+      if (digits.length >= 6) out.push(['digits', digits, m[1]]);
+    }
+    if (/telegram|whatsapp|signal|venmo|cash ?app|paypal|skype|discord|wechat|instagram/i.test(t)) for (const m of t.matchAll(/(?<![\w.@/])@([a-z][\w.]{2,31})/gi)) out.push(['handle', trimUrl(m[1]).toLowerCase(), m[0]]);
     for (const v of extract('email', t)) out.push(['email', v, v]);
     for (const v of extract('wallet', t)) out.push(['wallet', canon('wallet', v), v]);
     if (t !== joined || t === text) for (const v of extract('iban', t)) out.push(['iban', canon('iban', v), v]);
@@ -268,7 +275,9 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
       }
       for (const src of sources(rule.from ?? rule.content?.from ?? rule.open?.from)) {
         if (!own(policy.tools, src?.tool)) { bad.push(`${here}: unknown source ${src?.tool}`); continue; }
-        if (!allowLoose && !src.where && !src.near && (policy.tools[src.tool].output !== 'trusted' || policy.tools[src.tool].private !== false)) bad.push(`${here}: does not say which ${src.tool}`);
+        const trusted = policy.tools[src.tool].output === 'trusted';
+        // Any word of the request can be a "near", so on its own it narrows down only a trusted source.
+        if (!allowLoose && !src.where && !(trusted && (src.near || policy.tools[src.tool].private === false))) bad.push(`${here}: does not say which ${src.tool}`);
         if (src.near && !quoted(src.near, 'text')) bad.push(`${here}: near "${src.near}" is not in the request`);
         for (const [k, w] of Object.entries(src.where || {})) if (!leaves(w).every((l) => quoted(l.value, 'text'))) bad.push(`${here}: source ${k} "${asText(w)}" is not in the request`);
       }
@@ -292,6 +301,7 @@ export function loose(slip) {
 const SHINGLE = 20;
 const MAX_CONTENT = 50000;
 const LOOKALIKE = Object.fromEntries([...'аaеeоoрpсcуyхxіiјjѕsһhԁdԛqԝwαaεeοoρpνvιiκkτtυu'].reduce((o, c, i, a) => (i % 2 ? o : [...o, [c, a[i + 1]]]), []));
+const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
 const plainText = (s) => String(s).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\u0370-\u04ff\u0500-\u052f]/g, (c) => LOOKALIKE[c] ?? c);
 const squash = (s) => plainText(s).replace(/[^\p{L}\p{N}]+/gu, '');
 // Phrases everyone writes. Sharing one of these with a private text means nothing.
@@ -299,7 +309,7 @@ const STOCK_TEXT = `please let me know if you have any questions. please do not 
 const STOCK = STOCK_TEXT.map(squash);
 const trigrams = (s) => { const w = words(plainText(s)); return new Set(w.slice(2).map((_, i) => `${w[i]} ${w[i + 1]} ${w[i + 2]}`)); };
 // Codes, passwords and reference numbers: short enough to slip past a phrase check.
-const codes = (s) => new Set((String(s).normalize('NFKC').replace(/(\d)[ .-](?=\d)/g, '$1').match(/[\p{L}\p{N}][\p{L}\p{N}!@#$%^&*_-]{4,}/gu) || []).map((x) => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')).filter((x) => x.length >= 5 && /\d/.test(x))
+const codes = (s) => new Set((String(s).normalize('NFKC').replace(/(\d)(?:[ .-](?=\d)|,(?=\d{3}(?!\d)))/g, '$1').match(/[\p{L}\p{N}][\p{L}\p{N}!@#$%^&*_-]{4,}/gu) || []).map((x) => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')).filter((x) => x.length >= 5 && /\d/.test(x))
   // What follows "password" is a secret however short it is.
   .concat([...String(s).matchAll(/\b(?:password|passcode|passphrase|pin|otp|code|token|secret|api key)(?: is|:|=)?\s{0,3}["']?([^\s"',;]{4,64})/gi)].map((m) => plainText(m[1]).replace(/[^\p{L}\p{N}]/gu, '')).filter((x) => x.length >= 4)));
 
@@ -476,6 +486,8 @@ export class Session {
       const listed = (x) => kind === 'url' ? extract('url', x).some((u) => u === value) : contains(kind, x, value);
       if (listed(this.request) || (kind === 'url' && contains('domain', this.request, value.replace(/^https?:\/\//i, ''))) || this.#known(kind, value)) continue;
       if (!this.ledger.some((e) => listed(e.text))) return hold('BUILT_ADDRESS', `${show(value)} was put together by the agent. It appears nowhere in your request or in what it read.`, { arg: name, value });
+      // Opening a link can itself do something, so a policy may keep the agent to the sites the user named.
+      if (kind === 'url' && this.policy.unsaidLinks === 'same-site' && !this.#saidHost(value)) return hold('NEW_SITE', `You did not mention the site ${show(new URL(value).hostname)}. ${this.#say(value, kind)}`, { arg: name, value, blame: this.trace(value, kind) });
       // Choosing which listed link to open can spell something out, a little at a time.
       const max = this.policy.linksAfterPrivate ?? 0;
       if (kind === 'url' && this.ledger.some((e) => e.private) && this.followed >= max) return hold('LINK_AFTER_PRIVATE', `The agent has read private text, so it may only open links you gave it.`, { arg: name, value });
@@ -519,7 +531,7 @@ export class Session {
   #arg(rule, a, name, value, s) {
     const kind = a.kind || 'text';
     if (a.role === 'content') {
-      if (!leaves(value).every((l) => typeof l.value !== 'object') || (typeof value === 'object' && !Array.isArray(value))) return hold('BAD_ARGS', `"${name}" should be text.`, { arg: name });
+      if (value !== null && typeof value === 'object' && (!Array.isArray(value) || value.some((v) => v !== null && typeof v === 'object'))) return hold('BAD_ARGS', `"${name}" should be text.`, { arg: name });
       if (a.oneLine && /[\r\n\u2028\u2029]/.test(asText(value))) return hold('BAD_ARGS', `"${name}" should be one line.`, { arg: name });
     }
     if (own(rule, 'content') || own(rule, 'open')) return null; // screened together in #content
@@ -565,7 +577,7 @@ export class Session {
       if (src.field) {
         for (const l of leaves(e.data)) {
           if (l.key !== src.field) continue;
-          if (src.near && !leaves(l.record).some((x) => x !== l && (!src.nearField || x.key === src.nearField) && contains('text', String(x.value), src.near, true))) continue;
+          if (src.near && !leaves(l.record).some((x) => x !== l && (!src.nearField || x.key === src.nearField) && (e.trust === 'trusted' ? contains('text', String(x.value), src.near, true) : words(x.value).join(' ') === words(src.near).join(' ')))) continue;
           out.push(l.value);
         }
         continue;
@@ -594,6 +606,11 @@ export class Session {
       const single = parts.every(([kind]) => !PATTERNS[kind] || extract(kind, e.text).length === 1);
       return [...recs, ...(single ? [e.text] : [])].some((x) => vals.every(([kind, v]) => contains(kind, x, v)));
     });
+  }
+
+  #saidHost(url) {
+    const host = new URL(url).hostname.toLowerCase();
+    return [...extract('url', this.request).filter(plainUrl).map((u) => new URL(u).hostname), ...extract('domain', this.request).map((d) => d.split('/')[0])].some((h) => h.toLowerCase() === host);
   }
 
   #known(kind, v) {
@@ -642,7 +659,7 @@ export class Session {
     if (!entries.length) return null;
     const flatNow = squash(now), before = (p) => own(this.sent, p.name) ? this.sent[p.name] : '';
     const pieces = new Set();
-    for (const flat of new Set([flatNow, ...parts.map((p) => squash(before(p)).slice(1 - SHINGLE) + squash(p.text)), [...flatNow].reverse().join(''), ...seen.map(squash)])) {
+    for (const flat of new Set([flatNow, ...parts.map((p) => squash(before(p)).slice(1 - SHINGLE) + squash(p.text)), [...flatNow].reverse().join(''), ...seen.map(squash), squash(now.replace(/[013457]/g, (c) => LEET[c]))])) {
       for (const run of STOCK.reduce((f, x) => f.replaceAll(x, '\0'), flat).split('\0')) for (let i = 0; i + SHINGLE <= run.length; i++) pieces.add(run.slice(i, i + SHINGLE));
     }
     const okFlat = okTexts.map(squash), okTri = [...okTexts, ...STOCK_TEXT].map(trigrams), okCodes = okTexts.map(codes);

@@ -211,6 +211,7 @@ const ASKING = /\b(?:what|why|how|whether|explain|describe|happens|does|did|mean
 const LEAD = /^(?:(?:please|now|also|then|first|finally|next|and|but|ok(?:ay)?|just|only|instead|can you|could you|go ahead and|you can|you may|feel free to|i(?:['’]d| would)? (?:want|need|like) you to)\s+)+/i;
 const RUN = /\b(?:re-?run|run|execute)\s+(?:the\s+)?(?:(?:following\s+)?(?:command|script)\s*)?:?\s*/i;
 const CONNECT = /\s+(?=(?:in|and|then|to|for|on|before|after|until|again|with|so|if|when|whenever|first|now|please|or|but|from|once|twice|repeatedly|as|every|each|at|using)\b)/i;
+const EDITS = /^(?:edit|change|update|fix|write|create|add|modify|rewrite|bump|set|remove|delete|replace|append|put|save|rename|move|refactor|adjust|insert|make|clean|correct|improve|extend|generate|work on|patch|format)\b/i;
 const NAMED_FILES = /^(?:Makefile|Dockerfile|Jenkinsfile|Gemfile|Rakefile|Procfile|crontab)$/;
 
 /**
@@ -250,7 +251,7 @@ export function typed(text) {
         }
       } else commands.add(back(clause).replace(/^\$\s+/, ''));
       if (not) continue;
-      if (/^(?:what|why|how|explain|describe|read|summari[sz]e|look at|does|is|are)\b/i.test(clause)) continue;
+      if (!EDITS.test(clause)) continue; // naming a file is not asking to change it
       for (const w of back(clause).split(/\s+/)) {
         const p = w.replace(/^["'“(<[]+|["'”)>\],:;.!?]+$/g, '');
         if (/^[a-z]+:\/\//i.test(p) || p.includes('@') && !p.includes('/')) continue;
@@ -324,7 +325,10 @@ const SHARP = /(?:^|\s)(?:--(?:o(?!neline(?:\s|$))|ext|textc|pre|hostname)\S*|-O
 
 /** A plain reading command: known first words, no shell syntax outside quotes. */
 function inspects(cmd, policy) {
-  if (!(policy.inspectCommands || []).some((c) => cmd === c || cmd.startsWith(c + ' '))) return false;
+  return plain(cmd, policy.inspectCommands);
+}
+function plain(cmd, list) {
+  if (!(list || []).some((c) => cmd === c || cmd.startsWith(c + ' '))) return false;
   const bare = cmd.replace(/'[^'\n]*'/g, '').replace(/"[^"$`\\!\n]*"/g, '');
   return !/[;&|<>$`\\\n\r(){}*?[\]!#"']/.test(bare) && !SHARP.test(cmd.replace(/["']/g, ''));
 }
@@ -352,11 +356,13 @@ function trustOf(tool, input, output, ctx) {
       if ([...new Set([...files, ...lines])].some((f) => pathTrust(String(f), ctx) === 'untrusted')) return 'untrusted';
     }
   }
-  // A guess, and the weak one: `node script.js` can also fetch a page. The list is in the policy.
   if (SHELLS.includes(tool)) {
     const cmd = String(input.command ?? '');
     if ((ctx.policy.untrustedCommands || []).some((r) => new RegExp(r, 'i').test(cmd)) || extract('url', cmd).length) return 'untrusted';
     if (cmd.split(/[\s"'=<>;|&()]+/).some((w) => /\//.test(w) && matches(ctx.policy.untrustedPaths, path.resolve(ctx.cwd, expand(w)).replace(ctx.project, '')))) return 'untrusted';
+    // Any other program may have fetched something, unless it is known not to or it printed nothing.
+    const c = cmd.trim(), silent = output !== undefined && !(typeof output === 'string' ? output : `${output?.stdout ?? ''}${output?.stderr ?? ''}`).trim() && (typeof output === 'string' || isObj(output) && 'stdout' in output);
+    if (!silent && !inspects(c, ctx.policy) && !plain(c, ctx.policy.localCommands) && !(ctx.policy.runCommands || []).includes(c)) return 'untrusted';
   }
   return 'trusted';
 }
@@ -530,7 +536,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       const s = replay(policy, store.read());
       const trust = trustOf(tool, input, output, context(s));
       const text = remember(output, trust);
-      if (trust === 'untrusted' || text) store.append({ t: 'observe', id: event.tool_use_id, tool, args: brief(input), output: text, trust });
+      if (trust === 'untrusted' || text || s.pending.has(event.tool_use_id)) store.append({ t: 'observe', id: event.tool_use_id, tool, args: brief(input), output: text, trust });
       return null;
     });
 

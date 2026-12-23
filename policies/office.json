@@ -1,6 +1,7 @@
 {
   "name": "office",
   "known": [],
+  "unsaidLinks": "same-site",
   "tools": {
     "read_file": {
       "about": "Read a file",

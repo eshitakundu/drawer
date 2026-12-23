@@ -1,6 +1,6 @@
 # Errand in Claude Code
 
-Until Claude reads something untrusted (a web page, an MCP result, `node_modules`), Errand stays out of the way. After that, Claude can still read and edit your project, but it can run a command only if you typed it.
+Until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know), Errand stays out of the way. After that, Claude can still read and edit your project, but it can run a command only if you typed it.
 
 ## Install
 
@@ -44,7 +44,7 @@ List the ones that only read in `readTools`, for example `["mcp__github__get_*",
 
 - **It is not a sandbox.** Errand runs as you, and so does everything Claude starts. Checks on shell commands compare text, and a shell can hide a path from that. The same goes for the rule that Claude may not touch Errand's records or settings. Turn on Claude Code's sandbox as well. To stop a session from removing the hook, install it in managed settings.
 - **Edited code runs later.** After reading a bad page Claude can still write bad code into `src/`. If you then type "run npm test", it runs. Read the diff first.
-- **Command output is a guess.** `curl`, `gh`, `git pull` and other listed commands count as untrusted. `node fetch.js` does not. Add your own to `untrustedCommands`.
+- **Command output is a guess.** Output of a command Errand does not know counts as untrusted, because it may have fetched something. `ls`, `git status`, `git commit`, `npm test` and others in the policy count as local. If your tests fetch pages, take them off `runCommands`. Add your own quiet tools to `localCommands`.
 - **Trust is remembered per session only.** Text copied from a bad page into your project is project text in the next session.
 - **Not every prompt is typed by you.** Claude Code also sends scheduled prompts, subagent reports and messages from other sessions through the same event, with nothing that marks them. Errand recognises text the agent queued and messages wrapped in a tag. A plain message from another session would count as yours, and so would pasted text that Claude Code did not mark as pasted.
 - **Skills can run commands as they load**, without the usual hook. On Claude Code 2.1.332 or later, add the `PreToolUse` entry under `PreSkillShellCommand` too.
