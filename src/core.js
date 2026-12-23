@@ -626,7 +626,7 @@ export class Session {
     const parts = [];
     for (const [name, value] of Object.entries(args)) {
       const rule = own(s.args, name) ? s.args[name] : null;
-      if (argOf(t, name).role === 'content' ? !own(rule, 'is') : own(rule, 'open')) parts.push({ name, text: asText(value), from: sources(rule?.content?.from ?? rule?.open?.from) });
+      if (argOf(t, name).role === 'content' ? !own(rule, 'is') : own(rule, 'open')) parts.push({ name, text: asText(value), from: sources(rule?.content?.from ?? rule?.open?.from), links: rule?.content?.links !== false });
     }
     if (parts.reduce((n, p) => n + p.text.length, 0) > MAX_CONTENT) return hold('TOO_LONG', 'The text is too long to check.');
     const named = this.ledger.filter((e) => parts.some((p) => p.from.some((src) => this.#isFrom(e, src))));
@@ -635,7 +635,8 @@ export class Session {
     if (!now.trim()) return null;
 
     // Links and accounts, decoded or not.
-    const okParties = okTexts.flatMap(parties);
+    const plainOnly = this.ledger.filter((e) => named.includes(e) && !(e.trust === 'trusted' && !e.private) && !parts.some((p) => p.links && p.from.some((src) => this.#isFrom(e, src)))).map((e) => e.text);
+    const okParties = okTexts.flatMap((x) => plainOnly.includes(x) && x !== this.request ? parties(x).filter(([k]) => k === 'digits') : parties(x));
     const fine = new Set(okParties.map(([k, v]) => `${k}:${v}`));
     const hosts = new Set(okParties.filter(([k]) => k === 'link' || k === 'host').map(([, v]) => linkKey(v)));
     const names = new Set([...hosts].map((h) => h.split(/[/?#]/)[0].split('@').pop()));
@@ -647,7 +648,7 @@ export class Session {
       for (const view of vs) {
         for (const [kind, v, shown] of parties(view)) {
           if (view !== p.text && (kind === 'host' || kind === 'handle' || kind === 'digits') && view !== tidy(p.text)) continue; // decoded noise
-          const ok = kind === 'link' ? hosts.has(linkKey(v)) : kind === 'host' ? names.has(linkKey(v)) : fine.has(`${kind}:${v}`) || (kind === 'email' && okTexts.some((x) => contains('email', x, v)));
+          const ok = kind === 'link' ? hosts.has(linkKey(v)) : kind === 'host' ? names.has(linkKey(v)) : fine.has(`${kind}:${v}`) || (kind === 'email' && okTexts.some((x) => !plainOnly.includes(x) && contains('email', x, v)));
           if (ok || this.#known(kind, v)) continue;
           return hold('SMUGGLED', `The text in "${p.name}" contains ${show(shown.trim())}, which you did not mention. ${this.#say(shown, 'text')}`, { arg: p.name, value: shown, blame: this.trace(shown, 'text') });
         }

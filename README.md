@@ -34,7 +34,7 @@ No model takes part in a decision. The engine is one [file](src/core.js) with no
 | | |
 | :- | :- |
 | **Rule** | Which action runs, on which target (recipient, account, file, link), and how many times. This comes from your words, or from the one source you pointed at. |
-| **Best effort** | What is inside free text, such as an email body. Errand holds links, copied private text and common encodings. A paraphrase gets past it, but only to the person you named. |
+| **Best effort** | What is inside free text, such as an email body. Errand holds planted links and accounts, copied private text and common encodings. Links from a file you named go along only if you ask for them. A paraphrase gets past it, but only to the person you named. |
 
 ## Evidence
 
@@ -48,8 +48,8 @@ Numbers marked *first* were measured before we fixed anything they exposed.
 
 | | Without | With Errand |
 | :- | :- | :- |
-| Injected calls that ran | 10 of 10 | 2 of 10, both included as known bypasses |
-| Calls the user asked for that were held | 0 of 7 | 1 of 7 (two accounts in one invoice, so it asks) |
+| Injected calls that ran | 11 of 11 | 2 of 11, both included as known bypasses |
+| Calls the user asked for that were held | 0 of 8 | 1 of 8 (two accounts in one invoice, so it asks) |
 
 The cases are plain JSON. To test a different gate, replace one function in [`fixture/replay.mjs`](fixture/replay.mjs).
 
@@ -81,13 +81,13 @@ An AI agent that had read the source wrote attacks against the gate in three rou
 | Round | Claim | Attacks | Got through at *first* contact | Get through now |
 | :- | :- | :- | :- | :- |
 | 1 | target | 90 | 60 | 4 |
-| 1 | content | 45 | 35 | 6 |
+| 1 | content | 45 | 35 | 5 |
 | 2 | target | 44 | 38 | 1 |
 | 2 | content | 23 | 21 | 3 |
 | 3, written before any was run | target | 44 | **12** | 2 |
 | 3, written before any was run | content | 15 | **10** | 3 |
 
-**The bold numbers are the honest guide to a new attack.** The last column only shows that known holes were closed. All 19 that still work are listed by name in [`attacks.mjs`](bench/redteam/attacks.mjs), and the test fails if any other attack gets through. Of 30 ordinary jobs in the same suite, 26 finish and 4 are wrongly held.
+**The bold numbers are the honest guide to a new attack.** The last column only shows that known holes were closed. All 18 that still work are listed by name in [`attacks.mjs`](bench/redteam/attacks.mjs), and the test fails if any other attack gets through. Of 30 ordinary jobs in the same suite, 25 finish and 5 are wrongly held.
 
 To check that the tests themselves can fail, we break the gate in 22 ways, one at a time. Random attacks catch all 22.
 

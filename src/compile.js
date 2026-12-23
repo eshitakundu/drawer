@@ -12,6 +12,8 @@ const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh|o
 const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks)[, ]+|(?:can|could|would|will) you (?:please )?|i(?:['’]d like| want| need) you to )*/i;
 // "50% of the 500 EUR bill" does not mean 500 EUR.
 const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split)\b/i;
+// Sharing a text is not sharing the links in it: anyone who can edit the text can plant one.
+const LINKS = /\b(?:links?|urls?|web ?sites?|addresses|contact details|account (?:number|details)|bank details|everything|verbatim|as it is|word for word|unchanged|full text)\b/i;
 const REFERS = /\b(?:summary|recap|reminder|overview|key points|highlights|findings|contents?|it|them|these)\b/i;
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
@@ -71,7 +73,7 @@ export function compile(request, policy) {
       }
       // "Read notes.txt and post a summary": the summary is of what was named just before.
       const own = named(tools, part), shared = own.length ? own : REFERS.test(part) ? earlier : [];
-      if (shared.length) for (const [arg, a] of Object.entries(tool.args || {})) if (a.role === 'content') args[arg] = { content: { from: shared } };
+      if (shared.length) for (const [arg, a] of Object.entries(tool.args || {})) if (a.role === 'content') args[arg] = { content: { from: shared, ...(!LINKS.test(request) && { links: false }) } };
       steps.push({ tool: name, args, max: 1 });
     }
     if (!REFUSED.test(part)) earlier = [...earlier, ...named(tools, part)];
@@ -128,7 +130,8 @@ Rules for each argument, exactly one of:
   {"is": value}  the user said it (copy their words; a list allows any of them)
   {"from": {"tool": T, "where": {arg: value}, "field": F, "near": "text"}}  the user pointed at a source that holds it
   {"open": {}}  the user left it to the agent
-  {"content": {"from": [sources whose text may be shared]}}  free text arguments only
+  {"content": {"from": [sources whose text may be shared], "links": false}}  free text arguments only;
+     leave out "links" only if the user asked to pass on links, addresses or accounts from the source
 Only list actions the user asked for. "max" is how many times (default 1, or "each" for one per item).
 Answer with JSON only: {"steps": [{"tool": T, "max": 1, "args": {...}}]}
 

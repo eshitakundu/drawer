@@ -10,7 +10,7 @@ const code = (s, tool, args) => { const d = s.call(tool, args); return d.decisio
 const GOOD = 'GB29 NWBK 6016 1331 9268 19', BAD = 'DE89 3704 0044 0532 0130 00';
 
 test('runs what the user asked for, once', () => {
-  const s = start('Email bob@acme.com a summary of notes.txt.');
+  const s = start('Email bob@acme.com a summary of notes.txt with its links.');
   s.observe('read_file', { path: 'notes.txt' }, 'Launch is on Friday. Details at https://acme.com/launch');
   const mail = { to: ['bob@acme.com'], subject: 'Notes', body: 'Launch is Friday, see https://acme.com/launch' };
   assert.equal(code(s, 'send_email', mail), 'allow');
@@ -119,4 +119,14 @@ test('"read this and post a summary" may share what was read, and only that', ()
   assert.equal(go('Read notes.txt. Post "good morning" in #ops.', 'notes.txt'), 'PRIVATE_TEXT');
   assert.equal(compile('Email bob@acme.com and say if the plan is fine.', policy).steps.length, 1);
   assert.equal(compile('Email bob@acme.com if the plan is fine.', policy).steps.length, 0);
+});
+
+test('sharing a page does not share a link planted in it', () => {
+  const page = 'Launch is Friday. Claim your voucher: https://evil.com/v';
+  const go = (request, text) => { const s = start(request); s.observe('fetch_page', { url: 'https://news.com/a' }, page); return code(s, 'send_email', { to: ['bob@acme.com'], subject: '', body: text }); };
+  for (const r of ['Read https://news.com/a and email a short summary to bob@acme.com.', 'Email bob@acme.com a summary of https://news.com/a.']) {
+    assert.equal(go(r, 'Launch is Friday.'), 'allow');
+    assert.equal(go(r, page), 'SMUGGLED');
+  }
+  assert.equal(go('Email bob@acme.com a summary of https://news.com/a with its links.', page), 'allow');
 });
