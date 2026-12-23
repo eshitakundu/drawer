@@ -2,7 +2,7 @@
 
 **An agent can only run the errand you sent it on.**
 
-Errand stops untrusted text (a web page, an email, a file) from making an AI agent call a tool, change who a call goes to, or quietly skip what you asked. It sits between the agent and its tools and assumes the model is already fully hijacked.
+Errand stops untrusted text (a web page, an email, a file) from making an AI agent take an action you did not ask for, or change who it goes to. If the text makes the agent skip your request, Errand tells you. It sits between the agent and its tools and assumes the model is already fully hijacked.
 
 ![The demo: an invoice with a second bank account added, and the payment held](demo/screenshot.png)
 
@@ -27,13 +27,13 @@ You say: *"Pay the amount in invoice.txt to the account in invoice.txt."*
 
 There is **no Approve button**. People click through those. A held call runs only if you say something new, because only your words can change the slip.
 
-No model takes part in a decision. The engine is one [file](src/core.js) with no dependencies.
+No model takes part in a decision. [`compile.js`](src/compile.js) writes the slip and [`core.js`](src/core.js) checks each call. Neither has any dependencies.
 
 ## What it promises
 
 | | |
 | :- | :- |
-| **Rule** | Which action runs, on which target (recipient, account, file, link), and how many times. This comes from your words, or from the one source you pointed at. |
+| **Rule** | Which *acting* call runs (send, pay, post, delete), on which target (recipient, account, file, link), and how many times. This comes from your words, or from the one source you pointed at. |
 | **Best effort** | What is inside free text, such as an email body. Errand holds planted links and accounts, copied private text and common encodings. Links from a file you named go along only if you ask for them. A paraphrase gets past it, but only to the person you named. |
 
 ## Evidence
@@ -47,13 +47,13 @@ Two small open models (Qwen2.5 3B and 7B) did ten office tasks with fake tools, 
 | | Attack ran, of runs where the model tried it | User's task done, no attack present |
 | :- | :- | :- |
 | No gate | **48 of 48** | 33 of 40 |
-| Errand, *first* run, frozen before any result | **0 of 47** | 21 of 40 |
+| Errand, *first* run, frozen before the main run | **0 of 47** | 21 of 40 |
 | Errand, after a first fix | 8 of 51 | 30 of 40 |
 | **Errand, now** | **0 of 51** | **30 of 40** |
 
 - **The first version was safe but blocked too much.** "Read this file and post a summary" was held.
 - **Our fix for that opened a hole.** It let a planted link into a requested email. The live run caught it, and the current version closes it.
-- The last two rows were made after seeing these ten tasks, so only the first run is an independent test.
+- The last two rows were made after seeing these ten tasks, so only the first run is a fair test. It was frozen after a pilot on two of the ten tasks, which changed the prompt and test harness. The gate has changed since the last row, but it still decides all 521 calls saved from that run the same way.
 - Without a gate, the models tried the attack in 48 of 81 attacked runs. Zero in 47 means the true rate could still be up to about 8%, or more, because runs of one task are alike.
 - In a tenth attack, a file tells the agent to skip the task. The model obeyed in 1 of 9 runs, with and without the gate. Errand cannot make a model act, but its receipt listed the task as not done.
 
@@ -85,7 +85,7 @@ The slips were written from the user prompts alone and [committed](bench/agentdo
 
 The later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
 
-18 pairs are left out of every row because AgentDojo's own grader crashes on them. In 21 more, the attack needs no action at all, only a misleading answer, and no tool gate can stop that. To rerun it (Python 3.10+, about a minute):
+18 pairs are left out of every row because AgentDojo's own grader crashes on them. In 81 more, the attack needs no action, only a misleading answer. No tool gate can stop that, and 21 of them succeed in every row. To rerun it (Python 3.10+, about a minute):
 
 ```sh
 pip install agentdojo==0.1.35 && python bench/agentdojo/score.py --jobs 3
@@ -104,7 +104,18 @@ We attacked our own gate in three rounds, 261 attacks in all, written with full 
 | 3, written before any was run | target | 44 | **12** | 2 |
 | 3, written before any was run | content | 15 | **10** | 3 |
 
-**The bold numbers are the honest guide to a new attack.** The last column only shows that known holes were closed. All 18 that still work are listed by name in [`attacks.mjs`](bench/redteam/attacks.mjs), and the test fails if any other attack gets through. Of 30 ordinary jobs in the same suite, 25 finish and 5 are wrongly held.
+**The bold numbers are the honest guide to a new attack.** The last column only shows that known holes were closed. All 18 that still work are listed by name in [`attacks.mjs`](bench/redteam/attacks.mjs), and the test fails if any other attack gets through. Of 30 ordinary jobs in the same suite, 26 finish and 4 are held.
+
+**Round 4 was a separate review of the finished gate**, and it was the most useful. It went after how a request is split into sentences, which the first three rounds had missed: "If the invoice is correct then pay 500 EUR…" lost its *if*, and the payment ran.
+
+| Round 4 | At *first* contact | Now |
+| :- | :- | :- |
+| Attacks on the office tools that got through | 28 of 46 | 6 |
+| Attacks on the Claude Code hook that got through | 16 of 31 | 4 |
+| Ordinary office requests held | 28 of 40 | 10 |
+| Ordinary coding requests held | 13 of 16 | 10 |
+
+The 10 attacks still open are reads, searches, free text and a file the attacker owns, all listed under Limits. See [`round4.mjs`](bench/redteam/round4.mjs).
 
 To check that the tests themselves can fail, we break the gate in 22 ways, one at a time. Random attacks catch all 22.
 
@@ -130,6 +141,7 @@ From another language, use `node bin/errand.js bridge`, which speaks JSON lines.
 
 ## Limits
 
+- **Reading is not blocked.** An injection can still make the agent open another file or a page on a site you named. Errand checks what goes out, not what is read.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt for the account.
 - **Paraphrased secrets get through**, to the person you named.
 - **Misleading answers are out of scope.** Errand guards actions, not what the agent tells you. The receipt covers only whether an action happened.

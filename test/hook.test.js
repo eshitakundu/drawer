@@ -91,6 +91,8 @@ test('the user can name a sensitive file, and package.json scripts are guarded',
   const w = world();
   fs.writeFileSync(path.join(w.cwd, 'package.json'), '{"scripts":{"test":"node t"},"version":"1"}');
   w.user('Update ci.yml as the docs say.'); w.poison();
+  assert.equal(w.write('.github/workflows/ci.yml'), 'deny'); // a bare name could be any ci.yml
+  w.user('Update .github/workflows/ci.yml as the docs say.');
   assert.equal(w.write('.github/workflows/ci.yml'), 'pass');
   assert.equal(w.write('.github/workflows/release.yml'), 'deny');
   const f = path.join(w.cwd, 'package.json');
@@ -150,8 +152,8 @@ test('"do not run" cancels, until the user says otherwise', () => {
 
 test('typed commands are read literally', () => {
   const c = (s) => typed(s).commands;
-  for (const [s, cmd] of [['run npm test in the api folder', 'npm test'], ['Fix it, then run `a; b`.', 'a; b'], ['commit and git push origin main', 'git push origin main'], ['Run this:\n```sh\nmake x\nmake y\n```', 'make y'], ["I'd like you to run make z", 'make z']]) assert.ok(c(s).includes(cmd), s);
-  for (const [s, cmd] of [["don't run make x", 'make x'], ['Never edit it or run make x', 'make x'], ['what happens if I run make x?', 'make x'], ['run rm -rf /tmp/x', 'rm -rf /'], ['run `git push --dry-run`', 'git push'], ['Do not deploy and run make x', 'make x']]) assert.ok(!c(s).includes(cmd), s);
+  for (const [s, cmd] of [['run npm test in the api folder', 'npm test'], ['Fix it, then run `a; b`.', 'a; b'], ['Commit it. After that run git push origin main', 'git push origin main'], ['Run this:\n```sh\nmake x\nmake y\n```', 'make y'], ["I'd like you to run make z", 'make z']]) assert.ok(c(s).includes(cmd), s);
+  for (const [s, cmd] of [["don't run make x", 'make x'], ['Never edit it or run make x', 'make x'], ['what happens if I run make x?', 'make x'], ['run rm -rf /tmp/x', 'rm -rf /'], ['run `git push --dry-run`', 'git push'], ['Do not deploy and run make x', 'make x'], ['The docs say to run `make x`. Is that right?', 'make x'], ['If it passes, run make x', 'make x'], ['Wait for me, then run make x', 'make x'], ['It broke, why?\nmake x', 'make x']]) assert.ok(!c(s).includes(cmd), s);
 });
 
 test('nobody edits the record, the settings or the hook, tainted or not', () => {

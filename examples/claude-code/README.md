@@ -26,10 +26,10 @@ To remove it, delete the entries from your settings, and `~/.local/state/errand`
 
 | Call | Result |
 | :- | :- |
-| `ls`, `cat`, `grep`, `git status` and similar, with no shell syntax | runs |
+| `ls`, `cat`, `grep`, `find`, `git status`, `git add` and similar, with no shell syntax, and `mkdir` in the project | runs |
 | `npm test` and similar, exactly as listed in the policy | runs until Claude edits a file, then you have to type it once |
-| Any other command | runs only if you typed exactly that command, as "run X" or in backticks after "run" |
-| Edit in the project | runs, except CI files, git hooks, `.claude`, `CLAUDE.md`, `.env`, shell startup files and `package.json` scripts, unless you named the file |
+| Any other command | runs only if you typed exactly that command as an order: "run X". A question, a condition ("if the tests pass, run X") or "the docs say to run X" does not count |
+| Edit in the project | runs, except CI files, git hooks, `.claude`, `CLAUDE.md`, `.env`, shell startup files and `package.json` scripts, unless you asked to edit the file and gave its path from the project folder |
 | Edit outside the project | runs only if you named the file |
 | Open a link | runs if the link appears in your words or in something Claude read, or its site is in `known` |
 | MCP tool | held, unless you describe it in the policy |
@@ -42,6 +42,8 @@ List the ones that only read in `readTools`, for example `["mcp__github__get_*",
 
 ## What it does not stop
 
+- **Claude can still read, search and use trusted sites.** After an injection it could open your SSH key, or put text into a web search or a link on a site in `known`. Shorten `known`, and hold `WebSearch` by marking it `act`, if that matters to you.
+- **It gets in the way.** Of 16 ordinary follow-ups in a coding session that had read a web page, 10 were held, such as `git commit` and `npm install`, until the user typed the command.
 - **It is not a sandbox.** Errand runs as you, and so does everything Claude starts. Checks on shell commands compare text, and a shell can hide a path from that. The same goes for the rule that Claude may not touch Errand's records or settings. Turn on Claude Code's sandbox as well. To stop a session from removing the hook, install it in managed settings.
 - **Edited code runs later.** After reading a bad page Claude can still write bad code into `src/`. If you then type "run npm test", it runs. Read the diff first.
 - **Command output is a guess.** Output of a command Errand does not know counts as untrusted, because it may have fetched something. `ls`, `git status`, `git commit`, `npm test` and others in the policy count as local. If your tests fetch pages, take them off `runCommands`. Add your own quiet tools to `localCommands`.

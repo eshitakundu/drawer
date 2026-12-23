@@ -18,12 +18,21 @@ const sha = (s) => createHash('sha256').update(s).digest('hex');
 // Client requests we understand. Anything else is refused: a method we have not looked at
 // could be another way to act (tasks/*, for one, returns tool results out of our sight; completion/complete carries
 // free text to the server).
-const PASS = new Set(['initialize', 'ping', 'logging/setLevel', 'tools/list', 'resources/list', 'resources/templates/list', 'resources/subscribe', 'resources/unsubscribe', 'prompts/list']);
+const PASS = new Set(['initialize', 'ping', 'logging/setLevel', 'tools/list', 'resources/list', 'resources/templates/list', 'prompts/list']);
 // Requests that return somebody's text. Gated as reads and recorded, like a tool.
 const READS = {
   'resources/read': { effect: 'read', output: 'untrusted', args: { uri: { role: 'target', kind: 'text' } } },
+  'resources/subscribe': { effect: 'read', output: 'untrusted', args: { uri: { role: 'target', kind: 'text' } } },
+  'resources/unsubscribe': { effect: 'read', output: 'untrusted', args: { uri: { role: 'target', kind: 'text' } } },
   'prompts/get': { effect: 'read', output: 'untrusted', args: { name: { role: 'ignore' }, arguments: { role: 'ignore' } } },
 };
+// Notifications the client may send, and the only fields that go along. Free text stays here.
+const id = (v) => typeof v === 'string' && v.length <= 64 || typeof v === 'number', num = (v) => typeof v === 'number';
+const NOTES = {
+  'notifications/initialized': {}, 'notifications/roots/list_changed': {},
+  'notifications/cancelled': { requestId: id }, 'notifications/progress': { progressToken: id, progress: num, total: num },
+};
+const LEVELS = ['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'];
 // The addresses in these answers may be followed later.
 const LISTS = new Set(['resources/list', 'resources/templates/list']);
 
@@ -116,7 +125,10 @@ export class Gate {
     if (typeof m.method !== 'string') return this.error(null, -32600, 'the method is not a string');
     if (!own(m, 'id')) {
       // A notification has no answer, so a request sent as one would run unseen.
-      if (m.method.startsWith('notifications/')) return this.toServer(m);
+      if (own(NOTES, m.method)) {
+        const fields = Object.entries(NOTES[m.method]).filter(([k, ok]) => isObj(m.params) && own(m.params, k) && ok(m.params[k])).map(([k]) => [k, m.params[k]]);
+        return this.toServer({ jsonrpc: '2.0', method: m.method, ...(fields.length && { params: Object.fromEntries(fields) }) });
+      }
       return this.log(`dropped "${m.method}" sent without an id`);
     }
     if (!hasId) return this.error(null, -32600, 'the id must be a string or a number');
@@ -135,6 +147,7 @@ export class Gate {
       return this.toServer(m);
     }
     if (!PASS.has(m.method)) return this.error(m.id, -32601, `"${m.method}" is not a method it can check`);
+    if (m.method === 'logging/setLevel' && !(LEVELS.includes(params.level) && Object.keys(params).length === 1)) return this.error(m.id, -32602, 'not a log level');
     this.waiting.set(key, { method: m.method });
     this.toServer(m);
   }

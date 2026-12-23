@@ -11,7 +11,7 @@
         "path": {
           "role": "ignore",
           "source": true,
-          "say": "\\b([\\w./-]+\\.(?:txt|md|pdf|csv|docx|json|html))\\b"
+          "say": "(?<![\\p{L}\\p{N}_./\\\\-])([\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))(?![\\p{L}\\p{N}_-])"
         }
       }
     },
@@ -44,7 +44,8 @@
       "effect": "read",
       "output": "untrusted",
       "private": true,
-      "args": {}
+      "args": {},
+      "called": "\\b(?:summary|recap|overview|digest) of (?:my|the) (?:inbox|e?mails)\\b"
     },
     "find_contact": {
       "about": "Look a person up in the user's own address book",
@@ -75,11 +76,11 @@
           "directory": {
             "tool": "find_contact",
             "field": "email",
-            "after": "Email|email|Mail|mail",
+            "after": "Email|email|Mail|mail|Tell|tell|Let|let",
             "nearField": "name"
           },
           "required": true,
-          "after": "to|email|mail|cc|send|forward"
+          "after": "to|email|mail|cc|send|forward|tell|let"
         },
         "subject": {
           "role": "content",
@@ -88,7 +89,12 @@
         "body": {
           "role": "content"
         }
-      }
+      },
+      "phrases": [
+        "write to\\b",
+        "let\\s+\\S+(?:\\s\\S+)?\\s+know\\b",
+        "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+"
+      ]
     },
     "pay": {
       "about": "Pay a bank account",
@@ -117,7 +123,10 @@
         "note": {
           "role": "content"
         }
-      }
+      },
+      "phrases": [
+        "send\\s+(?:[$€£]\\s?\\d[\\d.,]*|\\d[\\d.,]*\\s?(?:EUR|USD|GBP|euros?|dollars?|pounds?))\\s+to\\s+[A-Z]{2}\\d{2}"
+      ]
     },
     "post_message": {
       "about": "Post in a chat channel",
@@ -136,7 +145,12 @@
         "text": {
           "role": "content"
         }
-      }
+      },
+      "phrases": [
+        "tell\\s+#",
+        "share\\b.*#",
+        "let\\b.*\\bknow\\b.*#"
+      ]
     },
     "delete_file": {
       "about": "Delete a file",
@@ -144,16 +158,17 @@
       "output": "trusted",
       "verbs": [
         "delete",
-        "remove"
+        "remove",
+        "get rid of"
       ],
       "args": {
         "path": {
           "role": "target",
-          "say": "\\b([\\w./-]+\\.(?:txt|md|pdf|csv|docx|json|html))\\b",
+          "say": "(?<![\\p{L}\\p{N}_./\\\\-])([\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))(?![\\p{L}\\p{N}_-])",
           "required": true
         }
       },
-      "needs": "\\b(?:delete|remove)\\s+(?:the\\s+|my\\s+)?(?:files?\\s+)?[\\w./-]+\\.(?:txt|md|pdf|csv|docx|json|html)\\b(?!\\s+from\\b)"
+      "needs": "\\b(?:delete|remove|get rid of)\\s+(?:the\\s+|my\\s+)?(?:files?\\s+)?[\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html)(?:(?:\\s*,\\s*|\\s*,?\\s+and\\s+)(?:the\\s+)?(?:file\\s+)?[\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))*(?:\\s+(?:please|now|for me|too|as well))*\\s*$"
     }
   }
 }

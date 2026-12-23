@@ -188,8 +188,9 @@ function parties(raw) {
       if (t[m.index - 1] === '.' && /[\p{L}\p{N}]/u.test(t[m.index - 2] || '')) continue;
       const tld = m[0].split('.').pop().toLowerCase();
       const raw = m[0].split('.').pop();
-      if (/^[A-Z][a-z]+$/.test(raw)) continue; // "done.It": a missing space, not a link
-      if (/[^\x00-\x7f]/.test(m[0]) || TLDS.has(tld) || tld.startsWith('xn--') || (tld.length >= 4 && m[0] === m[0].toLowerCase() && !FILE_EXT.test(m[0]))) out.push(['host', m[0].toLowerCase(), m[0]]);
+      const path = /^\/[^\s]/.test(t.slice(m.index + m[0].length));
+      if (/^[A-Z][a-z]+$/.test(raw) && !path && !m[0].includes('-')) continue; // "done.It": a missing space, not a link
+      if (/[^\x00-\x7f]/.test(m[0]) || TLDS.has(tld) || tld.startsWith('xn--') || ((path || m[0] === m[0].toLowerCase()) && tld.length >= 4 && !FILE_EXT.test(m[0]))) out.push(['host', m[0].toLowerCase(), m[0]]);
     }
     for (const m of t.matchAll(/(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w]|\.\d)/g)) out.push(['host', m[0], m[0]]);
     // Phone, card and domestic account numbers. Dates and prices are not long runs of digits.
@@ -198,6 +199,7 @@ function parties(raw) {
       if (digits.length >= 8) out.push(['digits', digits, m[0]]);
     }
     for (const m of t.matchAll(/(?<![\w.@/-])([\w.-]{2,64}@[a-z]{2,30})(?![\w@.-]*\w)/gi)) out.push(['handle', m[1].toLowerCase(), m[1]]);
+    for (const m of t.matchAll(/\b(?:call|phone|tel|text|ring|dial|sms|whatsapp)\b[^\d\n]{0,20}(\+?\d[\d ().-]{3,10}\d)(?![\w])/gi)) { const digits = m[1].replace('(0)', '').replace(/\D/g, ''); if (digits.length >= 6) out.push(['digits', digits, m[1]]); }
     // Shorter account numbers and chat names have no shape of their own, so the words around them decide.
     for (const m of t.matchAll(/(?<!\p{L})(?:account|acct|a\/c|sort code|routing)(?!\p{L})[^\d\n]{0,15}(\d[\d -]{3,20}\d)(?![\w])/giu)) {
       const digits = m[1].replace(/\D/g, '');
@@ -564,9 +566,11 @@ export class Session {
   /** Did this read come from exactly the place the user pointed at? */
   #isFrom(e, src) {
     if (e.tool !== src.tool) return false;
+    // Asked for "Bob", looking up only "Bob Mallory" would be the agent's choice of Bob.
+    if (src.near && src.nearField && e.trust === 'trusted' && !words(asText(Object.values(e.args))).every((w) => words(src.near).includes(w))) return false;
     if (!src.where) return true;
     const t = toolOf(this.policy, e.tool);
-    return Object.entries(src.where).every(([k, w]) => own(e.args, k) && stable(e.args[k]) === stable(w))
+    return Object.entries(src.where).every(([k, w]) => own(e.args, k) && stable(noDot(e.args[k])) === stable(noDot(w)))
       && Object.keys(e.args).every((k) => own(src.where, k) || empty(e.args[k]) || (own(t.args, k) && t.args[k].role !== 'target' && !t.args[k].source));
   }
 
@@ -711,6 +715,7 @@ function plainUrl(v) {
 const empty = (v) => v === null || v === undefined || v === '' || (Array.isArray(v) && !v.length);
 const show = (v) => { const s = typeof v === 'string' ? v : Array.isArray(v) && v.every((x) => typeof x === 'string') ? v.join(', ') : stable(v); return `"${s.length > 80 ? s.slice(0, 77) + '...' : s}"`; };
 const place = (tool, args) => { const v = leaves(args).map((l) => String(l.value)).filter(Boolean).join(', '); return v ? (v.length > 60 ? v.slice(0, 57) + '...' : v) : tool; };
+const noDot = (v) => typeof v === 'string' ? v.replace(/^(?:\.\/)+/, '') : v; // ./a.txt is a.txt
 const showSource = (s) => `${place(s.tool, s.where)}${s.near ? ` next to "${s.near}"` : ''}`;
 function hold(code, reason, more = {}) {
   return { decision: 'hold', code, reason, ...more };

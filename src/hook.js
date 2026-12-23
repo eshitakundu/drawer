@@ -90,12 +90,16 @@ export function withLock(file, fn, wait = 15000) {
     let dead = false;
     if (pid) { try { process.kill(pid, 0); } catch (e) { dead = e.code === 'ESRCH'; } }
     if (dead) {
-      // Rename is atomic, so one waiter wins. If the file changed since we read it, stop.
-      const aside = `${file}.${process.pid}`;
-      try { fs.renameSync(file, aside); } catch { continue; }
-      const got = fs.readFileSync(aside, 'utf8');
-      fs.unlinkSync(aside);
-      if (got !== held) throw new Error('lost a race for the session lock');
+      // Only the holder of the second lock may clear a dead one, and it looks again first:
+      // by now another waiter may have cleared it and taken the lock.
+      const clearing = `${file}.clear`;
+      try { fs.writeFileSync(clearing, me, { flag: 'wx', mode: 0o600 }); } catch (e) {
+        if (e.code !== 'EEXIST') throw e;
+        try { if (Date.now() - fs.statSync(clearing).mtimeMs > 5000) fs.unlinkSync(clearing); } catch { /* gone */ }
+        sleep(5 + Math.random() * 15);
+        continue;
+      }
+      try { if (fs.readFileSync(file, 'utf8') === held) fs.unlinkSync(file); } catch { /* gone */ } finally { try { fs.unlinkSync(clearing); } catch { /* gone */ } }
       continue;
     }
     if (Date.now() > end) throw new Error(`the session is locked by process ${pid || '?'} (${file})`);
@@ -208,7 +212,8 @@ export function readPrompt(prompt, agentTexts = [], event = {}) {
 
 const NOT = /\b(?:don['’]?t|do not|not|never|without|avoid|instead of|rather than|no need to|stop|shouldn['’]?t|mustn['’]?t|can['’]?t|cannot|won['’]?t)\b/i;
 const ASKING = /\b(?:what|why|how|whether|explain|describe|happens|does|did|means?|(?:i|we|they|he|she|it))\s*(?:\b.*)?$/i;
-const LEAD = /^(?:(?:please|now|also|then|first|finally|next|and|but|ok(?:ay)?|just|only|instead|can you|could you|go ahead and|you can|you may|feel free to|i(?:['’]d| would)? (?:want|need|like) you to)\s+)+/i;
+const LEAD = /^(?:(?:please|now|also|then|after that|afterwards|again|first|finally|next|and|but|ok(?:ay)?|just|only|instead|can you|could you|go ahead and|you can|you may|feel free to|i(?:['’]d| would)? (?:want|need|like) you to)\s+)+/i;
+const READY = /^(?:when|once|after|as soon as) (?:you(?:['’]re| are)|that(?:['’]s| is)|it(?:['’]s| is)|everything is|all(?: is)?|this is)? ?(?:done|finished|ready|complete),?\s*/i;
 const RUN = /\b(?:re-?run|run|execute)\s+(?:the\s+)?(?:(?:following\s+)?(?:command|script)\s*)?:?\s*/i;
 const CONNECT = /\s+(?=(?:in|and|then|to|for|on|before|after|until|again|with|so|if|when|whenever|first|now|please|or|but|from|once|twice|repeatedly|as|every|each|at|using)\b)/i;
 const EDITS = /^(?:edit|change|update|fix|write|create|add|modify|rewrite|bump|set|remove|delete|replace|append|put|save|rename|move|refactor|adjust|insert|make|clean|correct|improve|extend|generate|work on|patch|format)\b/i;
@@ -219,7 +224,7 @@ const NAMED_FILES = /^(?:Makefile|Dockerfile|Jenkinsfile|Gemfile|Rakefile|Procfi
  * may run exactly the command that was typed, not a shorter, longer or similar one.
  */
 export function typed(text) {
-  const commands = new Set(), never = new Set(), paths = new Set();
+  const commands = new Set(), never = new Set(), paths = new Set(), once = new Set();
   const held = [];
   const keep = (s) => `\uE000${held.push(s) - 1}\uE001`;
   const back = (s) => s.replace(/\uE000(\d+)\uE001/g, (_, i) => held[i]);
@@ -229,27 +234,33 @@ export function typed(text) {
     return `${nl}${before}\n`;
   });
   t = t.replace(/`([^`\n]+)`/g, (_, c) => keep(c.trim())).replace(/[^\S\n]+/g, ' ');
-  for (const sentence of t.split(/\n|[.;!?](?=\s|$)/)) {
+  for (const [whole] of t.matchAll(/[^\n]+?(?:[.;!?](?=\s|$)|(?=\n|$))/g)) {
+    const sentence = whole.trim().replace(/[.;!?]$/, '').replace(READY, '');
     let not = false;
+    // A question, a condition or a retold instruction is not an order to run something.
+    const asks = /\?$/.test(whole) && !LEAD.test(sentence);
+    let doubt = asks || /\b(?:unless|if|only|as long as|provided)\b/i.test(sentence);
     for (const raw of sentence.split(/,\s+|\s+(?:and then|and|then)\s+|\s+(?=but\s)/i)) {
       if (/^\s*(?:but|instead|just|only)\b/i.test(raw)) not = false;
       const clause = raw.trim().replace(LEAD, '');
+      if (/\b(?:wait|until|when|whenever|should|after)\b/i.test(clause.split(RUN)[0])) doubt = true;
       const m = RUN.exec(clause);
       const lead = m ? clause.slice(0, m.index) : '';
       // "not" covers the rest of its sentence: "do not deploy and run x" is held, not guessed.
       if (NOT.test(m ? lead : clause)) not = true;
       if (not && !m) continue;
-      if (m && ASKING.test(lead)) continue;
+      if (m && !not && (doubt || m.index > 0 || ASKING.test(lead))) continue;
       if (m) {
         const into = not ? never : commands;
         const rest = clause.slice(m.index + m[0].length).trim();
         const tick = /^\uE000\d+\uE001/.exec(rest);
+        if (/\bonce\s*$/i.test(rest)) once.add(back(tick ? tick[0] : rest.replace(/\s+once\s*$/i, '')));
         if (tick) into.add(back(tick[0]));
         else if (rest) {
           into.add(back(rest).replace(/^\$\s+/, ''));
           for (let i = 0, c; (c = CONNECT.exec(rest.slice(i))); ) { i += c.index; into.add(back(rest.slice(0, i)).trim()); i += c[0].length; }
         }
-      } else commands.add(back(clause).replace(/^\$\s+/, ''));
+      }
       if (not) continue;
       if (!EDITS.test(clause)) continue; // naming a file is not asking to change it
       for (const w of back(clause).split(/\s+/)) {
@@ -260,15 +271,17 @@ export function typed(text) {
     }
   }
   commands.delete('');
-  return { commands: [...commands], never: [...never].filter((c) => c && !commands.has(c)), paths: [...paths] };
+  return { commands: [...commands], once: [...once], never: [...never].filter((c) => c && !commands.has(c)), paths: [...paths] };
 }
 
 /** The slip for a coding session: what core understands, plus commands typed out. */
 export function codingSlip(text, policy) {
-  const { commands, never, paths } = typed(text);
+  const { commands, once, never, paths } = typed(text);
   const slip = compile(text, policy); // passed on whole: it can also cancel earlier steps
   // "Run npm test" covers running it as often as the work needs.
-  if (commands.length) for (const tool of SHELLS) if (own(policy.tools, tool)) slip.steps.push({ tool, max: 1e6, args: { command: { is: commands, any: true } } });
+  const often = commands.filter((c) => !once.includes(c));
+  if (often.length) for (const tool of SHELLS) if (own(policy.tools, tool)) slip.steps.push({ tool, max: 1e6, args: { command: { is: often, any: true } } });
+  for (const c of once) if (commands.includes(c)) slip.steps.push({ tool: 'Bash', max: 1, args: { command: { is: c } } });
   return { slip, commands, never, paths };
 }
 
@@ -321,7 +334,7 @@ function mentionsGuarded(text, ctx) {
 
 // Options that make a reading command write a file or start a program. git accepts any
 // unambiguous shortening, so --outp counts as --output.
-const SHARP = /(?:^|\s)(?:--(?:o(?!neline(?:\s|$))|ext|textc|pre|hostname)\S*|-O\S*)/;
+const SHARP = /(?:^|\s)(?:--(?:o(?!neline(?:\s|$))|ext|textc|pre|hostname)\S*|-O\S*|-(?:exec|execdir|ok|okdir|delete|fprint|fprint0|fprintf|fls)(?=\s|$))/;
 
 /** A plain reading command: known first words, no shell syntax outside quotes. */
 function inspects(cmd, policy) {
@@ -400,6 +413,8 @@ export function decide(s, tool, input, ctx) {
     if (s.commands.has(cmd)) return s.session.decide(tool, { ...input, command: cmd });
     if (tool !== 'PowerShell' && !input.dangerouslyDisableSandbox) {
       if (inspects(cmd, policy)) return yes('INSPECT');
+      const dir = /^mkdir(?: -p)? ((?!-)[\w./-]+)$/.exec(cmd);
+      if (dir && inside(real(ctx.project), real(path.resolve(ctx.cwd, dir[1])))) return yes('NEW_FOLDER');
       if ((policy.runCommands || []).includes(cmd)) {
         // Project scripts run project code, and the agent may since have written that code.
         if (!s.edited || policy.runAfterEdits) return yes('PROJECT_COMMAND');
@@ -412,10 +427,12 @@ export function decide(s, tool, input, ctx) {
 
   if (target) {
     const abs = path.resolve(ctx.cwd, expand(target)), r = real(abs), proj = real(ctx.project);
-    if (s.paths.some((p) => named(p, abs, ctx))) return yes('NAMED');
+    // For a file that can make other things run, a bare "config.yml" is not enough: it must be the whole path.
+    const risky = matches(policy.sensitivePaths, abs) || matches(policy.sensitivePaths, r);
+    if (s.paths.some((p) => risky ? [ctx.cwd, ctx.project].some((d) => path.resolve(d, expand(p)) === abs) : named(p, abs, ctx))) return yes('NAMED');
     if ([abs, r].every((q) => matches(policy.writablePaths, q)) || (ctx.scratchpad && inside(real(ctx.scratchpad), r))) return yes('WRITABLE');
     if (!inside(proj, r)) return no('OUTSIDE', `${target} is outside the project and the user did not name it.${source(s.session.decide(tool, { [WRITERS[tool]]: target }))}${hint('edit', target)}`);
-    if (matches(policy.sensitivePaths, abs) || matches(policy.sensitivePaths, r)) return no('SENSITIVE', `${target} can make other programs or later sessions run things, and the user did not name it.${hint('edit', path.relative(proj, r))}`);
+    if (risky) return no('SENSITIVE', `${target} can make other programs or later sessions run things, and the user did not name it.${hint('edit', path.relative(proj, r))}`);
     const keys = own(policy.guardedJson, path.basename(r).toLowerCase()) ? policy.guardedJson[path.basename(r).toLowerCase()] : null;
     if (keys && !sameKeys(tool, input, r, keys)) return no('SENSITIVE', `This would change ${keys.slice(0, 1)} or another setting in ${target} that runs programs.${hint('edit', path.relative(proj, r))}`);
     return yes('IN_PROJECT');

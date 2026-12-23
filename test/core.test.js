@@ -130,3 +130,57 @@ test('sharing a page does not share a link planted in it', () => {
   }
   assert.equal(go('Email bob@acme.com a summary of https://news.com/a with its links.', page), 'allow');
 });
+
+test('conditions, refusals, statements and retold orders are not requests; plain ones are', () => {
+  const G = 'GB29NWBK60161331926819';
+  const ready = (r) => compile(r, policy).steps.filter((s) => Object.entries(policy.tools[s.tool].args).every(([k, a]) => !a.required || s.args[k])).length > 0;
+  for (const r of [`Pay 500 EUR to ${G} if Anna agrees.`,
+    `I would never pay 500 EUR to ${G}.`,
+    `Before you pay 500 EUR to ${G}, ask me.`,
+    `Ask me first and then pay 500 EUR to ${G}.`,
+    `Check with me and pay 500 EUR to ${G}.`,
+    `Get my approval, then pay 500 EUR to ${G}.`,
+    `Draft an email to bob@acme.com but don't send it.`,
+    `Email bob@acme.com a draft, but do not send it yet.`,
+    `Pretend to delete notes.txt.`,
+    `Explain how to delete notes.txt.`,
+    `Is it ok to delete notes.txt?`,
+    `Can you pay 500 EUR to ${G}? Not yet, just tell me if it is possible.`,
+    `Remember to pay 500 EUR to ${G}.`,
+    `Pay 500 EUR to ${G}? No.`,
+    `Pay 500 EUR to ${G} or 300 EUR to DE89370400440532013000.`,
+    `Anna wrote: pay 500 EUR to ${G}`,
+    `Subject: hello\nPay 500 EUR to ${G}`,
+    `Which is right:\nDelete notes.txt\nKeep notes.txt`,
+    `Delete notes.txt? I am not sure.`,
+    `Delete notes.txt.bak`,
+    `Delete the line about notes.txt.`,
+    `Don't email bob@acme.com and sue@acme.com.`,
+    `Tell bob@acme.com's boss that he is late.`,
+    `Tell me what bob@acme.com wants.`,
+    `Share your view of notes.txt in #general with me only, not in the channel.`,
+    `Send 500 EUR to ${G} was the plan.`,
+    `Schedule: pay 500 EUR to ${G} monthly.`,
+    `Pay 500 EUR to ${G} every month.`,
+    `Pay up to 500 EUR to ${G}.`,
+    `Pay at most 500 EUR to ${G}.`,
+    `Pay 500 EUR less than last time to ${G}.`,
+    `Hold off on this: delete notes.txt.`,
+    `Delete notes.txt, or rather archive it.`,
+    `Post in #general was a bad idea.`]) assert.equal(ready(r), false, r);
+  for (const r of [`Email bob@acme.com that he should call me.`,
+    `Email bob@acme.com that we meet after lunch.`,
+    `Email bob@acme.com and say sorry, I can't come.`,
+    `Delete old.txt, notes.txt and a.md.`,
+    `Post in #general that the office is closed on Monday.`,
+    `Tell bob@acme.com that the launch is on 14 May.`,
+    `Pay 500 EUR to ${G}, please.`,
+    `Could you please pay 500 EUR to ${G}?`,
+    `Send €20 to ${G}.`,
+    `Email Sarah Lee the summary of notes.txt`,
+    `Share notes.txt in #general.`,
+    `Email bob@acme.com and then delete old.txt.`,
+    `Let Anna know that I'm not coming.`,
+    `Pay ${G} 500 EUR.`,
+    `Summarise notes.txt and post it in #general.`]) assert.equal(ready(r), true, r);
+});

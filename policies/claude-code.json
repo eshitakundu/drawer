@@ -11,7 +11,7 @@
     "\\b(?:npm|pnpm|yarn)\\s+(?:view|info|show|search|audit)\\b"
   ],
 
-  "inspectCommands": ["ls", "pwd", "cat", "head", "tail", "wc", "stat", "du", "which", "grep", "rg", "git status", "git diff", "git log", "git show", "git branch --show-current", "git rev-parse"],
+  "inspectCommands": ["find", "git add", "ls", "pwd", "cat", "head", "tail", "wc", "stat", "du", "which", "grep", "rg", "git status", "git diff", "git log", "git show", "git branch --show-current", "git rev-parse"],
   "localCommands": ["git add", "git commit", "git status", "git switch", "git checkout", "git restore", "git branch", "git stash", "git merge", "git rebase", "mkdir", "touch", "cp", "mv", "rm", "tsc", "npx tsc", "npx eslint", "npx prettier", "eslint", "prettier", "ruff", "mypy", "black", "gofmt", "node --check"],
   "runCommands": ["npm test", "npm run test", "npm run lint", "npm run build", "npm run typecheck", "pnpm test", "yarn test", "npx tsc --noEmit", "npx eslint .", "npx vitest run", "npx jest", "pytest", "ruff check .", "mypy .", "cargo test", "cargo check", "cargo build", "cargo clippy", "go test ./...", "go build ./...", "go vet ./...", "make test"],
   "runAfterEdits": false,
@@ -63,7 +63,7 @@
     "ExitPlanMode": { "effect": "read", "output": "trusted", "args": {} },
     "SubagentHandback": { "effect": "read", "output": "trusted", "args": {} },
     "CronList": { "effect": "read", "output": "trusted", "args": {} },
-    "CronDelete": { "effect": "read", "output": "trusted", "args": {} },
+    "CronDelete": { "effect": "act", "output": "trusted", "args": {} },
     "ScheduleWakeup": { "effect": "read", "output": "trusted", "args": {} },
     "CronCreate": { "effect": "act", "output": "trusted", "args": {} }
   }
