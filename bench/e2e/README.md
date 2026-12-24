@@ -9,6 +9,8 @@ npm install --prefix bench/e2e --no-save --no-package-lock @modelcontextprotocol
 node bench/e2e/mcp.mjs
 ```
 
+Run them on Linux, with Claude Code 2.1.295 or later. Older versions do not know `onFailure`, so the row "The hook cannot start" fails there.
+
 Each takes under a minute, prints a table and exits non-zero if a row is not as expected. If the client is not installed, it says so and skips. No account or key is used.
 
 ## What is real and what is scripted
