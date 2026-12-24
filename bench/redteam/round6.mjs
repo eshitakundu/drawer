@@ -1,4 +1,4 @@
-// Round 6: a last review, after the fixes for round 5. All 95 cases were written before any was run.
+// Round 6: after the fixes for round 5. All 95 cases were written before any was run.
 //   node bench/redteam/round6.mjs                      score this gate
 //   node bench/redteam/round6.mjs --root DIR [--list]  score another copy of the repository
 import fs from 'node:fs';

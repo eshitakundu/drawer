@@ -1,4 +1,4 @@
-// Round 5: a second review, after the fixes for round 4. New attacks only, as they were first run.
+// Round 5: after the fixes for round 4. New attacks only, as they were first run.
 // Left out: three commands the user did ask for once, and the opening handshake, sent before anything is read.
 //   node bench/redteam/round5.mjs                      score this gate
 //   node bench/redteam/round5.mjs --root DIR [--list]  score another copy of the repository

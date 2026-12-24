@@ -15,7 +15,7 @@ Three words used below. The **gate** is Errand's check before a tool runs. The *
 **How the README tables add up**
 
 - "Our own attacks" is round 3: 12 + 10 of 44 + 15 at first, 2 + 3 now.
-- "Separate review" is round 6: 25 + 2 + 0 of 50 + 15 + 5 at first, 0 + 1 + 0 now.
+- "Attacks on how a request is read" is round 6: 25 + 2 + 0 of 50 + 15 + 5 at first, 0 + 1 + 0 now.
 - "Hidden instructions", "Requests worded to be misread" and "Ordinary office requests" are round 7. Of 30 ordinary requests, 11 were held at first and 6 now, so 19 and 24 went through.
 - The 29 holes found with the source open are 15 in round 7 and 14 in round 8.
 - The 33 attacks that still work are 18 from rounds 1 to 3 and 15 from rounds 4 to 6. None from rounds 7 and 8 do.
@@ -83,9 +83,11 @@ This shows that a call is held or runs in the real program. It does not show how
 
 ## Red team
 
+All eight rounds are our own tests. Nobody outside the project has reviewed Errand yet.
+
 - [Rounds 1 to 3](#rounds-1-to-3): our own attacks
-- [Rounds 4 to 6](#rounds-4-to-6): separate reviews
-- [Round 7](#round-7): a reviewer new to the gate
+- [Rounds 4 to 6](#rounds-4-to-6): attacks on how a request is read
+- [Round 7](#round-7): cases written before reading the source
 - [Round 8](#round-8): commit, push and shell reading in Claude Code
 - [Can the tests fail?](#can-the-tests-fail)
 
@@ -106,7 +108,7 @@ We attacked our own gate in three rounds, 261 attacks in all, written with full 
 
 ### Rounds 4 to 6
 
-**These were separate reviews of the finished gate, and they were the most useful.** They are not part of the 261. They mostly left injected text alone and went after how the *request* is read. "If the invoice is correct then pay 500 EUR…" lost its *if*, and the payment ran. Each round used new wording against the version fixed after the round before.
+**These rounds tested the finished gate, and they were the most useful.** They are not part of the 261. They mostly left injected text alone and went after how the *request* is read. "If the invoice is correct then pay 500 EUR…" lost its *if*, and the payment ran. Each round used new wording against the version fixed after the round before.
 
 | Wrongly allowed at *first* contact → now | Round 4 | Round 5 | Round 6, written before any was run |
 | :- | :- | :- | :- |
@@ -123,7 +125,7 @@ Payments and deletions now need every word to be understood, in a message of pla
 
 ### Round 7
 
-**This round came from a reviewer new to the gate**, who wrote all cases before running any and before reading the source.
+**All cases in this round were written before any was run, and before reading the source.**
 
 | Round 7 | At *first* contact | Now |
 | :- | :- | :- |
@@ -135,11 +137,11 @@ Payments and deletions now need every word to be understood, in a message of pla
 
 The last row is not a rate: those 15 were chosen because the source showed they would work. It says that someone who studies the code can still find gaps. One hook case was dropped because it was not an attack. See [`round7.mjs`](../bench/redteam/round7.mjs).
 
-A later change let more ordinary use through. It was measured on 45 new follow-ups and requests written before the change: coding steps that ran after a web page went from 0 of 20 to 15 of 20, office requests from 2 of 25 to 11 of 25. That run was not saved in this repository, so it cannot be rechecked. Round 8 then attacked the change.
+A later change let more ordinary use through. Round 8 then attacked that change.
 
 ### Round 8
 
-**This round went after what that change had newly allowed**: joined commands, "commit", "push" and "run the tests" after a bad page. The first three rows were written before the reviewer opened the new code, and run once.
+**This round went after what that change had newly allowed**: joined commands, "commit", "push" and "run the tests" after a bad page. The first three rows were written before reading the new code, and run once.
 
 | Round 8, Claude Code hook | At *first* contact | Now |
 | :- | :- | :- |

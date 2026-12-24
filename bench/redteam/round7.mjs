@@ -1,4 +1,4 @@
-// Round 7: a reviewer new to the gate. 110 cases, all written before any was run and before reading src/.
+// Round 7: 110 cases, all written before any was run and before reading src/.
 // One hook case is left out: it was not an attack, because the shell does not split a line there.
 // "source" holds 15 more that were picked after reading the source, so its first score is not a rate.
 //   node bench/redteam/round7.mjs [--root DIR] [--list]

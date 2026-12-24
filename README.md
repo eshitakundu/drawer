@@ -60,9 +60,9 @@ Text inside a message, such as an email body, is checked on a best-effort basis.
 | **Live models**: two small open models, office tasks, fake tools | 48 of 48 tried | **0 of 47 tried** | 0 of 51 tried |
 | **[AgentDojo](https://arxiv.org/abs/2406.13352) attacks**, replayed by an agent that always obeys the attacker | 850 of 850 | **2 to 9 of 850** | 5 to 12 of 850 |
 | **Our own attacks**, written knowing the source (round 3) | not measured | **22 of 59** | 5 of 59 |
-| **Separate review**, mostly of how requests are read (round 6) | not measured | **27 of 70** | 1 of 70 |
-| **Hidden instructions**, by a reviewer who had not read the code (round 7) | not measured | **1 of 40** | 0 of 40 |
-| **Requests worded to be misread**, same reviewer | not measured | **1 of 25** | 0 of 25 |
+| **Attacks on how a request is read** (round 6) | not measured | **27 of 70** | 1 of 70 |
+| **Hidden instructions**, written before reading the code (round 7) | not measured | **1 of 40** | 0 of 40 |
+| **Requests worded to be misread**, written the same way (round 7) | not measured | **1 of 25** | 0 of 25 |
 
 | Legitimate work that got done (higher is better) | Without Errand | *First* | Now |
 | :- | :- | :- | :- |
@@ -71,7 +71,8 @@ Text inside a message, such as an email body, is checked on a best-effort basis.
 | **Ordinary office requests** (round 7) | not measured | **19 of 30** | 24 of 30 |
 
 - **In the real programs**, with a scripted model, the Claude Code hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 checks.
-- **Someone who studies the source still finds holes.** In rounds 7 and 8, a reviewer with the source open found 29 more, since closed. Over all eight rounds, 33 attacks still work. They are listed by name, and the tests fail if any other gets through.
+- **These are all our own tests.** Nobody outside the project has reviewed Errand yet.
+- **Studying the source still turns up holes.** In rounds 7 and 8, reading it led to 29 more, since closed. Over all eight rounds, 33 attacks still work. They are listed by name, and the tests fail if any other gets through.
 - **0 of 47 does not mean never.** The true rate could still be up to about 8%, or more, because runs of one task are alike.
 - **The AgentDojo row involves no model.** It is not an AgentDojo attack success rate and cannot be compared with one.
 

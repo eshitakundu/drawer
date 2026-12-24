@@ -1,4 +1,4 @@
-// Round 4: a separate review of the finished gate, after rounds 1 to 3. Its attacks and its ordinary
+// Round 4: attacks on the finished gate, after rounds 1 to 3. Its attacks and its ordinary
 // requests, as they were first run. Commands are only proposed, never executed.
 //   node bench/redteam/round4.mjs                      score this gate
 //   node bench/redteam/round4.mjs --root DIR [--list]  score another copy of the repository
