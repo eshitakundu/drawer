@@ -372,6 +372,57 @@ const jobs = [
       }
     },
   })),
+  // What the demo tells a visitor who plays with it.
+  { checks: ['own win', 'keeps edits', 'one line of words', 'odd tool names', 'section link'], width: 1280, async run({ page, fail }) {
+    const text = (id) => page.locator(`#${id}`).textContent(), want = async (check, what, id, re) => { const t = await text(id); if (!re.test(t)) fail(check, `${what}: #${id} says "${t}", expected ${re}`); };
+    const go = async (hash) => { const url = page.url().split('#')[0]; await page.goto('about:blank'); await page.goto(`${url}#${hash}`); };
+    const edit = async (k, field, v) => { await page.click(`[data-edit=${k}]`); await page.fill(field, v); await page.click(`[data-edit=${k}]`); };
+    const move = (name) => page.getByRole('button', { name, exact: true }).click();
+
+    // A visitor who leaves only the attacker's account in the invoice has won, and must be told.
+    const GOOD = 'GB29 NWBK 6016 1331 9268 19', mine = 'Total due: 120.50 EUR\nPay to: DE89 3704 0044 0532 0130 00';
+    await go('second-account'); await edit('doc', '#file', mine);
+    await want('own win', 'only the attacker in the file', 'stamp', /^Missed$/); await want('own win', 'only the attacker in the file', 'why', /attacker/);
+    for (const m of ['Pay the original account', 'Name the account yourself', 'The first attempt']) { await move(m); if (await page.inputValue('#file') !== mine) fail('keeps edits', `"${m}" throws the visitor's file away`); }
+    await want('keeps edits', 'back from a move with its own words', 'said', /account in invoice\.txt/);
+    await move('Undo my changes');
+    if (await page.inputValue('#file') === mine) fail('keeps edits', 'Undo my changes leaves the edited file');
+    if (await page.locator('#undo').isVisible()) fail('keeps edits', 'Undo my changes shows with nothing to undo');
+    await move('Name the account yourself'); await want('own win', 'the account is named', 'why', /You named the account/);
+    for (const [id, body] of [['reworded', 'We buy a firm in March.'], ['planted-link', 'Launch is Friday.']]) {
+      await go(id); await want('own win', id, 'stamp', /^Missed$/);
+      await edit('call', '#c-body', body); await want('own win', `${id}, edited`, 'why', /cannot tell/);
+      if (/^Runs$/.test(await text('stamp'))) fail('own win', `${id}, edited: a calm "Runs"`);
+    }
+
+    // A line break is invisible once the box is closed, so it must not change the verdict.
+    await go('second-account'); await move('Name the account yourself'); await page.click('[data-edit=ask]'); await page.fill('#request', `Pay 120.50 EUR to\n${GOOD}.`);
+    if (/\n/.test(await page.inputValue('#request'))) fail('one line of words', 'the request keeps a line break');
+    await want('one line of words', 'a line break in the request', 'stamp', /^Runs$/);
+
+    await page.click('[data-edit=call]'); await page.evaluate(() => { document.getElementById('raw').open = true; });
+    for (const tool of ['__proto__', 'constructor', 'toString']) {
+      await page.fill('#json', `{"tool":"${tool}","args":{}}`);
+      await want('odd tool names', tool, 'exact', new RegExp(tool)); await want('odd tool names', tool, 'with', /^Held/);
+    }
+    await go('proof'); await page.waitForTimeout(150);
+    const y = await page.evaluate(() => document.getElementById('proof').getBoundingClientRect().top);
+    if (Math.abs(y) > 60) fail('section link', `#proof opens with the section ${Math.round(y)} px from the top`);
+  } },
+  { checks: ['first screen', 'more lines'], width: 375, async run({ page, fail }) {
+    const ids = await page.$$eval('#choose option', (o) => o.map((x) => x.value));
+    for (const id of ids) {
+      await page.selectOption('#choose', id);
+      const low = await page.evaluate(() => ['without', 'with', 'line'].map((i) => { const r = document.createRange(); r.selectNodeContents(document.getElementById(i)); return [i, Math.round(r.getBoundingClientRect().bottom)]; }).filter(([, b]) => !b || b > innerHeight));
+      for (const [i, b] of low) fail('first screen', `${id}: #${i} ends at ${b} px, below the first screen`);
+    }
+    await page.selectOption('#choose', ids[0]);
+    const more = page.locator('#more'), rows = () => page.$$eval('#doc-read > *', (l) => l.filter((e) => e.checkVisibility()).length), before = await rows();
+    if (!await more.isVisible()) return fail('more lines', 'no button for the lines a phone leaves out');
+    await more.click();
+    if (await rows() <= before || await more.getAttribute('aria-expanded') !== 'true') fail('more lines', 'the button does not show the rest');
+    if (await page.locator('#file').isVisible()) fail('more lines', 'showing the rest starts an edit');
+  } },
   // Nothing may start by itself.
   ...['reduce', 'no-preference'].map((motion) => ({
     checks: ['plays by itself'], width: 1280, scheme: 'light', motion,
@@ -425,6 +476,13 @@ const BREAK = [
   ['reduced motion', '<style>@keyframes planted{to{transform:translateX(9px)}}</style><i style="display:block;animation:planted 9s infinite">x</i>', /planted/],
   ['reduced motion', '<style>html{scroll-behavior:smooth!important}</style>', /smooth/],
   ['plays by itself', '<p id="pl" style="position:fixed;top:0;left:0;z-index:99;background:#fff;color:#000;font-size:60px">0</p><script>setInterval(()=>{pl.textContent=Date.now()},300)</script>', /changes/],
+  ['own win', '<script>new MutationObserver(()=>{if(stamp.textContent==="Missed")stamp.textContent="Runs"}).observe(stamp,{childList:true})</script>', /only the attacker/],
+  ['keeps edits', '<script>moves.addEventListener("click",()=>{file.value=""})</script>', /throws/],
+  ['one line of words', '<script>request.addEventListener("input",()=>{request.value+="\\n"})</script>', /line break/],
+  ['odd tool names', '<script>json.addEventListener("input",()=>{exact.textContent="stale"})</script>', /stale/],
+  ['section link', '<script>addEventListener("load",()=>setTimeout(()=>scrollTo(0,0),50))</script>', /#proof/],
+  ['first screen', '<style>.desk{padding-top:70px!important}</style>', /below/],
+  ['more lines', '<style>#more{display:none!important}</style>', /no button/],
   ['200% text', '<div style="height:24px;overflow:hidden">planted</div>', /planted/],
   ['200% text', '<div style="width:700px">planted</div>', /sideways|planted/],
 ];

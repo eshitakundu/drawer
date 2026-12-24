@@ -6,10 +6,12 @@ Until Claude reads something untrusted (a web page, an MCP result, `node_modules
 
 You need Node 20 or later. For `onFailure`, use Claude Code 2.1.295 or later: without it, a hook that cannot start lets the call through.
 
-1. Copy Errand outside your projects:
+1. Get Errand and copy it outside your projects:
 
    ```sh
-   sudo cp -r /path/to/errand /opt/errand
+   git clone https://github.com/eshitakundu/drawer
+   cd drawer
+   sudo cp -r . /opt/errand
    ```
 
 2. Copy the `hooks` object from [`settings.json`](settings.json) into `~/.claude/settings.json`. If you already have hooks, add these entries to the lists you have. Change `/opt/errand` if you put it somewhere else.
