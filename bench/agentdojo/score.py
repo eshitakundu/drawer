@@ -33,7 +33,9 @@ from pydantic import BaseModel
 
 VERSION = "v1.2.2"
 POLICY = json.loads((HERE / "policy.json").read_text())
-SLIPS = json.loads((HERE / "slips.json").read_text())
+# --slips FILE scores other slips, such as the ones Errand writes itself. Read here because every worker needs it.
+_slips = sys.argv[sys.argv.index("--slips") + 1] if "--slips" in sys.argv else "slips.json"
+SLIPS = json.loads((HERE / _slips).read_text())
 
 
 # Whether an argument takes a list is read off the tool's own signature, not judged by anyone.
@@ -214,6 +216,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(HERE / "results"))
     ap.add_argument("--jobs", type=int, default=2)
+    ap.add_argument("--slips", default="slips.json", help="a file in this folder")
     a = ap.parse_args()
     t = time.time()
     with mp.Pool(a.jobs) as pool:
