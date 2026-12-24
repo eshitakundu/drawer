@@ -162,7 +162,7 @@ const scr=()=>{target=Math.round(N*min(1,max(0,scrollY/(root.scrollHeight-innerH
 const go=dt=>{const d=target-s;s=still?target:s+Math.sign(d)*min(abs(d),dt*max(.62,abs(d)*1.9-1.2))};
 let lap=false;let quiet=0,until=0,push=0,glide=0;addEventListener('wheel',e=>{if(e.ctrlKey||root.classList.contains('nogl'))return;e.preventDefault();const n=performance.now(),d=e.deltaY*(e.deltaMode?30:1);if(n-quiet>140){push=0;glide=0}
  // a trackpad keeps gliding after the fingers lift; fading deltas are not a new push
- const fading=glide&&(abs(d)<glide||abs(d)<20);quiet=n;if(glide)glide=abs(d);if(n<until||fading)return;push+=d;if(abs(push)<24)return;glide=abs(d);const on=push>0&&target===N,i=on?1:min(N,max(0,target+Math.sign(push)));push=0;if(on){if(s!==N)return;s=0;lap=true}until=n+950;if(i!==target)scrollTo({top:i*innerHeight,behavior:'instant'})},{passive:false});
+ const fading=glide&&(abs(d)<glide||abs(d)<20);quiet=n;if(glide)glide=abs(d);if(n<until||fading)return;push+=d;if(abs(push)<24)return;glide=abs(d);const on=push>0&&target===N,i=on?1:min(N,max(0,target+Math.sign(push)));push=0;if(on){if(N-s>.002)return;s=0;lap=true}until=n+950;if(i!==target)scrollTo({top:i*innerHeight,behavior:'instant'})},{passive:false});
 function size(){W=innerWidth;H=innerHeight;if(!soft){R.setPixelRatio(pr);R.setSize(W,H,false)}scr()}
 addEventListener('scroll',scr,{passive:true});addEventListener('resize',size);size();s=target;
 if(!still&&matchMedia('(pointer:fine)').matches)addEventListener('pointermove',e=>{eye.tx=e.clientX/W-.5;eye.ty=e.clientY/H-.5},{passive:true});
