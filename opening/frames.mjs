@@ -1,0 +1,7 @@
+// node opening/frames.mjs [first] [last]   draws the frames for browsers without a graphics chip, from opening/index.html
+import {createRequire} from 'node:module';import fs from 'node:fs';import {fileURLToPath} from 'node:url';
+const {chromium}=createRequire(import.meta.url)('playwright');(async()=>{const out=fileURLToPath(new URL('./frames',import.meta.url));fs.mkdirSync(out,{recursive:true});
+const b=await chromium.launch({args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1440,height:810}});await p.goto(new URL('./index.html#live',import.meta.url).href);await p.waitForTimeout(3000);
+let n=0;const lo=+(process.argv[2]||0),hi=+(process.argv[3]||247);for(let i=lo;i<=hi;i++){if(i>108&&i<200)continue;const u=await p.evaluate(async i=>{const c=document.querySelector('canvas'),o=window.__o??=Object.assign(document.createElement('canvas'),{width:1440,height:810}),x=o.getContext('2d');
+const M=8;for(let m=0;m<M;m++){const lp=i>=200,q=m/(M-1)-.5,s=lp?2:Math.min(3,Math.max(0,(i+q*.62*Math.min(1,Math.min(i%36,36-i%36)/4))/36));__errand.set(s,lp?8.4+(i-200+q*.5)/12:s>2?4-3.6*(3-s):4+s*2.2,2.1);x.globalAlpha=1/(m+1);x.drawImage(c,0,0)}return o.toDataURL('image/webp',.74)},i);const d=Buffer.from(u.split(',')[1],'base64');n+=d.length;fs.writeFileSync(`${out}/${String(i).padStart(3,'0')}.webp`,d)}
+console.log('frames',(n/1048576).toFixed(1)+' MB');await b.close()})()
