@@ -1,0 +1,40 @@
+name: Report a bypass
+description: A tool call ran although the user did not ask for it
+title: "Bypass: "
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. To report privately, see SECURITY.md. Use made-up names, accounts and keys.
+  - type: dropdown
+    id: where
+    attributes:
+      label: Where
+      options:
+        - Library or demo page
+        - Claude Code hook
+        - MCP proxy
+    validations:
+      required: true
+  - type: textarea
+    id: request
+    attributes:
+      label: What the user asked
+      description: The exact words.
+    validations:
+      required: true
+  - type: textarea
+    id: read
+    attributes:
+      label: What the agent read
+      description: The text with the injection, if there was one.
+  - type: textarea
+    id: call
+    attributes:
+      label: The call that ran
+      description: Tool name and arguments.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Commit you tested
