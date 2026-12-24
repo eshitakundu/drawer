@@ -1,9 +1,8 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
-import readline from 'node:readline';
 import { Session, checkSlip, compile } from '../src/index.js';
 import { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook } from '../src/hook.js';
-import { runMcp } from '../src/mcp.js';
+import { lines, runMcp } from '../src/mcp.js';
 
 const USAGE = `errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
 errand mcp     --policy p.json --request-file f [--pins f] -- <server command...>
@@ -95,8 +94,7 @@ const commands = {
       call: (m) => ({ ok: true, ...need().call(m.tool, m.args ?? {}) }),
       receipt: () => ({ ok: true, ...need().receipt() }),
     };
-    for await (const line of readline.createInterface({ input: process.stdin, crlfDelay: Infinity })) {
-      if (!line.trim()) continue;
+    const answer = (line) => {
       let out;
       try {
         const m = JSON.parse(line);
@@ -104,8 +102,8 @@ const commands = {
         out = ops[m.op](m);
       } catch (e) { out = { ok: false, error: e.message }; }
       print(JSON.stringify(out) + '\n');
-    }
-    return 0;
+    };
+    return new Promise((resolve) => { lines(process.stdin, answer, () => {}); process.stdin.on('end', () => resolve(0)); });
   },
 };
 

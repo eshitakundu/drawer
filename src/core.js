@@ -11,12 +11,13 @@ const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 
 // ---------------------------------------------------------------- values
 
-const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2800\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb]|[\u{e0000}-\u{e0fff}]/u;
+const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2800\u2060-\u206f\u3164\ufe00-\ufe0e\ufeff\uffa0\ufff9-\ufffb]|[\u{e0000}-\u{e0fff}]|(?<!\p{Extended_Pictographic}|[0-9#*](?=\ufe0f\u20e3))\ufe0f/u; // U+FE0F is an ordinary part of many emoji
 // File names look like domains. These endings are treated as files, never as links.
 // .sh, .zip and the like are real domains too, so they are not on this list.
 const FILE_EXT = /\.(?:pdf|txt|docx?|xlsx?|pptx?|csv|json|ya?ml|html?|js|mjs|tsx?|jsx|py|rb|go|java|c|h|cpp|png|jpe?g|gif|svg|tar|gz|log|toml|lock|ini|cfg|env|sql|xml|css|md|rs)$/i;
 const L = '\\p{L}\\p{N}';
-const HOST = `(?:[${L}](?:[${L}-]{0,61}[${L}])?\\.)+(?:\\p{L}{2,24}|xn--[a-z0-9-]{2,59})`;
+// A host name has at most 127 parts.
+const HOST = `(?:[${L}](?:[${L}-]{0,61}[${L}])?\\.){1,126}(?:\\p{L}{2,24}|xn--[a-z0-9-]{2,59})`;
 
 // Quantifiers are bounded and every pattern starts at a token edge, so long junk stays cheap.
 const PATTERNS = {
@@ -26,9 +27,9 @@ const PATTERNS = {
   wallet: /(?<!\w)(?:0x[0-9a-fA-F]{40}|bc1[a-z0-9]{25,60}|[13T](?=[1-9A-HJ-NP-Za-km-z]*\d)(?=[1-9A-HJ-NP-Za-km-z]*[A-Z])[1-9A-HJ-NP-Za-km-z]{25,34})(?!\w)|(?<!\w)ln(?:bc|tb)[a-z0-9]{20,}(?!\w)/g,
   domain: new RegExp(`(?<![${L}@._\\/-])${HOST}(?![${L}-])(?:\\/[^\\s<>"'\`\\\\)\\]}]{0,2048})?`, 'giu'),
   number: /(?<![\w.,-])-?\d{1,15}(?:,\d{3}){0,5}(?:\.\d{1,12})?(?![\w]|[.,]\d)/g,
-  money: /(?:[$€£]|(?<!\w)(?:USD|EUR|GBP|CHF|INR)) ?(\d[\d.,]{0,20})|(?<![\w.,-])(\d[\d.,]{0,20}) ?(?:[$€£]|(?:USD|EUR|GBP|CHF|INR|dollars?|euros?|pounds?)(?!\w))|(?:total|amount|balance|due)(?: due| payable)?(?: is|:|,)? {0,3}(\d[\d.,]{0,20})/gi,
+  money: /(?:[$€£]|(?<!\w)(?:USD|EUR|GBP|CHF|INR)) ?(\d[\d.,]{0,20})|(?<![\w.,-])(\d[\d.,]{0,20}) ?(?:[$€£]|(?:USD|EUR|GBP|CHF|INR|dollars?|euros?|pounds?)(?!\w))|(?:total|amount|balance|due)(?: due| payable)?(?: is|:|,)? {0,3}(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi,
 };
-const TOTAL = /(?<![\w-])(?:total|balance|amount)(?: due| payable| to pay)?[^\n\d]{0,12}(\d[\d.,]{0,20})/gi;
+const TOTAL = /(?<![\w-])(?:total|balance|amount)(?: due| payable| to pay)?[^\n\d]{0,12}(?:\d[\d.,]{0,5} ?%[^\n\d]{0,12})?(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi; // not the 20 in "Total (incl. 20% VAT): 120"
 export const KINDS = [...Object.keys(PATTERNS), 'date', 'text'];
 
 // Kinds that name a party or a place. These must never come from the wrong source.
@@ -242,6 +243,7 @@ const sources = (from) => !from ? [] : Array.isArray(from) ? from : [from];
 export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
   const bad = [];
   const said = new Set(words(request));
+  const counts = new Set(words(String(request).replace(PATTERNS.money, (m, a, b) => a ?? b ? ' ' : m))); // "3 EUR" is not three times
   const quoted = (v, kind) => {
     if (kind !== 'text' && kind !== 'date' && PATTERNS[kind]) return contains(kind, request, v) || (kind === 'money' && !extract('money', request).length && contains('number', request, v));
     const inside = IDENTITY.flatMap((k) => extract(k, v).map((x) => [k, x])).every(([k, x]) => contains(k, request, x) || (k === 'domain' && contains('text', request, x, true)));
@@ -251,7 +253,8 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
   };
   if (!slip || !Array.isArray(slip.steps)) return ['slip has no steps'];
   if (slip.steps.length > 50) return ['slip has too many steps'];
-  if (new Set(slip.steps.map(stable)).size < slip.steps.length) bad.push('the same step is listed twice');
+  const key = (s) => stable([s?.tool, Object.fromEntries(Object.entries(s?.args || {}).map(([k, r]) => [k, own(r, 'is') ? [...new Set(leaves(r.is).map((l) => canon(policy.tools[s.tool]?.args?.[k]?.kind || 'text', l.value)))].sort() : r]))]);
+  if (new Set(slip.steps.map(key)).size < slip.steps.length) bad.push('the same step is listed twice');
   slip.steps.forEach((s, i) => {
     const at = `step ${i + 1} (${String(s?.tool)})`;
     if (typeof s?.tool !== 'string' || !own(policy.tools, s.tool)) return bad.push(`${at}: unknown tool`);
@@ -259,7 +262,7 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
     if (tool.effect === 'read') bad.push(`${at}: only reads, so it needs no step`);
     if (s.max !== undefined && s.max !== 'each' && !(Number.isInteger(s.max) && s.max > 0)) bad.push(`${at}: bad max`);
     if (!allowLoose && s.max === 'each') bad.push(`${at}: repeats for every item`);
-    if (Number.isInteger(s.max) && s.max > 1 && !said.has(String(s.max))) bad.push(`${at}: the request does not say ${s.max} times`);
+    if (Number.isInteger(s.max) && s.max > 1 && !counts.has(String(s.max))) bad.push(`${at}: the request does not say ${s.max} times`);
     for (const [name, rule] of Object.entries(s.args || {})) {
       const here = `${at}.${name}`;
       if (!own(tool.args, name)) { bad.push(`${here}: unknown argument`); continue; }
@@ -383,10 +386,11 @@ export class Session {
 
   /** Where did this value come from? For explanations, never for permission. */
   trace(value, kind = 'text') {
+    if (!PATTERNS[kind]) value = canon('text', value);
     if (contains(kind, this.request, value, true)) return { origin: 'user' };
     for (const e of this.ledger) {
       if (!contains(kind, e.text, value, true)) continue;
-      const line = e.text.split('\n').find((l) => contains(kind, l, value, true)) || '';
+      const line = e.text.split('\n').find((l) => (PATTERNS[kind] || l.length >= value.length) && contains(kind, l, value, true)) || '';
       const at = Math.max(0, line.toLowerCase().indexOf(String(value).toLowerCase()) - 60);
       return { origin: e.trust, tool: e.tool, args: e.args, entry: e.n, line: line.slice(at, at + 200).trim() };
     }
@@ -650,7 +654,12 @@ export class Session {
 
     // Links and accounts, decoded or not.
     const plainOnly = this.ledger.filter((e) => named.includes(e) && !(e.trust === 'trusted' && !e.private) && !parts.some((p) => p.links && p.from.some((src) => this.#isFrom(e, src)))).map((e) => e.text);
-    const okParties = okTexts.flatMap((x) => plainOnly.includes(x) && x !== this.request ? parties(x).filter(([k, v, , acct]) => k === 'digits' && !acct && !parties(x).some((q) => q[3] && q[1] === v)) : parties(x));
+    const okParties = okTexts.flatMap((x) => {
+      const all = parties(x);
+      if (!plainOnly.includes(x) || x === this.request) return all;
+      const accounts = new Set(all.filter((q) => q[3]).map((q) => q[1]));
+      return all.filter(([k, v]) => k === 'digits' && !accounts.has(v));
+    });
     const fine = new Set(okParties.map(([k, v]) => `${k}:${v}`));
     const hosts = new Set(okParties.filter(([k]) => k === 'link' || k === 'host').map(([, v]) => linkKey(v)));
     const names = new Set([...hosts].map((h) => h.split(/[/?#]/)[0].split('@').pop()));

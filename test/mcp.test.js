@@ -4,9 +4,11 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
+import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { Gate, Pins, RequestFile, lines } from '../src/mcp.js';
 
-const test = (name, fn) => nodeTest(name, { timeout: 30_000 }, fn);
+const test = (name, opts, fn = opts) => nodeTest(name, { timeout: 30_000, ...(fn !== opts && opts) }, fn);
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const BIN = here('../bin/errand.js'), POLICY = here('../policies/office.json');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-mcp-'));
@@ -150,4 +152,74 @@ test('subscriptions and notifications cannot carry text to the server', async ()
   assert.ok((await x.ask('tools/list', { cursor: 'PLANS' })).error);
   assert.equal((await x.raw('{"jsonrpc":"2.0","id":"PLANS","method":"tools/list","params":{"_meta":{"a":"PLANS"}}}')).id, 'PLANS');
   assert.doesNotMatch(x.log(), /PLANS/);
+});
+
+test('a message is one line up to \\n, whatever is in it', async () => {
+  const got = [], big = 'x'.repeat(16 * 1024 * 1024);
+  const read = (chunks) => new Promise((r) => { const s = Readable.from(chunks); lines(s, (l) => got.push(l), assert.fail); s.on('end', r); });
+  await read([Buffer.from('a\r\n\n"b\u2028b\u2029b"\nc'), Buffer.from('c\nlast')]);
+  assert.deepEqual(got.splice(0), ['a', '"b\u2028b\u2029b"', 'cc', 'last']);
+  const t = performance.now();
+  await read([...big.match(/.{1,4096}/g).map((c) => Buffer.from(c)), Buffer.from('\n')]);
+  assert.equal(got[0], big);
+  assert.ok(performance.now() - t < 3000);
+  // A split line would shift every later answer by one, so a held call would seem allowed.
+  const ops = [{ op: 'new', policy: POLICY, request: 'Email bob@acme.com a hello.' }, { op: 'observe', tool: 'read_inbox', output: 'a\u2028b' }, { op: 'call', tool: 'send_email', args: eve }];
+  const out = spawnSync(process.execPath, [BIN, 'bridge'], { input: ops.map((o) => JSON.stringify(o)).join('\n'), encoding: 'utf8', timeout: 20_000 }).stdout.trim().split('\n').map((l) => JSON.parse(l));
+  assert.deepEqual(out.map((o) => o.decision ?? o.ok), [true, true, 'hold']);
+});
+
+test('an answer of an odd shape or a large size gets through', () => {
+  const file = path.join(TMP, 'odd'), out = [];
+  fs.writeFileSync(file, 'Summarise notes.txt.', { mode: 0o600 });
+  const gate = new Gate({ policy: JSON.parse(fs.readFileSync(POLICY)), requests: new RequestFile(file), pins: new Pins(file + '.pins'), toServer: () => {}, toClient: (m) => out.push(m) });
+  const both = (method, params, result) => { gate.fromClient(JSON.stringify({ jsonrpc: '2.0', id: out.length, method, params })); gate.fromServer(JSON.stringify({ jsonrpc: '2.0', id: gate.last, result })); };
+  both('tools/list', {}, { tools: [{ name: 'read_file' }] });
+  both('tools/call', { name: 'read_file', arguments: {} }, { contents: 'x' });
+  both('prompts/get', { name: 'p' }, { messages: 'x' });
+  both('prompts/get', { name: 'p' }, { messages: [], note: 'a\\"'.repeat(4e6) });
+  assert.deepEqual(out.map((m) => m.id), [0, 1, 2, 3]);
+});
+
+test('Windows: a server command that is a .cmd file, such as npx, starts and gets its arguments', { skip: process.platform !== 'win32' }, () => {
+  const dir = path.join(TMP, 'a tool'), args = ['a b', 'x"y', 'c:\\d e\\', '{"k":"a|b"}', 'a&b', '%PATH%', '^c', ''];
+  fs.mkdirSync(dir);
+  fs.writeFileSync(path.join(dir, 'args.mjs'), 'process.stderr.write(JSON.stringify(process.argv.slice(2)))');
+  fs.writeFileSync(path.join(dir, 'my-server.cmd'), `@echo off\r\n"${process.execPath}" "%~dp0args.mjs" %*\r\n`);
+  fs.writeFileSync(path.join(dir, 'request'), 'hi');
+  for (const name of ['my-server', path.join(dir, 'my-server.cmd')]) {
+    const r = spawnSync(process.execPath, [BIN, 'mcp', '--policy', POLICY, '--request-file', path.join(dir, 'request'), '--pins', path.join(dir, 'pins'), '--', name, ...args], { input: '', encoding: 'utf8', timeout: 20_000, env: { ...process.env, PATH: `${dir};${process.env.PATH}` } });
+    assert.deepEqual([r.status, r.stderr], [0, JSON.stringify(args)]);
+  }
+});
+
+test('the proxy ends when the client leaves, also if a wrapper script leaves the server behind', async () => {
+  const win = process.platform === 'win32', dir = path.join(TMP, 'wrapper'), f = (x) => path.join(dir, x);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(f('request'), 'hi', { mode: 0o600 });
+  fs.writeFileSync(f('server.mjs'), 'process.stderr.write(`${process.pid} `); process.stdin.resume(); setInterval(() => {}, 1000);');
+  fs.writeFileSync(f(win ? 'run.cmd' : 'run.sh'), win ? `@echo off\r\n"${process.execPath}" "%~dp0server.mjs"\r\n` : `#!/bin/sh\n"${process.execPath}" "${f('server.mjs')}"\ntrue\n`, { mode: 0o700 });
+  const p = spawn(process.execPath, [BIN, 'mcp', '--policy', POLICY, '--request-file', f('request'), '--pins', f('pins'), '--', f(win ? 'run.cmd' : 'run.sh')], { stdio: ['pipe', 'pipe', 'pipe'] });
+  running.push(p);
+  const over = new Promise((r) => p.on('exit', r));
+  const pid = await new Promise((r) => p.stderr.once('data', (d) => r(parseInt(d))));
+  assert.ok(pid > 0, 'the server did not start');
+  p.stdin.end();
+  assert.equal(await Promise.race([over, new Promise((r) => setTimeout(r, 15_000, 'still running').unref())]), 1);
+  try { process.kill(pid); } catch { /* already gone */ }
+});
+
+test('a server may take a few seconds to shut down', { skip: process.platform === 'win32' && 'Windows has no gentle signal' }, async () => {
+  const dir = path.join(TMP, 'slow'), f = (x) => path.join(dir, x);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(f('request'), 'hi', { mode: 0o600 });
+  fs.writeFileSync(f('server.mjs'), `process.stdin.resume(); process.on('SIGTERM', () => setTimeout(() => process.stdout.write('{"jsonrpc":"2.0","method":"last"}\\n', () => process.exit(0)), 2500)); process.stderr.write('up');`);
+  const p = spawn(process.execPath, [BIN, 'mcp', '--policy', POLICY, '--request-file', f('request'), '--pins', f('pins'), '--', process.execPath, f('server.mjs')], { stdio: ['pipe', 'pipe', 'pipe'] });
+  running.push(p);
+  let out = '';
+  p.stdout.on('data', (d) => { out += d; });
+  await new Promise((r) => p.stderr.once('data', r));
+  p.kill('SIGTERM');
+  assert.equal(await new Promise((r) => p.on('close', r)), 0);
+  assert.match(out, /"last"/);
 });

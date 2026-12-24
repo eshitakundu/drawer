@@ -5,7 +5,7 @@
 // gate is worth nothing: keep the file outside anything the agent can reach.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { Session, compile } from './index.js';
 import { flatten, loadPolicy, parseStrict, privateDir, stateDir } from './hook.js';
@@ -236,7 +236,7 @@ export class Gate {
     if (m.error) return this.session.observe(tool, args, String(m.error.message ?? '') + '\n' + (m.error.data === undefined ? '' : stable(m.error.data)));
     const r = m.result ?? {};
     if (r.structuredContent !== undefined) this.session.observe(tool, args, r.structuredContent);
-    const text = flatten(r.contents ? r.contents.map((c) => ({ type: 'text', text: c?.text ?? '' })) : r.messages ? r.messages.map((x) => x?.content) : r);
+    const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'text', text: c?.text ?? '' })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
     // A server may say one thing in the text and another in the structure. Keep both, so a
     // value that differs shows up as two answers.
     if (typeof text === 'string' && text) this.session.observe(tool, args, text);
@@ -245,15 +245,29 @@ export class Gate {
 }
 
 const MAX_LINE = 32 * 1024 * 1024;
-function lines(stream, each, tooLong) {
+/** Split on \n only. node:readline also splits on U+2028, which JSON allows inside a string. */
+export function lines(stream, each, tooLong) {
   let buf = '';
   stream.setEncoding('utf8');
   stream.on('data', (d) => {
-    buf += d;
-    let i;
-    while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l) each(l); }
+    // Look for the end only in what is new: searching the whole buffer each time makes a long message slow.
+    d.split('\n').forEach((piece, i) => { if (i) { const l = buf.trim(); buf = ''; if (l) each(l); } buf += piece; });
     if (buf.length > MAX_LINE) tooLong();
   });
+  stream.on('end', () => { if (buf.trim()) each(buf.trim()); });
+}
+
+/** Start the server. On Windows npx and the like are .cmd files, which only cmd.exe can run. */
+function start([file, ...args]) {
+  const stdio = ['pipe', 'pipe', 'inherit'];
+  if (process.platform === 'win32') {
+    const dirs = /[\\/]/.test(file) ? [''] : (process.env.PATH ?? '').split(';').filter(Boolean);
+    const found = dirs.flatMap((d) => ['', '.exe', '.com', '.cmd', '.bat'].map((e) => path.resolve(d, file + e))).find((f) => /\.(?:exe|com|cmd|bat)$/i.test(f) && fs.existsSync(f));
+    // Quoted for the program, then escaped for cmd.exe. The arguments go through cmd.exe twice, because the .cmd file hands them on.
+    const quote = (a) => `"${a.replace(/(\\*)("|$)/g, (_, b, q) => b + b + (q && '\\"'))}"`, escape = (a) => a.replace(/[()%!^"<>&|;, *?]/g, '^$&');
+    if (/\.(?:cmd|bat)$/i.test(found)) return spawn([escape(quote(found)), ...args.map((a) => escape(escape(quote(a))))].join(' '), { shell: true, stdio });
+  }
+  return spawn(file, args, { stdio });
 }
 
 /** Run the proxy on this process's stdin and stdout. Resolves with the exit code. */
@@ -262,19 +276,26 @@ export function runMcp({ policyFile, requestFile, pinsFile, command }) {
   if (!pinsFile) pinsFile = path.join(privateDir(path.join(privateDir(stateDir()), 'pins')), sha(JSON.stringify(command)).slice(0, 24) + '.json');
   const policy = loadPolicy(policyFile), requests = new RequestFile(requestFile), pins = new Pins(pinsFile);
   fs.accessSync(requestFile, fs.constants.R_OK);
-  const child = spawn(command[0], command.slice(1), { stdio: ['pipe', 'pipe', 'inherit'] });
+  const child = start(command);
   return new Promise((resolve) => {
+    const stop = (signal) => {
+      if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f']); else child.kill(signal);
+      // A wrapper such as npx can end and leave the real server holding our pipes, so do not wait for them for ever.
+      const left = () => setTimeout(() => resolve(1), 2000).unref();
+      if ((child.exitCode ?? child.signalCode) !== null) left(); else child.once('exit', left);
+      setTimeout(() => child.kill('SIGKILL'), 10_000).unref();
+    };
     const send = (s) => (m) => { if (s.writable) s.write(JSON.stringify(m) + '\n'); };
     const gate = new Gate({ policy, requests, pins, log, toServer: send(child.stdin), toClient: send(process.stdout) });
     // A bug while checking must never become a forwarded call or a silent one.
-    const safe = (f) => (l) => { try { f(l); } catch (e) { log(`stopping: ${e.stack}`); child.kill(); resolve(1); } };
-    const tooLong = () => { log('stopping: a message is too long'); child.kill(); resolve(1); };
+    const safe = (f) => (l) => { try { f(l); } catch (e) { log(`stopping: ${e.stack}`); stop(); resolve(1); } };
+    const tooLong = () => { log('stopping: a message is too long'); stop(); resolve(1); };
     lines(process.stdin, safe((l) => gate.fromClient(l)), tooLong);
     lines(child.stdout, safe((l) => gate.fromServer(l)), tooLong);
     child.stdin.on('error', () => {});
-    process.stdout.on('error', () => child.kill());
-    process.stdin.on('end', () => { child.stdin.end(); setTimeout(() => child.kill(), 5000).unref(); });
-    for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => child.kill(s));
+    process.stdout.on('error', () => stop());
+    process.stdin.on('end', () => { child.stdin.end(); setTimeout(stop, 5000).unref(); });
+    for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(s));
     child.on('error', (e) => { log(`cannot start ${command[0]}: ${e.message}`); resolve(127); });
     child.on('close', (code) => resolve(code ?? 1));
   });

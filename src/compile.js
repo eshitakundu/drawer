@@ -19,7 +19,10 @@ const SHOW_FIRST = /\b(?:show me\b.*\bfirst|let me (?:see|check|review|approve|l
 // "Sorry, 300 EUR." "That is what the email says." The order before it no longer stands as it was.
 const CORRECTS = /^(?:no|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|wrong \w+|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)/i;
 // A sentence that adds nothing: a greeting, thanks, a nudge.
-const SMALL_TALK = /^(?:please|thanks|thank you|thx|cheers|hi|hello|hey|good (?:morning|afternoon|evening)|dear|yes|yep|yeah|ok(?:ay)?|sure|great|perfect|nice|good|go ahead|go on|carry on|continue|do it|proceed|one more thing)\b(?:,? (?:please|thanks|there|again|you|so much|very much|a lot|in advance|for (?:that|this|your help)|do (?:it|that)|go ahead|claude|\p{Lu}[\p{L}-]+))*[\s,!]*$/iu;
+const SMALL_TALK = /^(?:please|thanks|thank you|thx|cheers|hi|hello|hey|good (?:morning|afternoon|evening)|dear|yes|yep|yeah|ok(?:ay)?|sure|great|perfect|nice|good|go ahead|go on|carry on|continue|do it|proceed|one more thing)\b(?:,? (?:please|thanks|there|again|you|so much|very much|a lot|in advance|for (?:that|this|your help)|do (?:it|that)|please do|go ahead|claude|great|team|all|everyone|folks|guys|mate|job|work|one))*[\s,!]*$/iu;
+// One name may follow. It is taken out here because with the i flag \p{Lu} matches any word, as in "ok but wait".
+const NOT_A_NAME = /\b(?:hold|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
+const chat = (s) => SMALL_TALK.test(s) || ![CONDITION, NEGATION, LATER, NOT_A_NAME].some((re) => re.test(s)) && SMALL_TALK.test(s.replace(/,?(?: \p{Lu}\p{Ll}[\p{L}-]*){1,2}/u, ''));
 const HANDS_OFF = /^(?:(?:no|actually|please|wait|but|so|ok|oh|sorry)[, ]+)*(?:leave|keep)\b/i;
 
 /** Does this sentence take back what was asked before? */
@@ -67,7 +70,8 @@ function spoken(request) {
     .replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`/g, gap)
     .replace(/"[^"]*(?:"|$)|“[^”]*(?:”|$)|«[^»]*(?:»|$)|„[^“”]*(?:[“”]|$)/g, gap)
     .replace(/(^|[\s(:])(['‘])(?=\S)[\s\S]*?\S['’](?=[\s.,;:!?)]|$)/g, gap)
-    .replace(/^[ \t]*(?:>|\|).*$/gm, gap);
+    .replace(/^[ \t]*(?:>|\|).*$/gm, gap)
+    .replace(/[^\S\n]{30,}/g, ' '.repeat(30)); // long runs of spaces make the patterns below slow
   const mail = /^[ \t]*(?:-{2,} ?(?:original|forwarded) message|begin forwarded message|(?:from|sent|to|subject): .+\r?\n[ \t]*(?:from|sent|date|to|subject): )/im.exec(s);
   if (mail) s = s.slice(0, mail.index);
   // "Summarise this:" followed by lines: the rest is pasted material.
@@ -179,7 +183,7 @@ const final = (t) => { const a = Object.values(t.args || {}); return a.some((x) 
 
 /** Is this sentence an order, a greeting or thanks? */
 function order(text, acts) {
-  if (SMALL_TALK.test(text) || /^\W*$/.test(text)) return true;
+  if (chat(text) || /^\W*$/.test(text)) return true;
   const rest = text.slice(LEAD.exec(text)[0].length);
   if (/^(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need [^,]+$/i.test(rest)) return true;
   return REFUSED.test(text) || HANDS_OFF.test(text) || cancels(text) || ORDER.test(rest)

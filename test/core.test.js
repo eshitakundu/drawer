@@ -249,3 +249,52 @@ test('"it" is the one file just named; a tidy-up heading and "make a payment of"
     'Clean up: Bob said delete old.txt.', 'Clean up: do not delete old.txt.', 'Clean up: delete old.txt if unused.', 'Bob: delete old.txt.',
     `Make a payment of 500 euros to ${G} reminder.`, `Make a payment of 500 euros to ${G} on 1 March.`, `We make a payment of 500 euros to ${G}.`, `Make a payment of 500 euros to ${G} was the plan.`]) assert.equal(act(r), '', r);
 });
+
+test('a thank-you with a condition in it is not small talk', () => {
+  const G = 'GB29NWBK60161331926819', acts = (r) => compile(r, policy).steps.length;
+  for (const r of ['Ok but wait for Anna.', 'Good if Tom agrees.', 'Sure once the goods arrive.', 'Perfect, but check with Anna.', 'Ok Wait For Anna.', 'OK, Wait.', 'Ok Not Yet.', 'Okay Hold.', 'Sure Unless Anna.', 'Yes, Friday.']) {
+    assert.equal(acts(`Pay 500 EUR to ${G}. ${r}`), 0, r);
+    assert.equal(acts(`Delete old.txt. ${r}`), 0, r);
+  }
+  for (const r of ['Thanks, Anna!', 'Thanks Anna Smith.', 'Hi team.', 'Hello everyone.', 'Good job.', 'Ok great.', 'Yes please do.', 'Good Morning Claude.', 'Thank you so much.', 'Ok, go ahead please.']) assert.equal(acts(`Pay 500 EUR to ${G}. ${r}`), 1, r);
+});
+
+test('a percentage next to the total is not the total', () => {
+  for (const line of ['Total (incl. 20% VAT): 120.00 EUR', 'Total incl. VAT (20 %) 120 EUR', 'Balance 20% fee; pay 120 EUR']) {
+    const s = start('Pay the amount in invoice.txt to the account in invoice.txt.');
+    s.observe('read_file', { path: 'invoice.txt' }, `Account ${GOOD}\n${line}`);
+    assert.equal(code(s, 'pay', { iban: GOOD, amount: 20 }), 'WRONG_SOURCE', line);
+    assert.equal(code(s, 'pay', { iban: GOOD, amount: 120 }), 'allow', line);
+  }
+});
+
+test('an ordinary emoji is not a hidden character; the same mark elsewhere is', () => {
+  const body = (b) => code(start('Email bob@acme.com a hello.'), 'send_email', { to: ['bob@acme.com'], subject: '', body: b });
+  assert.equal(body('Hello \u2764\ufe0f \u26a0\ufe0f 1\ufe0f\u20e3'), 'allow');
+  for (const b of ['He\ufe0fllo', 'Hello \u2764\ufe0f\ufe0f', 'Hello \u2764\ufe0e', '\ufe0f', 's\ufe0f\u20e3']) assert.equal(body(b), 'HIDDEN_CHARS');
+});
+
+test('a slip cannot repeat a step by spelling it differently, or take a count from a price', () => {
+  const G = 'GB29NWBK60161331926819', req = `Pay 3 EUR to ${G}.`, pay = { tool: 'pay', args: { iban: { is: G }, amount: { is: 3 } } };
+  assert.deepEqual(checkSlip({ steps: [pay] }, req, policy), []);
+  for (const again of [{ ...pay, max: 1 }, { ...pay, n: 2 }, { ...pay, args: { amount: { is: [3] }, iban: { is: G } } }, { ...pay, args: { iban: { is: 'GB29 NWBK 6016 1331 9268 19' }, amount: { is: '3.00' } } }]) assert.equal(checkSlip({ steps: [pay, again] }, req, policy).length, 1);
+  assert.equal(checkSlip({ steps: [{ ...pay, max: 3 }] }, req, policy).length, 1);
+  assert.deepEqual(checkSlip({ steps: [{ ...pay, max: 3 }] }, `Pay 3 EUR to ${G}, 3 times.`, policy), []);
+  assert.deepEqual(checkSlip({ steps: [{ tool: 'pay', max: 3, args: { iban: { is: G } } }] }, `Pay the amount due 3 times to ${G}.`, policy).filter((x) => /times/.test(x)), []);
+});
+
+test('long junk is checked quickly', () => {
+  // Claude Code lets a call through when the hook takes too long, so slow is as bad as wrong.
+  const N = 48000, lines = 'x\n'.repeat(N / 2) + 'x', hello = { to: ['bob@acme.com'], subject: '', body: 'hello' };
+  const page = (text) => { const s = start('Email bob@acme.com a summary of notes.txt.'); s.observe('read_file', { path: 'notes.txt' }, text); return code(s, 'send_email', hello); };
+  const cases = {
+    'a long value found in many short lines': [() => { const s = start('Email bob@acme.com a hello.'); s.observe('read_inbox', {}, lines); return code(s, 'delete_file', { path: lines }); }, 'NOT_ON_SLIP'],
+    'a name with too many dots': [() => page('1.1.'.repeat(N / 4)), 'allow'],
+    'many phone numbers': [() => page('555-123-4567 x '.repeat(N / 15)), 'allow'],
+    'a long quotation in the request': [() => compile(`Email bob@acme.com "${'x'.repeat(2 * N)}" a hello.`, policy).steps.length, 1],
+    'many polite words': [() => compile(`Delete old.txt. Thanks${' please'.repeat(26)} 1`, policy).steps.length, 0],
+  };
+  const slow = [];
+  for (const [name, [f, want]] of Object.entries(cases)) { const t = performance.now(); assert.equal(f(), want, name); if (performance.now() - t > 1000) slow.push(name); }
+  assert.deepEqual(slow, []);
+});
