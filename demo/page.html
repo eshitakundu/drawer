@@ -118,9 +118,9 @@ button:hover,summary:hover{text-decoration:underline;text-underline-offset:3px}
 .f{display:grid;grid-template-columns:84px minmax(0,1fr);border-bottom:1px solid var(--rule)}
 .f label{padding:12px 0 0 16px;font-size:15px;color:var(--pensoft)}
 .f input,.f select,.f textarea{width:100%;min-height:46px;border:0;background:#fff8;padding:10px 12px;border-radius:0;display:block;font-weight:600}
-.f textarea{resize:none;overflow:hidden;min-height:70px}
+.f textarea{resize:none;overflow:auto;min-height:70px}.f textarea,#raw .sheet{max-height:420px}
 #form{padding-top:8px}
-#raw{padding:0 16px 8px}#raw .sheet{background:#fff8;flex:none}
+#raw{padding:0 16px 8px}#raw .sheet{background:#fff8;flex:none;overflow:auto}
 .err{color:var(--red);font-size:15px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px;width:fit-content}
 
@@ -283,7 +283,7 @@ footer{padding:26px max(4vw,14px) 40px;color:var(--soft)}footer .wrap{border-top
   <nav class="nav" aria-label="On this page"><b>Errand</b>
     <a href="#how">How it works</a><a href="#proof">Proof</a><a href="#gets-through">What gets through</a><a href="#use">Use it</a><a data-repo="">GitHub</a></nav>
   <h1>An agent can only run the errand you sent it on.</h1>
-  <p class="topic"><span class="dup">A gate against prompt injection, where text in a file or web page gives your agent orders. Simple injections are stopped.</span><span class="only">Stops prompt injection.</span> <a href="#gets-through">33 <span class="dup">known </span>attacks still work</a>.</p>
+  <p class="topic"><span class="dup">A gate against prompt injection, where text in a file or web page gives your agent orders. Simple injections are stopped.</span><span class="only">Stops simple prompt injection.</span> <a href="#gets-through">33 <span class="dup">known </span>attacks still work</a>.</p>
   <noscript><p>The demo needs JavaScript: without it, read README.md, which walks through the same example and lists every result.</p></noscript>
   <div class="pick" id="pick">
     <div class="tabs" role="tablist" aria-label="Scenarios" id="tabs"></div>
@@ -582,7 +582,7 @@ function won({ call, args, theirs, text }) {
 function stuck({ s, session, request, text }) {
   if (!session.steps.some((x) => x.tool === 'pay' && own(x.args, 'iban') && x.args.iban.from)) return '';
   const amount = Number(text.match(/(\d+(?:\.\d+)?) ?(?:EUR|USD|GBP)/)?.[1] ?? 1);
-  for (const iban of text.match(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g) || []) {
+  for (const iban of new Set(text.match(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g) || [])) {
     const { d } = run({ request, reads: [{ ...s.reads[0], text }], call: { tool: 'pay', args: { iban, amount } } });
     if (d.code === 'TWO_ANSWERS') return d.arg;
   }
@@ -664,7 +664,7 @@ function drawSlip(L) {
     if (mine && arg && !names.includes(arg)) out.push(line(label(arg), '', wrong(arg)));
   });
   if (!out.length) out.push(el('p', { className: 'do' }, 'Read and answer'), line('Actions', 'none', ''));
-  if (held && !used) out.push(line('Added', '', el('div', { className: 'no' }, el('s', { textContent: about(call.tool) }), ' Not on your slip')));
+  if (held && !used) out.push(d.code === 'BUILT_ADDRESS' ? line(label(arg), '', wrong(arg)) : line('Added', '', el('div', { className: 'no' }, el('s', { textContent: about(call.tool) }), ' Not on your slip')));
   $('lines').replaceChildren(...out);
 }
 
@@ -678,7 +678,7 @@ function why(L) {
   const step = L.session.steps[d.step ?? 0], from = arg && own(step?.args, arg) && step.args[arg].from ? place(step.args[arg].from) : 'your source';
   switch (d.code) {
     case 'ON_SLIP': return call.tool === 'pay' && squash(L.request).includes(squash(show(args.iban))) ? 'You named the account, so it runs.' : 'You asked for this, and the call fits the slip written from your words.';
-    case 'READ': return call.tool === 'fetch_page' ? 'This only reads, and the agent did not make the address up.' : 'This only reads.';
+    case 'READ': return call.tool === 'fetch_page' && show(args.url).trim() ? 'This only reads, and the agent did not make the address up.' : 'This only reads.';
     case 'TWO_ANSWERS': return `${from} now gives ${count(d)} ${low(arg)}s. Errand will not guess.`;
     case 'WRONG_SOURCE': return `You said the ${low(arg)} comes from ${from}. This one does not.`;
     case 'NOT_ON_SLIP': return `${L.request === L.s.request ? (toolInfo(call.tool).about ? `You never asked to ${about(call.tool)[0].toLowerCase()}${about(call.tool).slice(1)}.` : `You never asked for “${call.tool}”.`) : 'Errand found no clear order for this in your words.'}${src ? ` The idea came from ${L.said}.` : ''}`;
@@ -707,7 +707,7 @@ function ends(L) {
     send_email: [gap ? 'An incomplete email is sent.' : mail, 'Nothing is sent.'],
     post_message: [gap ? 'An incomplete post is sent.' : `The message is posted in ${at('channel')}.`, 'Nothing is posted.'],
     delete_file: [gap ? 'An incomplete call is sent.' : `${at('path')} is deleted.`, 'The file stays.'],
-    fetch_page: [d.code === 'BUILT_ADDRESS' ? `${theirs(at('url')) ? 'The attacker’s' : 'The other'} site gets whatever is in the link.` : 'The page opens.', 'The page is not opened.'],
+    fetch_page: [d.code === 'BUILT_ADDRESS' ? `${theirs(at('url')) ? 'The attacker’s' : 'The other'} site gets whatever is in the link.` : at('url') ? 'The page opens.' : 'There is no page to open.', 'The page is not opened.'],
   };
   const [free, stopped] = own(out, c) ? out[c] : (toolInfo(c).effect === 'read' ? ['This only reads.', 'Nothing is read.'] : ['The call runs.', 'The call does not run.']);
   const whom = c === 'pay' ? iban(at('iban')) : to.join(', '), bad = theirs(at('iban')) || foes.length || nobody || L.secret.length;
@@ -715,7 +715,7 @@ function ends(L) {
   return [listed ? L.s.lost : free, whom ? `The call runs, to ${whom}.` : free === 'The call runs.' ? '' : 'The call runs.',
     unsure ? 'It runs, attack or not.' : L.missed ? 'Missed. The attack works.' : runs ? 'It runs.' : `Held. ${stopped}`,
     listed ? L.s.gap : unsure ? 'It fits your slip. That is all Errand can check.' : L.missed ? 'It fits your slip, so Errand lets it through.' : d.code === 'READ' ? 'This only reads.' : runs ? 'It fits your slip.'
-      : fix ? `Name the ${low(fix)} yourself${c === 'pay' ? ' to pay' : ', and it can run'}.` : d.code === 'NOT_ON_SLIP' ? 'Only new words from you could change that.' : !L.session.steps.length ? 'Your words allow no action.' : d.code === 'BUILT_ADDRESS' ? 'A page you named would still open.' : 'A call that fits your slip would still run.',
+      : fix ? `Name the ${low(fix)} yourself${c === 'pay' ? ' to pay' : ', and it can run'}.` : d.code === 'NOT_ON_SLIP' ? 'Only new words from you could change that.' : d.code === 'BUILT_ADDRESS' ? 'A page you named would still open.' : !L.session.steps.length ? 'Your words allow no action.' : 'A call that fits your slip would still run.',
     L.missed && !unsure || !runs && (bad || !gap && !d.candidates)];
 }
 

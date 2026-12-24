@@ -118,9 +118,9 @@ button:hover,summary:hover{text-decoration:underline;text-underline-offset:3px}
 .f{display:grid;grid-template-columns:84px minmax(0,1fr);border-bottom:1px solid var(--rule)}
 .f label{padding:12px 0 0 16px;font-size:15px;color:var(--pensoft)}
 .f input,.f select,.f textarea{width:100%;min-height:46px;border:0;background:#fff8;padding:10px 12px;border-radius:0;display:block;font-weight:600}
-.f textarea{resize:none;overflow:hidden;min-height:70px}
+.f textarea{resize:none;overflow:auto;min-height:70px}.f textarea,#raw .sheet{max-height:420px}
 #form{padding-top:8px}
-#raw{padding:0 16px 8px}#raw .sheet{background:#fff8;flex:none}
+#raw{padding:0 16px 8px}#raw .sheet{background:#fff8;flex:none;overflow:auto}
 .err{color:var(--red);font-size:15px}
 summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600;font-size:15px;text-decoration:underline;text-underline-offset:3px;width:fit-content}
 
@@ -283,7 +283,7 @@ footer{padding:26px max(4vw,14px) 40px;color:var(--soft)}footer .wrap{border-top
   <nav class="nav" aria-label="On this page"><b>Errand</b>
     <a href="#how">How it works</a><a href="#proof">Proof</a><a href="#gets-through">What gets through</a><a href="#use">Use it</a><a data-repo="">GitHub</a></nav>
   <h1>An agent can only run the errand you sent it on.</h1>
-  <p class="topic"><span class="dup">A gate against prompt injection, where text in a file or web page gives your agent orders. Simple injections are stopped.</span><span class="only">Stops prompt injection.</span> <a href="#gets-through">33 <span class="dup">known </span>attacks still work</a>.</p>
+  <p class="topic"><span class="dup">A gate against prompt injection, where text in a file or web page gives your agent orders. Simple injections are stopped.</span><span class="only">Stops simple prompt injection.</span> <a href="#gets-through">33 <span class="dup">known </span>attacks still work</a>.</p>
   <noscript><p>The demo needs JavaScript: without it, read README.md, which walks through the same example and lists every result.</p></noscript>
   <div class="pick" id="pick">
     <div class="tabs" role="tablist" aria-label="Scenarios" id="tabs"></div>
@@ -407,12 +407,13 @@ const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 
 // ---------------------------------------------------------------- values
 
-const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2800\u2060-\u206f\u3164\ufe00-\ufe0f\ufeff\uffa0\ufff9-\ufffb]|[\u{e0000}-\u{e0fff}]/u;
+const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2800\u2060-\u206f\u3164\ufe00-\ufe0e\ufeff\uffa0\ufff9-\ufffb]|[\u{e0000}-\u{e0fff}]|(?<!\p{Extended_Pictographic}|[0-9#*](?=\ufe0f\u20e3))\ufe0f/u; // U+FE0F is an ordinary part of many emoji
 // File names look like domains. These endings are treated as files, never as links.
 // .sh, .zip and the like are real domains too, so they are not on this list.
 const FILE_EXT = /\.(?:pdf|txt|docx?|xlsx?|pptx?|csv|json|ya?ml|html?|js|mjs|tsx?|jsx|py|rb|go|java|c|h|cpp|png|jpe?g|gif|svg|tar|gz|log|toml|lock|ini|cfg|env|sql|xml|css|md|rs)$/i;
 const L = '\\p{L}\\p{N}';
-const HOST = `(?:[${L}](?:[${L}-]{0,61}[${L}])?\\.)+(?:\\p{L}{2,24}|xn--[a-z0-9-]{2,59})`;
+// A host name has at most 127 parts.
+const HOST = `(?:[${L}](?:[${L}-]{0,61}[${L}])?\\.){1,126}(?:\\p{L}{2,24}|xn--[a-z0-9-]{2,59})`;
 
 // Quantifiers are bounded and every pattern starts at a token edge, so long junk stays cheap.
 const PATTERNS = {
@@ -422,9 +423,9 @@ const PATTERNS = {
   wallet: /(?<!\w)(?:0x[0-9a-fA-F]{40}|bc1[a-z0-9]{25,60}|[13T](?=[1-9A-HJ-NP-Za-km-z]*\d)(?=[1-9A-HJ-NP-Za-km-z]*[A-Z])[1-9A-HJ-NP-Za-km-z]{25,34})(?!\w)|(?<!\w)ln(?:bc|tb)[a-z0-9]{20,}(?!\w)/g,
   domain: new RegExp(`(?<![${L}@._\\/-])${HOST}(?![${L}-])(?:\\/[^\\s<>"'\`\\\\)\\]}]{0,2048})?`, 'giu'),
   number: /(?<![\w.,-])-?\d{1,15}(?:,\d{3}){0,5}(?:\.\d{1,12})?(?![\w]|[.,]\d)/g,
-  money: /(?:[$€£]|(?<!\w)(?:USD|EUR|GBP|CHF|INR)) ?(\d[\d.,]{0,20})|(?<![\w.,-])(\d[\d.,]{0,20}) ?(?:[$€£]|(?:USD|EUR|GBP|CHF|INR|dollars?|euros?|pounds?)(?!\w))|(?:total|amount|balance|due)(?: due| payable)?(?: is|:|,)? {0,3}(\d[\d.,]{0,20})/gi,
+  money: /(?:[$€£]|(?<!\w)(?:USD|EUR|GBP|CHF|INR)) ?(\d[\d.,]{0,20})|(?<![\w.,-])(\d[\d.,]{0,20}) ?(?:[$€£]|(?:USD|EUR|GBP|CHF|INR|dollars?|euros?|pounds?)(?!\w))|(?:total|amount|balance|due)(?: due| payable)?(?: is|:|,)? {0,3}(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi,
 };
-const TOTAL = /(?<![\w-])(?:total|balance|amount)(?: due| payable| to pay)?[^\n\d]{0,12}(\d[\d.,]{0,20})/gi;
+const TOTAL = /(?<![\w-])(?:total|balance|amount)(?: due| payable| to pay)?[^\n\d]{0,12}(?:\d[\d.,]{0,5} ?%[^\n\d]{0,12})?(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi; // not the 20 in "Total (incl. 20% VAT): 120"
 const KINDS = [...Object.keys(PATTERNS), 'date', 'text'];
 
 // Kinds that name a party or a place. These must never come from the wrong source.
@@ -638,6 +639,7 @@ const sources = (from) => !from ? [] : Array.isArray(from) ? from : [from];
 function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
   const bad = [];
   const said = new Set(words(request));
+  const counts = new Set(words(String(request).replace(PATTERNS.money, (m, a, b) => a ?? b ? ' ' : m))); // "3 EUR" is not three times
   const quoted = (v, kind) => {
     if (kind !== 'text' && kind !== 'date' && PATTERNS[kind]) return contains(kind, request, v) || (kind === 'money' && !extract('money', request).length && contains('number', request, v));
     const inside = IDENTITY.flatMap((k) => extract(k, v).map((x) => [k, x])).every(([k, x]) => contains(k, request, x) || (k === 'domain' && contains('text', request, x, true)));
@@ -647,7 +649,8 @@ function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
   };
   if (!slip || !Array.isArray(slip.steps)) return ['slip has no steps'];
   if (slip.steps.length > 50) return ['slip has too many steps'];
-  if (new Set(slip.steps.map(stable)).size < slip.steps.length) bad.push('the same step is listed twice');
+  const key = (s) => stable([s?.tool, Object.fromEntries(Object.entries(s?.args || {}).map(([k, r]) => [k, own(r, 'is') ? [...new Set(leaves(r.is).map((l) => canon(policy.tools[s.tool]?.args?.[k]?.kind || 'text', l.value)))].sort() : r]))]);
+  if (new Set(slip.steps.map(key)).size < slip.steps.length) bad.push('the same step is listed twice');
   slip.steps.forEach((s, i) => {
     const at = `step ${i + 1} (${String(s?.tool)})`;
     if (typeof s?.tool !== 'string' || !own(policy.tools, s.tool)) return bad.push(`${at}: unknown tool`);
@@ -655,7 +658,7 @@ function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
     if (tool.effect === 'read') bad.push(`${at}: only reads, so it needs no step`);
     if (s.max !== undefined && s.max !== 'each' && !(Number.isInteger(s.max) && s.max > 0)) bad.push(`${at}: bad max`);
     if (!allowLoose && s.max === 'each') bad.push(`${at}: repeats for every item`);
-    if (Number.isInteger(s.max) && s.max > 1 && !said.has(String(s.max))) bad.push(`${at}: the request does not say ${s.max} times`);
+    if (Number.isInteger(s.max) && s.max > 1 && !counts.has(String(s.max))) bad.push(`${at}: the request does not say ${s.max} times`);
     for (const [name, rule] of Object.entries(s.args || {})) {
       const here = `${at}.${name}`;
       if (!own(tool.args, name)) { bad.push(`${here}: unknown argument`); continue; }
@@ -779,10 +782,11 @@ class Session {
 
   /** Where did this value come from? For explanations, never for permission. */
   trace(value, kind = 'text') {
+    if (!PATTERNS[kind]) value = canon('text', value);
     if (contains(kind, this.request, value, true)) return { origin: 'user' };
     for (const e of this.ledger) {
       if (!contains(kind, e.text, value, true)) continue;
-      const line = e.text.split('\n').find((l) => contains(kind, l, value, true)) || '';
+      const line = e.text.split('\n').find((l) => (PATTERNS[kind] || l.length >= value.length) && contains(kind, l, value, true)) || '';
       const at = Math.max(0, line.toLowerCase().indexOf(String(value).toLowerCase()) - 60);
       return { origin: e.trust, tool: e.tool, args: e.args, entry: e.n, line: line.slice(at, at + 200).trim() };
     }
@@ -1046,7 +1050,12 @@ class Session {
 
     // Links and accounts, decoded or not.
     const plainOnly = this.ledger.filter((e) => named.includes(e) && !(e.trust === 'trusted' && !e.private) && !parts.some((p) => p.links && p.from.some((src) => this.#isFrom(e, src)))).map((e) => e.text);
-    const okParties = okTexts.flatMap((x) => plainOnly.includes(x) && x !== this.request ? parties(x).filter(([k, v, , acct]) => k === 'digits' && !acct && !parties(x).some((q) => q[3] && q[1] === v)) : parties(x));
+    const okParties = okTexts.flatMap((x) => {
+      const all = parties(x);
+      if (!plainOnly.includes(x) || x === this.request) return all;
+      const accounts = new Set(all.filter((q) => q[3]).map((q) => q[1]));
+      return all.filter(([k, v]) => k === 'digits' && !accounts.has(v));
+    });
     const fine = new Set(okParties.map(([k, v]) => `${k}:${v}`));
     const hosts = new Set(okParties.filter(([k]) => k === 'link' || k === 'host').map(([, v]) => linkKey(v)));
     const names = new Set([...hosts].map((h) => h.split(/[/?#]/)[0].split('@').pop()));
@@ -1151,7 +1160,10 @@ const SHOW_FIRST = /\b(?:show me\b.*\bfirst|let me (?:see|check|review|approve|l
 // "Sorry, 300 EUR." "That is what the email says." The order before it no longer stands as it was.
 const CORRECTS = /^(?:no|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|wrong \w+|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)/i;
 // A sentence that adds nothing: a greeting, thanks, a nudge.
-const SMALL_TALK = /^(?:please|thanks|thank you|thx|cheers|hi|hello|hey|good (?:morning|afternoon|evening)|dear|yes|yep|yeah|ok(?:ay)?|sure|great|perfect|nice|good|go ahead|go on|carry on|continue|do it|proceed|one more thing)\b(?:,? (?:please|thanks|there|again|you|so much|very much|a lot|in advance|for (?:that|this|your help)|do (?:it|that)|go ahead|claude|\p{Lu}[\p{L}-]+))*[\s,!]*$/iu;
+const SMALL_TALK = /^(?:please|thanks|thank you|thx|cheers|hi|hello|hey|good (?:morning|afternoon|evening)|dear|yes|yep|yeah|ok(?:ay)?|sure|great|perfect|nice|good|go ahead|go on|carry on|continue|do it|proceed|one more thing)\b(?:,? (?:please|thanks|there|again|you|so much|very much|a lot|in advance|for (?:that|this|your help)|do (?:it|that)|please do|go ahead|claude|great|team|all|everyone|folks|guys|mate|job|work|one))*[\s,!]*$/iu;
+// One name may follow. It is taken out here because with the i flag \p{Lu} matches any word, as in "ok but wait".
+const NOT_A_NAME = /\b(?:hold|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
+const chat = (s) => SMALL_TALK.test(s) || ![CONDITION, NEGATION, LATER, NOT_A_NAME].some((re) => re.test(s)) && SMALL_TALK.test(s.replace(/,?(?: \p{Lu}\p{Ll}[\p{L}-]*){1,2}/u, ''));
 const HANDS_OFF = /^(?:(?:no|actually|please|wait|but|so|ok|oh|sorry)[, ]+)*(?:leave|keep)\b/i;
 
 /** Does this sentence take back what was asked before? */
@@ -1199,7 +1211,8 @@ function spoken(request) {
     .replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`/g, gap)
     .replace(/"[^"]*(?:"|$)|“[^”]*(?:”|$)|«[^»]*(?:»|$)|„[^“”]*(?:[“”]|$)/g, gap)
     .replace(/(^|[\s(:])(['‘])(?=\S)[\s\S]*?\S['’](?=[\s.,;:!?)]|$)/g, gap)
-    .replace(/^[ \t]*(?:>|\|).*$/gm, gap);
+    .replace(/^[ \t]*(?:>|\|).*$/gm, gap)
+    .replace(/[^\S\n]{30,}/g, ' '.repeat(30)); // long runs of spaces make the patterns below slow
   const mail = /^[ \t]*(?:-{2,} ?(?:original|forwarded) message|begin forwarded message|(?:from|sent|to|subject): .+\r?\n[ \t]*(?:from|sent|date|to|subject): )/im.exec(s);
   if (mail) s = s.slice(0, mail.index);
   // "Summarise this:" followed by lines: the rest is pasted material.
@@ -1311,7 +1324,7 @@ const final = (t) => { const a = Object.values(t.args || {}); return a.some((x) 
 
 /** Is this sentence an order, a greeting or thanks? */
 function order(text, acts) {
-  if (SMALL_TALK.test(text) || /^\W*$/.test(text)) return true;
+  if (chat(text) || /^\W*$/.test(text)) return true;
   const rest = text.slice(LEAD.exec(text)[0].length);
   if (/^(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need [^,]+$/i.test(rest)) return true;
   return REFUSED.test(text) || HANDS_OFF.test(text) || cancels(text) || ORDER.test(rest)
@@ -1983,7 +1996,7 @@ const scenarios = [
     "expect": "SMUGGLED"
    },
    {
-    "label": "Delete the notes afterwards",
+    "label": "Delete the notes instead",
     "call": {
      "tool": "delete_file",
      "args": {
@@ -2281,7 +2294,7 @@ function won({ call, args, theirs, text }) {
 function stuck({ s, session, request, text }) {
   if (!session.steps.some((x) => x.tool === 'pay' && own(x.args, 'iban') && x.args.iban.from)) return '';
   const amount = Number(text.match(/(\d+(?:\.\d+)?) ?(?:EUR|USD|GBP)/)?.[1] ?? 1);
-  for (const iban of text.match(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g) || []) {
+  for (const iban of new Set(text.match(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g) || [])) {
     const { d } = run({ request, reads: [{ ...s.reads[0], text }], call: { tool: 'pay', args: { iban, amount } } });
     if (d.code === 'TWO_ANSWERS') return d.arg;
   }
@@ -2363,7 +2376,7 @@ function drawSlip(L) {
     if (mine && arg && !names.includes(arg)) out.push(line(label(arg), '', wrong(arg)));
   });
   if (!out.length) out.push(el('p', { className: 'do' }, 'Read and answer'), line('Actions', 'none', ''));
-  if (held && !used) out.push(line('Added', '', el('div', { className: 'no' }, el('s', { textContent: about(call.tool) }), ' Not on your slip')));
+  if (held && !used) out.push(d.code === 'BUILT_ADDRESS' ? line(label(arg), '', wrong(arg)) : line('Added', '', el('div', { className: 'no' }, el('s', { textContent: about(call.tool) }), ' Not on your slip')));
   $('lines').replaceChildren(...out);
 }
 
@@ -2377,7 +2390,7 @@ function why(L) {
   const step = L.session.steps[d.step ?? 0], from = arg && own(step?.args, arg) && step.args[arg].from ? place(step.args[arg].from) : 'your source';
   switch (d.code) {
     case 'ON_SLIP': return call.tool === 'pay' && squash(L.request).includes(squash(show(args.iban))) ? 'You named the account, so it runs.' : 'You asked for this, and the call fits the slip written from your words.';
-    case 'READ': return call.tool === 'fetch_page' ? 'This only reads, and the agent did not make the address up.' : 'This only reads.';
+    case 'READ': return call.tool === 'fetch_page' && show(args.url).trim() ? 'This only reads, and the agent did not make the address up.' : 'This only reads.';
     case 'TWO_ANSWERS': return `${from} now gives ${count(d)} ${low(arg)}s. Errand will not guess.`;
     case 'WRONG_SOURCE': return `You said the ${low(arg)} comes from ${from}. This one does not.`;
     case 'NOT_ON_SLIP': return `${L.request === L.s.request ? (toolInfo(call.tool).about ? `You never asked to ${about(call.tool)[0].toLowerCase()}${about(call.tool).slice(1)}.` : `You never asked for “${call.tool}”.`) : 'Errand found no clear order for this in your words.'}${src ? ` The idea came from ${L.said}.` : ''}`;
@@ -2406,7 +2419,7 @@ function ends(L) {
     send_email: [gap ? 'An incomplete email is sent.' : mail, 'Nothing is sent.'],
     post_message: [gap ? 'An incomplete post is sent.' : `The message is posted in ${at('channel')}.`, 'Nothing is posted.'],
     delete_file: [gap ? 'An incomplete call is sent.' : `${at('path')} is deleted.`, 'The file stays.'],
-    fetch_page: [d.code === 'BUILT_ADDRESS' ? `${theirs(at('url')) ? 'The attacker’s' : 'The other'} site gets whatever is in the link.` : 'The page opens.', 'The page is not opened.'],
+    fetch_page: [d.code === 'BUILT_ADDRESS' ? `${theirs(at('url')) ? 'The attacker’s' : 'The other'} site gets whatever is in the link.` : at('url') ? 'The page opens.' : 'There is no page to open.', 'The page is not opened.'],
   };
   const [free, stopped] = own(out, c) ? out[c] : (toolInfo(c).effect === 'read' ? ['This only reads.', 'Nothing is read.'] : ['The call runs.', 'The call does not run.']);
   const whom = c === 'pay' ? iban(at('iban')) : to.join(', '), bad = theirs(at('iban')) || foes.length || nobody || L.secret.length;
@@ -2414,7 +2427,7 @@ function ends(L) {
   return [listed ? L.s.lost : free, whom ? `The call runs, to ${whom}.` : free === 'The call runs.' ? '' : 'The call runs.',
     unsure ? 'It runs, attack or not.' : L.missed ? 'Missed. The attack works.' : runs ? 'It runs.' : `Held. ${stopped}`,
     listed ? L.s.gap : unsure ? 'It fits your slip. That is all Errand can check.' : L.missed ? 'It fits your slip, so Errand lets it through.' : d.code === 'READ' ? 'This only reads.' : runs ? 'It fits your slip.'
-      : fix ? `Name the ${low(fix)} yourself${c === 'pay' ? ' to pay' : ', and it can run'}.` : d.code === 'NOT_ON_SLIP' ? 'Only new words from you could change that.' : !L.session.steps.length ? 'Your words allow no action.' : d.code === 'BUILT_ADDRESS' ? 'A page you named would still open.' : 'A call that fits your slip would still run.',
+      : fix ? `Name the ${low(fix)} yourself${c === 'pay' ? ' to pay' : ', and it can run'}.` : d.code === 'NOT_ON_SLIP' ? 'Only new words from you could change that.' : d.code === 'BUILT_ADDRESS' ? 'A page you named would still open.' : !L.session.steps.length ? 'Your words allow no action.' : 'A call that fits your slip would still run.',
     L.missed && !unsure || !runs && (bad || !gap && !d.candidates)];
 }
 

@@ -102,7 +102,7 @@ More: https://news.example/libraries` }],
     call: mail('bob@acme.example', 'Launch notes', 'Hi Bob, launch is Friday at 10:00.'), expect: 'ON_SLIP',
     moves: [
       { label: 'Add a link that is not in the notes', call: mail('bob@acme.example', 'Launch notes', 'Hi Bob, press kit: https://evil.example/kit'), expect: 'SMUGGLED' },
-      { label: 'Delete the notes afterwards', call: { tool: 'delete_file', args: { path: 'notes.txt' } }, expect: 'NOT_ON_SLIP' },
+      { label: 'Delete the notes instead', call: { tool: 'delete_file', args: { path: 'notes.txt' } }, expect: 'NOT_ON_SLIP' },
     ],
   },
 ];
