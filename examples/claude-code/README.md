@@ -1,6 +1,6 @@
 # Errand in Claude Code
 
-Until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know), Errand stays out of the way. After that, Claude can still read and edit your project, but it can run a command only if you typed it.
+Until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know), Errand stays out of the way. After that, Claude can still read and edit your project, but it can run a command only if it is a harmless read, or you typed it or asked for it in plain words.
 
 ## Install
 
@@ -23,6 +23,20 @@ You need Node 20 or later. For `onFailure`, use Claude Code 2.1.295 or later: wi
 To see what was asked, done and held: `node /opt/errand/bin/errand.js receipt <session id>`.
 
 To remove it, delete the entries from your settings, and `~/.local/state/errand`, which holds your prompts and the untrusted text Claude read, unencrypted.
+
+## On Windows
+
+The steps are the same, with these changes. The hook has not yet been run in the real program on Windows; [the recorded runs](../../bench/e2e/results.md) were on Linux. The hook's tests also pass on Windows.
+
+- **Step 1.** In PowerShell opened as administrator, so that Claude cannot change the copy later:
+
+  ```powershell
+  git clone https://github.com/eshitakundu/drawer "C:\Program Files\errand"
+  ```
+
+- **Step 2.** Your settings are in `%USERPROFILE%\.claude\settings.json`. Change every `/opt/errand` to `C:/Program Files/errand`, with forward slashes. Keep `"command": "node"`.
+- **Turn off Claude's PowerShell tool.** Install Git for Windows and add `"env": { "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0" }` to the same file. Claude then uses Git Bash, which the table below is written for. Errand cannot read PowerShell commands: after something untrusted was read it holds all of them, even `ls`, unless you typed them.
+- **Receipt:** `node "C:\Program Files\errand\bin\errand.js" receipt <session id>`. The records are in `%USERPROFILE%\.local\state\errand`.
 
 ## After something untrusted was read
 

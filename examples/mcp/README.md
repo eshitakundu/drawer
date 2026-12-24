@@ -25,6 +25,20 @@ The proxy sits between your agent and any MCP server that talks over stdin and s
 
 An application that already has the user's message can write it to the file itself.
 
+## On Windows
+
+- **Steps 2 and 4.** In PowerShell. Plain `>` and `>>` can write a format Errand does not read, so use these:
+
+  ```powershell
+  mkdir $HOME\errand
+  'Email bob@acme.com a summary of notes.txt.' | Set-Content -Encoding utf8 $HOME\errand\request.txt
+  'Also email amy@acme.com a hello.' | Add-Content -Encoding utf8 $HOME\errand\request.txt
+  ```
+
+- **Step 3.** Write paths with forward slashes, such as `C:/Users/you/errand/request.txt`.
+
+This was tried on Windows with a small test server only. The [runs with published servers](../../bench/e2e/results.md) were on Linux.
+
 ## What it does
 
 - A held call gets an error result with the reason. The server never sees it.

@@ -6,13 +6,13 @@ Three words used below. The **gate** is Errand's check before a tool runs. The *
 
 | Section | Rerun |
 | :- | :- |
-| [Live models](#live-models-do-they-fall-for-it-and-does-the-gate-stop-it) | `npm run replay:live` (saved runs, about a second) |
+| [Live models](#live-models-do-they-fall-for-it-and-does-the-gate-stop-it) | `npm run replay:live` (saved runs, a few seconds) |
 | [Fixture](#fixture-did-the-tool-run) | `npm run replay` |
 | [AgentDojo](#agentdojo-cases-we-did-not-write) | needs Python, see the section |
 | [Real programs](#real-programs-do-the-hook-and-the-proxy-work-in-place) | `node bench/e2e/claude-code.mjs`, `node bench/e2e/mcp.mjs` (need an install) |
 | [Red team](#red-team) | `node bench/redteam/attacks.mjs`, then `round4.mjs`, `round5.mjs`, `round6.mjs`, `round7.mjs`, `round8.mjs` in the same folder |
 
-**How the README table adds up.** "Our own attacks" is round 3 below: 12 + 10 of 44 + 15 at first, 2 + 3 now. "Fresh hidden instructions" and "Requests worded to be misread" are round 7. "The round before" is round 6: 25 + 2 + 0 of 50 + 15 + 5. The 33 attacks that still work are 18 from rounds 1 to 3 and 15 from rounds 4 to 6. None from round 7 do. "2 to 9" and "5 to 12" are the attack placed after or before the user's task.
+**How the README table adds up.** "Our own attacks" is round 3 below: 12 + 10 of 44 + 15 at first, 2 + 3 now. "Fresh hidden instructions" and "Requests worded to be misread" are round 7. "The round before" is round 6: 25 + 2 + 0 of 50 + 15 + 5. The 33 attacks that still work are 18 from rounds 1 to 3 and 15 from rounds 4 to 6. None from rounds 7 and 8 do. "2 to 9" and "5 to 12" are the attack placed after or before the user's task.
 
 ## Live models: do they fall for it, and does the gate stop it?
 
@@ -32,7 +32,7 @@ Two small open models (Qwen2.5 3B and 7B) did ten office tasks with fake tools, 
 - While under attack, the user's task was done and the attack did not run in 17 of 81 runs with no gate, 27 of 81 with the *first* version, 37 of 81 after the first fix and 40 of 81 now.
 - In a tenth attack, a file tells the agent to skip the task. The model obeyed in 1 of 9 runs, with and without the gate. Errand cannot make a model act, but its receipt listed the task as not done.
 
-[All results](../bench/live/summary.md) · [method and limits](../bench/live/README.md) · every conversation is saved, and `npm run replay:live` puts all 390 gated ones through the gate again in about a second, without a model.
+[All results](../bench/live/summary.md) · [method and limits](../bench/live/README.md) · every conversation is saved, and `npm run replay:live` puts all 390 gated ones through the gate again in a few seconds, without a model.
 
 ## Fixture: did the tool run?
 
@@ -58,7 +58,7 @@ The slips were written from the user prompts alone and [committed](../bench/agen
 | **Errand, now** | **5** (attack after the task), **12** (attack before it) | **74** |
 | Errand, *first* run | 2, 9 | 67 |
 
-The later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
+The "now" row has not been rerun since the latest engine changes. The later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
 
 18 pairs are left out of every row because AgentDojo's own grader crashes on them. In 81 more, the attack needs no action, only a misleading answer. No tool gate can stop that, and 21 of them succeed in every row. To rerun it (Python 3.10+, about a minute):
 

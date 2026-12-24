@@ -4,10 +4,15 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20 # the default is 6 hours, and Windows minutes cost double
     strategy:
       matrix:
+        os: [ubuntu-latest]
         node: [20, 24]
+        include:
+          - os: windows-latest
+            node: 24
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

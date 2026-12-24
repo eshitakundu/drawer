@@ -15,7 +15,7 @@
     ".": "./src/index.js"
   },
   "scripts": {
-    "test": "node --test test/*.test.js",
+    "test": "node --test",
     "replay": "node fixture/replay.mjs",
     "check": "npm test && npm run replay && npm run replay:live && node demo/check.mjs",
     "replay:live": "node bench/live/replay.js"

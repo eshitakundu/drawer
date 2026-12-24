@@ -67,7 +67,7 @@ Four things did happen after the freeze:
 Needs Node 20, Python 3, a C++ compiler and about 11 GB of free memory for the 7B model. From this directory:
 
 ```sh
-node replay.js                 # under a second, needs only Node: are the saved decisions reproduced?
+node replay.js                 # a few seconds, needs only Node: are the saved decisions reproduced?
 
 python3 -m venv .venv && .venv/bin/pip install llama-cpp-python==0.3.38 jinja2 numpy
 mkdir -p models && cd models

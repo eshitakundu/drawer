@@ -11,7 +11,7 @@ Errand is a check between the agent and its tools. It assumes the injection work
 **Try to break it:** clone or download the project and open [`demo/index.html`](demo/index.html) in a browser. You play the attacker. It works offline and runs the real engine.
 
 ```sh
-npm run check     # Node 20+, nothing to install, under a minute. Tests, fixture, saved model runs, demo.
+npm run check     # Node 20+, nothing to install, up to a few minutes. Tests, fixture, saved model runs, demo.
 npm run replay    # a few seconds: each injected call, whether the tool ran, what the user sees
 ```
 
@@ -49,7 +49,7 @@ No model takes part in a decision. [`compile.js`](src/compile.js) writes the sli
 
 What to take from this:
 
-- **Simple injections are stopped. Someone who studies the source still finds holes.** In each of the last two rounds, a reviewer with the source open needed one sitting to find about 15 more, since closed. 33 attacks from all eight rounds still work. They are listed by name, and the tests fail if any other one gets through.
+- **Simple injections are stopped. Someone who studies the source still finds holes.** In each of the last two rounds, a reviewer with the source open needed one sitting to find about 15 more, since closed. Over all eight rounds, 33 attacks still work. They are listed by name, and the tests fail if any other one gets through.
 - **The weakest part is how your request is read.** "If the invoice is correct then pay 500 EUR…" once lost its *if*, and the payment ran. Payments and deletions now need every word to be understood.
 - **It blocks real work.** It holds 23 of 97 clean AgentDojo tasks.
 - Zero in 47 means the true rate could still be up to about 8%, or more, because runs of one task are alike. The AgentDojo row is not an AgentDojo attack success rate and cannot be compared with one.
@@ -106,7 +106,7 @@ When the decision is `allow`, call the real tool with `d.args`. The [policy](pol
 
 ## Where it comes from
 
-[TraceIntel](https://github.com/eshitakundu/traceintel), an earlier project by the same author, checks tool calls over MCP. There, the agent itself reports what the user asked for, so a hijacked agent can report a false request. Errand takes the request from the user, before the agent has read anything.
+[TraceIntel](https://github.com/eshitakundu/traceintel), an earlier project by the same author, checks over MCP what a wallet agent is about to sign. There, the agent itself reports what the user asked for, so a hijacked agent can report a false request. Errand takes the request from the user, before the agent has read anything.
 
 Checking where arguments come from is not new. [CaMeL](https://arxiv.org/abs/2503.18813) extracts the whole plan from the trusted request. [PACT](https://arxiv.org/abs/2605.11039) tracks the origin of each argument. [SPILLWAY](https://arxiv.org/abs/2611.07222) is the closest: it admits a target only if it is in the user's task, in a typed field from a read-only tool, or covered by a delegation rule. Errand's own choices are to accept a value only from the source *you* pointed at, to stop when that source gives two answers, to count how often an action runs, to report what was not done, and to work as a drop-in for existing agents.
 
