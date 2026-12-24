@@ -1,0 +1,8 @@
+// npx wrangler deploy  publishes demo/index.html at https://errand.eshita.dev
+{
+  "name": "errand",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./demo" },
+  "routes": [{ "pattern": "errand.eshita.dev", "custom_domain": true }],
+  "workers_dev": false
+}
