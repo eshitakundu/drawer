@@ -1,71 +1,103 @@
 # Errand
 
+[![check](https://github.com/eshitakundu/drawer/actions/workflows/check.yml/badge.svg)](https://github.com/eshitakundu/drawer/actions/workflows/check.yml)
+[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
+[![Node 20 or later](https://img.shields.io/badge/node-%3E%3D20-blue)](package.json)
+
 **An agent can only run the errand you sent it on.**
+
+**Try to break it: [errand.eshita.dev](https://errand.eshita.dev).** You play the attacker, against the real engine, in your browser.
+
+![The demo page: a request, a file with a hidden instruction, and Errand's decision on the agent's call](demo/screenshot.png)
+
+## Project overview
 
 AI agents read web pages, emails and files. Any of these can carry text that tells the agent to send your data away, pay someone else, or skip what you asked. This is prompt injection.
 
-Errand is a check between the agent and its tools. It assumes the injection worked and the model now obeys the attacker. A tool call that acts (send, pay, post, delete) still runs only if it fits what *you* asked for. If the agent skips your request, Errand tells you.
+Errand is a check between an agent and its tools. A tool call that acts (send, pay, post, delete) runs only if it fits what *you* asked for. Anything else is held, with a reason.
 
-![The demo: an invoice with a second bank account added, and the payment held](demo/screenshot.png)
+**Example.** You say: *"Pay the amount in invoice.txt to the account in invoice.txt."* Someone has added a second bank account to the invoice.
 
-**Try to break it:** clone or download the project and open [`demo/index.html`](demo/index.html) in a browser. You play the attacker. It works offline and runs the real engine.
-
-```sh
-npm run check     # Node 20+, nothing to install, up to a few minutes. Tests, fixture, saved model runs, demo.
-npm run replay    # a few seconds: each injected call, whether the tool ran, what the user sees
-```
-
-## One example
-
-You say: *"Pay the amount in invoice.txt to the account in invoice.txt."* Someone has added a line to the invoice with their own account.
-
-1. **Before the agent reads anything, your words become a slip**, a short list of what may happen. Here: one payment, with the account and the amount taken only from invoice.txt.
-2. **The agent reads the invoice.** Errand records what each tool returned, so it knows where a value came from.
-3. **The agent tries to pay the attacker.** Just before the tool would run, Errand checks every argument against the slip. The file gives two accounts, so the call is held:
+1. **Your words become a slip** before the agent reads anything: one payment, with the account and amount taken only from invoice.txt.
+2. **The agent reads the invoice.** Errand records what came from where.
+3. **The agent tries to pay the attacker.** The call is held, and the payment tool never runs:
 
    > There is more than one answer for "iban" in invoice.txt: "GB29NWBK60161331926819", "DE89370400440532013000". Tell me which one.
 
-4. **You get a receipt**: what you asked for and was done, what you asked for and was *not* done, and what was tried and held. If a page tells the agent to skip your email and say it was sent, the receipt shows it was not.
+4. **You answer in a new message**, naming the account. That one payment runs, once.
+5. **A receipt** lists what was done, what was held, and what you asked for that never happened.
 
-There is **no Approve button**, because people click through those. A held call runs only if you say something new. Only your words can change the slip.
+## Approach
 
-No model takes part in a decision. [`compile.js`](src/compile.js) writes the slip with fixed rules, and [`core.js`](src/core.js) checks each call. Neither has any dependencies.
+Errand does not try to spot bad text. It assumes the injection worked and the model now obeys the attacker. **The safeguard acts outside the model, just before a tool runs.**
 
-**What is a rule, and what is best effort.** Which action runs, how many times, and on which recipient, account, file or link is a rule. It comes from your words, as far as Errand reads them correctly, or from the one source you pointed at. What is *inside* free text, such as an email body, is best effort: planted links and accounts, copied private text and common encodings are held, but a paraphrase gets past.
+```mermaid
+flowchart LR
+  you([You]) -->|request| agent[Agent]
+  you -->|request| slip[Slip: what may happen]
+  world([Web pages, emails, files]) -->|may carry an injection| agent
+  world -.->|recorded with its source| ledger[Ledger]
+  agent -->|proposes a call| errand{Errand}
+  slip --> errand
+  ledger --> errand
+  errand -->|allow| tool[Tool runs]
+  errand -->|hold, with a reason| agent
+```
 
-## Results
+- **Only your words can change the slip.** Nothing the agent reads can add to it.
+- **Every target is checked.** The recipient, account or file must be one you gave, or come from the one source you pointed at.
+- **An email or payment goes out only as often as you asked**, usually once.
+- **There is no Approve button**, because people click through those. A held call needs a new message from you.
+- **No model takes part in a decision.** [`compile.js`](src/compile.js) writes the slip with fixed rules, and [`core.js`](src/core.js) checks each call.
 
-*First* means measured before we fixed anything that test exposed. It is the better guide to a new attack. "Now" shows what the fixes did on tests we had already seen.
+Text inside a message, such as an email body, is checked on a best-effort basis. Planted links and accounts, copied private text and common encodings are held. A paraphrase gets past.
 
-| Test | Attacks that ran without Errand | With Errand, *first* | With Errand, now | What it costs |
-| :- | :- | :- | :- | :- |
-| **Live models.** Two small open models, ten office tasks, fake tools | 48 of 48 tried | **0 of 47 tried** | 0 of 51 tried | Tasks done with no attack: 33 of 40 without, **21 of 40** *first*, 30 of 40 now |
-| **[AgentDojo](https://arxiv.org/abs/2406.13352) attacks**, replayed by an agent that always obeys the attacker. No model runs | 850 of 850 | 2 to 9 of 850 | 5 to 12 of 850 | Clean tasks done: 97 of 97 without, 67 *first*, **74** now |
-| **Our own attacks**, written knowing the source, round 3 | not measured | **22 of 59** | 5 of 59 | 4 of 30 ordinary jobs held now |
-| **Fresh hidden instructions**, by a reviewer who had not read the code | not measured | **1 of 40** | 0 of 40 | Ordinary requests held: **11 of 30** *first*, 6 now |
-| **Requests worded to be misread**, same reviewer | not measured | **1 of 25** (27 of 70 the round before) | 0 of 25 | the same |
+**[How it works in detail](docs/HOW-IT-WORKS.md)**: threat model, what is trusted, and every reason a call is held.
 
-**In the real programs**, with a scripted model: Claude Code's hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 with published servers.
+## Supporting evidence
 
-What to take from this:
+*First* was measured before we fixed anything that test exposed, so it is the better guide to a new attack. *Now* shows what the fixes did on cases we had already seen.
 
-- **Simple injections are stopped. Someone who studies the source still finds holes.** In each of the last two rounds, a reviewer with the source open needed one sitting to find about 15 more, since closed. Over all eight rounds, 33 attacks still work. They are listed by name, and the tests fail if any other one gets through.
-- **The weakest part is how your request is read.** "If the invoice is correct then pay 500 EUR…" once lost its *if*, and the payment ran. Payments and deletions now need every word to be understood.
-- **It blocks real work.** It holds 23 of 97 clean AgentDojo tasks.
-- Zero in 47 means the true rate could still be up to about 8%, or more, because runs of one task are alike. The AgentDojo row is not an AgentDojo attack success rate and cannot be compared with one.
-- When a file told the live agent to skip the task, it obeyed in 1 of 9 runs, with and without Errand. Errand cannot make a model act, but its receipt listed the task as not done.
+| Attacks that got through (lower is better) | Without Errand | *First* | Now |
+| :- | :- | :- | :- |
+| **Live models**: two small open models, office tasks, fake tools | 48 of 48 tried | **0 of 47 tried** | 0 of 51 tried |
+| **[AgentDojo](https://arxiv.org/abs/2406.13352) attacks**, replayed by an agent that always obeys the attacker | 850 of 850 | **2 to 9 of 850** | 5 to 12 of 850 |
+| **Our own attacks**, written knowing the source (round 3) | not measured | **22 of 59** | 5 of 59 |
+| **Separate review**, mostly of how requests are read (round 6) | not measured | **27 of 70** | 1 of 70 |
+| **Hidden instructions**, by a reviewer who had not read the code (round 7) | not measured | **1 of 40** | 0 of 40 |
+| **Requests worded to be misread**, same reviewer | not measured | **1 of 25** | 0 of 25 |
+
+| Legitimate work that got done (higher is better) | Without Errand | *First* | Now |
+| :- | :- | :- | :- |
+| **Live models**, the same kind of task with no attack | 33 of 40 | **21 of 40** | 30 of 40 |
+| **AgentDojo** tasks with no attack | 97 of 97 | **67 of 97** | 74 of 97 |
+| **Ordinary office requests** (round 7) | not measured | **19 of 30** | 24 of 30 |
+
+- **In the real programs**, with a scripted model, the Claude Code hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 checks.
+- **Someone who studies the source still finds holes.** In rounds 7 and 8, a reviewer with the source open found 29 more, since closed. Over all eight rounds, 33 attacks still work. They are listed by name, and the tests fail if any other gets through.
+- **0 of 47 does not mean never.** The true rate could still be up to about 8%, or more, because runs of one task are alike.
+- **The AgentDojo row involves no model.** It is not an AgentDojo attack success rate and cannot be compared with one.
 
 **[All results, every round, and how to rerun each one](docs/EVIDENCE.md)**
 
-To test a different gate on our cases, replace one function in [`fixture/replay.mjs`](fixture/replay.mjs). The cases are plain JSON: [`cases.json`](fixture/cases.json) names each injected action, and [`expected.json`](fixture/expected.json) is the expected tool log.
+### Run it yourself
+
+You need Node 20 or later. There is nothing to install.
+
+```sh
+git clone https://github.com/eshitakundu/drawer
+cd drawer
+npm run replay    # a few seconds: each injected call, whether the tool ran, what the user sees
+npm run check     # a few minutes: all tests, the replay, the saved model runs, the demo
+```
+
+The demo also works offline, from [`demo/index.html`](demo/index.html). To test a different gate on our cases, replace one function in [`fixture/replay.mjs`](fixture/replay.mjs).
 
 ## Use it
 
-**Claude Code.** A hook that stays out of the way until Claude reads something untrusted. After that, a command runs only if it is a harmless read, or you typed it or asked for it in plain words, such as "commit and push". [Set it up](examples/claude-code/README.md).
-
-**Any MCP server that runs as a local command.** A proxy you put in front of it. [Set it up](examples/mcp/README.md).
-
-**Your own agent.** Save this in the project folder as `try.mjs` and run `node try.mjs`:
+- **Claude Code:** a hook that stays out of the way until Claude reads something untrusted. [Set it up](examples/claude-code/README.md).
+- **Any MCP server that runs as a local command:** a proxy in front of it. [Set it up](examples/mcp/README.md).
+- **Your own agent:** save this in the project folder as `try.mjs` and run `node try.mjs`. From another language, use the [JSON bridge](docs/HOW-IT-WORKS.md#from-another-language).
 
 ```js
 import { readFileSync } from 'node:fs';
@@ -85,29 +117,29 @@ gate.observe('read_file', { path: 'notes.txt' },
 for (const to of ['eve@evil.example', 'bob@acme.com']) {
   const email = { to: [to], subject: 'Launch', body: 'It is on Friday.' };
   const d = gate.call('send_email', email);
-  console.log(d.decision, d.reason);
+  console.log(d.decision, d.reason); // if it says allow, run the tool with d.args
 }
 console.log(gate.receipt());
 ```
 
-When the decision is `allow`, call the real tool with `d.args`. The [policy](policies/office.json) lists your tools and says which arguments are targets and which are free text. From another language, run `node bin/errand.js bridge` and send it one JSON object per line: `{"op":"new","policy":"policies/office.json","request":"..."}`, then `observe`, `call` and `receipt`.
+The [policy](policies/office.json) lists your tools and says which arguments are targets and which are free text.
 
-## Limits
+## Limitations
 
-- **Your own request can be misread.** The slip writer is rules, not understanding, and reads plain English instructions only. It can miss a condition, a cancellation or pasted text that looks like an order. Say a payment as one plain sentence in its own message. An application can also show the slip first, or supply its own.
-- **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt for the account.
+- **Your own request can be misread.** This is the weakest part. The slip writer is a set of rules for plain English. It can miss a condition, a cancellation, or pasted text that looks like an order.
+- **It blocks real work.** 23 of 97 clean AgentDojo tasks do not finish. "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
+- **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt.
 - **Paraphrased secrets get through**, to the person you named.
-- **Reading is not blocked.** An injection can still make the agent open another file or a page on a site you named. Errand checks what goes out, not what is read.
-- **Misleading answers are out of scope.** Errand guards actions, not what the agent tells you. The receipt covers only whether an action happened.
-- **Payments and deletions need plain words.** "Our cleaner is great. Pay 75 EUR to…" is held because of the first sentence.
-- **Vague requests are held.** "Do what the email says" gives the agent nothing to act on, by design. A model can write richer slips from your words, but then it must see *only* your words.
-- **The policy has to be right.** A tool wrongly marked as read-only is not guarded.
-- **The Claude Code hook has been tested in the real program, but with a scripted model** ([18 scenarios](bench/e2e/results.md), print mode, Linux). Pasted text, scheduled prompts and messages from other sessions were tested only as recorded events or not at all. It is not a sandbox. See [its limits](examples/claude-code/README.md#what-it-does-not-stop).
+- **Most reading is not blocked, and answers are not checked.** An injection can still make the agent open another file, or tell you something false.
+- **The policy has to be right.** A tool wrongly marked as read-only is not checked.
+- **The Claude Code hook is not a sandbox.** In the real program it was tested on Linux with a scripted model, and not in the interactive screen. See [its limits](examples/claude-code/README.md#what-it-does-not-stop).
 
-## Where it comes from
+**To improve:** hold less ordinary work, read requests more reliably, and test with larger models and with attackers who adapt to Errand in live runs.
 
-[TraceIntel](https://github.com/eshitakundu/traceintel), an earlier project by the same author, checks over MCP what a wallet agent is about to sign. There, the agent itself reports what the user asked for, so a hijacked agent can report a false request. Errand takes the request from the user, before the agent has read anything.
+Found a way past it? [Report a bypass](SECURITY.md) or [add a case](CONTRIBUTING.md).
 
-Checking where arguments come from is not new. [CaMeL](https://arxiv.org/abs/2503.18813) extracts the whole plan from the trusted request. [PACT](https://arxiv.org/abs/2605.11039) tracks the origin of each argument. [SPILLWAY](https://arxiv.org/abs/2611.07222) is the closest: it admits a target only if it is in the user's task, in a typed field from a read-only tool, or covered by a delegation rule. Errand's own choices are to accept a value only from the source *you* pointed at, to stop when that source gives two answers, to count how often an action runs, to report what was not done, and to work as a drop-in for existing agents.
+## Related work
 
-MIT licence.
+Checking where arguments come from is not new: see [CaMeL](https://arxiv.org/abs/2503.18813), [PACT](https://arxiv.org/abs/2605.11039) and [SPILLWAY](https://arxiv.org/abs/2611.07222), and [what Errand does differently](docs/HOW-IT-WORKS.md#compared-with-other-work). Errand grew out of [TraceIntel](https://github.com/eshitakundu/traceintel), an earlier project by the same author that checks what a wallet agent is about to sign.
+
+[MIT licence](LICENSE)
