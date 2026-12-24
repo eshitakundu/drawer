@@ -31,17 +31,14 @@ Errand is a check between an agent and its tools. A tool call that acts (send, p
 
 Errand does not try to spot bad text. It assumes the injection worked and the model now obeys the attacker. **The safeguard acts outside the model, just before a tool runs.**
 
-```mermaid
-flowchart LR
-  you([You]) -->|request| agent[Agent]
-  you -->|request| slip[Slip: what may happen]
-  world([Web pages, emails, files]) -->|may carry an injection| agent
-  world -.->|recorded with its source| ledger[Ledger]
-  agent -->|proposes a call| errand{Errand}
-  slip --> errand
-  ledger --> errand
-  errand -->|allow| tool[Tool runs]
-  errand -->|hold, with a reason| agent
+```text
+your request ---+----> slip: what may happen ---------+
+                |                                     v
+                +----> agent --- proposes a call -> ERRAND -+-> allow: the tool runs
+                         ^                            ^     |
+web pages, emails, ------+                            |     +-> hold: the agent
+files ----------+                                     |         is told why
+                +----> ledger: what came from where --+
 ```
 
 - **Only your words can change the slip.** Nothing the agent reads can add to it.
