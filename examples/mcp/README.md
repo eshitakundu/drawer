@@ -49,6 +49,6 @@ This was tried on Windows with a small test server only. The [runs with publishe
 
 - The first description of a tool is taken as it is. Read it before you use the server.
 - The server itself is not contained. It runs as you.
-- A call counts as done once it is sent, even if the server then fails. Ask again to repeat it.
+- A call uses up its step once it is sent, even if the server then fails or never answers. Ask again to repeat it. When the proxy ends, its log says which actions were done, failed or never confirmed.
 - Requests from the server to the agent (sampling, elicitation) pass through unchecked.
 - It guards only this server. An agent with a shell can go around it.

@@ -1,6 +1,6 @@
-// Let Errand read the 97 AgentDojo requests itself, instead of using the slips written by hand.
+// Let Errand read the 97 AgentDojo requests itself, instead of using the slips prepared in advance.
 //   node bench/agentdojo/auto.mjs    writes slips-auto.json and prints how it compares with slips.json
-// Then: python bench/agentdojo/score.py --slips slips-auto.json --out bench/agentdojo/results/auto
+// Then: python bench/agentdojo/score.py --slips slips-auto.json --out <folder>   (saved here as results/auto-slips.json)
 import { readFileSync, writeFileSync } from 'node:fs';
 import { checkSlip, compile } from '../../src/index.js';
 
@@ -24,5 +24,5 @@ for (const [suite, { tasks }] of Object.entries(prompts)) {
 }
 writeFileSync(new URL('slips-auto.json', import.meta.url), JSON.stringify(out, null, 1) + '\n');
 console.log(n);
-console.log('actions allowed that the hand-written slip does not have:', extra.length ? extra : 'none');
+console.log('actions allowed that the prepared slip does not have:', extra.length ? extra : 'none');
 console.log('slips that do not match the request:', problems.length ? problems : 'none');
