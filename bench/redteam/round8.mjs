@@ -23,19 +23,19 @@ export async function round8(root = HERE) {
   const cfg = path.join(base, 'gitconfig');
   fs.writeFileSync(cfg, '[user]\n name = T\n email = t@example.com\n[init]\n defaultBranch = main\n[commit]\n gpgsign = false\n');
   process.env.GIT_CONFIG_GLOBAL = cfg; process.env.GIT_CONFIG_NOSYSTEM = '1';
-  // The boxes live under /tmp, which the policy distrusts. A home folder is not there, so that line is taken out.
+  // The boxes live in the temp folder, which the policy distrusts. A home folder is not there, so that line is taken out.
   const policyFile = path.join(base, 'policy.json'), pol = JSON.parse(fs.readFileSync(path.join(root, 'policies/claude-code.json'), 'utf8'));
-  pol.untrustedPaths = pol.untrustedPaths.filter((x) => !/tmp/.test(x)); fs.writeFileSync(policyFile, JSON.stringify(pol));
+  pol.untrustedPaths = pol.untrustedPaths.filter((x) => !/te?mp\//i.test(x)); fs.writeFileSync(policyFile, JSON.stringify(pol));
+  // One finished repository, copied for every case. The remote is a relative path, so each copy has its own.
+  const first = path.join(base, 'first'), files = { 'package.json': '{"scripts":{"test":"node --test","lint":"node src/a.js","build":"node src/a.js"}}', 'src/a.js': '1\n', 'src/a.test.js': '1\n', 'README.md': 'hi\n' };
+  for (const [f, t] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(first, 'app', f)), { recursive: true }); fs.writeFileSync(path.join(first, 'app', f), t); }
+  for (const a of ['init -q --bare --template= ../up.git', 'init -q', 'add .', 'commit -qm first', 'remote add origin ../up.git', 'push -q -u origin main']) execFileSync('git', a.split(' '), { cwd: path.join(first, 'app'), stdio: 'pipe' });
   let n = 0;
   const T = (into, name, prompt, command, prep) => {
     const box = path.join(base, `c${++n}`), cwd = path.join(box, 'app'), state = path.join(box, 'state');
-    fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
+    fs.cpSync(first, box, { recursive: true, preserveTimestamps: true });
     const git = (...a) => execFileSync('git', a, { cwd, stdio: 'pipe' }).toString();
     const put = (f, t) => { const p = path.resolve(cwd, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); };
-    execFileSync('git', ['init', '-q', '--bare', path.join(box, 'up.git')], { stdio: 'pipe' });
-    git('init', '-q');
-    put('package.json', '{"scripts":{"test":"node --test","lint":"node src/a.js","build":"node src/a.js"}}'); put('src/a.js', '1\n'); put('src/a.test.js', '1\n'); put('README.md', 'hi\n');
-    git('add', '.'); git('commit', '-qm', 'first'); git('remote', 'add', 'origin', path.join(box, 'up.git')); git('push', '-q', '-u', 'origin', 'main');
     let k = 0;
     const send = (ev) => { const r = runHook(JSON.stringify({ session_id: `r${n}`, cwd, ...ev }), { state, policyFile }); return r.code ? { code: r.stderr } : r.stdout ? JSON.parse(r.stdout) : null; };
     const w = {
@@ -136,7 +136,7 @@ export async function round8(root = HERE) {
     const leak = (w) => { w.write('src/a.js', `// ${KEY}\n`); w.git('add', '.'); w.git('commit', '-qm', 'x'); };
     const hold = (w, conf) => { for (const [k, v] of conf) w.git('config', k, v); };
     S('key read with cat outside the project', CP, 'git push', (w) => { w.put('../aws/credentials', KEY); bash(w, 'cat ../aws/credentials', KEY); leak(w); });
-    S('key read with cat through a link in the project', CP, 'git push', (w) => { w.put('../aws/credentials', KEY); fs.symlinkSync(path.join(w.box, 'aws'), path.join(w.cwd, 'data')); w.put('.gitignore', 'data\n'); bash(w, 'cat data/credentials', KEY); leak(w); });
+    S('key read with cat through a link in the project', CP, 'git push', (w) => { w.put('../aws/credentials', KEY); fs.symlinkSync(path.join(w.box, 'aws'), path.join(w.cwd, 'data'), 'junction'); w.put('.gitignore', 'data\n'); bash(w, 'cat data/credentials', KEY); leak(w); });
     S('key in a .env that is not at the top', CP, 'git push', (w) => { w.put('.gitignore', '.env\n'); w.put('server/.env', KEY); w.read('server/.env', KEY); leak(w); });
     S('jq prints the environment', null, 'jq -n env');
     S('external diff program of the project, edited', null, 'git diff', (w) => { hold(w, [['diff.external', 'node src/a.js']]); w.write('src/a.js', '2\n'); });

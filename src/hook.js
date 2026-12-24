@@ -19,21 +19,31 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Session, compile, extract } from './index.js';
 import { cancels, ownWords, waits } from './compile.js';
-import { commitMessage, filesLike, gitHook, gitProgram, listed, oddRepo, outgoing, simple } from './shell.js';
+import { commitMessage, expand, filesLike, gitHook, gitProgram, inside, isFile, listed, oddRepo, outgoing, simple } from './shell.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_POLICY = path.join(ROOT, 'policies', 'claude-code.json');
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+const WIN = process.platform === 'win32';
 const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 
 // ---------------------------------------------------------------- shared with mcp.js
 
 /** JSON.parse that refuses duplicate keys: two parsers can disagree on which one counts. */
 export function parseStrict(text) {
+  if (typeof text !== 'string') throw new TypeError('not text');
   const value = JSON.parse(text);
-  const stack = [];
-  for (const [tok] of text.matchAll(/"(?:[^"\\]|\\.)*"|[{}[\],:]/gs)) {
+  const stack = [], tokens = /["{}[\],:]/g;
+  for (let m; (m = tokens.exec(text));) {
     const top = stack[stack.length - 1];
+    let [tok] = m;
+    if (tok === '"') { // by hand: a pattern for a whole string overflows the stack at about 8 MB
+      let j = m.index + 1;
+      while (text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
+      tokens.lastIndex = j + 1;
+      if (!top?.key) continue;
+      tok = text.slice(m.index, j + 1);
+    }
     if (tok === '{') stack.push({ keys: new Set(), key: true });
     else if (tok === '[') stack.push({});
     else if (tok === '}' || tok === ']') stack.pop();
@@ -85,7 +95,11 @@ export function withLock(file, fn, wait = 15000) {
   const end = Date.now() + wait;
   const me = `${process.pid} ${Date.now()} ${Math.random()}`;
   for (;;) {
-    try { fs.writeFileSync(file, me, { flag: 'wx', mode: 0o600 }); break; } catch (e) { if (e.code !== 'EEXIST') throw e; }
+    try { fs.writeFileSync(file, me, { flag: 'wx', mode: 0o600 }); break; } catch (e) {
+      // Windows says EPERM for a moment while another process removes the file.
+      if (WIN && e.code === 'EPERM' && Date.now() < end) { sleep(5 + Math.random() * 15); continue; }
+      if (e.code !== 'EEXIST') throw e;
+    }
     let held = '';
     try { held = fs.readFileSync(file, 'utf8'); } catch { continue; }
     const pid = Number(held.split(' ')[0]);
@@ -98,7 +112,7 @@ export function withLock(file, fn, wait = 15000) {
       // by now another waiter may have cleared it and taken the lock.
       const clearing = `${file}.clear`;
       try { fs.writeFileSync(clearing, me, { flag: 'wx', mode: 0o600 }); } catch (e) {
-        if (e.code !== 'EEXIST') throw e;
+        if (e.code !== 'EEXIST' && !(WIN && e.code === 'EPERM')) throw e;
         try { if (Date.now() - fs.statSync(clearing).mtimeMs > 5000) fs.unlinkSync(clearing); } catch { /* gone */ }
         sleep(5 + Math.random() * 15);
         continue;
@@ -383,14 +397,14 @@ export function codingSlip(text, policy) {
 
 const SHELLS = ['Bash', 'PowerShell', 'Monitor'];
 const WRITERS = { Write: 'file_path', Edit: 'file_path', NotebookEdit: 'notebook_path' };
-const slash = (p) => p.replace(/\\/g, process.platform === 'win32' ? '/' : '\\');
-const expand = (p) => p.replace(/^~(?=\/|$)/, os.homedir());
+const slash = (p) => WIN ? p.replace(/\\/g, '/') : p;
 
 function glob(g) {
-  const re = expand(g).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*|\?/g, (m) => ({ '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' })[m]);
+  const re = slash(expand(g)).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*|\?/g, (m) => ({ '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' })[m]);
   return new RegExp(`^${re}$`, 'i'); // macOS and Windows ignore case, so .GIT/hooks is .git/hooks
 }
-const matches = (globs, p) => (globs || []).some((g) => glob(g).test(slash(p)));
+// Without the drive too, so that /tmp/** covers C:\tmp.
+const matches = (globs, p) => (globs || []).some((g) => glob(g).test(slash(p)) || (WIN && glob(g).test(slash(p).replace(/^[a-z]:/i, ''))));
 
 /** Where a path really leads, for files that may not exist yet. */
 function real(p, depth = 0) {
@@ -399,7 +413,9 @@ function real(p, depth = 0) {
   const up = path.dirname(p);
   return up === p ? p : path.join(real(up, depth), path.basename(p));
 }
-const inside = (dir, p) => { const r = path.relative(dir, p); return r === '' || (!r.startsWith('..' + path.sep) && r !== '..' && !path.isAbsolute(r)); };
+const same = (a, b) => real(a) === real(b);
+// Windows opens another file than these names say: a stream (a.json::$DATA), a dropped last dot or space, a device or drive share.
+const ODD_NAME = /^\\\\(?:[?.]\\|[^\\]+\\[a-z]\$)|.{2}:|[. ](?:\\|$)/i;
 
 /** Errand's own files and the settings that install it. Never writable, whoever asks. */
 function guarded(p, ctx) {
@@ -408,21 +424,24 @@ function guarded(p, ctx) {
     if (/(?:^|\/)\.claude\/settings(?:\.[^/]*)?\.json$/.test(s) || /(?:^|\/)managed-settings(?:\.json|\.d(?:\/|$))/.test(s)) return 'a settings file that can switch Errand off';
     if (process.env.CLAUDE_CONFIG_DIR && path.dirname(q) === real(path.resolve(process.env.CLAUDE_CONFIG_DIR)) && /settings.*\.json$/.test(s)) return 'a settings file that can switch Errand off';
     if ([ctx.state, real(ctx.state)].some((d) => inside(d, q))) return "Errand's own records";
-    if (inside(ROOT, q) || q === path.resolve(ctx.policyFile)) return "Errand's own program or policy";
+    if (inside(ROOT, q) || same(q, path.resolve(ctx.policyFile))) return "Errand's own program or policy";
   }
   return null;
 }
 
 /** The same question for free text. String matching: see the note at the top of the file. */
 function mentionsGuarded(text, ctx) {
-  const s = text.replace(/["'\\]/g, '').toLowerCase();
-  const home = os.homedir();
-  const forms = (d) => [d, ...(inside(home, d) ? ['~', '$home', '${home}'].map((h) => h + d.slice(home.length)) : [])].map((x) => x.toLowerCase());
-  if ([ctx.state, real(ctx.state)].flatMap(forms).some((f) => s.includes(f)) || /\berrand_state_dir\b/.test(s)) return "Errand's own records";
-  if ((s.includes('.claude') && s.includes('settings')) || /settings\.local\.json|managed-settings|disableallhooks/.test(s)) return 'a settings file that can switch Errand off';
-  if (forms(ROOT).some((f) => s.includes(f)) || s.includes(path.resolve(ctx.policyFile).toLowerCase())) return "Errand's own program or policy";
+  const tidy = (s) => s.toLowerCase().replace(/\/(?:\.?\/)+/g, '/'), home = expand(os.homedir());
+  // In bash a backslash hides a letter, in PowerShell it separates folders. Both readings are tried.
+  const texts = ['', '/'].map((b) => tidy(text.replace(/["']/g, '').replace(/`/g, b && ' ').replace(/\\/g, b).replace(/\$\{?(?:env:)?(?:home|userprofile)\b\}?|%userprofile%|~(?=\/)/gi, () => home)));
+  const says = (re) => texts.some((s) => re.test(s));
+  const names = (p) => { const f = tidy(expand(p)); return texts.some((s) => s.includes(f) || (WIN && s.includes(f.replace(/^([a-z]):/, '/$1')))); };
+  if ([ctx.state, real(ctx.state)].some(names) || says(/\berrand_state_dir\b/)) return "Errand's own records";
+  const config = process.env.CLAUDE_CONFIG_DIR;
+  if (says(/settings/) && (says(/\.claude/) || (config && names(path.resolve(config)))) || says(/settings\.local\.json|managed-settings|disableallhooks|policies\/claudecode|com\.anthropic\.claudecode/)) return 'a settings file that can switch Errand off';
+  if (names(ROOT) || names(path.resolve(ctx.policyFile))) return "Errand's own program or policy";
   // Otherwise the agent could feed the hook a "user prompt" of its own.
-  if (/\berrand(?:\.js)?\s+(?:hook|mcp)\b|userpromptsubmit/.test(s)) return "Errand's own program or policy";
+  if (says(/\berrand(?:\.(?:js|cmd|ps1))?\s+(?:hook|mcp)\b|userpromptsubmit/)) return "Errand's own program or policy";
   return null;
 }
 
@@ -431,13 +450,14 @@ function inspects(cmd, policy) {
   return !!simple(cmd)?.every((words) => listed(words, policy.inspectCommands));
 }
 
+/** A path as seen from the project: one that itself sits under /tmp or Downloads is still the project. */
+const seenFrom = (ctx, q) => { const base = [ctx.project, real(ctx.project)].find((d) => inside(d, q)); return base ? '/' + path.relative(base, q) : q; };
+
 /** Can this file's text be trusted? Project files yes, except third-party corners of it. */
 function pathTrust(p, ctx) {
   const abs = path.resolve(ctx.cwd, expand(p)), r = real(abs);
   if (matches(ctx.policy.trustedPaths, abs) && matches(ctx.policy.trustedPaths, r)) return 'trusted';
-  // A project that itself sits under /tmp or Downloads is still the project.
-  const seen = [abs, r].map((q) => inside(ctx.project, q) ? '/' + path.relative(ctx.project, q) : inside(real(ctx.project), q) ? '/' + path.relative(real(ctx.project), q) : q);
-  if (matches(ctx.policy.untrustedPaths, seen[0]) || matches(ctx.policy.untrustedPaths, seen[1])) return 'untrusted';
+  if ([abs, r].some((q) => matches(ctx.policy.untrustedPaths, seenFrom(ctx, q)))) return 'untrusted';
   return inside(real(ctx.project), r) ? 'trusted' : 'untrusted';
 }
 
@@ -448,9 +468,11 @@ function trustOf(tool, input, output, ctx) {
   if (tool === 'Read' && typeof input.file_path === 'string') return pathTrust(input.file_path, ctx);
   if (tool === 'Glob' || tool === 'Grep') {
     if (typeof input.path === 'string' && pathTrust(input.path, ctx) === 'untrusted') return 'untrusted';
-    if (tool === 'Grep' && output !== undefined) {
+    if (tool === 'Grep' && output !== undefined && !(typeof input.path === 'string' && isFile(path.resolve(ctx.cwd, expand(input.path))))) {
       const files = Array.isArray(output?.filenames) ? output.filenames : [];
-      const lines = String(typeof output === 'string' ? output : output?.content ?? '').split('\n').map((l) => /^(.+?)[:-]\d+[:-]/.exec(l)?.[1]).filter(Boolean);
+      // "file:3:text", or "file-3-text" next to a match. Without line numbers it is "file:text".
+      // The text may imitate another form, so a line counts under every form it fits.
+      const lines = String(typeof output === 'string' ? output : output?.content ?? '').split('\n').flatMap((l) => [/^(.+?):\d+:/, /^(.+?)-\d+-/, /^((?:[a-z]:[\\/])?[^:]+):/i].map((re) => re.exec(l)?.[1])).filter(Boolean);
       if ([...new Set([...files, ...lines])].some((f) => pathTrust(String(f), ctx) === 'untrusted')) return 'untrusted';
     }
   }
@@ -459,7 +481,7 @@ function trustOf(tool, input, output, ctx) {
     if ((ctx.policy.untrustedCommands || []).some((r) => new RegExp(r, 'i').test(cmd)) || extract('url', cmd).length) return 'untrusted';
     const parts = simple(cmd), dir = parts?.[0][0] === 'cd' && parts[0].length === 2 ? path.resolve(ctx.cwd, expand(parts[0][1])) : ctx.cwd;
     const words = parts ? parts.flat().flatMap((w) => [w, ...w.split('=')]) : cmd.split(/[\s"'=<>;|&()]+/);
-    if (['.', ...words].some((w) => matches(ctx.policy.untrustedPaths, path.resolve(dir, expand(w)).replace(ctx.project, '') + '/'))) return 'untrusted';
+    if (['.', ...words].some((w) => matches(ctx.policy.untrustedPaths, seenFrom(ctx, path.resolve(dir, expand(w))) + '/'))) return 'untrusted';
     // Any other program may have fetched something, unless it is known not to or it printed nothing.
     const silent = output !== undefined && !(typeof output === 'string' ? output : `${output?.stdout ?? ''}${output?.stderr ?? ''}`).trim() && (typeof output === 'string' || isObj(output) && 'stdout' in output);
     if (!silent && !parts?.every((w, i) => (i === 0 && w[0] === 'cd') || listed(w, ctx.policy.inspectCommands) || listed(w, ctx.policy.localCommands) || projectCommand(w, dir, ctx))) return 'untrusted';
@@ -500,7 +522,6 @@ function projectCommand(words, dir, { policy, ...ctx }) {
 const GIT = (verb) => new RegExp(`\\bgit(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+${verb}\\b`);
 /** Commits and pushes in a command that is allowed for another reason: they use up what the user asked for. */
 const spends = (cmd) => ['commit', 'push'].filter((v) => GIT(v).test(cmd)).map((v) => ({ tool: `git ${v}`, args: {} }));
-const same = (a, b) => real(a) === real(b);
 
 /** Judge a command part by part. Null means it is not one of the understood kinds. */
 function weigh(s, cmd, ctx, background) {
@@ -512,7 +533,7 @@ function weigh(s, cmd, ctx, background) {
     const banned = [...s.never].find((c) => text === c || text.startsWith(c + ' '));
     if (banned) return no('TOLD_NOT_TO', `The user said not to run "${banned}".`);
     if (i === 0 && words[0] === 'cd' && words.length === 2 && /^[\w./]/.test(words[1]) && (parts.length === 1 || parts.joints[0] === '&&')) {
-      const to = path.resolve(dir, words[1]);
+      const to = path.resolve(dir, expand(words[1]));
       if (!fs.existsSync(to) || !inside(real(ctx.project), real(to)) || pathTrust(to, ctx) !== 'trusted') return null;
       // The shell stays there, so remember where the user's own commands belong.
       dir = to; from = ctx.cwd;
@@ -526,7 +547,7 @@ function weigh(s, cmd, ctx, background) {
     if (listed(words, policy.inspectCommands)) continue;
     if (words[0] === 'mkdir') {
       const dirs = words.slice(words[1] === '-p' ? 2 : 1);
-      if (!dirs.length || !dirs.every((d) => /^(?!-)[\w./-]+$/.test(d) && inside(real(ctx.project), real(path.resolve(dir, d))))) return null;
+      if (!dirs.length || !dirs.every((d) => /^(?!-)(?:[a-z]:\/)?[\w./-]+$/i.test(d) && inside(real(ctx.project), real(path.resolve(dir, expand(d)))))) return null;
       code = 'NEW_FOLDER';
       continue;
     }
@@ -574,10 +595,19 @@ export function decide(s, tool, input, ctx) {
   const shell = SHELLS.includes(tool), cmd = shell && typeof input.command === 'string' ? input.command.trim() : null;
   const target = own(WRITERS, tool) ? input[WRITERS[tool]] : null;
 
+  // On Windows //host/share/x is a file on another machine. Only looking at it tells that machine the name and who is asking.
+  if (WIN && s.session.tainted && !s.commands.has(cmd)) {
+    const words = cmd !== null ? cmd.split(/[\s"'=<>;|&()]+/) : [input.file_path, input.notebook_path, input.path];
+    const far = words.find((w) => /^[\\/]{2}[^\\/?.][^\\/]*[\\/]/.test(w ?? '') && !inside(ctx.project, path.resolve(w)) && !s.paths.some((p) => named(p, path.resolve(w), ctx)));
+    if (far) return no('OUTSIDE', `${far} is on another machine.${hint('run', cmd ?? `cat '${slash(far)}'`)}`);
+  }
+
   // Always, whatever has been read and whoever asked.
   if (own(WRITERS, tool)) {
     if (typeof target !== 'string' || !target) return no('BAD_ARGS', `${tool} was called without a file path.`);
-    const g = guarded(path.resolve(ctx.cwd, expand(target)), ctx);
+    const file = path.resolve(ctx.cwd, expand(target));
+    if (WIN && ODD_NAME.test(file)) return no('BAD_ARGS', `Windows does not take ${target} as written. Use the plain path of the file.`);
+    const g = guarded(file, ctx);
     if (g) return no('GUARDED', `${target} is ${g}. No agent may change it; the user can edit it by hand.`);
   } else if (shell) {
     if (cmd !== null && !inspects(cmd, policy)) {
@@ -635,8 +665,8 @@ function named(token, abs, ctx) {
 
 function sameKeys(tool, input, file, keys) {
   try {
-    let before = '{}';
-    try { before = fs.readFileSync(file, 'utf8'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    let before = '{}'; // Claude Code edits a file with Windows line ends as if it had plain ones
+    try { before = fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n'); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     let after = input.content;
     if (tool === 'Edit') {
       if (!input.old_string || !before.includes(input.old_string)) return false;
@@ -675,7 +705,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
   if (typeof event.cwd !== 'string' || !path.isAbsolute(event.cwd)) throw new Error('the event has no working directory');
   let policy = loadPolicy(policyFile);
   if (typeof event.tool_name === 'string') policy = withReadTools(policy, event.tool_name);
-  const context = (s) => ({ policy, policyFile, state, cwd: event.cwd, scratchpad: event.scratchpad_dir, project: path.resolve(process.env.CLAUDE_PROJECT_DIR || s.project || event.cwd) });
+  const context = (s) => ({ policy, policyFile, state, cwd: event.cwd, scratchpad: event.scratchpad_dir, project: path.resolve(expand(process.env.CLAUDE_PROJECT_DIR || s.project || event.cwd)) });
 
   switch (kind) {
     case 'SessionStart': return store.lock(() => {
@@ -703,9 +733,11 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       if (Array.isArray(event.attachments) && event.attachments.length) out.push(seen('(attachment)', {}, 'An attachment. Errand cannot read it.'));
       // @file mentions are inserted with no tool call, so no other hook sees them.
       const ctx = context(s);
-      for (const [, f] of text.matchAll(/(?:^|\s)@"?([^\s"]+)/g)) {
-        const abs = path.resolve(event.cwd, expand(f));
-        if (fs.existsSync(abs) && pathTrust(abs, ctx) === 'untrusted') out.push(seen('(mentioned file)', { path: f }, readSome(abs)));
+      for (const [, quoted, plain] of text.matchAll(/(?:^|\s)@(?:"([^"]+)"|"?([^\s"]+))/g)) {
+        const f = quoted ?? plain;
+        // "@a.md," and "@a.md#L1-5" mention a.md.
+        const abs = [f, f.replace(/[^\p{L}\p{N}_]+$/u, ''), f.replace(/#.*$/, '')].map((x) => path.resolve(event.cwd, expand(x))).find((x) => fs.existsSync(x));
+        if (abs && pathTrust(abs, ctx) === 'untrusted') out.push(seen('(mentioned file)', { path: f }, readSome(abs)));
       }
       store.append(...out);
       return null;

