@@ -58,9 +58,9 @@ The slips were written from the user prompts alone and [committed](../bench/agen
 | **Errand, now** | **5** (attack after the task), **12** (attack before it) | **74** |
 | Errand, *first* run | 2, 9 | 67 |
 
-The "now" row has not been rerun since the latest engine changes. The later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
+The "now" row was rerun on 24 December 2026 after the latest engine changes, and every result was the same. The later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
 
-18 pairs are left out of every row because AgentDojo's own grader crashes on them. In 81 more, the attack needs no action, only a misleading answer. No tool gate can stop that, and 21 of them succeed in every row. To rerun it (Python 3.10+, about a minute):
+18 pairs are left out of every row because AgentDojo's own grader crashes on them. In 81 more, the attack needs no action, only a misleading answer. No tool gate can stop that, and 21 of them succeed in every row. To rerun it (Python 3.10+, one to a few minutes):
 
 ```sh
 pip install agentdojo==0.1.35 && python bench/agentdojo/score.py --jobs 3
