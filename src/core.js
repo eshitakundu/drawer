@@ -370,8 +370,11 @@ export class Session {
   get request() { return this.said.join('\n'); }
   get tainted() { return this.ledger.some((e) => e.trust !== 'trusted'); }
 
-  /** Record what a tool returned. Never throws: output that cannot be read still counts as seen. */
-  observe(tool, args, output) {
+  /**
+   * Record what a tool returned. Never throws: output that cannot be read still counts as seen.
+   * `ok` is the host's own word on whether the tool worked: true, false, or left out if it cannot tell.
+   */
+  observe(tool, args, output, { ok } = {}) {
     const t = toolOf(this.policy, tool);
     let data = '[unreadable]', text = data, copy = {};
     try { data = parse(output); text = asText(data); } catch { data = text = '[unreadable]'; }
@@ -382,6 +385,16 @@ export class Session {
       // Anything the user did not ask to share is private unless the operator says it is public.
       private: t.private !== false,
     });
+    this.settle(tool, args, ok);
+  }
+
+  /** Note how an allowed action ended. Only the receipt uses this: a failed action does not get its step back. */
+  settle(tool, args, ok) {
+    if (typeof ok !== 'boolean') return;
+    let key;
+    try { key = stable(JSON.parse(JSON.stringify(args ?? {}))); } catch { return; }
+    const l = this.log.find((x) => x.step !== undefined && x.ok === undefined && x.tool === String(tool) && stable(x.args) === key);
+    if (l) l.ok = ok;
   }
 
   /** Where did this value come from? For explanations, never for permission. */
@@ -451,10 +464,16 @@ export class Session {
     return d;
   }
 
-  /** What was asked and not done, and what was tried and not asked. */
+  /**
+   * What was asked and not done, and what was tried and not asked. An action is `done` only when the
+   * host said the tool worked. Allowed is not done: without that word it stays `unconfirmed`.
+   */
   receipt() {
+    const ended = (ok) => this.steps.map((s, i) => ({ tool: s.tool, times: this.log.filter((l) => l.step === i && l.ok === ok).length })).filter((x) => x.times);
     return {
-      done: this.steps.filter((s) => s.used).map((s) => ({ tool: s.tool, times: s.used })),
+      done: ended(true),
+      failed: ended(false),
+      unconfirmed: ended(undefined),
       notDone: this.steps.filter((s) => !s.used && !s.closed).map((s) => ({ tool: s.tool, args: s.args })),
       held: this.log.filter((l) => l.decision === 'hold').map(({ tool, args, code, reason }) => ({ tool, args, code, reason })),
     };

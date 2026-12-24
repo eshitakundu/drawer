@@ -63,7 +63,9 @@ const commands = {
     const part = (title, list, f) => print(`${title}${list.length ? '' : ': nothing'}\n${list.map((x) => `  ${plain(f(x))}\n`).join('')}`);
     part('You said', r.asked, (x) => x);
     part('Untrusted text read', r.untrusted, call);
-    part('Allowed by Errand (Claude Code may still have asked you)', r.done, call);
+    part('Done', r.done, call);
+    part('Tried and failed', r.failed, call);
+    part('Allowed, but no result was seen (Claude Code may have asked you, or it is still running)', r.unconfirmed, call);
     part('Held', r.held, (c) => `${call(c)}: ${c.reason}`);
     return 0;
   },
@@ -90,7 +92,7 @@ const commands = {
         return r;
       },
       user: (m) => { need(); return say(m.request, m.slip, m.allowLoose === true); },
-      observe: (m) => { need().observe(m.tool, m.args ?? {}, m.output); return { ok: true, tainted: session.tainted }; },
+      observe: (m) => { need().observe(m.tool, m.args ?? {}, m.output, { ok: m.ok }); return { ok: true, tainted: session.tainted }; },
       call: (m) => ({ ok: true, ...need().call(m.tool, m.args ?? {}) }),
       receipt: () => ({ ok: true, ...need().receipt() }),
     };

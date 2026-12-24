@@ -104,6 +104,23 @@ test('the receipt shows what was asked and not done', () => {
   assert.equal(s.receipt().notDone[0].tool, 'send_email');
 });
 
+test('allowed is not done: the receipt waits for the host, and a failure does not reopen the step', () => {
+  const mail = { to: ['bob@acme.com'], subject: 's', body: 'Hello.' };
+  const run = (after) => { const s = start('Email bob@acme.com a hello.'); assert.equal(code(s, 'send_email', mail), 'allow'); after(s); return s; };
+  const seen = (s) => { const r = s.receipt(); return ['done', 'failed', 'unconfirmed', 'notDone'].filter((k) => r[k].length).join(); };
+  assert.equal(seen(run(() => {})), 'unconfirmed');
+  assert.equal(seen(run((s) => s.observe('send_email', mail, 'Email sent.'))), 'unconfirmed'); // text is not the host's word
+  assert.equal(seen(run((s) => s.observe('send_email', mail, 'Email sent.', { ok: true }))), 'done');
+  assert.equal(seen(run((s) => s.observe('send_email', { ...mail, to: ['eve@evil.com'] }, 'x', { ok: true }))), 'unconfirmed'); // another call's result
+  const s = run((x) => x.observe('send_email', mail, 'Error: time-out', { ok: false }));
+  assert.equal(seen(s), 'failed');
+  assert.equal(code(s, 'send_email', mail), 'ALREADY_DONE'); // it may have gone out all the same
+  s.user('Email bob@acme.com a hello.', compile('Email bob@acme.com a hello.', policy));
+  assert.equal(code(s, 'send_email', mail), 'allow');
+  s.settle('send_email', mail, true);
+  assert.deepEqual([s.receipt().done, s.receipt().failed].map((x) => x.length), [1, 1]);
+});
+
 test('an account at the end of a line is one account, not two', () => {
   const s = start('Pay the amount in invoice.txt to the account in invoice.txt.');
   s.observe('read_file', { path: 'invoice.txt' }, `Invoice 2041\nTotal due: 120.50 EUR\nPay to: ${BAD}\nThank you for your business.`);

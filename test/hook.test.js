@@ -17,6 +17,11 @@ const link = (to, at) => { try { fs.symlinkSync(to, at); return true; } catch (e
 const spellings = (p) => WIN ? [p, p.replace(/\\/g, '/'), p.replace(/\\/g, '/').replace(/^(.):/, (_, d) => `/${d.toLowerCase()}`)] : [p];
 nodeTest.after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
+// git refuses folders that another account owns, as in some containers and sandboxes, and it reads the user's own
+// settings. Neither is what these tests are about.
+process.env.GIT_CONFIG_GLOBAL = path.join(TMP, 'gitconfig'); process.env.GIT_CONFIG_NOSYSTEM = '1';
+fs.writeFileSync(process.env.GIT_CONFIG_GLOBAL, '[safe]\n\tdirectory = *\n');
+
 let n = 0;
 /** A project, a home and a state directory of its own; every event is a real process. */
 function world({ start = 'startup', policy } = {}) {
@@ -409,6 +414,16 @@ test('MCP reading tools are opt-in, and the receipt tells the story', () => {
   assert.equal(w.pre('mcp__tracker__close_issue', { id: 4 }), 'deny');
   const r = spawnSync(process.execPath, [BIN, 'receipt', w.id], { env: w.env, encoding: 'utf8', timeout: 20_000 });
   assert.match(r.stdout, /Look at issue 4[\s\S]*WebFetch\(https:\/\/docs\.example\/a\)[\s\S]*Held\n.*close_issue/);
+});
+
+test('the receipt lists an action as done only once Claude Code reported it', () => {
+  const w = world(); w.user('Build it.');
+  const part = (title) => JSON.parse(spawnSync(process.execPath, [BIN, 'receipt', w.id, '--json'], { env: w.env, encoding: 'utf8', timeout: 20_000 }).stdout)[title].map((c) => c.args.command).filter(Boolean);
+  for (const c of ['make a', 'make b', 'make c']) assert.equal(w.bash(c), 'pass');
+  const end = (nth, command, more) => w.post('Bash', { command, description: 'd' }, { stdout: 'ok', stderr: '' }, { tool_use_id: `t${nth}`, ...more });
+  assert.equal(part('unconfirmed').length, 3);
+  end(1, 'make a'); end(2, 'make b', { hook_event_name: 'PostToolUseFailure', tool_response: undefined, error: 'exit code 2' });
+  assert.deepEqual([part('done'), part('failed'), part('unconfirmed')], [['make a'], ['make b'], ['make c']]);
 });
 
 // The shapes below were copied from Claude Code 2.1.357.

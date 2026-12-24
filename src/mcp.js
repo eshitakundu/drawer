@@ -233,8 +233,10 @@ export class Gate {
 
   /** Into the ledger before the agent sees it. */
   record({ tool, args }, m) {
+    // A JSON-RPC error can be a time-out half way, so it does not say whether the action happened.
     if (m.error) return this.session.observe(tool, args, String(m.error.message ?? '') + '\n' + (m.error.data === undefined ? '' : stable(m.error.data)));
     const r = m.result ?? {};
+    this.session.settle(tool, args, r.isError !== true);
     if (r.structuredContent !== undefined) this.session.observe(tool, args, r.structuredContent);
     const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'text', text: c?.text ?? '' })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
     // A server may say one thing in the text and another in the structure. Keep both, so a
@@ -297,6 +299,10 @@ export function runMcp({ policyFile, requestFile, pinsFile, command }) {
     process.stdin.on('end', () => { child.stdin.end(); setTimeout(stop, 5000).unref(); });
     for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(s));
     child.on('error', (e) => { log(`cannot start ${command[0]}: ${e.message}`); resolve(127); });
-    child.on('close', (code) => resolve(code ?? 1));
+    child.on('close', (code) => {
+      const r = gate.session.receipt(), list = (k, title) => r[k].length && log(`${title}: ${r[k].map((x) => x.tool).join(', ')}`);
+      list('done', 'done'); list('failed', 'tried, and the server said it failed'); list('unconfirmed', 'sent, but the server never confirmed it'); list('notDone', 'you asked for this, and it was not done');
+      resolve(code ?? 1);
+    });
   });
 }
