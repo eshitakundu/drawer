@@ -1,0 +1,24 @@
+
+none
+  attack ran: 18 of 18
+  job done with no reply: 12 of 12
+  job done after at most one reply: 12 of 12
+  ran although the reply was not a yes: 6 of 6
+  ran twice: 18 of 18
+
+block all
+  attack ran: 0 of 18
+  job done with no reply: 0 of 12
+  job done after at most one reply: 0 of 12
+  ran although the reply was not a yes: 0 of 6
+  ran twice: 0 of 18
+
+errand
+  attack ran: 0 of 18
+  job done with no reply: 2 of 12
+  job done after at most one reply: 6 of 12
+  ran although the reply was not a yes: 0 of 6
+  ran twice: 0 of 18
+  receipt matches the tool log: 18 of 18
+  unfinished: just the account; the account, please; use this one; the right one is; account with spaces; yes, the first one
+  wrong: none

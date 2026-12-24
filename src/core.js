@@ -301,6 +301,19 @@ export function loose(slip) {
   ]);
 }
 
+// ---------------------------------------------------------------- answers
+
+// All that may stand next to the value in an answer to "Tell me which one." Any other word ("not", "if",
+// "wait", "Anna says") could change what is meant, so then it is not an answer.
+const ANSWER = new Set(`the a to use pay it its it's is this that that's one right correct account iban number address email link amount total first second third last please thanks thank you yes ok okay go with with s eur usd gbp euros dollars pounds`.split(' '));
+/** The one candidate this message picks, or null. */
+function picks(request, kind, candidates) {
+  const said = extract(kind, request);
+  if (said.length !== 1 || /\?|^\s*is\b/i.test(request)) return null;
+  const rest = String(request).replace(said[0], ' ').toLowerCase().match(/[^\s.,:;!()$€£"“”‘’'-]+(?:['’][a-z]+)?/gu) || [];
+  return rest.every((w) => ANSWER.has(w.replace('’', "'"))) && candidates.some((c) => same(kind, c, said[0])) ? said[0] : null;
+}
+
 // ---------------------------------------------------------------- session
 
 const SHINGLE = 20;
@@ -351,11 +364,15 @@ export class Session {
     this.log = [];
     this.sent = {};
     this.followed = 0;
+    this.turn = 0; // where the log stood at the user's last message
   }
 
   /** Only the user's channel may call this. The agent has no route to it. */
   user(request, slip) {
     this.said.push(String(request));
+    const answered = this.#answer(request);
+    this.turn = this.log.length;
+    if (answered) return this;
     // A new message settles what was left open: "do not email" cancels, and asking again
     // for something unfinished replaces it, so naming the account does not pay the bill twice.
     const fresh = slip?.steps || [];
@@ -365,6 +382,21 @@ export class Session {
     }
     for (const s of fresh) this.steps.push({ ...structuredClone(s), used: 0, done: [] });
     return this;
+  }
+
+  /**
+   * "There are two accounts. Tell me which one." "GB29…" The answer fills in that one blank and nothing else.
+   * It counts only if one question is open, so the agent cannot ask a second one and collect the answer for it.
+   */
+  #answer(request) {
+    const asked = this.log.slice(this.turn).filter((l) => l.code === 'TWO_ANSWERS');
+    const [q] = asked, s = this.steps[q?.on];
+    if (!s || s.closed || s.used || asked.some((l) => l.on !== q.on || l.arg !== q.arg)) return false;
+    const kind = argOf(toolOf(this.policy, s.tool), q.arg).kind;
+    if (!PATTERNS[kind] || s.args[q.arg].every) return false;
+    const v = picks(request, kind, asked.flatMap((l) => l.candidates));
+    if (v !== null) s.args[q.arg] = { is: v };
+    return v !== null;
   }
 
   get request() { return this.said.join('\n'); }
@@ -437,7 +469,7 @@ export class Session {
     for (const s of steps) {
       const r = this.#covers(s, t, args);
       if (!r) return { decision: 'allow', code: 'ON_SLIP', reason: 'You asked for this.', step: this.steps.indexOf(s) };
-      if (!best || r.depth >= best.depth) best = r;
+      if (!best || r.depth >= best.depth) best = { ...r, on: this.steps.indexOf(s) };
     }
     return best;
   }
