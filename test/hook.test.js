@@ -466,6 +466,22 @@ test('the example settings install every event the hook needs', () => {
   assert.match(r.stdout, /"permissionDecision":"deny"/);
 });
 
+test('a home folder reached through a link is the same home', () => {
+  const w = repo(), at = path.join(path.dirname(w.home), 'link');
+  fs.symlinkSync(w.home, at, 'junction');
+  w.env.HOME = w.env.USERPROFILE = at;
+  fs.mkdirSync(path.join(w.home, '.claude/rules'), { recursive: true }); fs.writeFileSync(path.join(w.home, '.claude/rules/a.md'), 'x');
+  w.user('Read the docs and add the feature.');
+  for (const h of [fs.realpathSync.native(w.home), at]) w.post('Read', { file_path: path.join(h, '.claude/rules/a.md') }, { file: { content: 'x' } });
+  assert.equal(w.bash('node x.js'), 'pass'); // the user's own rules, so nothing untrusted was read
+  w.poison();
+  assert.equal(w.write('src/a.js'), 'pass');
+  fs.writeFileSync(path.join(w.cwd, 'src/a.js'), '');
+  assert.equal(w.bash('git status'), 'pass');
+  w.git('config', 'filter.x.clean', `node '${path.join(at, 'proj/src/a.js')}'`);
+  assert.equal(w.bash('git status'), 'deny');
+});
+
 test('the checks around git and jq leave ordinary use alone', () => {
   const w = repo(); w.user('Read the docs and add the feature. Commit and push.'); w.poison();
   w.git('config', 'filter.lfs.clean', 'git-lfs clean -- %f'); w.git('config', 'diff.external', 'difft');

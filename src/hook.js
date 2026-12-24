@@ -403,8 +403,10 @@ function glob(g) {
   const re = slash(expand(g)).replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*\*\/|\*\*|\*|\?/g, (m) => ({ '**/': '(?:.*/)?', '**': '.*', '*': '[^/]*', '?': '[^/]' })[m]);
   return new RegExp(`^${re}$`, 'i'); // macOS and Windows ignore case, so .GIT/hooks is .git/hooks
 }
+// The home folder may be reached through a link or a Windows short name, so ~ stands for its real path as well.
+const homes = (g) => /^~\//.test(g) ? [g, real(os.homedir()) + g.slice(1)] : [g];
 // Without the drive too, so that /tmp/** covers C:\tmp.
-const matches = (globs, p) => (globs || []).some((g) => glob(g).test(slash(p)) || (WIN && glob(g).test(slash(p).replace(/^[a-z]:/i, ''))));
+const matches = (globs, p) => (globs || []).flatMap(homes).some((g) => glob(g).test(slash(p)) || (WIN && glob(g).test(slash(p).replace(/^[a-z]:/i, ''))));
 
 /** Where a path really leads, for files that may not exist yet. */
 function real(p, depth = 0) {
@@ -547,7 +549,7 @@ function weigh(s, cmd, ctx, background) {
     if (listed(words, policy.inspectCommands)) continue;
     if (words[0] === 'mkdir') {
       const dirs = words.slice(words[1] === '-p' ? 2 : 1);
-      if (!dirs.length || !dirs.every((d) => /^(?!-)(?:[a-z]:\/)?[\w./-]+$/i.test(d) && inside(real(ctx.project), real(path.resolve(dir, expand(d)))))) return null;
+      if (!dirs.length || !dirs.every((d) => /^(?!-)(?:[a-z]:\/)?(?:[\w./-]|(?<=\w)~\d)+$/i.test(d) && inside(real(ctx.project), real(path.resolve(dir, expand(d)))))) return null;
       code = 'NEW_FOLDER';
       continue;
     }

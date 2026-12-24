@@ -101,7 +101,7 @@ export function gitProgram(dir) {
   if (top === null) return null; // not a repository, so git starts nothing
   if (config === null || hooks === null) return 'that Errand could not check';
   if (fs.existsSync(path.resolve(dir, hooks.replace(/\n$/, ''), 'post-index-change'))) return 'post-index-change';
-  const file = (w) => { try { const p = path.resolve(top.trim(), expand(w)); return fs.statSync(p).isFile() && (!path.isAbsolute(expand(w)) || inside(top.trim(), p)); } catch { return false; } };
+  const file = (w) => { try { const p = path.resolve(top.trim(), expand(w)); return fs.statSync(p).isFile() && (!path.isAbsolute(expand(w)) || inside(top.trim(), p) || inside(fs.realpathSync.native(top.trim()), fs.realpathSync.native(p))); } catch { return false; } };
   for (const entry of config.split('\0')) {
     const at = entry.indexOf('\n'), key = entry.slice(0, at), value = entry.slice(at + 1);
     if (!/^(?:diff\.external|core\.fsmonitor|filter\..*\.(?:clean|smudge|process)|diff\..*\.(?:textconv|command))$/i.test(key)) continue;
