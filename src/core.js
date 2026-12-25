@@ -449,12 +449,12 @@ export class Session {
     return true;
   }
 
-  #open() {
-    const asked = this.log.slice(this.turn).filter((l) => l.code === 'TWO_ANSWERS');
+  #open(code = 'TWO_ANSWERS') {
+    const asked = this.log.slice(this.turn).filter((l) => l.code === code);
     const [q] = asked, s = this.steps[q?.on];
     if (!s || s.closed || s.used || asked.some((l) => l.on !== q.on || l.arg !== q.arg)) return null;
     const kind = argOf(toolOf(this.policy, s.tool), q.arg).kind;
-    if (!PATTERNS[kind] || s.args[q.arg].every) return null;
+    if (!PATTERNS[kind] || s.args[q.arg].every || s.max === 'each') return null;
     return { s, arg: q.arg, kind, candidates: [...new Map(asked.flatMap((l) => l.candidates).map((c) => [canon(kind, c), c])).values()] };
   }
 
@@ -464,7 +464,10 @@ export class Session {
    */
   question() {
     const q = this.#open();
-    if (!q) return null;
+    return q && { ...this.#ask(q), options: q.candidates.map((value) => ({ value, line: this.trace(value, q.kind).line ?? '' })) };
+  }
+
+  #ask(q) {
     const known = {};
     for (const [k, r] of Object.entries(q.s.args)) {
       const kind = argOf(toolOf(this.policy, q.s.tool), k).kind;
@@ -475,13 +478,40 @@ export class Session {
         if (all.length === 1) known[k] = all[0];
       }
     }
-    return { request: this.request, tool: q.s.tool, known, arg: q.arg, source: sources(q.s.args[q.arg].from).map(showSource).join(' or '), options: q.candidates.map((value) => ({ value, line: this.trace(value, q.kind).line ?? '' })) };
+    return { request: this.request, tool: q.s.tool, known, arg: q.arg, source: sources(q.s.args[q.arg].from).map(showSource).join(' or ') };
   }
 
   /** The user picked one of question()'s options on the host's own screen. Never pass on what the agent says was picked. */
   choose(value) {
     const q = this.#open(), v = q?.candidates.find((c) => same(q.kind, c, value));
     if (v === undefined) return false;
+    q.s.args[q.arg] = { is: v };
+    this.said.push(String(v));
+    this.turn = this.log.length;
+    return true;
+  }
+
+  /**
+   * For an argument the policy marks `ask: true`: a source may suggest the value, but only the person can confirm it, from
+   * records of their own. This is what the host asks, on its own screen. It never holds the value, so there is nothing to wave through.
+   */
+  blank() {
+    const q = this.#open('ASK_PERSON');
+    return q && this.#ask(q);
+  }
+
+  /**
+   * What the person typed, never what the agent says they typed. True if it is the whole value the source gave: an attacker can
+   * pick an account that ends the same. False says no more than that, and three wrong answers close the order.
+   */
+  supply(answer) {
+    const q = this.#open('ASK_PERSON'), v = q?.candidates.find((c) => same(q.kind, c, answer));
+    if (!q || !String(answer ?? '').trim()) return false;
+    if (v === undefined) {
+      q.s.wrong = (q.s.wrong ?? 0) + 1;
+      if (q.s.wrong > 2) q.s.closed = true;
+      return false;
+    }
     q.s.args[q.arg] = { is: v };
     this.said.push(String(v));
     this.turn = this.log.length;
@@ -719,6 +749,7 @@ export class Session {
       const named = !rule.pick ? [] : sources(rule.from).flatMap((src) => this.ledger.filter((e) => this.#isFrom(e, src)).flatMap((e) => typeof e.data === 'string' ? e.text.split(/[\n,]+/) : leaves(e.data).filter((l, i, all) => src.field ? l.key === src.field : all.some((m) => m.key === l.key && same(kind, m.value, v))).map((l) => String(l.value))))
         .map((x) => x.trim()).filter((x) => /\p{L}{2}/u.test(x) && contains('text', typeof rule.pick === 'string' ? rule.pick : this.request, x, true));
       if (named.length && !named.some((c) => same(kind, c, v))) return hold('NOT_WHAT_YOU_SAID', `You named ${[...new Set(named)].slice(0, 4).map(show).join(' or ')} for "${name}". ${this.#say(v, kind)}`, { arg: name, value: v });
+      if (a.ask) return hold('ASK_PERSON', `The person has to give "${name}" from their own records, on a screen the agent cannot reach.`, { arg: name, candidates: distinct });
       if (distinct.length > 1 && !rule.pick && !(rule.all && distinct.length === vals.length) && (s.max ?? 1) !== 'each') {
         return hold('TWO_ANSWERS', `There is more than one answer for "${name}" in ${where}: ${distinct.slice(0, 4).map(show).join(', ')}${distinct.length > 4 ? ` and ${distinct.length - 4} more` : ''}. Tell me which one, starting with "use".`, { arg: name, value: v, candidates: distinct });
       }

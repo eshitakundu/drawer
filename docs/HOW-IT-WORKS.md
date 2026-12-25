@@ -135,7 +135,7 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L567) runs just before a tool would.
+[`Session.call()`](../src/core.js#L597) runs just before a tool would.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -175,22 +175,22 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L555) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L697) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L714) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L723) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L673) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L650) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L666) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L656) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L837) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L866) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L636) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L638) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L641) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L542) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L536) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L810) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L585) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L727) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L744) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L754) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L703) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L680) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L696) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L686) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L868) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L897) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L666) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L668) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L671) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L572) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L566) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L841) |
 
 The hook adds its own:
 
@@ -230,6 +230,19 @@ If the check fails with an error, the call is refused. With `onFailure: "block"`
 
 The hook runs as the same user as Claude, and its checks on shell commands compare text. It is not a sandbox. [What it allows and what it does not stop](../examples/claude-code/README.md#after-something-untrusted-was-read).
 
+### A value from the user's own records
+
+If an invoice itself names the wrong account, and the user said to pay that invoice, Errand pays it: the value came from the source the user pointed at. For an argument where that is not good enough, the policy can say `"ask": true`. The source may then suggest a value, but nothing runs until the user gives the same value from somewhere else, such as an earlier statement.
+
+`session.blank()` says what to ask, and never what the source gave: `{ request, tool, known, arg, source }`. `session.supply(answer)` compares the user's answer with it in code. Part of an account is not enough, and three wrong answers close the order. An account the user wrote in the request is not asked for again.
+
+- It fails if the user copies the number from the same invoice. Say on your screen where to look instead.
+- If an account really did change, nothing is paid until the user has the new one from somewhere else.
+- Your screen has to be one the agent cannot draw, read or fill in. The hook and the MCP proxy have no such screen yet, so there an action with `"ask": true` stays held until the user writes a new order with the account in it.
+- No policy here turns it on. `node bench/own-records/run.mjs` shows what follows from each kind of answer. Its users are scripted, so it says nothing yet about real people.
+
+The idea is older than AI agents: [link checks where people retype the site they mean](https://www.usenix.org/conference/usenixsecurity25/presentation/lain) and [Web Wallet](https://dl.acm.org/doi/abs/10.1145/1143120.1143133) did it against phishing.
+
 ## MCP proxy
 
 [`mcp.js`](../src/mcp.js) starts the real server and passes messages between it and the agent.
@@ -257,7 +270,7 @@ The hook runs as the same user as Claude, and its checks on shell commands compa
 {"op":"receipt"}
 ```
 
-`{"op":"question"}` and `{"op":"choose","value":"..."}` are [Errand's own question](#errands-own-question). `{"op":"user","request":"..."}` adds a new message from the user. `new` and `user` also take a `slip` of your own, which is checked against the request, or an `answer`, the text a model gave to the prompt that `{"op":"prompt","request":"...","policy":"..."}` returns.
+`{"op":"question"}` and `{"op":"choose","value":"..."}` are [Errand's own question](#errands-own-question). `{"op":"blank"}` and `{"op":"supply","value":"..."}` are [the value from the user's own records](#a-value-from-the-users-own-records). `{"op":"user","request":"..."}` adds a new message from the user. `new` and `user` also take a `slip` of your own, which is checked against the request, or an `answer`, the text a model gave to the prompt that `{"op":"prompt","request":"...","policy":"..."}` returns.
 
 ## Compared with other work
 

@@ -98,6 +98,8 @@ const commands = {
       call: (m) => ({ ok: true, ...need().call(m.tool, m.args ?? {}) }),
       question: () => ({ ok: true, question: need().question() }),
       choose: (m) => ({ ok: need().choose(m.value) }),
+      blank: () => ({ ok: true, blank: need().blank() }),
+      supply: (m) => ({ ok: need().supply(m.value) }),
       receipt: () => ({ ok: true, ...need().receipt() }),
     };
     const answer = (line) => {
