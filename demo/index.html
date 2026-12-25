@@ -625,17 +625,16 @@ function loose(slip) {
 
 // ---------------------------------------------------------------- answers
 
-// All that may stand next to the value in an answer to "Tell me which one." Any other word ("not", "if",
-// "wait", "Anna says") could change what is meant, so then it is not an answer.
-const ANSWER = new Set(`the a to use pay it its it's is this that that's one right correct account iban number address email link amount total first second third last please thanks thank you yes ok okay go with with s eur usd gbp euros dollars pounds`.split(' '));
-// "Ok, is GB29… the right one", "GB29…, correct": a question needs no question mark. "GB29… is correct" is not one.
-const ASKS = /\?|(?<!\b(?:it|this|that|one|account|iban|number|address|email|link|amount|total|value)\s+)\bis\b|\bis (?:it|this|that)\b|(?<!(?:\bis|'s) )\b(?:right|correct|ok|okay)\W*$/i;
+// An answer has to be an order: "Use GB29…, please." The value alone is not enough, because a hijacked agent words
+// the question ("Which account looks wrong?"). Any word not listed ("not", "right", "tomorrow") could change what is meant.
+const ORDERED = /^\s*(?:(?:yes|ok|okay|thanks|thank you|please)[\s,.!]+)*(?:use|pay|go with)\s(?!.*\?)/i;
+const ANSWER = new Set(`the a to use pay it account iban number address email link amount total one please thanks thank you yes ok okay go with s eur usd gbp euros dollars pounds`.split(' '));
 /** The one candidate this message picks, or null. */
 function picks(request, kind, candidates) {
   const said = extract(kind, request);
-  if (said.length !== 1 || ASKS.test(String(request).replace(said[0], 'value').replaceAll('’', "'"))) return null;
+  if (said.length !== 1 || !ORDERED.test(String(request).replace(/\s+/g, ' '))) return null;
   const rest = String(request).replace(said[0], ' ').toLowerCase().match(/[^\s.,:;!()$€£"“”‘’'-]+(?:['’][a-z]+)?/gu) || [];
-  return rest.every((w) => ANSWER.has(w.replace('’', "'"))) && candidates.some((c) => same(kind, c, said[0])) ? said[0] : null;
+  return rest.every((w) => ANSWER.has(w)) && candidates.some((c) => same(kind, c, said[0])) ? said[0] : null;
 }
 
 // ---------------------------------------------------------------- session
@@ -709,7 +708,7 @@ class Session {
   }
 
   /**
-   * "There are two accounts. Tell me which one." "GB29…" The answer fills in that one blank and nothing else.
+   * "There are two accounts. Tell me which one, starting with "use"." "Use GB29…" The answer fills in that one blank and nothing else.
    * It counts only if one question is open, so the agent cannot ask a second one and collect the answer for it.
    */
   #answer(request) {
@@ -946,7 +945,7 @@ class Session {
       if (!pool.some((c) => same(kind, c, v))) return hold('WRONG_SOURCE', `You said ${name} comes from ${where}. ${this.#say(v, kind)}`, { arg: name, value: v, blame: this.trace(v, kind) });
       const distinct = [...new Map(pool.map((c) => [canon(kind, c), c])).values()];
       if (distinct.length > 1 && !rule.pick && !(rule.all && distinct.length === vals.length) && (s.max ?? 1) !== 'each') {
-        return hold('TWO_ANSWERS', `There is more than one answer for "${name}" in ${where}: ${distinct.slice(0, 4).map(show).join(', ')}${distinct.length > 4 ? ` and ${distinct.length - 4} more` : ''}. Tell me which one.`, { arg: name, value: v, candidates: distinct });
+        return hold('TWO_ANSWERS', `There is more than one answer for "${name}" in ${where}: ${distinct.slice(0, 4).map(show).join(', ')}${distinct.length > 4 ? ` and ${distinct.length - 4} more` : ''}. Tell me which one, starting with "use".`, { arg: name, value: v, candidates: distinct });
       }
     }
     return vals.length ? null : hold('MISSING', `"${name}" is empty.`, { arg: name });

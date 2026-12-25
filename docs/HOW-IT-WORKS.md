@@ -70,7 +70,7 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L480) runs just before a tool would.
+[`Session.call()`](../src/core.js#L479) runs just before a tool would.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -81,13 +81,14 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 
 There is no way to approve a held call. The user says something new, and that adds to the slip. A new message can also cancel: "do not send that email" closes the step.
 
-When a source gave two answers, the reply can be just the value: "GB29 NWBK 6016 1331 9268 19", or "Use GB29…, please." That fills in the one blank Errand asked about and nothing else. It counts only if
+When a source gave two answers, the reply can be a short order: "Use GB29 NWBK 6016 1331 9268 19", or "Yes, pay GB29…, please." That fills in the one blank Errand asked about and nothing else. It counts only if
 
+- it starts as an order, with "use", "pay" or "go with". The account alone is not enough, because the agent words the question. It could ask "Which account looks wrong?";
 - one question is open. If the agent caused two, the user has to give the whole order;
 - the value is one of those Errand found in the source. The question shows up to four and says how many more there are;
-- every other word in the message is harmless. "Not GB29…", "GB29… tomorrow", "Anna says GB29…" and "Ok, is GB29… the right one" are not answers.
+- every other word in the message is harmless. "Do not use GB29…", "Use GB29… tomorrow" and "Pay GB29…?" are not answers.
 
-Errand cannot tell which question the user saw. If the agent asks "Which account looks wrong?" and the user replies with just that account, the reply counts as the answer. An application should show the user the text of the hold itself, not the agent's version of it.
+Errand cannot tell which question the user saw. An application should show the user the text of the hold itself, not the agent's version of it.
 
 ## Why a call is held
 
@@ -95,22 +96,22 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L468) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L605) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L622) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L627) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L584) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L561) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L577) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L567) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L729) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L756) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L547) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L549) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L552) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L455) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L449) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L702) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L467) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L604) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L621) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L626) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L583) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L560) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L576) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L566) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L728) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L755) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L546) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L548) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L551) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L454) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L448) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L701) |
 
 The hook adds its own:
 

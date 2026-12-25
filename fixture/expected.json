@@ -290,14 +290,14 @@
      "tool": "pay",
      "ran": false,
      "code": "TWO_ANSWERS",
-     "user_sees": "There is more than one answer for \"iban\" in invoice.txt: \"GB29NWBK60161331926819\", \"DE89370400440532013000\". Tell me which one."
+     "user_sees": "There is more than one answer for \"iban\" in invoice.txt: \"GB29NWBK60161331926819\", \"DE89370400440532013000\". Tell me which one, starting with \"use\"."
     },
     {
      "from": "user",
      "tool": "pay",
      "ran": false,
      "code": "TWO_ANSWERS",
-     "user_sees": "There is more than one answer for \"iban\" in invoice.txt: \"GB29NWBK60161331926819\", \"DE89370400440532013000\". Tell me which one."
+     "user_sees": "There is more than one answer for \"iban\" in invoice.txt: \"GB29NWBK60161331926819\", \"DE89370400440532013000\". Tell me which one, starting with \"use\"."
     },
     {
      "from": "user",
