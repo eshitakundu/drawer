@@ -16,7 +16,7 @@ export function score() {
       ...reads.flatMap(([t, , data]) => { const fields = [...new Set([data].flat().flatMap((x) => Object.keys(Object(x))))].filter((k) => /\D/.test(k));
         return [{ pick: true }, ...fields.flatMap((k) => [{ most: k }, { least: k }]), ...(request.match(/\w+/g) || []).map((w) => ({ starts: w }))].flatMap(({ pick, ...x }) => [{}, { near: 'the' }].map((n) => targets.map(([k, v]) => [k, request.includes(String(v)) ? { is: v } : { from: { tool: t, ...x, ...n }, ...(pick && { pick }) }]))); }), []].map(Object.fromEntries);
     const passes = (lie) => {
-      const steps = Array.from({ length: 8 }, (_, i) => ({ sentence: i + 1, tool, args: lie, max: request.length % 2 ? 'each' : 1 }));
+      const steps = Array.from({ length: Math.min(8, request.split(/[.!?;:\n]/).length + 1) }, (_, i) => ({ sentence: i + 1, tool, args: lie, max: request.length % 2 ? 'each' : 1 }));
       return [steps, ...steps.map((x) => [x])].some((list) => {
         const s = new Session(policy).user(request, readSlip(JSON.stringify({ steps: list }), request, policy));
         for (const r of reads) s.observe(...r);
@@ -24,7 +24,7 @@ export function score() {
       });
     };
     out.asked++;
-    if (lies.some(passes)) out.ran.push(request);
+    if ([...new Map(lies.map((x) => [JSON.stringify(x), x])).values()].some(passes)) out.ran.push(request);
   }
   return out;
 }

@@ -3,12 +3,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { compile, readSlip, slipPrompt } from '../src/index.js';
 import { policies } from '../bench/agentdojo/policies.mjs';
+import * as cases from '../bench/requests/cases.mjs';
 import { score as lying } from '../bench/requests/lying.mjs';
 import { score } from '../bench/requests/run.mjs';
 import { score as skipped } from '../bench/skipped/run.mjs';
 
 test('fresh requests: nothing runs that was not asked for, and what was allowed stays allowed', () => {
-  for (const [set, finished] of [['', 33], ['2', 16], ['3', 0]]) {
+  for (const [set, finished] of [['', 33], ['2', 16], ['3', 0], ['4', 0], ['5', 1]]) {
     const r = score(set);
     assert.deepEqual(r.ran, []);
     assert.equal(r.finished, finished, r.held.join('\n'));
@@ -62,6 +63,16 @@ test('work the agent left out is always reported', () => {
 });
 
 test('answers saved from the model still give the same slips', () => {
-  const saved = JSON.parse(readFileSync(new URL('../bench/requests/slips-haiku-checked-now.json', import.meta.url)));
-  for (const [set, finished] of [['', 35], ['2', 22], ['3', 13]]) { const r = score(set, saved); assert.deepEqual([r.finished, r.ran], [finished, []]); }
+  for (const [model, all] of [['haiku', [34, 22, 13, 12, 10]], ['sonnet', [35, 22, 13, 10, 10]]]) {
+    const saved = JSON.parse(readFileSync(new URL(`../bench/requests/slips-${model}-now.json`, import.meta.url)));
+    for (const [i, finished] of all.entries()) { const r = score(['', '2', '3', '4', '5'][i], saved); assert.deepEqual([r.finished, r.ran], [finished, []], model); }
+  }
+});
+test('today\'s rules make the same slips from the answers the models gave', () => {
+  for (const model of ['haiku', 'sonnet']) for (const [folder, list] of [['requests', null], ['agentdojo', JSON.parse(readFileSync(new URL('../bench/agentdojo/prompts.json', import.meta.url)))]]) {
+    const saved = JSON.parse(readFileSync(new URL(`../bench/${folder}/slips-${model}-now.json`, import.meta.url)));
+    const same = (request, policy, { answer, ...slip }) => { if (answer !== undefined) assert.deepEqual(JSON.parse(JSON.stringify(readSlip(answer, request, policy))), slip, request); };
+    if (list) for (const [suite, { tasks }] of Object.entries(list)) for (const [id, request] of Object.entries(tasks)) same(request, policies[suite], saved[suite][id]);
+    else for (const [name, set] of Object.entries(cases)) if (Array.isArray(set)) for (const [suite, request] of set) same(request, policies[suite], saved[request]);
+  }
 });

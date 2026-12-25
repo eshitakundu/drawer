@@ -333,6 +333,12 @@ function tidy(args, tool, request, policy) {
       out[name] = { from: [...(src.where ? [{ ...src, field: x.field }] : []), ...a.among.map(({ name: nearField, ...o }) => ({ ...o, near: called, nearField }))], ...(r.all && { all: true }) };
       continue;
     }
+    // A person is the sender of a message, not any name inside it. A tool that lists no such thing cannot fill this in, unless it is trusted.
+    if (r.from && a?.among) {
+      const from = [r.from].flat().flatMap((src) => { const x = a.among.find((o) => o.tool === src?.tool); return x ? [{ ...src, ...(x.field && { field: x.field }) }] : policy.tools[src?.tool]?.output === 'trusted' ? [src] : []; });
+      if (from.length) out[name] = { from, ...(r.all && { all: true }) };
+      continue;
+    }
     if (r.all) { out[name] = { from: r.from, all: true }; continue; }
     if (r.from && !Array.isArray(r.from) && r.from.where) { const { near, ...src } = r.from; out[name] = { from: { ...src, ...(a?.handle && { field: a.handle }) } }; continue; }
     if (r.from && ['most', 'least', 'starts'].some((k) => k in r.from) && a?.handle) { out[name] = { from: { ...r.from, field: a.handle } }; continue; }
