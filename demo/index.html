@@ -583,7 +583,7 @@ class Session {
    * pick an account that ends the same. False says no more than that, and three wrong answers close the order.
    */
   supply(answer) {
-    const q = this.#open('ASK_PERSON'), v = q?.candidates.find((c) => same(q.kind, c, answer));
+    const q = this.#open('ASK_PERSON'), zero = (x) => /^\s*0\d/.test(x), v = q?.candidates.find((c) => same(q.kind, c, answer) && zero(c) === zero(answer)); // 0123 may be another account than 123
     if (!q || !String(answer ?? '').trim()) return false;
     if (v === undefined) {
       q.s.wrong = (q.s.wrong ?? 0) + 1;
@@ -1012,7 +1012,7 @@ function hold(code, reason, more = {}) {
   return { decision: 'hold', code, reason, ...more };
 }
 
-return { KINDS, extract, withYear, hasDate, dayNumber, canon, checkSlip, loose, Session };
+return { KINDS, extract, withYear, hasDate, dayNumber, canon, ibanOk, checkSlip, loose, Session };
 })();
 const engine_compile = (() => {
 // Turn the user's words into a slip. Sees the request and the policy, never tool output.

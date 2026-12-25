@@ -196,17 +196,17 @@ The hook adds its own:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L632) |
-| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L647) |
-| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L665) |
-| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L666) |
-| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L581) |
-| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L577) |
-| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L563) |
-| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L598) |
-| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L595) |
-| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L593) |
-| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L586) |
+| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L634) |
+| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L649) |
+| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L667) |
+| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L668) |
+| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L583) |
+| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L579) |
+| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L565) |
+| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L600) |
+| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L597) |
+| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L595) |
+| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L588) |
 
 ## Claude Code hook
 
@@ -236,9 +236,10 @@ If an invoice itself names the wrong account, and the user said to pay that invo
 
 `session.blank()` says what to ask, and never what the source gave: `{ request, tool, known, arg, source }`. `session.supply(answer)` compares the user's answer with it in code. Part of an account is not enough, and three wrong answers close the order. An account the user wrote in the request is not asked for again.
 
+- It works for any tool, for a value with a shape of its own: an email address, link, web address, wallet, account, number or amount. A plain name or a file path has none, and a policy that asks for one is refused when it is loaded.
 - It fails if the user copies the number from the same invoice. Say on your screen where to look instead.
 - If an account really did change, nothing is paid until the user has the new one from somewhere else.
-- Your screen has to be one the agent cannot draw, read or fill in. The hook and the MCP proxy have no such screen yet, so there an action with `"ask": true` stays held until the user writes a new order with the account in it.
+- Your screen has to be one the agent cannot draw, read or fill in. The MCP proxy opens [a window of its own](../src/window.js) with `--window`, and otherwise uses the form of the client, if the client has one ([elicitation](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation)). In the hook, and in clients without it, the action stays held until the user writes a new order with the account in it.
 - No policy here turns it on. `node bench/own-records/run.mjs` shows what follows from each kind of answer. Its users are scripted, so it says nothing yet about real people.
 
 The idea is older than AI agents: [link checks where people retype the site they mean](https://www.usenix.org/conference/usenixsecurity25/presentation/lain) and [Web Wallet](https://dl.acm.org/doi/abs/10.1145/1143120.1143133) did it against phishing.

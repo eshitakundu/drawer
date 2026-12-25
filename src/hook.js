@@ -68,6 +68,8 @@ export function flatten(v) {
 export function loadPolicy(file) {
   const p = parseStrict(fs.readFileSync(file, 'utf8'));
   if (!isObj(p) || !isObj(p.tools)) throw new Error(`${file} is not a policy: it has no "tools"`);
+  // Plain text has no shape to look for in a file, so there is nothing to compare the person's answer with.
+  for (const [t, { args }] of Object.entries(p.tools)) for (const [a, r] of Object.entries(args ?? {})) if (r?.ask && ['text', 'date', undefined].includes(r.kind)) throw new Error(`${file}: "ask" on ${t}.${a} needs a kind, such as email, url, domain, wallet or iban`);
   return p;
 }
 

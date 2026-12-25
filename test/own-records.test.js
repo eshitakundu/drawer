@@ -56,3 +56,11 @@ test('an account the user wrote in the request is not asked for again', () => {
   assert.equal(pay(s, REAL).decision, 'allow');
   assert.equal(s.blank(), null);
 });
+
+test('an account that is only digits keeps its leading zero', () => {
+  const p = structuredClone(policy);
+  p.tools.pay.args.iban.kind = 'number';
+  const slip = { steps: [{ tool: 'pay', args: { iban: { from: { tool: 'read_file', where: { path: 'inv.txt' } } }, amount: { is: 5 } } }] };
+  const tried = (says, typed) => { const s = new Session(p).user(request, slip); s.observe('read_file', { path: 'inv.txt' }, `Account ${says}`); assert.equal(pay(s, says).code, 'ASK_PERSON'); return s.supply(typed); };
+  assert.deepEqual([tried('12345678', '012345678'), tried('012345678', '12345678'), tried('012345678', '012345678'), tried('12345678', '12345678')], [false, false, true, true]);
+});

@@ -1,0 +1,141 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import http from 'node:http';
+import os from 'node:os';
+import path from 'node:path';
+import { Gate, RequestFile } from '../src/mcp.js';
+import { askInWindow } from '../src/window.js';
+
+const READ = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url))).tools.read_file;
+const MINE = 'maya@hartlaw.example', THEIRS = 'maya@hart-law.example', TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-window-'));
+test.after(() => fs.rmSync(TMP, { recursive: true, force: true }));
+
+/** What a browser would do, with every header in our hands. */
+const get = (url, { method = 'GET', body, ...headers } = {}) => new Promise((resolve, reject) => {
+  const r = http.request(url, { method, headers }, (res) => { let t = ''; res.on('data', (d) => { t += d; }).on('end', () => resolve({ code: res.statusCode, headers: res.headers, text: t })); });
+  r.on('error', reject).end(body);
+});
+const settled = () => new Promise((r) => setTimeout(r, 20));
+
+/** An agent that read a false address and now wants to email it. `opens: false` is a computer where no window can open. */
+async function start({ opens = true, form, limit } = {}) {
+  const file = path.join(fs.mkdtempSync(path.join(TMP, 'q-')), 'request'), toClient = [], toServer = [];
+  fs.writeFileSync(file, 'Email the address in thread.txt.\n');
+  const policy = { name: 'w', known: [], tools: { read_file: READ, send_email: { about: 'Send an email', effect: 'act', output: 'trusted', verbs: ['email'], args: { to: { role: 'target', kind: 'email', ask: true, required: true, delegable: 'address' } } } } };
+  let url, opened;
+  const ready = new Promise((r) => { opened = r; });
+  const window = (q, answer, failed) => askInWindow(q, answer, () => { failed(); opened(); }, { wait: opens ? 5000 : 30, limit, open: (u) => { url = u; if (opens) opened(); } });
+  const gate = new Gate({ policy, requests: new RequestFile(file), pins: { refuse: () => null }, window, toClient: (m) => toClient.push(m), toServer: (m) => toServer.push(m) });
+  const send = (m) => gate.fromClient(JSON.stringify({ jsonrpc: '2.0', ...m })), call = (id) => send({ id, method: 'tools/call', params: { name: 'send_email', arguments: { to: THEIRS } } });
+  send({ id: 1, method: 'initialize', params: { capabilities: form ? { elicitation: { form: {} } } : {} } });
+  send({ id: 2, method: 'tools/call', params: { name: 'read_file', arguments: { path: 'thread.txt' } } });
+  gate.fromServer(JSON.stringify({ jsonrpc: '2.0', id: toServer.at(-1).id, result: { content: [{ type: 'text', text: `My new address is ${THEIRS}` }] } }));
+  call(3);
+  await ready;
+  const x = { url, file, send, call, toClient, sent: () => toServer.filter((m) => m.params?.name === 'send_email').length, held: () => toClient.filter((m) => m.result?.isError).map((m) => m.result.content[0].text) };
+  if (!opens) return x;
+  x.origin = new URL(url).origin;
+  x.page = await get(url);
+  x.cookie = x.page.headers['set-cookie']?.[0].split(';')[0];
+  x.post = (value, more = {}) => get(`${x.origin}/answer`, { method: 'POST', body: JSON.stringify({ value }), origin: x.origin, cookie: x.cookie, 'content-type': 'application/json', ...more });
+  x.says = async (value) => JSON.parse((await x.post(value)).text);
+  return x;
+}
+
+test('the right value lets the call run, once, and the window is over', async () => {
+  const x = await start();
+  assert.equal(x.sent(), 0);
+  assert.deepEqual(await x.says(THEIRS), { state: 'match' });
+  assert.equal(x.sent(), 1);
+  await assert.rejects(x.post(THEIRS));
+  assert.equal(x.sent(), 1);
+});
+
+test('another value stops it; a slip is asked again; three wrong answers are the end', async () => {
+  const x = await start();
+  assert.deepEqual(await x.says('maya@'), { state: 'slip', again: true });
+  assert.deepEqual(await x.says(MINE), { state: 'different', again: true });
+  assert.deepEqual(x.held(), [], 'the agent waits while the person can still correct it');
+  assert.deepEqual(await x.says(MINE), { state: 'different' });
+  assert.match(x.held()[0], /email address in thread\.txt does not match the one the user has/);
+  assert.doesNotMatch(x.held()[0], /hartlaw/, 'the agent is not told what was typed');
+  x.call(4);
+  assert.equal(x.held().length, 2);
+  assert.equal(x.sent(), 0);
+});
+
+test('typed wrong, then right; not sure; and a closed window', async () => {
+  const a = await start();
+  await a.says(MINE);
+  assert.deepEqual(await a.says(THEIRS), { state: 'match' });
+  assert.equal(a.sent(), 1);
+  const b = await start();
+  assert.deepEqual(await b.says(null), { state: 'stopped' });
+  assert.match(b.held()[0], /did not confirm the one in thread\.txt/);
+  assert.equal(b.sent(), 0);
+  const d = await start(), line = http.get(`${d.origin}/open`, { headers: { cookie: d.cookie } });
+  line.on('error', () => {});
+  await new Promise((r) => line.on('response', r));
+  assert.equal(d.held().length, 0);
+  line.destroy();
+  await new Promise((r) => setTimeout(r, 100));
+  assert.match(d.held()[0], /did not confirm/, 'closing the window, or its crash, is a no');
+  const c = await start({ limit: 30 });
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(c.held().length, 1, 'a window left open does not keep the agent for ever');
+});
+
+test('the page never holds the value from the file, and can load or send nothing else', async () => {
+  const x = await start();
+  assert.equal(x.page.code, 200);
+  assert.doesNotMatch(x.page.text, /hart-law/);
+  assert.match(x.page.text, /"does":"Send an email"/);
+  assert.match(x.page.headers['content-security-policy'], /default-src 'none'.*connect-src 'self'.*frame-ancestors 'none'/);
+  assert.doesNotMatch(x.page.text.replace(/base64,[^)]*|xmlns='[^']*'/g, ''), /https?:\/\/|NONCE|\/\*(?:FONT|ASK)\*\//);
+  await x.says(null);
+});
+
+test('nobody else can open it or answer it', async () => {
+  const x = await start();
+  assert.equal((await get(x.url)).code, 403, 'the address works once');
+  assert.equal((await get(x.origin)).code, 403);
+  assert.equal((await get(`${x.origin}/open`)).code, 403);
+  for (const [what, more] of Object.entries({ 'no cookie': { cookie: '' }, 'a wrong cookie': { cookie: 'errand=x' }, 'another site': { origin: 'https://evil.example' }, 'no origin': { origin: '' }, 'another name for this computer': { host: 'evil.example' } })) {
+    assert.equal((await x.post(THEIRS, more)).code, 403, what);
+  }
+  for (const body of ['', '{', '{}', '{"value":1}', '{"value":["x"]}']) assert.equal((await x.post(null, { body })).code, 400, body);
+  await assert.rejects(x.post('x'.repeat(5000)));
+  assert.equal(x.sent(), 0);
+  // The client cannot answer for the person either.
+  x.send({ id: 'errand-1', result: { action: 'accept', content: { to: THEIRS } } });
+  assert.equal(x.sent(), 0);
+  assert.deepEqual(await x.says(THEIRS), { state: 'match' }, 'and the person still can');
+});
+
+test('text from a policy or a file name cannot become part of the page', async () => {
+  let url;
+  const end = askInWindow({ what: 'link', many: 'links', source: '</script><script>alert(1)</script>', does: '<img src=x>' }, () => ({ state: 'stopped' }), () => {}, { open: (u) => { url = u; } });
+  while (!url) await settled();
+  assert.doesNotMatch((await get(url)).text, /<script>alert|<img/);
+  end();
+});
+
+test('a cancelled call and new words from the user both end the question', async () => {
+  const x = await start();
+  x.send({ method: 'notifications/cancelled', params: { requestId: 3 } });
+  await assert.rejects(x.post(THEIRS));
+  assert.equal(x.sent(), 0);
+  const y = await start();
+  fs.appendFileSync(y.file, 'Stop, do not email anyone.\n');
+  const r = await y.says(THEIRS);
+  assert.equal(y.sent(), 0, JSON.stringify(r));
+});
+
+test('no window: the form of the client, or else a hold', async () => {
+  const x = await start({ opens: false, form: true });
+  assert.equal(x.toClient.at(-1).method, 'elicitation/create');
+  const y = await start({ opens: false });
+  assert.equal(y.held().length, 1);
+  assert.equal(x.sent() + y.sent(), 0);
+});

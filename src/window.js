@@ -1,0 +1,61 @@
+/**
+ * Errand's own window: one page, on this computer only, that asks the person for a value and says what came of it.
+ * It decides nothing. It passes on what was typed and shows the answer. The value from the file is never sent to it.
+ */
+import fs from 'node:fs';
+import http from 'node:http';
+import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+
+const file = (p) => fs.readFileSync(new URL(p, import.meta.url));
+
+/** A small window without tabs if there is a browser that can, else a tab in the usual one. */
+export function openBrowser(url) {
+  const app = [`--app=${url}`, '--window-size=440,720', '--no-first-run'], env = process.env;
+  const [cmd, args] = process.platform === 'win32'
+    ? [['ProgramFiles', 'ProgramFiles(x86)', 'LocalAppData'].flatMap((k) => env[k] ? [`${env[k]}\\Google\\Chrome\\Application\\chrome.exe`, `${env[k]}\\Microsoft\\Edge\\Application\\msedge.exe`] : []).find((p) => fs.existsSync(p))].map((p) => p ? [p, app] : ['rundll32', ['url.dll,FileProtocolHandler', url]])[0]
+    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]]; // shortcut: a plain tab on Mac and Linux, until somebody can try a window there
+  const p = spawn(cmd, args, { detached: true, stdio: 'ignore' });
+  p.on('error', () => {}); // no page is fetched then, and `failed` is called
+  p.unref();
+}
+
+/**
+ * `answer(value)` gets a string, or null for "not sure" and for a closed window, and returns { state, again }.
+ * `failed()` is called if nothing opened the page in time. Returns a function that ends it.
+ */
+export function askInWindow(question, answer, failed, { open = openBrowser, wait = 10_000, limit = 600_000 } = {}) {
+  let ticket = randomUUID(), over = false, timer;
+  const key = randomUUID(), nonce = randomUUID();
+  const end = () => { over = true; clearTimeout(timer); server.close(); setTimeout(() => server.closeAllConnections(), 500).unref(); };
+  const server = http.createServer((req, res) => {
+    const host = `127.0.0.1:${server.address()?.port}`, say = (code, body = '', head = {}) => res.writeHead(code, { 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'x-content-type-options': 'nosniff', connection: 'close', ...head }).end(body);
+    // Another site can make a browser call this address, under a name of its own or from a page of its own.
+    if (over || req.headers.host !== host) return say(403);
+    if (req.method === 'GET' && ticket && req.url === `/${ticket}`) {
+      ticket = null; // the address can be seen in the list of running programs, so it works once
+      clearTimeout(timer);
+      timer = setTimeout(() => { if (!over) { answer(null); end(); } }, limit);
+      const page = file('./window.html').toString().replaceAll('NONCE', nonce).replace('/*FONT*/', () => file('../demo/fonts/host-grotesk.woff2').toString('base64')).replace('/*ASK*/null', () => JSON.stringify(question).replace(/</g, '\\u003c'));
+      return say(200, page, { 'content-type': 'text/html; charset=utf-8', 'set-cookie': `errand=${key}; HttpOnly; SameSite=Strict; Path=/`,
+        'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; font-src data:; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` });
+    }
+    if (!(req.headers.cookie ?? '').split('; ').includes(`errand=${key}`)) return say(403);
+    // The page holds this open for as long as it is there. A message sent while closing does not always arrive.
+    if (req.method === 'GET' && req.url === '/open') return void res.writeHead(200).on('close', () => { if (!over) { answer(null); end(); } }).flushHeaders();
+    if (req.method !== 'POST' || req.url !== '/answer' || req.headers.origin !== `http://${host}`) return say(403);
+    let body = '';
+    req.setEncoding('utf8').on('data', (d) => { body += d; if (body.length > 4000) req.destroy(); }).on('end', () => {
+      let value;
+      try { ({ value } = JSON.parse(body)); } catch { return say(400); }
+      if (over || !(value === null || typeof value === 'string')) return say(400);
+      const r = answer(value) ?? { state: 'over' };
+      say(200, JSON.stringify(r), { 'content-type': 'application/json' });
+      if (!r.again) end();
+    });
+  });
+  const fail = () => { if (!over) { end(); failed(); } };
+  server.on('error', fail);
+  server.listen(0, '127.0.0.1', () => { if (over) return; timer = setTimeout(fail, wait); try { open(`http://127.0.0.1:${server.address().port}/${ticket}`); } catch { fail(); } });
+  return end;
+}

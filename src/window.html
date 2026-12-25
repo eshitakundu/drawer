@@ -1,0 +1,38 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Errand has a question</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3CclipPath id='r'%3E%3Ccircle cx='128' cy='128' r='101'/%3E%3C/clipPath%3E%3Ccircle cx='128' cy='128' r='114' fill='%23000' stroke='%23f3f4f7' stroke-width='13'/%3E%3Cpath clip-path='url(%23r)' fill='%23f3f4f7' d='M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z'/%3E%3C/svg%3E">
+<style nonce="NONCE">
+@font-face{font-family:Host;font-weight:300 800;src:url(data:font/woff2;base64,/*FONT*/) format("woff2")}
+*{margin:0;box-sizing:border-box}html{background:#000;color:#d3d7df;color-scheme:dark;font:400 17px/1.45 Host,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;display:flex;justify-content:center}
+.w{width:100%;max-width:440px;padding:36px 28px 28px;display:flex;flex-direction:column}
+.mark{position:relative;width:60px;height:60px;margin:0 auto 20px;color:#f3f4f7}.mark svg{display:block;width:100%;height:100%}.mark .on{transform:rotate(-90deg);transform-origin:center;stroke-dasharray:1;stroke-dashoffset:1;transition:stroke-dashoffset .35s ease-out,stroke .3s}
+.mark i{position:absolute;right:-5px;bottom:-5px;width:26px;height:26px;border-radius:50%;border:3px solid #000;display:grid;place-content:center;background:#f1f3f8;color:#000;opacity:0;transform:scale(.6);transition:.25s ease-out}.mark i svg{width:12px;height:12px}
+.done .mark i{opacity:1;transform:none}.stop .on{stroke:#ff4d43}.stop .mark i{background:#ff4d43}
+#b{flex:1;display:flex;flex-direction:column}.head{text-align:center}h1{color:#f3f4f7;font-weight:500;font-size:28px;line-height:1.12;letter-spacing:-.03em;text-wrap:balance;outline:0}.head p{margin-top:8px;text-wrap:balance;overflow-wrap:anywhere}
+.paper{background:#e4e5e8;color:#101114;border-radius:12px;margin:24px 0 14px;overflow:hidden}.paper>*{display:block;padding:13px 18px 14px}.paper>*+*{border-top:1px solid #c5c8ce}.paper small{display:block;font-size:14px;font-weight:600;color:#53575f}.paper span{overflow-wrap:anywhere}.paper span,input{font-size:18px;line-height:1.35;font-weight:500}.paper .bad{color:#b0000e}
+.hid{display:flex!important;align-items:center;gap:10px}.hid::before{content:'';width:92px;height:12px;border-radius:99px;background:#101114}
+input{display:block;width:100%;border:0;background:none;outline:0;color:inherit;font-family:inherit;padding:0}input::placeholder{color:#6a6e77;font-weight:400}label:focus-within{background:#fff;box-shadow:inset 0 0 0 2px #101114;border-radius:0 0 12px 12px}
+.note{font-size:16px;text-align:center;text-wrap:balance}.note.err{color:#ffb3ad}
+.row{display:grid;gap:8px;margin-top:auto;padding-top:20px}button{font:600 17px Host;cursor:pointer;border:0;border-radius:99px;padding:15px;background:none;color:#f3f4f7;transition:background .2s,transform .2s}button:hover{background:#17191d}button.go{background:#f1f3f8;color:#08090b}button.go:hover{background:#fff}button:active{transform:scale(.985)}button:focus-visible{outline:2px solid #f1f3f8;outline-offset:3px}
+#b>div{display:contents}.in{animation:in .28s ease-out both}@keyframes in{from{opacity:0;transform:translateY(6px)}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<main class="w" id="w"><div class="mark"><svg viewBox="0 0 256 256" role="img" aria-label="Errand"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="116" fill="none" stroke="#3a3e46" stroke-width="11"/><circle class="on" pathLength="1" cx="128" cy="128" r="116" fill="none" stroke="#f3f4f7" stroke-width="11"/><path clip-path="url(#r)" fill="currentColor" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg><i id="t"></i></div><div id="b" aria-live="polite"></div></main>
+<script nonce="NONCE">
+// Only shows and sends. What is right is decided in src/core.js, and the value from the file never comes here.
+const Q=/*ASK*/null,$=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,x=>`&#${x.charCodeAt()};`),file=esc(Q.source),what=esc(Q.what),many=esc(Q.many);
+const clean=s=>s.replace(/[^a-z0-9]/gi,'').toUpperCase(),groups=s=>Q.iban?clean(s).replace(/(.{4})(?=.)/g,'$1 '):s;let done=false;
+const ring=n=>$('.on').style.setProperty('stroke-dashoffset',1-n),icon=d=>`<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
+function show(state,html,focus){$('#w').className='w '+state;$('#b').innerHTML=`<div>${html}</div>`;for(const e of $('#b>div').children)e.classList.add('in');$(focus).focus({preventScroll:true})}
+const sheet=(a,v)=>`<div class="paper"><div><small>${file} says</small>${a}</div>${v===undefined?`<label><small>Your records say</small><input id="i" autocomplete="off" autocapitalize="none" spellcheck="false" maxlength="600"></label>`:`<div><small>Your records say</small><span>${esc(groups(v))}</span></div>`}</div>`;
+const send=value=>fetch('/answer',{method:'POST',keepalive:true,headers:{'content-type':'application/json'},body:JSON.stringify({value})}).then(r=>r.ok?r.json():{state:'over'}).catch(()=>({state:'over'}));
+function ask(){ring(0);show('',`<div class="head"><h1>Which ${what} do you have for this?</h1><p>${esc(Q.does)}</p></div>${sheet('<span class="hid">Hidden</span>')}<p class="note" id="s">Look it up yourself, not in ${file}.</p><div class="row"><button class="go" id="ok">Check</button><button id="no">I'm not sure</button></div>`,'#i');
+ const i=$('#i');i.oninput=()=>{if(Q.iban&&i.selectionStart===i.value.length)i.value=groups(i.value);ring(Math.min(1,clean(i.value).length/22))};i.onkeydown=e=>{if(e.key==='Enter')check()};$('#ok').onclick=check;$('#no').onclick=async()=>result(await send(null))}
+let busy=false;async function check(){const v=$('#i').value.trim();if(!v||busy)return $('#i').focus();busy=true;const r=await send(v);busy=false;
+ if(r.state==='slip'){$('#s').textContent=`That is not a whole ${Q.what}. Please check it.`;$('#s').classList.add('err');$('#i').focus()}else result(r,v)}
+function result(r,v){const good=r.state==='match',bad=r.state==='different';done=!r.again;ring(1);$('#t').innerHTML=icon(good?'M2.5 6.5L5 9L9.5 3.5':'M3 3L9 9M9 3L3 9');
+ const [h,p,note]=good?[`The ${many} match`,`${esc(Q.does)}: this can go ahead.`,'']:bad?[`Stopped.<br>The ${many} are different.`,'',`${file} may be false. Ask them, using a contact you already had.`]:r.state==='over'?['This question is over','Nothing was done from here. You can close this window.','']:['Stopped',`Nothing was done. Ask them for their ${what}, using a contact you already had.`,''];
+ show(good?'done':'done stop',`<div class="head"><h1 tabindex="-1">${h}</h1>${p&&`<p>${p}</p>`}</div>${v===undefined||r.state==='over'?'':sheet(good?`<span>The same ${what}</span>`:`<span class="bad">A different ${what}</span>`,v)}${note&&`<p class="note">${note}</p>`}<div class="row"><button class="go" id="x">Close</button>${r.again?'<button id="a">I typed it wrong</button>':''}</div>`,'h1');
+ $('#x').onclick=async()=>{if(!done){done=true;await send(null)}window.close();$('.row').innerHTML='<p class="note">You can close this window.</p>'};if(r.again)$('#a').onclick=ask}
+fetch('/open').catch(()=>{});ask();
+</script></html>

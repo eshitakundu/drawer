@@ -5,7 +5,7 @@ import { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook } from '../src
 import { lines, runMcp } from '../src/mcp.js';
 
 const USAGE = `errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
-errand mcp     --policy p.json --request-file f [--pins f] [--reader "model command"] -- <server command...>
+errand mcp     --policy p.json --request-file f [--pins f] [--reader "model command"] [--window] -- <server command...>
 errand compile "<request>" --policy p.json             show the slip a request becomes
 errand receipt <session id> [--policy p.json] [--state dir] [--json]
 errand bridge                                          JSON lines on stdin and stdout
@@ -40,9 +40,9 @@ const commands = {
   },
 
   async mcp(argv) {
-    const o = options(argv, ['--policy', '--request-file', '--pins', '--reader']);
+    const o = options(argv, ['--policy', '--request-file', '--pins', '--reader'], ['--window']);
     if (!o.policy || !o['request-file'] || !o.rest?.length || o._.length) throw new Error('mcp needs --policy, --request-file and a server command after --');
-    return runMcp({ policyFile: o.policy, requestFile: o['request-file'], pinsFile: o.pins, reader: o.reader, command: o.rest });
+    return runMcp({ policyFile: o.policy, requestFile: o['request-file'], pinsFile: o.pins, reader: o.reader, window: o.window, command: o.rest });
   },
 
   async compile(argv) {

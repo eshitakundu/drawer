@@ -45,6 +45,8 @@ This was tried on Windows with a small test server only. The [runs with publishe
 
 - A held call gets an error result with the reason. The server never sees it.
 - The server receives the message that was checked, written out again. Duplicate keys, batches and unknown methods are refused.
+- An argument your policy marks `"ask": true` is asked from the user on the client's own form, if it has one. The agent waits, and is not told what was typed. A decline, or another value, holds the call. A slip while typing is asked again, three times at most. After a hold, the agent cannot ask again until the user writes something new.
+- With `--window`, that question opens in a small window of Errand's own, which neither the client nor the agent draws. It also works with clients that have no form. The page is served on this computer only, its address works once, and it never contains the value from the file. If it does not open in 10 seconds, the client's form is used, or the call stays held. A closed window is a no. A program running as you could still answer it, as it could change your policy.
 - Each tool's description and parameters are recorded the first time. If they change, or a tool appears later, that tool is blocked, also after a restart. If you expect the change, delete the file named in the message.
 
 ## What it does not do
@@ -52,7 +54,9 @@ This was tried on Windows with a small test server only. The [runs with publishe
 - The first description of a tool is taken as it is. Read it before you use the server.
 - The server itself is not contained. It runs as you.
 - A call uses up its step once it is sent, even if the server then fails or never answers. Ask again to repeat it. When the proxy ends, its log says which actions were done, failed or never confirmed.
-- Requests from the server to the agent (sampling, elicitation) pass through unchecked. Their text is recorded like a tool result.
+- Requests from the server to the agent (sampling, elicitation) pass through unchecked. Their text is recorded like a tool result. If your policy marks an argument `"ask": true`, forms from the server are declined, because one could look like Errand's and collect what the user types. A second server without Errand in front can still show one.
+- A client can answer forms without the user, for example through a hook the user set up. Errand cannot tell.
+- Clients on MCP 2026-07-28 ask in a new way that the proxy does not know. There the call stays held.
 - Do not run two proxies on one request file at the same time. Each would allow every action once.
 - Your request and the list of what ran are kept, unencrypted, in `~/.local/state/errand/pins`, or next to the file you give with `--pins`.
 - It guards only this server. An agent with a shell can go around it.
