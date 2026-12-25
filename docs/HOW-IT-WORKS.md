@@ -70,7 +70,7 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L479) runs just before a tool would.
+[`Session.call()`](../src/core.js#L514) runs just before a tool would.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -96,22 +96,22 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L467) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L604) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L621) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L626) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L583) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L560) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L576) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L566) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L728) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L755) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L546) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L548) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L551) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L454) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L448) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L701) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L502) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L639) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L656) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L661) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L618) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L595) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L611) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L601) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L763) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L790) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L581) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L583) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L586) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L489) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L483) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L736) |
 
 The hook adds its own:
 

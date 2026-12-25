@@ -390,14 +390,49 @@ export class Session {
    * It counts only if one question is open, so the agent cannot ask a second one and collect the answer for it.
    */
   #answer(request) {
+    const q = this.#open(), v = q && picks(request, q.kind, q.candidates);
+    if (!q || v === null) return false;
+    q.s.args[q.arg] = { is: v };
+    return true;
+  }
+
+  #open() {
     const asked = this.log.slice(this.turn).filter((l) => l.code === 'TWO_ANSWERS');
     const [q] = asked, s = this.steps[q?.on];
-    if (!s || s.closed || s.used || asked.some((l) => l.on !== q.on || l.arg !== q.arg)) return false;
+    if (!s || s.closed || s.used || asked.some((l) => l.on !== q.on || l.arg !== q.arg)) return null;
     const kind = argOf(toolOf(this.policy, s.tool), q.arg).kind;
-    if (!PATTERNS[kind] || s.args[q.arg].every) return false;
-    const v = picks(request, kind, asked.flatMap((l) => l.candidates));
-    if (v !== null) s.args[q.arg] = { is: v };
-    return v !== null;
+    if (!PATTERNS[kind] || s.args[q.arg].every) return null;
+    return { s, arg: q.arg, kind, candidates: [...new Map(asked.flatMap((l) => l.candidates).map((c) => [canon(kind, c), c])).values()] };
+  }
+
+  /**
+   * The one open question, for the host to show on a screen of its own, where the agent cannot reword it. Null if there
+   * is none, or more than one. `known` is what the slip already settles. Nothing in it is taken from the agent's call.
+   */
+  question() {
+    const q = this.#open();
+    if (!q) return null;
+    const known = {};
+    for (const [k, r] of Object.entries(q.s.args)) {
+      const kind = argOf(toolOf(this.policy, q.s.tool), k).kind;
+      if (k === q.arg) continue;
+      if (own(r, 'is')) known[k] = r.is;
+      else if (own(r, 'from') && PATTERNS[kind]) {
+        const all = [...new Set(sources(r.from).flatMap((src) => this.#candidates(src, kind, '')))];
+        if (all.length === 1) known[k] = all[0];
+      }
+    }
+    return { request: this.request, tool: q.s.tool, known, arg: q.arg, source: sources(q.s.args[q.arg].from).map(showSource).join(' or '), options: q.candidates.map((value) => ({ value, line: this.trace(value, q.kind).line ?? '' })) };
+  }
+
+  /** The user picked one of question()'s options on the host's own screen. Never pass on what the agent says was picked. */
+  choose(value) {
+    const q = this.#open(), v = q?.candidates.find((c) => same(q.kind, c, value));
+    if (v === undefined) return false;
+    q.s.args[q.arg] = { is: v };
+    this.said.push(String(v));
+    this.turn = this.log.length;
+    return true;
   }
 
   get request() { return this.said.join('\n'); }
@@ -502,7 +537,7 @@ export class Session {
    * host said the tool worked. Allowed is not done: without that word it stays `unconfirmed`.
    */
   receipt() {
-    const ended = (ok) => this.steps.map((s, i) => ({ tool: s.tool, times: this.log.filter((l) => l.step === i && l.ok === ok).length })).filter((x) => x.times);
+    const ended = (ok) => this.steps.map((s, i) => { const calls = this.log.filter((l) => l.step === i && l.ok === ok).map((l) => l.args); return { tool: s.tool, times: calls.length, calls }; }).filter((x) => x.times);
     return {
       done: ended(true),
       failed: ended(false),
