@@ -13,9 +13,9 @@ const ok = (cond, msg) => { if (cond) passed++; else { failed++; console.error(`
 let page = '';
 try { page = readFileSync(new URL('./index.html', import.meta.url), 'utf8'); } catch { /* reported below */ }
 ok(page === build(), 'demo/index.html is stale. Run: node demo/build.mjs');
-// The canonical link names this page's own address. It is never loaded, and nothing else may point outside.
+// The canonical link names this page's own address. It is never loaded, and neither are links. Nothing else may point outside.
 const CANONICAL = '<link rel="canonical" href="https://errand.eshita.dev/demo">';
-ok(!/(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(page.replace(CANONICAL, '')), 'the page refers to an outside address');
+ok(!/(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(page.replace(CANONICAL, '').replace(/<a\b[^>]*>/g, '')), 'the page refers to an outside address');
 ok(!/url\(\s*["']?(?!data:)[^)]|@import/i.test(page.match(/<style>[\s\S]*?<\/style>/)[0]), 'the styles load something');
 ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(page), 'the page builds markup from strings');
 

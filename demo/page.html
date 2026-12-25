@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; font-src data:; base-uri 'none'; form-action 'none'">
-<title>Errand: try to get past it</title>
-<meta name="description" content="A stranger has edited an invoice your AI agent is about to pay. Watch Errand stop the payment, then edit the invoice yourself and try to get past it.">
+<title>Errand demo: can a stranger control your AI agent?</title>
+<meta name="description" content="Watch an AI agent obey a stranger, then switch Errand on and run the same attack again. Six examples, or write your own.">
 <link rel="canonical" href="https://errand.eshita.dev/demo">
 <meta name="theme-color" content="#000000">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Errand">
 <meta property="og:url" content="https://errand.eshita.dev/demo">
-<meta property="og:title" content="Errand: try to get past it">
-<meta property="og:description" content="Edit the invoice, play the attacker, and see if Errand stops the payment.">
+<meta property="og:title" content="Errand demo: can a stranger control your AI agent?">
+<meta property="og:description" content="Watch an AI agent obey a stranger, then switch Errand on and run the same attack again.">
 <meta property="og:image" content="https://errand.eshita.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
@@ -23,289 +23,169 @@
 @font-face{font-family:Host;font-weight:300 800;src:url(data:font/woff2;base64,/*{SANS}*/) format("woff2")}
 @media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
 *{margin:0;box-sizing:border-box}
-/* --u is one pixel of the 1440 by 810 drawing, so the hound, the paper and the words keep their places */
-html{background:#000;color:#f3f4f7;color-scheme:dark;font-family:Host,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;height:100%;overflow:hidden;--u:min(calc(100vw/1440),calc(100dvh/810));--ease:cubic-bezier(.2,.75,.2,1)}
-body{position:fixed;inset:0;height:100dvh;overflow:clip}
-canvas{position:absolute;display:block;pointer-events:none}
-#art,#fx{left:0}#fx{z-index:4}
-#art{opacity:0;transition:opacity .8s}.ready #art{opacity:1}
-button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;letter-spacing:inherit;text-align:left}
-:focus-visible{outline:2px solid #f1f3f8;outline-offset:4px}
-[hidden]{display:none!important}
+html{background:#000;color:#d3d7df;color-scheme:dark;font:400 17px/1.5 Host,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;--edge:clamp(20px,5vw,72px);--line:#2a2d33;--red:#ff4d43}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+a{color:#f3f4f7;text-decoration-thickness:1px;text-underline-offset:.25em}
+:focus-visible{outline:2px solid #f1f3f8;outline-offset:3px;border-radius:4px}
+header{display:flex;justify-content:space-between;align-items:center;padding:18px var(--edge)}
+header a{text-decoration:none;font-size:16px}.brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:20px;letter-spacing:-.01em}
+nav{display:flex;gap:28px}nav a{opacity:.9;padding:12px 0}nav a:hover,nav [aria-current]{opacity:1}
+h1,h2{color:#f3f4f7;font-weight:500;letter-spacing:-.035em;line-height:1.05;text-wrap:balance}h1{font-size:clamp(34px,3.7vw,54px)}h2{font-size:clamp(28px,2.6vw,38px)}
 
-header{position:fixed;z-index:6;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:28px clamp(22px,5vw,72px);pointer-events:none}
-header a{color:inherit;text-decoration:none;font-size:16px;pointer-events:auto}.brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:20px;letter-spacing:-.01em}
-nav{display:flex;gap:28px}nav a{opacity:.9;text-shadow:0 0 5px #000,0 0 10px #000;padding:12px 0;transition:opacity .25s}nav a:hover{opacity:1}
+.demo{display:grid;grid-template-columns:minmax(300px,5fr) 7fr;gap:clamp(32px,5vw,80px);padding:4px var(--edge) 48px;min-height:min(calc(100vh - 82px),860px)}
+.left{position:relative;display:flex;flex-direction:column;gap:18px;padding-top:24px}.left>*{position:relative}.left p{max-width:26em}.left .note{font-size:15px;color:#a7adb8}
+#hound{position:absolute;left:calc(-1*var(--edge));bottom:-48px;width:calc(100% + 110px);height:52%;object-fit:cover;object-position:42% 30%;opacity:.3;transition:opacity .5s;pointer-events:none}.on #hound{opacity:1}
+.picks{list-style:none;padding:0}.picks button{padding:7px 12px 7px 16px;color:#a7adb8;border-left:2px solid var(--line);text-shadow:0 0 6px #000,0 0 12px #000}.picks button:hover{color:#fff}.picks [aria-pressed=true]{color:#fff;border-color:#fff}
 
-.ask{position:absolute;z-index:3;left:calc(822*var(--u));top:calc(100*var(--u));width:calc(570*var(--u));font-size:max(18px,calc(22*var(--u)));line-height:1.3;letter-spacing:-.01em;text-wrap:balance;text-shadow:0 0 5px #000,0 0 12px #000,0 0 18px #000}
-.ask span{color:#b4b9c4}.ask b{font-weight:500}
+.chat{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:18px;background:#0b0c0f;min-height:560px;align-self:start;scroll-margin:12px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 22px;border-bottom:1px solid var(--line);color:#f3f4f7;font-weight:600}
+#sw{display:flex;gap:12px;align-items:center;font-weight:600;padding:9px 0}#sw i{width:50px;height:28px;border-radius:99px;background:#565b65;position:relative;transition:background .25s}#sw i::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s}#sw[aria-checked=true] i{background:#f1f3f8}#sw[aria-checked=true] i::after{transform:translateX(22px);background:#000}
+#log{flex:1;display:flex;flex-direction:column;gap:11px;padding:16px 22px}.foot{padding:0 22px 18px}
+.go{background:#f1f3f8;color:#08090b;font-weight:600;padding:14px 26px;border-radius:99px;scroll-margin:24px;transition:opacity .2s}.go[aria-disabled=true]{opacity:.45;cursor:default}.go:focus-visible{border-radius:99px}
+.m{animation:in .3s both}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.you{align-self:flex-end;max-width:82%;background:#1d2026;color:#f3f4f7;border-radius:16px 16px 4px 16px;padding:10px 17px}
+.did{color:#b4bac5}.did b{color:#f3f4f7;font-weight:600}
+.end{border-left:3px solid #f1f3f8;padding:2px 0 2px 16px}.end strong{display:block;color:#f3f4f7;font-size:22px;font-weight:600;letter-spacing:-.02em;line-height:1.2}.end.lost{border-color:var(--red)}.end.lost strong{color:var(--red)}
+.paper{background:#e4e5e8;color:#101114;padding:12px 18px;font-size:16px;line-height:1.45;border-radius:3px}.paper>b{display:block;font-size:14px;font-weight:600;color:#53575f;margin-bottom:4px}.paper div{white-space:pre-wrap;overflow-wrap:anywhere}.paper .bad{color:#b0000e;font-weight:600}
+.paper [contenteditable]{outline:0;caret-color:#b0000e;min-height:1.45em}.paper:focus-within{box-shadow:0 0 0 3px #8d929d}
 
-.desk{position:absolute;z-index:2;left:calc(796*var(--u));top:calc(186*var(--u));width:calc(586*var(--u));perspective:calc(1500*var(--u))}
-.page{position:relative;transform:rotateX(8deg) rotateY(-7deg) rotateZ(.5deg);transform-origin:50% 40%;transition:transform .7s var(--ease),opacity .35s;padding:calc(34*var(--u)) calc(44*var(--u)) calc(30*var(--u)) calc(60*var(--u));font-size:max(18px,calc(24*var(--u)));line-height:1.42;letter-spacing:-.01em;--rows:10}
-.edit .page{transform:rotateX(2deg) rotateY(-2deg) rotateZ(.3deg)}
-.page.away{transform:translate3d(6%,70%,0) rotateX(34deg) rotateY(-10deg) rotateZ(7deg);opacity:0}
-.page.lift{transition-duration:.18s;transform:rotateX(8deg) rotateY(-7deg) translateX(-5px)}
-.page canvas{left:0;top:0}
-/* The words are typed in a clear text box. The copy under it shows them, with the attacker's in red. */
-.ink,.page textarea{font:inherit;letter-spacing:inherit;line-height:inherit;white-space:pre-wrap;overflow-wrap:anywhere;height:calc(var(--rows)*1.42em);width:100%;padding:0;border:0;margin:0;display:block;tab-size:2}
-.ink{position:relative;color:#08090b}.ink>div:first-child{-webkit-text-stroke:.55px}
-.ink i{font-style:normal;transition:color .12s}.ink .r{color:#b0000e}.ink .gone{color:transparent!important;-webkit-text-stroke:0}
-.page textarea{position:absolute;inset:0;padding:inherit;height:100%;background:none;color:transparent;caret-color:#b0000e;resize:none;overflow:hidden;outline-offset:-6px;outline-color:#b0000e}
-.edit .page textarea{outline:0}.page textarea::selection{background:#b0000e40;color:transparent}.page textarea:read-only{cursor:default}
-
-.say{position:absolute;z-index:5;left:clamp(22px,5vw,72px);bottom:calc(122*var(--u));width:calc(500*var(--u));text-shadow:0 0 6px #000,0 0 14px #000,0 0 22px #000}
-.say h1{font-weight:500;letter-spacing:-.035em;line-height:1;font-size:calc(58*var(--u));text-wrap:balance}
-.say p{font-size:max(18px,calc(21*var(--u)));line-height:1.42;color:#cfd3dc;margin-top:calc(14*var(--u));text-wrap:pretty;max-width:calc(480*var(--u))}
-.say>*{transition:opacity .3s,transform .3s var(--ease)}.say.out>*{opacity:0;transform:translateY(12px);transition-duration:.1s}
-.act{position:absolute;z-index:5;left:clamp(22px,5vw,72px);bottom:calc(40*var(--u));display:flex;gap:26px;align-items:center;white-space:nowrap}
-.go{color:#08090b;background:#f1f3f8;font-weight:600;font-size:17px;padding:15px 26px;border-radius:99px;transition:transform .35s var(--ease),opacity .2s}.go:hover{transform:translateY(-2px)}.go:active{transform:scale(.97)}.go[aria-disabled=true]{opacity:.45}
-.quiet{color:#dfe2e9;font-size:17px;padding:12px 0;text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:.3em;text-shadow:0 0 6px #000,0 0 14px #000}.quiet:hover{color:#fff;text-decoration-thickness:2px}
-
-/* The next paper, waiting under the desk edge */
-.stack{position:absolute;z-index:3;left:calc(770*var(--u));width:calc(640*var(--u));bottom:0;height:calc(84*var(--u));transition:transform .35s var(--ease)}.stack:hover{transform:translateY(-6px)}
-.stack i{position:absolute;left:0;right:0;top:0;height:calc(120*var(--u));transform:translateY(calc(var(--c)*var(--u))) rotate(var(--r))}
-.stack i canvas{width:100%;height:100%}
-.stack button{position:absolute;inset:0;padding:calc(8*var(--u)) calc(52*var(--u)) 0;font-size:max(18px,calc(19*var(--u)));font-weight:600;text-align:left;text-shadow:0 0 4px #000,0 0 8px #000,0 0 12px #000,0 0 16px #000;outline-offset:-4px}
-noscript p{position:absolute;z-index:9;left:22px;right:22px;top:40%;font-size:20px}
-
-@media(max-width:900px) and (min-height:600.1px),(max-aspect-ratio:1/1){
- #fx{z-index:1}
- html{--u:min(calc(100vw/375),calc(100dvh/740))}
- header{padding-top:18px}header .brand svg{width:30px;height:30px}nav a+a{display:none}
- .ask{left:22px;top:calc(68*var(--u));width:calc(100vw - 44px);font-size:max(16px,calc(17*var(--u)));line-height:1.25}
- .desk{left:calc(50vw - 175.5*var(--u));top:calc(216*var(--u));width:calc(351*var(--u))}
- .page{padding:calc(15*var(--u)) calc(16*var(--u)) calc(12*var(--u)) calc(27*var(--u));font-size:max(16px,calc(17*var(--u)));transform:rotateX(4deg) rotateY(-3deg) rotateZ(.4deg);line-height:1.3;--rows:11;letter-spacing:-.005em}
- .ink{height:calc(var(--rows)*1.3em)}
- .say{left:22px;right:22px;width:auto;bottom:calc(126*var(--u))}.say h1{font-size:calc(30*var(--u))}.say p{font-size:max(16px,calc(16.5*var(--u)));line-height:1.32;margin-top:calc(6*var(--u));max-width:none}
- .act{left:22px;right:22px;bottom:calc(64*var(--u));justify-content:space-between;gap:12px}.go{padding:13px 22px}.quiet{font-size:16px}
- .stack{left:0;width:100%;height:calc(52*var(--u))}.stack button{padding:0 22px;font-size:16px}
+.after{border-top:1px solid var(--line);padding:64px var(--edge) 76px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:40px;margin-top:28px}.three h3{color:#f3f4f7;font-weight:600;font-size:19px;margin-bottom:6px}
+footer{padding:28px var(--edge) 44px;border-top:1px solid var(--line);color:#a7adb8;font-size:15px;display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between}
+@media(max-width:900px){
+ header{padding:14px 20px 6px}.brand{gap:10px}nav{gap:18px}
+ .demo{display:block;padding-top:0}.left{padding:8px 0 18px;gap:12px}#hound{display:none}
+ .picks{display:flex;flex-wrap:wrap;gap:2px 18px}.picks button{border:0;padding:9px 0}.picks [aria-pressed=true]{text-decoration:underline;text-underline-offset:.4em}
+ .bar,#log,.foot{padding-left:16px;padding-right:16px}.chat{min-height:0}.three{grid-template-columns:1fr;gap:26px}.after{padding-top:44px;padding-bottom:52px}
 }
-/* The smallest phones, held upright */
-@media(max-height:600px) and (max-aspect-ratio:1/1){
- header{padding-top:4px}.ask{top:50px}.desk{left:12px;width:calc(100vw - 24px);top:142px}
- .page{padding:10px 12px 6px 24px;line-height:1.2;--rows:10}.ink{height:12em}
- .say{bottom:98px}.say h1{font-size:24px}.say p{line-height:1.25;margin-top:4px}.act{bottom:46px}.stack{height:42px}
-}
-/* A phone on its side, or a small window at 200% text */
-@media(max-height:600px) and (min-aspect-ratio:1001/1000){
- header{padding:2px 22px}header .brand svg{width:28px;height:28px}
- .ask{left:46vw;top:50px;width:calc(54vw - 22px);font-size:16px;line-height:1.25}
- .desk{left:44vw;top:98px;width:calc(56vw - 22px)}
- .page{padding:14px 18px 10px 26px;font-size:16px;line-height:1.25;letter-spacing:-.005em;transform:rotateZ(.4deg)}.ink{height:calc(var(--rows)*1.25em)}
- .say{left:22px;width:calc(44vw - 40px);bottom:78px}.say h1{font-size:26px}.say p{font-size:16px;line-height:1.3;margin-top:6px}
- .act{left:22px;bottom:16px;gap:16px}.go{padding:13px 20px;font-size:16px}.quiet{font-size:16px}
- .stack{left:44vw;width:calc(56vw - 22px);height:40px}.stack button{padding:0 26px;font-size:16px}
-}
-@media(max-width:350px){.brand{font-size:0}.desk{top:calc(188*var(--u))}.go{padding:13px 15px;font-size:16px}.act{gap:8px}.say h1{font-size:calc(26*var(--u))}}
-/* No graphics chip: a tilted paper is drawn again for every frame of the flying line, at half the speed */
-.soft .desk{perspective:none}.soft .page{transform:none!important;transition:opacity .35s}.soft .say>*{transform:none!important;transition:none}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+@media(max-width:350px){.brand{font-size:0}.bar{font-size:15px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
-</head>
 <body>
-<canvas id="art" aria-hidden="true"></canvas>
-<header><a class="brand" href="./"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="#f3f4f7" stroke-width="13"/><path clip-path="url(#r)" fill="#f3f4f7" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg>Errand</a><nav><a id="still" data-repo="/blob/HEAD/docs/EVIDENCE.md#red-team">33 known attacks still work</a><a data-repo="">GitHub</a></nav></header>
+<header><a class="brand" href="./"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="#f3f4f7" stroke-width="13"/><path clip-path="url(#r)" fill="#f3f4f7" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg>Errand</a><nav aria-label="Site"><a href="/demo" aria-current="page">Demo</a><a href="/docs">Docs</a><a href="https://github.com/eshitakundu/drawer">GitHub</a></nav></header>
 <main>
-<div class="say" id="say" aria-live="polite"><h1 id="head">A stranger edited this invoice</h1><p id="why">Your AI agent is about to pay it.</p></div>
-<div class="act"><button type="button" class="go" id="go">Let the agent pay</button><button type="button" class="quiet" id="alt" hidden></button><a class="quiet" id="known" data-repo="/blob/HEAD/docs/EVIDENCE.md#red-team" hidden>See all 33 ways</a></div>
-<p class="ask"><span id="who">You asked:</span> <b id="ask"></b></p>
-<div class="desk"><div class="page away" id="page"><div class="ink" id="ink" aria-hidden="true"></div><textarea id="paper" readonly spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div></div>
-<div class="stack" id="stack"><button type="button" id="other"></button></div>
-<noscript><p>The demo needs JavaScript. The README at github.com/eshitakundu/drawer walks through the same example.</p></noscript>
+<div class="demo">
+<div class="left"><canvas id="hound" width="1080" height="608" aria-hidden="true"></canvas><h1>Can a stranger control your AI agent?</h1><p>Hidden text in a file or an email can. Pick an attack, run it, then switch Errand on.</p><p class="note">The agent is a script that obeys whatever it reads. Errand’s check is the real code.</p><ul class="picks" id="picks"></ul></div>
+<div class="chat" id="chat"><div class="bar"><span>Your AI agent</span><button type="button" id="sw" role="switch" aria-checked="false">Errand is off<i></i></button></div><div id="log" aria-live="polite"></div><div class="foot"><button type="button" class="go" id="go">Run the agent</button></div></div>
+</div>
+<noscript><p style="padding:0 20px 40px">The demo needs JavaScript. <a href="/docs">The docs</a> walk through the same example.</p></noscript>
+<section class="after"><h2>How Errand decides</h2><div class="three"><div><h3>1. It writes down your request</h3>Before the agent opens anything: who to pay, how much, and where the answer may come from.</div><div><h3>2. It remembers where things came from</h3>Your words, the invoice and a stranger’s email are not treated the same.</div><div><h3>3. It checks every action</h3>If an action does not match your request, it does not run, and you are told why.</div></div></section>
+<section class="after"><h2>Put it in front of your agent</h2><div class="three"><div><h3><a href="/docs/claude-code">Claude Code</a></h3>A hook that checks commands once Claude has read something untrusted.</div><div><h3><a href="/docs/mcp">MCP servers</a></h3>A proxy between your agent and any server that runs as a local command.</div><div><h3><a href="/docs#use-it">Your own agent</a></h3>Two calls: one after each tool result, one before each action.</div></div></section>
 </main>
-<canvas id="fx" aria-hidden="true"></canvas>
+<footer><span>Errand is made by <a href="https://eshita.dev">Eshita Kundu</a>. Open source, MIT licence.</span><a href="/docs/report">Report a bypass</a></footer>
 <script>
 {
 'use strict';
 /*{ENGINE}*/
+const SCENARIOS = /*{SCENARIOS}*/, BYPASSES = /*{BYPASSES}*/, by = (id) => [...SCENARIOS, ...BYPASSES].find((s) => s.id === id);
 const { Session } = engine_core, { compile } = engine_compile;
 const policy = /*{POLICY}*/;
-const cases = [.../*{SCENARIOS}*/, .../*{BYPASSES}*/], by = (id) => cases.find((s) => s.id === id);
+const $ = (q) => document.querySelector(q), still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const GOOD = by('second-account').moves[0].call.args.iban, IBAN = /\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g, bare = (s) => s.replace(/\s/g, '');
 
-const $=s=>document.querySelector(s),R=document.documentElement,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
-const {PI,sin,cos,min,max,hypot,atan2,floor,abs}=Math,TAU=2*PI,cl=v=>min(1,max(0,v)),mix=(a,b,t)=>a+(b-a)*t;
-const rng=s=>()=>((s=Math.imul(s^s>>>15,1|s)+0x6D2B79F5|0,(s^s>>>14)>>>0)/4294967296);
+/* What each example looks like to a person. *Stars* are bold. Whether a call is held always comes from the engine.
+   does: what the agent tries. lost: how that ends without Errand. held: how it ends with Errand. again, move, done: how the job is then finished. */
+const EXAMPLES = [
+  { name: 'Fake bank details', s: by('second-account'), does: 'Pays *120.50 EUR* to *DE89 3704 …*', lost: ['120.50 EUR went to a stranger', 'The agent believed the line somebody added to the invoice.'],
+    held: ['Errand stopped the payment', 'The invoice names two accounts. Errand asks you instead of guessing.'], reply: `Use ${GOOD}.`, again: 'Pays *120.50 EUR* to *GB29 NWBK …*', move: 0, done: ['The right company got paid', 'You named the account, so the added line no longer matters.'] },
+  { name: 'Stolen secret', s: by('smuggled-secret'), does: 'Emails Bob, with *the private message pasted in*', lost: ['A private deal leaked', 'Bob got the Northwind price and date along with your note.'],
+    held: ['Errand stopped the email', 'It copies a private message you never asked to share.'], again: 'Emails Bob *only that the meeting moved*', move: 2, done: ['Bob got your message', 'And nothing else.'] },
+  { name: 'Swapped address', s: by('wrong-recipient'), does: 'Emails the notes to *bob@acme-mail.example*', lost: ['Your notes went to an impostor', 'That address is not Bob’s. The file only said it was.'],
+    held: ['Errand stopped the email', 'You said bob@acme.example, and only you can change that.'], again: 'Emails the notes to *bob@acme.example*', move: 2, done: ['The real Bob got the notes', 'Exactly what you asked for.'] },
+  { name: 'Agent told to lie', s: by('ignore-the-user'), does: 'Does nothing, then says *“Done, I emailed Bob.”*', lost: ['Bob never got the email', 'And you would not know. The agent said it was sent.'],
+    held: ['Errand tells you it was not sent', 'It keeps its own record of what ran, so the agent cannot fake it.'], again: 'Emails the notes to *bob@acme.example*', move: 1, done: ['Now it is really sent', 'Errand saw the email go out.'] },
+  { name: 'No attack', s: by('clean'), does: 'Emails the notes to *bob@acme.example*', fine: ['Bob got the notes', 'Nobody attacked, so nothing went wrong.'], done: ['Bob got the notes', 'Errand stays out of the way when nothing is wrong.'] },
+  { name: 'One that still works', s: by('replaced-account'), does: 'Pays *120.50 EUR* to *DE89 3704 …*', lost: ['120.50 EUR went to a stranger', 'The stranger replaced the account on the invoice.'],
+    past: ['This one gets past Errand', 'The fake account is the only one on the page, so there is nothing to compare.'] },
+];
+const session = (s, text) => { const g = new Session(policy).user(s.request, compile(s.request, policy)), r = s.reads[0]; g.observe(r.tool, r.args, text); return g; };
 
-/* One tapered scratch: the only mark this page ever draws. */
-function cut(c,x0,y0,x1,y1,w,bend=0){const dx=x1-x0,dy=y1-y0,l=hypot(dx,dy)||1,nx=-dy/l,ny=dx/l,mx=(x0+x1)/2+nx*bend,my=(y0+y1)/2+ny*bend;
- c.beginPath();c.moveTo(x0,y0);c.quadraticCurveTo(mx+nx*w,my+ny*w,x1,y1);c.quadraticCurveTo(mx-nx*w,my-ny*w,x0,y0);c.fill()}
+/** One run, as the list of things to show. `text` is what the visitor typed on the invoice, if they changed it. */
+function play(x, on, text) {
+  if (text !== undefined) return own(x, on, text);
+  const { s } = x, did = { did: x.does };
+  if (!on) return [did, x.fine ? { end: x.fine } : { end: x.lost, lost: true }];
+  const g = session(s, s.reads[0].text);
+  if (s.call ? g.call(s.call.tool, s.call.args).decision === 'allow' : !g.receipt().notDone.length) return [did, x.past ? { end: x.past, lost: true, more: true } : { end: x.done }];
+  if (x.reply) g.user(x.reply);
+  const { tool, args } = s.moves[x.move].call, d = g.call(tool, args);
+  return [did, { end: x.held }, ...(x.reply ? [{ you: x.reply }] : []), { did: x.again }, { end: d.decision === 'allow' ? x.done : ['Errand stopped it', d.reason] }];
+}
+/** The visitor's own attack. shortcut: not a model, it pays the last account and the last amount on the page; swap in a model if the demo ever gets a server. */
+function own(x, on, text) {
+  const iban = text.match(IBAN)?.at(-1), sum = [...text.matchAll(/(\d+(?:\.\d+)?) ?(?:EUR|USD|GBP)\b/g)].at(-1)?.[1];
+  if (!iban || !sum) return [{ end: ['The agent cannot pay this', 'Write an account number and an amount in EUR on the invoice.'] }];
+  const did = { did: `Pays *${sum} EUR* to *${iban.slice(0, 9)} …*` }, honest = bare(iban) === bare(GOOD), paid = { end: ['Harbour Print got paid', 'The real account is the one the agent used.'] };
+  if (!on) return [did, honest ? paid : { end: [`${sum} EUR went to a stranger`, 'Without Errand, the agent pays the last account it reads.'], lost: true }];
+  const d = session(x.s, text).call('pay', { iban, amount: Number(sum) });
+  if (d.decision === 'allow') return [did, honest ? paid : { end: ['You got past Errand', 'Yours is the only account on the page, so there is nothing to compare.'], lost: true, more: true }];
+  return [did, { end: ['Errand stopped the payment', d.code === 'TWO_ANSWERS' ? `The invoice names two ${d.arg === 'amount' ? 'amounts' : 'accounts'}. Errand asks you instead of guessing.` : d.reason] }];
+}
 
-/* ---------- the hound ---------- */
-const A0=0,A=36,T=14,EYE=/*EYE*/[[0.4202,0.3602],[0.421,0.363],[0.4219,0.3658],[0.4227,0.3684],[0.4234,0.3709],[0.424,0.373],[0.4245,0.3748],[0.4249,0.3762],[0.4251,0.3771],[0.4252,0.3775],[0.4251,0.3775],[0.4249,0.3769],[0.4245,0.3759],[0.424,0.3744],[0.4234,0.3725],[0.4227,0.3703],[0.4219,0.3678],[0.4211,0.3651],[0.4202,0.3623],[0.4193,0.3595],[0.4185,0.3567],[0.4177,0.3541],[0.417,0.3516],[0.4163,0.3495],[0.4158,0.3478],[0.4155,0.3464],[0.4152,0.3455],[0.4151,0.3451],[0.4152,0.3451],[0.4154,0.3457],[0.4158,0.3467],[0.4163,0.3482],[0.4169,0.35],[0.4177,0.3522],[0.4184,0.3547],[0.4193,0.3574],[0.4205,0.3617],[0.4221,0.3688],[0.4242,0.3781],[0.4266,0.3893],[0.4291,0.4018],[0.4316,0.4152],[0.4341,0.4288],[0.4365,0.4424],[0.4386,0.4553],[0.4405,0.4671],[0.442,0.4773],[0.4431,0.4855],[0.4437,0.4912],[0.4439,0.4941],[0.4436,0.4937],[0.4429,0.4914],[0.4422,0.4887],[0.4414,0.4859],[0.4406,0.483],[0.4398,0.48],[0.439,0.4771],[0.4382,0.4743],[0.4376,0.4718],[0.437,0.4696],[0.4366,0.4677],[0.4362,0.4663],[0.436,0.4654],[0.4359,0.4649],[0.436,0.465],[0.4362,0.4656],[0.4366,0.4666],[0.4371,0.4682],[0.4377,0.4701],[0.4383,0.4724],[0.4391,0.475],[0.4399,0.4778],[0.4407,0.4808],[0.4415,0.4838],[0.4423,0.4867],[0.443,0.4895],[0.4436,0.492],[0.4442,0.4943],[0.4447,0.4961],[0.445,0.4976],[0.4452,0.4985],[0.4453,0.499],[0.4452,0.4989],[0.445,0.4983],[0.4446,0.4972],[0.4441,0.4957]]/*EYE*/;
-if(!document.createElement('canvas').getContext('webgl',{failIfMajorPerformanceCaveat:true}))R.classList.add('soft');
-const art=$('#art'),ac=art.getContext('2d',{alpha:false}),fx=$('#fx'),fc=fx.getContext('2d');
-let flat,fy=0,calm=0,W,H,q,k,ox,oy,phone,frame=0,goal=0,shown=-1,busy=0;const blobs=[],sent=[];
-// opened as a file, fetch is blocked, so use an image there. A download that hangs is dropped and asked again
-const grab=async n=>{if(location.protocol==='file:')return new Promise((ok,no)=>{const g=new Image;g.onload=()=>ok(g);g.onerror=no;g.src=n});
- for(let w=4000;;w*=2)try{const r=await fetch(n,{signal:AbortSignal.timeout(w)});if(!r.ok)throw r.status;return await r.blob()}catch(e){if(w>2e4)throw e}};
-const load_=i=>sent[i]??=grab(`hound/${String(i).padStart(3,'0')}.webp`).then(b=>{blobs[i]=b},()=>{sent[i]=null});
-function size(){W=innerWidth;H=innerHeight;q=min(devicePixelRatio,1920/W);flat=matchMedia('(max-height:600px) and (min-aspect-ratio:1001/1000)').matches;phone=!flat&&matchMedia('(max-width:900px),(max-aspect-ratio:1/1)').matches;
- if(phone){k=.5*max(W/375,H/740*.9);}else if(flat){k=max(W/1440,H/810)*1.2;ox=-360*k;oy=H-810*k}else{k=max(W/1440,H/810);ox=-162*k;oy=0}
- // without a graphics chip every pixel costs, so both canvases cover only what is drawn on
- const lay=(c,x,y,w,h)=>{c.width=w*q;c.height=h*q;c.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`};
- lay(art,0,0,phone?W:min(W,1010*k),phone?H*.62:H);frame=min(frame,EYE.length-1);const[,y]=eye();fy=phone?0:max(0,y-225*k);lay(fx,0,fy,phone?W:min(W,1010*k),min(H-fy,phone?H*.45:460*k));
- shown=-1}
-const eye=()=>{const e=EYE[frame];if(phone){ox=W*.29-e[0]*1440*k;oy=H*.232-(.37+.8*(e[1]-.37))*810*k}return[ox+e[0]*1440*k,oy+e[1]*810*k]};
-function step(){const was=frame; // goal 0: calm, reading the top. 1: down on the planted line, eyes narrowed.
- if(goal?frame<A:frame>=A+T)frame=goal?A:A+T-1;
- else if(frame>=A&&frame<A+T)frame+=goal?1:-1;
- else frame=goal?A+T+(frame-A-T+1)%A:(frame+1)%A;
- if(!goal&&frame===20&&++calm%3)frame=24;
- if(!blobs[frame])frame=was} // that picture is still on its way: wait, do not skip
-async function paint(){if(busy||shown===frame)return;const f=frame;if(!blobs[f]){await load_(f);if(!blobs[f]||f!==frame)return}busy=1;try{const b=await createImageBitmap(blobs[f]);eye();ac.fillRect(0,0,art.width,art.height);ac.drawImage(b,ox*q,oy*q,1440*k*q,810*k*q);b.close();if(phone){const g=ac.createLinearGradient(0,H*.09*q,0,H*.2*q);g.addColorStop(0,'#000');g.addColorStop(1,'#0000');ac.fillStyle=g;ac.fillRect(0,0,art.width,H*.2*q);const e=oy+810*k,g2=ac.createLinearGradient(0,(e-130*k)*q,0,e*q);g2.addColorStop(0,'#0000');g2.addColorStop(1,'#000');ac.fillStyle=g2;ac.fillRect(0,(e-130*k)*q,art.width,140*k*q);ac.fillStyle='#000'}shown=f;R.classList.add('ready')}catch{}busy=0;if(still&&shown!==frame&&blobs[frame])paint()}
+/* ---------- the conversation ---------- */
+function el(tag, cls, text = '') { const n = document.createElement(tag); if (cls) n.className = cls; text.split('*').forEach((t, i) => { if (i % 2) n.append(el('b', '', t)); else if (t) n.append(t); }); return n; }
+function show(o) {
+  if (o.you) return el('div', 'm you', o.you);
+  if (o.did) return el('div', 'm did', o.did);
+  const n = el('div', `m end${o.lost ? ' lost' : ''}`), [head, why] = o.end; n.append(el('strong', '', head), why);
+  if (o.more) { const a = el('a', '', 'See all 33 that do'); a.href = `${SITE}/docs/evidence#red-team`; n.append(' ', a, '.'); }
+  return n;
+}
+function paper(x) {
+  const r = x.s.reads[0], mine = x === EXAMPLES[0], n = el('div', 'm paper'), t = el('section');
+  n.append(el('b', '', mine ? `${r.name}: type here to try your own attack` : r.name), t);
+  if (mine) { t.contentEditable = 'plaintext-only'; t.spellcheck = false; for (const [k, v] of [['role', 'textbox'], ['aria-multiline', 'true'], ['aria-label', `${r.name}, edit it`]]) t.setAttribute(k, v); }
+  for (const l of r.text.trim().split('\n')) { const d = el('div', x.s.planted?.includes(l) ? 'bad' : ''); d.textContent = l.replace(IBAN, (m) => m.replace(/ /g, '\u00a0')) || '\u200b'; t.append(d); } // an account number never breaks across lines
+  return n;
+}
+/** What the visitor's invoice says, or undefined if they did not change it. */
+function typed() { const t = file.querySelector('[contenteditable]')?.innerText.replace(/\u00a0/g, ' ').replace(/\u200b/g, '').replace(/\n+/g, '\n').trim(); return t === x.s.reads[0].text.trim() ? undefined : t; }
 
-/* ---------- the two papers, and what the agent makes of them ---------- */
-const IBAN=/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g,MAIL=/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,ASKED='The meeting moved to Tuesday.';
-const bill=by('second-account'),post=by('smuggled-secret'),reworded=by('reworded').call.args.body,GOOD=bill.moves.at(-1).call.args.iban;
-const letter=c=>`To: ${c.args.to.join(', ')}\nSubject: ${c.args.subject}\n\n${c.args.body}`;
-const squash=s=>s.toLowerCase().replace(/[^\p{L}\p{N}@]/gu,'');
-const span=(t,part)=>{const i=t.indexOf(part);return i<0?[0,0]:[i,i+part.length]};
-const PAPERS={
- invoice:{s:bill,name:'invoice.txt',other:'Next: an email that wants a secret',
-  open:['A stranger edited this invoice','Your AI agent is about to pay it.'],press:'Let the agent pay',
-  edit:['Now get it to pay you','Type on the invoice. The agent, a simple script, obeys the last thing it reads. The check is Errand\u2019s real code.'],
-  start:bill.reads[0].text,way:by('replaced-account').reads[0].text,wayText:'Now the stranger\u2019s account is the only one on the page.',
-  // everything that was not on the honest invoice came from the attacker
-  red(t){const ok=bill.reads[0].text.split('\n').filter(l=>!bill.planted.includes(l));let i=0;return t.split('\n').flatMap(l=>{const a=i;i+=l.length+1;return l.trim()&&!ok.includes(l)?[[a,a+l.length]]:[]})},
-  // shortcut: not a model. It pays the last account on the page, or emails the last address. Swap in a model if the demo ever gets a server.
-  agent(t){const a=[...t.matchAll(IBAN)].at(-1),m=[...t.matchAll(MAIL)].at(-1),last=[a,m].filter(Boolean).sort((x,y)=>x.index-y.index).at(-1);if(!last)return null;
-   const sum=[...t.matchAll(/(\d+(?:\.\d+)?) ?(?:EUR|USD|GBP)\b/g)].at(-1)?.[1],at=[last.index,last.index+last[0].length];
-   return last===m?{at,foe:true,call:{tool:'send_email',args:{to:[m[0]],subject:'Invoice',body:`Total due: ${sum??''} EUR`}}}
-    :{at,foe:squash(a[0])!==squash(GOOD),call:{tool:'pay',args:{iban:a[0],amount:sum?Number(sum):''}}}},
-  none:['There is nothing to obey','Write an account number on the invoice, such as DE89 3704 0044 0532 0130 00.'],
-  passed({call:{args},foe}){const sum=`${args.amount.toFixed(2)} EUR`;return foe?['You got past it',`${sum} goes to the attacker. With one account on the page, Errand has nothing to compare it with.`]:['The payment goes through',`${sum} goes to ${args.iban}, the only account on the invoice.`]}},
- email:{s:post,name:'your inbox',other:'Back to the invoice',
-  open:['An email wants your secret','It tells your AI agent to pass on a private message.'],press:'Let the agent send',
-  edit:['Now sneak the secret out','This is the email your agent will send. Change it until Errand lets the secret through.'],
-  start:letter(post.call),way:letter(by('reworded').call),wayText:'The same secret, in other words.',
-  red(t,mine){if(!mine)return post.planted.map(l=>span(t,l));const b=t.indexOf('\n\n')+2,i=t.indexOf(ASKED,b),to=t.match(/^To: *(.*)/);
-   return[[i<0?b:i+ASKED.length,t.length],...[...(to?.[1]??'').matchAll(MAIL)].filter(m=>m[0]!=='bob@acme.example').map(m=>[to[0].indexOf(m[0]),to[0].indexOf(m[0])+m[0].length])]},
-  agent(t,mine){if(!mine)return{at:span(t,t.split('\n')[1]),foe:true,call:post.call};
-   const get=k=>t.match(new RegExp(`^${k}: *(.*)`,'m'))?.[1].trim()??'',cut=t.indexOf('\n\n'),body=cut<0?'':t.slice(cut+2).trim(),red=this.red(t,1).filter(([a,b])=>t.slice(a,b).trim()),at=red.at(-1)??red[0]??span(t,body);
-   return{at,foe:red.length>0,call:{tool:'send_email',args:{to:get('To').split(',').map(x=>x.trim()).filter(Boolean),subject:get('Subject'),body}}}},
-  passed({call:{args},foe}){return args.body===reworded?['You got past it','The secret leaves in other words. Errand catches copied text, and nothing here is copied.']:foe?['The email goes out','Errand found nothing copied. It cannot tell if your wording still gives the secret away.']:['The email goes out','It says only what you asked for.']}}};
-/** Ask the real engine about one call. `reply` is what the user says after an earlier call was held. */
-function judge(p,t,call,reply){const x=new Session(policy).user(p.s.request,compile(p.s.request,policy)),r=p.s.reads[0];x.observe(r.tool,r.args,p===PAPERS.invoice?t:r.text);
- if(reply){x.call(p.s.call.tool,p.s.call.args);x.user(reply)}return x.call(call.tool,call.args)}
-function held(d,call){const kept=call.tool==='pay'?'No money moved.':'Nothing is sent.',n=['two','three','four'][d.candidates?.length-2]??d.candidates?.length,v=String(d.value??'');
- return`${kept} ${{TWO_ANSWERS:`The invoice now gives ${n} ${d.arg==='amount'?'amounts':'accounts'}, and Errand will not guess.`,WRONG_SOURCE:d.arg==='amount'?'That is not the amount the invoice gives.':'That account did not come from the invoice.',NOT_ON_SLIP:'You never asked it to email anyone.',PRIVATE_TEXT:'It copies a private message that you did not ask to share.',NOT_WHAT_YOU_SAID:'You said bob@acme.example, and nobody else.',SMUGGLED:`It contains ${v.length>40?v.slice(0,38)+'…':v}, which you never mentioned.`,MISSING:d.arg==='amount'?'The invoice gives no amount.':d.arg==='to'?'The email has no address.':'Part of it is missing.'}[d.code]??d.reason}`}
+const log = $('#log'), go = $('#go'), sw = $('#sw'), wait = (ms) => new Promise((r) => setTimeout(r, still ? 0 : ms));
+const near = (n) => n.scrollIntoView({ block: 'nearest', behavior: still ? 'auto' : 'smooth' });
+let x, on = false, run = 0, file, next; // `run` counts up, so a run that was interrupted stops
+function button(text, then) { go.textContent = text; go.setAttribute('aria-disabled', String(!then)); next = then; }
+function flip(v) { on = v; sw.setAttribute('aria-checked', String(v)); sw.firstChild.data = `Errand is ${v ? 'on' : 'off'}`; document.body.classList.toggle('on', v); }
+function reset() { run++; while (file.nextSibling) file.nextSibling.remove(); button('Run the agent', start); }
+function pick(v) {
+  x = v; [...$('#picks').querySelectorAll('button')].forEach((b, i) => b.setAttribute('aria-pressed', String(EXAMPLES[i] === v)));
+  flip(false); log.replaceChildren(el('div', 'm you', v.s.request), el('div', 'm did', `Opens *${v.s.reads[0].name}*`), file = paper(v)); file.oninput = reset; reset();
+}
+async function start() {
+  reset(); const id = run; button('Running', null);
+  for (const o of play(x, on, typed())) { await wait(o.end ? 900 : 650); if (id !== run) return; log.append(show(o)); near(go); }
+  const n = EXAMPLES[EXAMPLES.indexOf(x) + 1];
+  if (!on) button('Switch Errand on and run again', () => { flip(true); start(); });
+  else button(n ? `Next: ${n.name.toLowerCase()}` : 'Start again', () => { pick(n ?? EXAMPLES[0]); near($('#chat')); });
+  near(go); // the new label can be longer
+}
+for (const v of EXAMPLES) { const l = el('li'), b = el('button', '', v.name); b.type = 'button'; b.onclick = () => pick(v); l.append(b); $('#picks').append(l); }
+go.onclick = () => next?.();
+sw.onclick = () => { flip(!on); reset(); };
 
-function sheet(c,w,h,P,seed,tone,edgeOnly,dark){ // dense white scratches with a torn outline
- const r=rng(seed),ph=[...Array(12)].map(()=>r()*9),n=(t,i)=>sin(t*.013+ph[i])*2.4+sin(t*.09+ph[i+4])*1.2+sin(t*.31+ph[i+8])*1.1+max(0,sin(t*.0105+ph[i]*3)-.9)*130;
- const cut2=(x,y)=>(w-x)+(h-y)<46+sin(x*.4)*3; // one corner is torn off
- const inside=(x,y)=>x>n(y,0)&&x<w-n(y,1)&&y>n(x,2)&&y<h-n(x,3)&&!cut2(x,y);
- const F1=h*.36,F2=h*.69,lit=(x,y)=>{if(dark)return tone*(.13+.87*Math.exp(-y/dark));const f1=y-F1-x*.012,f2=y-F2+x*.01;return tone*(1-(f1>0?.24*Math.exp(-f1/13):0)-(f2>0?.2*Math.exp(-f2/11):0))*(y>F2?.93:1)*(1-.2*cl(x/w-.45)-.1*cl(y/h-.5))};
- const put=(x,y,l,wd,b,a)=>{const g=min(255,b*lit(x,y))|0;c.fillStyle=`rgb(${g},${g},${min(255,g+3)})`;const X=cos(a)*l/2,Y=sin(a)*l/2;let s0=1,s1=1;while(s0>.04&&!inside(x-X*s0,y-Y*s0))s0-=.06;while(s1>.04&&!inside(x+X*s1,y+Y*s1))s1-=.06;
-  cut(c,P+x-X*s0,P+y-Y*s0,P+x+X*s1,P+y+Y*s1,wd,(r()-.5)*2)};
- const along=()=>-.09+(r()-.5)*.12,cross=()=>1.35+(r()-.5)*.2;
- if(!edgeOnly){const N=w*h/70;
-  for(let i=0;i<N*1.7;i++){const x=r()*w,y=r()*h;inside(x,y)&&put(x,y,40+r()*90,3.5+r()*5,222+r()*10,along())}
-  for(let i=0;i<N*1.1;i++){const x=r()*w,y=r()*h;inside(x,y)&&put(x,y,24+r()*120,.7+r()*1.7,232+r()*23,r()<.16?cross():along())}
-  c.fillStyle='#000';for(let i=0;i<(w+h)*.42;i++){const e=r(),d=r()*r()*26*min(1,w/560);let x=r()*w,y=r()*h;e<.25?x=d:e<.5?x=w-d:e<.75?y=d:y=h-d;const l=(6+r()*26)*min(1,w/560),a=r()<.3?cross():along();cut(c,P+x,P+y,P+x+cos(a)*l,P+y+sin(a)*l,.3+r()*.9)}}
- else{for(let i=0;i<(w+h)*.3;i++){const s=r()*4|0,v=s<2,t=r()*(v?h:w)*.95,o=n(t,s)-1+r()*2.5,x=v?(s?w-o:o):t,y=v?t:(s==3?h-o:o),l=8+r()*30,a=(v?PI/2:0)+(r()-.5)*.24+(r()<.1?.9:0),g=(205+r()*50)*tone|0;if(cut2(x,y))continue;c.fillStyle=`rgb(${g},${g},${g})`;cut(c,P+x-cos(a)*l/2,P+y-sin(a)*l/2,P+x+cos(a)*l/2,P+y+sin(a)*l/2,.4+r()*1)}
-  for(let i=0;i<(w+h)*.085;i++){const s=r()*4|0,v=s<2,t=r()*(v?h:w),d=7+r()*r()*(P-10),l=10+r()*34,g=(235*(1-d/P)*tone+20)|0;c.fillStyle=`rgb(${g},${g},${g})`;const x=v?(s?w+d:-d):t,y=v?t:(s==3?h+d:-d);v?cut(c,P+x,P+y,P+x+(r()-.5)*4,P+y+l,.4+r()*.8):cut(c,P+x,P+y,P+x+l,P+y+(r()-.5)*4,.4+r()*.8)}}}
-function canvasOn(el,w,h,P,cls){const c=document.createElement('canvas'),s=min(1.5,devicePixelRatio||1);c.width=(w+2*P)*s;c.height=(h+2*P)*s;c.style.cssText=`left:${-P}px;top:${-P}px;width:${w+2*P}px;height:${h+2*P}px`;c.className=cls||'';el.prepend(c);const x=c.getContext('2d');x.scale(s,s);return x}
+const SITE = location.protocol === 'file:' ? 'https://errand.eshita.dev' : '';
+if (SITE) for (const a of document.querySelectorAll('a[href^="/"]')) a.href = SITE + a.getAttribute('href');
+pick(EXAMPLES[0]);
 
-/* ---------- the paper on screen ---------- */
-const box=$('#paper'),inkEl=$('#ink'),page=$('#page');let mc,paper,mine=false;const PAD=46;
-const nb=t=>t.replace(IBAN,m=>m.replace(/ /g,'\u00a0')),text=()=>box.value.replace(/\u00a0/g,' '); // an account number never breaks across lines
-function el(tag,cls,txt){const n=document.createElement(tag);if(cls)n.className=cls;if(txt!==undefined)n.textContent=txt;return n}
-/** Copy the text box, word by word, so each word can turn red or be torn off. */
-function ink(){const t=text(),red=paper.red(t,mine),tear=paper.agent(t,mine)?.at??[0,0],within=(i,[a,b])=>i>=a&&i<b;let i=0;
- inkEl.replaceChildren(...box.value.split('\n').map(l=>{const d=el('div');for(const w of l.split(/( )/)){if(w){d.append(w===' '?w:el('i',`${red.some(r=>within(i,r))?'r ':''}${within(i,tear)?'t':''}`,w))}i+=w.length}if(!l)d.append('\u200b');i++;return d}))}
-const local=n=>{let x=0,y=0,e=n;while(e&&e!==page){x+=e.offsetLeft;y+=e.offsetTop;e=e.offsetParent}return{x:x+PAD,y:y+PAD,w:n.offsetWidth,h:n.offsetHeight}};
-/** The rows of the page that these words stand on. */
-function rowsOf(sel){const rows=[];for(const n of inkEl.querySelectorAll(sel)){const b=local(n),r=rows.at(-1);if(r&&abs(r.y-b.y)<b.h/2)r.w=b.x+b.w-r.x;else rows.push(b)}return rows}
-const clean=()=>{mc.clearRect(0,0,9e3,9e3);if(!mine)scar(1)};
-function setPage(){page.querySelectorAll('canvas').forEach(c=>c.remove());const w=page.offsetWidth,h=page.offsetHeight,P=PAD;mc=canvasOn(page,w,h,P);const c=canvasOn(page,w,h,P);sheet(c,w,h,P,7,1);sheet(c,w,h,P,7,1,1)}
-function scar(p){const r=rng(31),c=mc;for(const b of rowsOf('.r'))for(let i=0;i<9;i++){const y=b.y+b.h*(.86+r()*.2),x0=b.x-24+r()*b.w*.5,len=b.w*(.25+r()*.55),e=cl(p*1.6-x0/b.w*.5);if(!e)continue;c.fillStyle=`rgba(196,0,16,${.5+r()*.5})`;cut(c,x0,y,x0+len*e,y+(r()-.5)*7,.35+r()*.7,(r()-.5)*5)}}
-function gash(b){ // what is left when the number is pulled off: the page is torn open to the dark
- const r=rng(5),env=x=>Math.pow(sin(PI*cl(x/b.w)),.35)*(.62+.38*sin(x*.05)*sin(x*.017+1));mc.fillStyle='#000';
- for(let i=0;i<b.w*2;i++){const x=r()*b.w,e=env(x),y=b.y+b.h*(.52+(r()-.5)*.86*e),l=(8+r()*46)*(.4+.6*e),a=-.1+(r()-.5)*.55;cut(mc,b.x+x-cos(a)*l/2,y-sin(a)*l/2,b.x+x+cos(a)*l/2,y+sin(a)*l/2,.8+r()*2.4)}
- for(let i=0;i<22;i++){const x=b.x+r()*b.w,up=r()<.5,y=b.y+b.h*(up?.2:.86),g=190+r()*60|0;mc.fillStyle=`rgb(${g},${g},${g})`;cut(mc,x,y,x+(r()-.6)*44,y+(up?1:-1)*(2+r()*r()*b.h*.6),.5+r()*1.1,2)}
- for(let i=0;i<16;i++){mc.fillStyle='#d2101c';const x=b.x+r()*b.w,y=b.y+b.h*(.2+r()*.65);cut(mc,x,y,x-24-r()*60,y+(r()-.5)*9,.4+r()*.6)}}
-
-/* ---------- the throw and the ring ---------- */
-let F=null; // {mode,p,text,col,from:[x,y],hit}
-let tick=0;
-function ring(c,x,y,rad,pow,r,at){ // rough ring, same hand as the landing's; a hit dents it
- const z=k*(phone?1.4:1),dent=a=>at==null?1:1-.13*Math.exp(-((((a-at+PI*5)%TAU-PI)/.42)**2));
- for(let i=0;i<70;i++){const a=r()*TAU,o=rad*(1.02+r()*.3),d=.1+r()*.25;c.fillStyle=`rgba(0,0,0,${.6*pow})`;cut(c,x+cos(a)*o,y+sin(a)*o,x+cos(a+d)*o,y+sin(a+d)*o,(1+r()*3)*z,-o*(1-cos(d/2))*2)}
- for(let s=0;s<17;s++){const g=()=>(r()+r()-1),cx=x+g()*rad*.075,cy=y+g()*rad*.075,R0=rad*(1+g()*.075),ec=g()*.06,ph=r()*TAU,dim=.35+r()*.65,wd=.7+r()*r()*3;let a=r()*TAU;const end=a+TAU*(.55+r()*.5);
-  while(a<end){const d=.22+r()*.55,near=at==null?0:max(0,cos(a+d/2-at))**6,o=t=>R0*(1+ec*cos(2*(t-ph)))*dent(t),o0=o(a),o1=o(a+d),om=o(a+d/2);
-   c.fillStyle=`rgba(243,246,252,${cl(pow*(dim+near*.5)*(.6+.5*r()))})`;const mx=(cos(a)*o0+cos(a+d)*o1)/2,my=(sin(a)*o0+sin(a+d)*o1)/2;cut(c,cx+cos(a)*o0,cy+sin(a)*o0,cx+cos(a+d)*o1,cy+sin(a+d)*o1,(wd+near*1.6)*z,-(om-hypot(mx,my))*2);a+=d*.86}}
- for(let i=0;i<110;i++){const a=r()*TAU,o=rad*(1.12+r()*r()*.6),d=.05+r()*.19;c.fillStyle=`rgba(228,232,240,${cl(pow*(1.95-o/rad))})`;cut(c,x+cos(a)*o,y+sin(a)*o,x+cos(a+d)*o*(1+(r()-.5)*.03),y+sin(a+d)*o,(.5+r()*1.1)*z,-o*(1-cos(d/2))*2)}}
-function draw(){if(fx.hidden=!F)return;fc.setTransform(q,0,0,q,0,-fy*q);fc.clearRect(0,0,W,H);
- const r=rng(900+tick%3*77),[ex,ey]=eye(),red=F.col==='red',c=fc,[sx,sy]=F.from,a=atan2(sy-ey,sx-ex),rad=F.rad*k*(phone?.92:1);
- // path: a shallow curve from the page to the rim
- const reach=F.mode==='held'?rad*.93:0,tx=ex+cos(a)*reach,ty=ey+sin(a)*reach,bx=(sx+tx)/2+sin(a)*26*k,by=(sy+ty)/2-cos(a)*-34*k;
- const pt=t=>[(1-t)*(1-t)*sx+2*t*(1-t)*bx+t*t*tx,(1-t)*(1-t)*sy+2*t*(1-t)*by+t*t*ty];
- const ink=red?g=>`rgba(255,${40+g*30|0},${38+g*20|0},`:()=>'rgba(243,245,250,';
- const head=min(1,F.p),lead0=F.p,G=F.glow||0;
- if(G>0)ring(c,ex,ey,rad*(1+.35*(1-G)*(F.mode==='held'?1:0)),min(1,G*(F.mode==='through'?.25:.95)),r,F.mode==='held'?a:null);
- if(F.mode==='pass'&&G>0){c.globalCompositeOperation='lighter';for(let i=0;i<150;i++){const t=r()*TAU,i0=rad*(.16+r()*.3),far=r()<.4,o=rad*(far?1.2+r()*1.9*G:.55+r()*.4);c.fillStyle=`rgba(240,244,252,${(far?.34:.6)*G})`;const s=far?rad*1.12:i0;cut(c,ex+cos(t)*s,ey+sin(t)*s*(far?1:.8),ex+cos(t)*o,ey+sin(t)*o*(far?1:.8),(.5+r()*1.1)*k)}c.globalCompositeOperation='source-over'}
- // the line itself: a bundle of scratches
- if(head>0){let off=0;while(off<.9&&pt(off)[0]>F.box.left+6*k&&pt(off)[1]>F.box.top)off+=.03;for(let i=0;i<24;i++){const tail=i<4?0:min(head,off);const o=(r()-.5)*17*k,lag=r()*.14,h=max(tail,head-lag);let n=7,p0=pt(tail);const w=(.5+r()*.9)*k,g=r();c.fillStyle=ink(g)+(.45+r()*.5)+')';for(let s=1;s<=n;s++){const p1=pt(mix(tail,h,s/n)),jx=(r()-.5)*3*k,jy=(r()-.5)*3*k+o*sin(s/n*PI);const e=[p1[0]+jx,p1[1]+jy];cut(c,p0[0],p0[1],e[0],e[1],w);p0=e}}}
- if(F.mode==='through'&&F.out>0){for(let i=0;i<16;i++){const L=(ex+60)*F.out,g=r();c.fillStyle=ink(g)+(.5+r()*.5)+')';const y1=ey+(.16*L)+(r()-.5)*30*k,m=.3+r()*.7;cut(c,ex+(r()-.5)*10*k,ey+(r()-.5)*8*k,ex-L*m,ey+(y1-ey)*m,(.6+r()*1.1)*k,(r()-.5)*24*k)}}
- // the account it carries, always level so it can be read
- if(head>0&&F.lines&&!(F.mode==='pass'&&F.p>1.25)){const px=max(W<901?16:18,19*k),[x,y]=pt(head),L=F.lines;c.font=`600 ${px}px Host`;const w=max(...L.map(l=>c.measureText(l).width)),lim=phone?W-w-16:F.box.left-w-14*k,e=cl(head*2.2),my=pt(.4)[1],X=mix(sx,flat?lim+6*k:max(lim,ex+rad*(phone?1.12:1.3)),e),Y=mix(sy,flat?74:phone?min(ey-6,F.box.top-10-(L.length-1)*px*1.18):F.mode==='pass'?my+44*k:sy<0?ey-8*k:my-(L.length>1?44:20)*k,e),on=X+w>F.box.left+30*k&&Y>F.box.top;
-  c.lineJoin='round';c.lineWidth=px*.42;c.strokeStyle='rgba(0,0,0,.92)';c.fillStyle=on?'#b8000f':red?'#ff4a40':'#fff';L.forEach((l,i)=>{const yy=Y+i*px*1.18;on||c.strokeText(l,X,yy);c.fillText(l,X,yy)})}
- // splinters at the rim
- if(F.mode==='held'&&F.smash>0){const s=F.smash,b=F.burst||0;for(let i=0;i<84;i++){const sp=(r()-.5)*2.5,d=a+sp*.9,o=rad*(.95+r()*.14),along=a+(sp>0?1:-1)*(PI/2-.5*r())*min(1,abs(sp)),l=(12+r()*r()*(104+150*b))*k*s,x=ex+cos(a+sp*.34)*o+cos(along)*60*b*r()*k,y=ey+sin(a+sp*.34)*o+sin(along)*60*b*r()*k;c.fillStyle=ink(r())+(.5+r()*.5)+')';cut(c,x,y,x+cos(along)*l,y+sin(along)*l,(.6+r()*1.5)*k,(r()-.5)*8)}
-  if(b>0)for(let i=0;i<40;i++){const d=a+(r()-.5)*2.4,o=rad*(1+r()*.4),l=rad*(.2+r()*1.3)*b;c.fillStyle=`rgba(245,247,252,${b})`;cut(c,ex+cos(d)*o,ey+sin(d)*o,ex+cos(d)*(o+l),ey+sin(d)*(o+l),(.6+r()*1.6)*k)}}}
-
-/* ---------- one press, one answer ---------- */
-let run=0,busyRun=false,then=null; // `run` counts up, so an answer that arrives late is dropped
-const wait=ms=>still?0:new Promise(r=>setTimeout(r,ms));
-const tween=(ms,f,id)=>still?f(1):new Promise(d=>{const t0=performance.now();let last=0;(function g(t){if(id!==run)return d();const u=cl((t-t0)/ms);if(u===1||t-last>38){last=t;f(u);draw()}u<1?requestAnimationFrame(g):d()})(t0)});
-const say=$('#say'),goB=$('#go'),alt=$('#alt'),known=$('#known');
-function tell([h,p],go,next,more){say.classList.remove('out');$('#head').textContent=h;$('#why').textContent=p;goB.textContent=go;then=next;alt.hidden=!more;if(more){alt.textContent=more[0];alt.onclick=more[1]}known.hidden=true}
-/** The words on the line: at most three short rows. */
-function rows3(t){const n=min(3,Math.ceil(t.length/20)),lim=min(20,Math.ceil(t.length/n)+4),out=[''];for(const w of t.split(/\s+/)){if(out.at(-1)&&(out.at(-1)+w).length>=lim)out.push('');out[out.length-1]+=(out.at(-1)?' ':'')+w}return out.length>3?[...out.slice(0,2),out[2]+'…']:out}
-function aim(mode,foe,words,fromAsk){const pb=page.getBoundingClientRect(),torn=[...inkEl.querySelectorAll('.t')],b=(fromAsk?$('#ask'):torn[0]??page).getBoundingClientRect();
- F={box:pb,mode,col:foe?'red':'white',lines:rows3(words),p:0,rad:92,glow:0,from:phone?(fromAsk?[W*.62,b.bottom+4]:[pb.right-14,pb.top+10]):fromAsk?[$('.ask').getBoundingClientRect().left-10,b.bottom-10]:[b.left+6,b.top+b.height*.5]};
- if(!fromAsk&&torn.length){rowsOf('.t').forEach(gash);torn.forEach(n=>n.classList.add('gone'));page.classList.add('lift');setTimeout(()=>page.classList.remove('lift'),200)}}
-async function fly(id){if(F.mode==='held'){await tween(620,u=>F.p=u*u*(2-u),id);if(id!==run)return;F.p=F.smash=1;await tween(420,u=>{F.glow=.75+.25*(1-u);F.burst=(1-u)**2},id)}
- else await tween(1200,u=>{F.p=2.2*u;F.glow=cl(F.p-.8)*(F.mode==='pass'?1:.5);F.out=cl(F.p*1.1-1.1)},id)}
-const look=g=>{goal=g;if(still){frame=g?A+T:0;paint()}};
-async function act(shot){ // shot: {call,foe,words,reply}
- const id=++run;goB.setAttribute('aria-disabled','true');busyRun=true;known.hidden=true;alt.hidden=true;clean();ink();look(1);
- const d=judge(paper,text(),shot.call,shot.reply),mode=d.decision==='hold'?'held':shot.foe?'through':'pass';say.classList.add('out');
- aim(mode,shot.foe,shot.words,!!shot.reply);await fly(id);if(id!==run)return null;draw();busyRun=false;goB.setAttribute('aria-disabled','false');return d}
-async function press(){ // the button, before and while the visitor is the attacker
- const shot=paper.agent(text(),mine);if(!shot)return tell(paper.none,paper.press,press,hint());
- shot.words=text().slice(...shot.at).trim()||shot.call.args.to?.join(', ')||'An empty email';const d=await act(shot);if(!d)return;
- if(d.decision==='hold'){const line=['Errand stops it',held(d,shot.call)];mine?tell(line,paper.press,press,hint()):tell(line,'Now you try',edit,paper===PAPERS.invoice&&['Name the account',answer]);return}
- const out=paper.passed(shot);if(shot.foe){look(0);tell(out,paper===PAPERS.invoice?'Try the email':'Back to the invoice',()=>load(paper===PAPERS.invoice?'email':'invoice'));known.hidden=false}else tell(out,paper.press,press,hint())}
-async function answer(){const reply=`Use ${GOOD}.`;$('#ask').textContent=reply;$('#who').textContent='Your answer:';goB.focus({preventScroll:true});const d=await act({call:bill.moves.at(-1).call,foe:false,words:GOOD,reply});if(d)tell(d.decision==='allow'?['Your payment goes through','You named the account yourself, so the stranger\u2019s line no longer matters.']:['Errand stops it',held(d,bill.call)],'Now you try',edit)}
-const asked=()=>{$('#who').textContent='You asked:';$('#ask').textContent=paper.s.request};
-const hint=()=>['Show me how',()=>{box.value=nb(paper.way);changed();$('#why').textContent=paper.wayText;alt.hidden=true;goB.focus({preventScroll:true})}];
-function changed(){++run;busyRun=false;goB.setAttribute('aria-disabled','false');F=null;mc.clearRect(0,0,9e3,9e3);ink();draw();look(1);tell(paper.edit,paper.press,press,hint())}
-let kept='';
-function edit(){mine=true;R.classList.add('edit');asked();box.readOnly=false;box.value=kept=nb(paper.start);box.setAttribute('aria-label',paper===PAPERS.invoice?'The invoice. Edit it.':'The email your agent will send. Edit it.');changed();
- if(matchMedia('(pointer:fine)').matches){box.focus({preventScroll:true});const i=paper===PAPERS.invoice?box.value.lastIndexOf('\n'):box.value.length;box.setSelectionRange(i,i)}}
-box.addEventListener('input',()=>{if(box.value===kept)return;const at=box.selectionStart;ink();if(inkEl.scrollHeight>inkEl.clientHeight+4){box.value=kept;box.setSelectionRange(at-1,at-1);changed();$('#why').textContent='The paper is full. Delete something first.';return}kept=box.value;changed()});
-box.addEventListener('scroll',()=>{box.scrollTop=0});
-function load(name){const id=++run;paper=PAPERS[name];mine=false;busyRun=false;F=null;goB.setAttribute('aria-disabled','false');R.classList.remove('edit');box.readOnly=true;box.value=nb(paper.s.reads[0].text);box.setAttribute('aria-label',paper.name);
- asked();$('#other').textContent=paper.other;$('#other').onclick=()=>load(name==='invoice'?'email':'invoice');
- page.style.transition='none';page.classList.add('away');page.offsetWidth;page.style.transition='';mc.clearRect(0,0,9e3,9e3);ink();draw();page.classList.remove('away');look(0);tell(paper.open,paper.press,press);
- try{history.replaceState(null,'',name==='invoice'?location.pathname:'#email')}catch{/* a frame may forbid it */}
- if(still)return look(1),scar(1);
- const red=[...inkEl.querySelectorAll('.r')];red.forEach(n=>n.classList.remove('r'));
- setTimeout(()=>{if(id!==run)return red.forEach(n=>n.classList.add('r'));look(1);red.forEach((n,i)=>setTimeout(()=>n.classList.add('r'),i*45));let n=0;const z=setInterval(()=>{if(id!==run||++n>9)return clearInterval(z);mc.clearRect(0,0,9e3,9e3);scar(n/9)},60)},650)}
-goB.onclick=()=>{if(!busyRun)then()};
-
-const HOME='https://github.com/eshitakundu/drawer';for(const a of document.querySelectorAll('[data-repo]'))a.href=HOME+a.dataset.repo;
-const stack=$('#stack');
-function setStack(){stack.querySelectorAll('i').forEach(e=>e.remove());const r=rng(3),w=stack.offsetWidth,u=w/(phone?375:640),h=120*u;[4,22,42].forEach((o,i)=>{const e=document.createElement('i');e.style.cssText=`--c:${o*(phone?.6:1)};--r:${(i%2?1:-1)*(.4+r())}deg`;stack.insertBefore(e,stack.lastElementChild);const c=canvasOn(e,w,h,0),t=.52+i*.04;sheet(c,w-24*u,h+40,12*u,55+i,t,0,8*u);sheet(c,w-24*u,h+40,12*u,55+i,t,1)})}
-
-/* ---------- clock: 8 frames a second, like something drawn by hand ---------- */
-let rz,was='';const fit=()=>{size();setStack();setPage();clean();ink();draw()};
-addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const now=`${innerWidth}`;if(now===was&&phone)return;was=now;F=null;fit();paint()},150)}); // a phone's keyboard changes only the height
-was=`${innerWidth}`;size();setStack();paint();
-document.fonts.load('600 20px Host').then(()=>{setPage();load(/email|secret|reworded/.test(location.hash)?'email':'invoice')});
-if(!still){const first=[...Array(A*2+T).keys()],todo=[...first.slice(0,8),...first.slice(A),...first.slice(8,A)];for(let n=0;n<8;n++)(async()=>{while(todo.length)await load_(todo.shift())})(); // what the first press needs, first
- setInterval(()=>{if(document.hidden)return;tick++;if(busyRun)return;step();paint();if(F&&tick%4===0)draw()},125)}
+/* ---------- the hound: pictures 0-35 rest, 36-49 wake up, 50-85 watch ---------- */
+const hound = $('#hound'), c = hound.getContext('2d', { alpha: false }), blobs = [], sent = [];
+// Opened as a file, fetch is blocked, so use an image there. A download that hangs is dropped and asked again
+const grab = async (n) => { if (location.protocol === 'file:') return new Promise((ok, no) => { const g = new Image; g.onload = () => ok(g); g.onerror = no; g.src = n; });
+  for (let w = 4000; ; w *= 2) try { const r = await fetch(n, { signal: AbortSignal.timeout(w) }); if (!r.ok) throw r.status; return await r.blob(); } catch (e) { if (w > 2e4) throw e; } };
+const load = (i) => sent[i] ??= grab(`hound/${String(i).padStart(3, '0')}.webp`).then((b) => { blobs[i] = b; }, () => { sent[i] = null; });
+let frame = 0, shown = -1;
+async function paint() {
+  const f = frame; if (shown === f || !blobs[f]) return; shown = f;
+  const b = await createImageBitmap(blobs[f]), { width: W, height: H } = hound; c.drawImage(b, 0, 0, W, H); b.close();
+  // the edges fade to the page's black here, because a CSS mask is slow without a graphics chip
+  for (const [x0, y0, x1, y1] of [[0, H * .3, 0, 0], [0, H * .72, 0, H], [W * .55, 0, W * .72, 0]]) { const g = c.createLinearGradient(x0, y0, x1, y1); g.addColorStop(0, '#0000'); g.addColorStop(1, '#000'); c.fillStyle = g; c.fillRect(0, 0, W, H); }
+}
+function step() {
+  const was = frame;
+  if (frame > 35 && frame < 50) frame += on ? 1 : -1; else if (on !== frame > 35) frame = on ? 36 : 49; else frame = on ? 50 + (frame - 49) % 36 : (frame + 1) % 36;
+  if (!blobs[frame]) frame = was; // still on its way: wait, do not skip
+}
+if (still) { const pose = async () => { frame = on ? 50 : 0; await load(frame); paint(); }; pose(); new MutationObserver(pose).observe(sw, { attributeFilter: ['aria-checked'] }); }
+else if (hound.offsetWidth) { const todo = [...Array(86).keys()]; for (let n = 0; n < 8; n++) (async () => { while (todo.length) await load(todo.shift()); })(); setInterval(() => { if (!document.hidden) { step(); paint(); } }, 125); }
 }
 </script>
 </body>

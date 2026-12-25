@@ -1,6 +1,6 @@
 {
   "private": true,
   "type": "module",
-  "description": "Only needed to rebuild the opening page. Errand itself has no dependencies.",
-  "devDependencies": { "esbuild": "0.28.2", "playwright": "^1.50.0", "three": "0.188.0" }
+  "description": "Only needed to rebuild the opening page and the docs pages. Errand itself has no dependencies.",
+  "devDependencies": { "esbuild": "0.28.2", "marked": "18.4.4", "playwright": "^1.50.0", "three": "0.188.0" }
 }
