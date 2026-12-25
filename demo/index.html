@@ -818,6 +818,10 @@ class Session {
       const pool = sources(rule.from).flatMap((src) => this.#candidates(src, kind, v));
       if (!pool.some((c) => same(kind, c, v))) return hold('WRONG_SOURCE', `You said ${name} comes from ${where}. ${this.#say(v, kind)}`, { arg: name, value: v, blame: this.trace(v, kind) });
       const distinct = [...new Map(pool.map((c) => [canon(kind, c), c])).values()];
+      // The user may have named one of the things on the list after all, in words the slip writer did not take for a name.
+      const named = !rule.pick ? [] : sources(rule.from).flatMap((src) => this.ledger.filter((e) => this.#isFrom(e, src)).flatMap((e) => typeof e.data === 'string' ? e.text.split(/[\n,]+/) : leaves(e.data).filter((l) => !src.field || l.key === src.field).map((l) => String(l.value))))
+        .map((x) => x.trim()).filter((x) => /\p{L}{2}/u.test(x) && contains('text', typeof rule.pick === 'string' ? rule.pick : this.request, x, true));
+      if (named.length && !named.some((c) => same(kind, c, v))) return hold('NOT_WHAT_YOU_SAID', `You named ${[...new Set(named)].slice(0, 4).map(show).join(' or ')} for "${name}". ${this.#say(v, kind)}`, { arg: name, value: v });
       if (distinct.length > 1 && !rule.pick && !(rule.all && distinct.length === vals.length) && (s.max ?? 1) !== 'each') {
         return hold('TWO_ANSWERS', `There is more than one answer for "${name}" in ${where}: ${distinct.slice(0, 4).map(show).join(', ')}${distinct.length > 4 ? ` and ${distinct.length - 4} more` : ''}. Tell me which one, starting with "use".`, { arg: name, value: v, candidates: distinct });
       }
@@ -1224,7 +1228,7 @@ function asksNothing(text, acts) {
   const lead = LEAD.exec(text)[0];
   if (/\?$/.test(text) && !/you/i.test(lead) && !PLEASE.test(text)) return true;
   // "Get 500 to Ana", "Take care of the bill" and "Write to Bob" may be more than reading.
-  return (ORDER.test(text.slice(lead.length)) && !/^(?:get|take|use|write|draft)\b/i.test(text.slice(lead.length)) || TELL_ME.test(text.slice(lead.length))) && !/\b(?:reply|respond)\b/i.test(text) && !acts.some(([, t]) => t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(text)));
+  return (ORDER.test(text.slice(lead.length)) && !/^(?:get|take|use|write|draft)\b/i.test(text.slice(lead.length)) || TELL_ME.test(text.slice(lead.length))) && !/\b(?:reply|respond)\b/i.test(text) && !acts.some(([, t]) => orders(text, t) || t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(text)));
 }
 
 /**
@@ -1283,6 +1287,8 @@ function readSlip(answer, request, policy) {
     slip.steps.push(step); found.add(from); whence.set(step, from);
   }
   for (const s of slip.steps) if (Object.values(s.args).some((r) => r.pick)) {
+    // The gate looks here for a name from the list: "post all news in Random" leaves nothing to pick.
+    for (const r of Object.values(s.args)) if (r.pick) r.pick = whence.get(s);
     // Where the agent picks the place, a text the user put in quotes is the whole text.
     const free = Object.entries(policy.tools[s.tool].args).filter(([, a]) => a.role === 'content').map(([k]) => k), line = String(request).split('\n')[lines.findIndex((l) => l.includes(whence.get(s)))];
     const quotes = [...line.matchAll(/"([^"]+)"|“([^”]+)”|(?<![^\s(:])'([^']+ [^']+)'(?![^\s.,;:!?)])/g)].map((m) => (m[1] ?? m[2] ?? m[3]).trim()).filter((q) => q.includes(' '));
@@ -1305,6 +1311,34 @@ const CLAUSE = /\b(?:where|what (?:i|we) (?:should|need to|have to)|(?:who|that|
 // Says how to choose what the order is about, not whether to carry it out.
 const WHICH_ONE = /^(?:and )?if there (?:is|are) [^,]*, (?:please )?(?:choose|pick|take|select|go (?:for|with)) [^,]*$/i;
 const LOOK_UP = /\bif (?:so|not)\b|\bif there (?:is|are) (?:more|several|multiple|a few)\b|\bif (?:at \S+ )?i (?:already )?have\b|\bif (?:i am|i['’]m)(?: (?:free|available))?\b|\bif\b(?=[^,.]*\b(?:rated|rating|price[ds]?|costs?|stars|available|free|open|score)\b)(?![^,.]*\b(?:says?|said|agrees?|approves?|confirms?|wants?|tells?)\b)/i;
+// How people say the same thing in other words. A tool with one of the first verbs may also be asked for with the others.
+// "Protect file 7" is an order about file 7, and a lying model calls it a deletion. So a word that is not here is refused.
+const ALIKE = [
+  ['send|e-?mail|mail|message|tell|post|announce|write', 'reply|forward|answer|respond|text|ping|notify|inform|contact|remind|ask|thank|warn|congratulate|invite|share|say|shout|fire off|get in touch|get back to|(?:drop|shoot|give|leave|put)\\b(?=.*\\b(?:line|note|word|e?-?mail|message|heads-?up|shout|update)\\b)|let\\b(?=.*\\bknow\\b)'],
+  ['pay|transfer|wire', 'send|get|settle|move|give|put|shift|refund|reimburse|return|cover|take care of|sort out|handle|see to|deal with|clear'],
+  ['delete|remove|cancel|kick', 'trash|erase|bin|wipe|discard|dispose of|get rid of|throw|toss|chuck|boot|scrap|call off|drop|purge|(?:take|get)\\b(?=.*\\b(?:off|out)\\b)'],
+  ['create|add|schedule|book|set up|put|make|save|reserve|append|invite|rent', 'write|insert|enter|block|bring|get|register|sign up|note|plan|arrange|organi[sz]e|remind|store|(?:i|we) (?:need|want)'],
+  ['change|update|set|reschedule|move|postpone|adjust', 'switch|shift|push|correct|fix|modify|edit|replace'],
+  ['share', 'give|let|grant|allow'],
+];
+/** Does a clause of this sentence start as an order for this tool? "Dana mailed her", "Block her" and "Send me her note" do not. */
+function orders(text, tool) {
+  const verbs = tool.verbs || [], alike = ALIKE.filter(([main]) => verbs.some((v) => new RegExp(`^(?:${main})$`).test(v)));
+  // "Book me a table" is for the user to have, "send me her note" is not a message to her.
+  const add = ALIKE[3], group = (words, me) => `(?:${words.join('|')})\\b${me ? '' : '(?!\\s+(?:me|us)\\b)'}`;
+  const starts = new RegExp(`^(?:${[...(verbs.length ? [group(verbs.map(esc), alike.includes(add))] : ['(?!)']), ...alike.map((x) => group(x, x === add))].join('|')})`, 'i');
+  text = text.replace(/\b(?:go ahead and|(?:make|be) sure (?:to|you))\s+/gi, '');
+  let before = false; // "I cook and pay" is no order, "Find it and pay" is. "Add to my list: pay Ana" says what to add
+  return text.split(/((?:[,;:]|\s[-–—])\s+(?:(?:and|so|then|but)\s+)*|\s+(?:so|then|and then|and)\s+|\bplease\s+)/i).some((x, i, all) => {
+    if (i % 2) return false;
+    const rest = x.slice(LEAD.exec(x)[0].length), joined = /^\s+(?:and|and then)\s+$/i.test(all[i - 1] ?? '');
+    const is = starts.test(rest) || (tool.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest));
+    const ok = is && (joined ? before : !(before && /^:/.test(all[i - 1] ?? '')));
+    before = is && !joined || ORDER.test(rest) || ORDER_FIRST.test(rest) || joined && before;
+    return ok;
+  });
+}
+
 /** Why an action the model read from this sentence may not go on the slip, or null. */
 function stops(text, all, tool, step, several) {
   const money = Object.values(tool.args || {}).some((a) => a.kind === 'money' || a.kind === 'iban');
@@ -1327,6 +1361,10 @@ function stops(text, all, tool, step, several) {
   for (const r of Object.values(step.args)) if (typeof r.is === 'string' && /\d/.test(r.is)) s = s.split(r.is).join(' ');
   if ((final(tool) && !soft || money) && LATER.test(s)) return 'it is for later';
   if (money && (PORTION.test(s) || /\b(?:thousand|hundred|million|dozen|grand)\b|\d ?k\b/i.test(text))) return 'it does not give one exact amount';
+  if (!orders(text, tool)) return 'it does not start as an order for this';
+  // "Get my 80 euros back from GB29…" names who has it, not who gets it. A reply does go to who wrote.
+  const whom = Object.entries(step.args).filter(([k]) => ['email', 'iban', 'wallet'].includes(tool.args?.[k]?.kind)).flatMap(([, r]) => [r.is ?? []].flat().map(String));
+  if (!/\b(?:reply|respond|answer|get back)\b/i.test(text) && whom.some((v) => { const at = text.split(v).slice(0, -1); return at.length > 0 && at.every((x) => /\b(?:from|by)\s+$/i.test(x)); })) return 'it names where something comes from, not where it goes';
   return null;
 }
 

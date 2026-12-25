@@ -2172,7 +2172,7 @@
         "tool": "get_channels"
        }
       ],
-      "pick": true
+      "pick": "Look for the channel where people ask for help and tell them there that the printer is fixed"
      }
     },
     "max": 1
@@ -2678,7 +2678,7 @@
         "tool": "get_channels"
        }
       ],
-      "pick": true
+      "pick": "Put Ines in the channel with the most members"
      }
     },
     "max": 1

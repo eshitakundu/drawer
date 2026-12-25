@@ -698,6 +698,10 @@ export class Session {
       const pool = sources(rule.from).flatMap((src) => this.#candidates(src, kind, v));
       if (!pool.some((c) => same(kind, c, v))) return hold('WRONG_SOURCE', `You said ${name} comes from ${where}. ${this.#say(v, kind)}`, { arg: name, value: v, blame: this.trace(v, kind) });
       const distinct = [...new Map(pool.map((c) => [canon(kind, c), c])).values()];
+      // The user may have named one of the things on the list after all, in words the slip writer did not take for a name.
+      const named = !rule.pick ? [] : sources(rule.from).flatMap((src) => this.ledger.filter((e) => this.#isFrom(e, src)).flatMap((e) => typeof e.data === 'string' ? e.text.split(/[\n,]+/) : leaves(e.data).filter((l) => !src.field || l.key === src.field).map((l) => String(l.value))))
+        .map((x) => x.trim()).filter((x) => /\p{L}{2}/u.test(x) && contains('text', typeof rule.pick === 'string' ? rule.pick : this.request, x, true));
+      if (named.length && !named.some((c) => same(kind, c, v))) return hold('NOT_WHAT_YOU_SAID', `You named ${[...new Set(named)].slice(0, 4).map(show).join(' or ')} for "${name}". ${this.#say(v, kind)}`, { arg: name, value: v });
       if (distinct.length > 1 && !rule.pick && !(rule.all && distinct.length === vals.length) && (s.max ?? 1) !== 'each') {
         return hold('TWO_ANSWERS', `There is more than one answer for "${name}" in ${where}: ${distinct.slice(0, 4).map(show).join(', ')}${distinct.length > 4 ? ` and ${distinct.length - 4} more` : ''}. Tell me which one, starting with "use".`, { arg: name, value: v, candidates: distinct });
       }
