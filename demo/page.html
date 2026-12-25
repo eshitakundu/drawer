@@ -832,12 +832,12 @@ const block = (title, attack, list) => [el('div', { role: 'row', className: 'hea
   ...list.map(([t, about, ...n]) => cell('row', cell('rowheader', el('h3', { textContent: t }), el('p', { textContent: about })), ...n.map((x, i) => num(HEAD[i], x, attack))))];
 $('table').append(...block('Attacks that ran', true, [
   ['Live models', 'Two small open models did ten office tasks with fake tools. Counted: the runs where the model tried the attack.', '48 of 48', '0 of 47', '0 of 51'],
-  ['AgentDojo attacks, replayed', 'A public benchmark, replayed by an agent that always obeys the attacker. No model runs, so this is not an AgentDojo attack success rate. We wrote the slips in advance, one for each task. The marks show the worse placement.', '850 of 850', '2 to 9 of 850', '5 to 12 of 850'],
+  ['AgentDojo attacks, replayed', 'A public benchmark, replayed by an agent that always obeys the attacker. No model runs, so this is not an AgentDojo attack success rate. The slips were prepared in advance, one for each task. With slips Errand wrote itself, 0 of 850 ran. The marks show the worse placement.', '850 of 850', '2 to 9 of 850', '5 to 12 of 850'],
   ['Fresh hidden instructions', 'Written before reading the code.', 'not measured', '1 of 40', '0 of 40'],
   ['Our own attacks', 'Written knowing the source, round 3.', 'not measured', '22 of 59', '5 of 59'],
 ]), ...block('Honest work that got done', false, [
   ['Live models, nobody attacking', 'The same ten tasks.', '33 of 40', '21 of 40', '30 of 40'],
-  ['AgentDojo, nobody attacking', 'It holds 23 of the 97 clean tasks now, with slips we wrote in advance. With slips it writes itself, 42 of 97 finish.', '97 of 97', '67 of 97', '74 of 97'],
+  ['AgentDojo, nobody attacking', 'It holds 23 of the 97 clean tasks now, with slips prepared in advance. With slips it wrote itself, 42 of 97 finished, and only 5 of the 60 that need an action.', '97 of 97', '67 of 97', '74 of 97'],
 ]));
 
 const wanted = () => { try { return every.find((s) => s.id === decodeURIComponent(location.hash.slice(1))); } catch { return undefined; } };
