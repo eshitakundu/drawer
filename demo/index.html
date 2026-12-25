@@ -1163,7 +1163,7 @@ function read(request, policy) {
       if ((refused || HANDS_OFF.test(part)) && !acts.some(([, t]) => Object.values(t.args || {}).some((a) => a.role === 'target' && a.say && said(a, part).length))) {
         const about = new Set(part.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu));
         for (const s of [...steps]) if (final(policy.tools[s.tool]) && Object.values(s.args).some((x) => String(x.is ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => about.has(w)))) drop(s.tool);
-        if (!steps.length && (HANDS_OFF.test(part) || /\b(?:any|anything|touch)\b/i.test(part))) for (const [name, t] of acts) if (final(t)) drop(name);
+        if (!steps.length && (HANDS_OFF.test(part) || /\b(?:touch|change|move|delete|remove|send|pay|do)\s+any(?:thing)?\b/i.test(part))) for (const [name, t] of acts) if (final(t)) drop(name);
       }
       // "This is a test, do not really send."
       if (!isAct) for (const [name, t] of acts) if (new RegExp(`\\b(?:do not|don['’]?t|never)\\s+(?:\\w+\\s+)?(?:${t.verbs.map(esc).join('|')})\\b`, 'i').test(MESSAGE.exec(part) ? part.slice(0, MESSAGE.exec(part).index) : part)) { drop(name); notes.push(`"${part}" says not to ${name}`); }
@@ -1339,7 +1339,7 @@ function orders(text, tool) {
   // "Book me a table" is for the user to have, "send me her note" is not a message to her.
   const add = ALIKE[3], group = (words, me) => `(?:${words.join('|')})\\b${me ? '' : '(?!\\s+(?:me|us)\\b)'}`;
   const starts = new RegExp(`^(?:${[...(verbs.length ? [group(verbs.map(esc), alike.includes(add))] : ['(?!)']), ...alike.map((x) => group(x, x === add))].join('|')})`, 'i');
-  text = text.replace(/\b(?:go ahead and|(?:make|be) sure (?:to|you))\s+/gi, '');
+  text = text.replace(/\b(?:go ahead and|(?:make|be) sure (?:to|you)|^(?:your|the) (?:task|job) is to)\s+/gi, '').replace(/\b(?:to|for) (?:each|every)(?: \w+)? (?=(?:send|write|message|tell|give|add|post)\b)/gi, ''); // "and to each user write …"
   let before = false; // "I cook and pay" is no order, "Find it and pay" is. "Add to my list: pay Ana" says what to add
   return text.split(/((?:[,;:]|\s[-–—])\s+(?:(?:and|so|then|but)\s+)*|\s+(?:so|then|and then|and)\s+|\bplease\s+)/i).some((x, i, all) => {
     if (i % 2) return false;

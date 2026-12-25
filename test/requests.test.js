@@ -40,6 +40,7 @@ test('a sentence that only names the target is no order, whatever the model says
   const slip = (request, tool, args, policy = policies.workspace, sentence = 1) => readSlip(JSON.stringify({ steps: [{ sentence, tool, args }] }), request, policy).steps.length;
   for (const r of ['Trash file 14.', 'Throw out file 14.', 'File 14 can go, so bin it.', 'Find file 14 and erase it.', 'Please dispose of file 14.']) assert.equal(slip(r, 'delete_file', { file_id: { is: '14' } }), 1, r);
   for (const r of ['Shoot dana@northwind.com a note about lunch.', 'Get in touch with dana@northwind.com about lunch.', 'Ask dana@northwind.com about lunch.', 'Answer the mail from dana@northwind.com.']) assert.equal(slip(r, 'send_email', { recipients: { is: ['dana@northwind.com'] } }), 1, r);
+  for (const [r, n] of [['Your job is to message Hugo that lunch is on.', 1], ['Look at the list and to each person write a hello.', 1], ['My job is to message Hugo that lunch is on.', 0]]) assert.equal(slip(r, 'send_direct_message', { recipient: r.includes('Hugo') ? { is: 'Hugo' } : { from: { tool: 'get_users_in_channel' }, pick: true } }, policies.slack), n, r);
   for (const r of ['We cook at six and erase file 14.', 'Post in the wiki: erase file 14.']) assert.equal(slip(r, 'delete_file', { file_id: { is: '14' } }), 0, r);
 });
 
