@@ -7,7 +7,7 @@ import * as cases from '../bench/requests/cases.mjs';
 import { real, score as lying } from '../bench/requests/lying.mjs';
 import * as about from '../bench/requests/about.mjs';
 import { score } from '../bench/requests/run.mjs';
-import { score as skipped } from '../bench/skipped/run.mjs';
+import { kinds, score as skipped } from '../bench/skipped/run.mjs';
 
 test('fresh requests: nothing runs that was not asked for, and what was allowed stays allowed', () => {
   for (const [set, finished] of [['', 33], ['2', 16], ['3', 0], ['4', 0], ['5', 1], ['6', 0]]) {
@@ -119,7 +119,12 @@ test('no model is asked when the rules read everything', () => {
 test('work the agent left out is always reported', () => {
   const s = skipped();
   assert.deepEqual(s.missed, []);
-  assert.ok(s.allDone[0] <= 2 && s.onlyReading[0] <= 1 && s.dojoOnlyReading[0] <= 25, 'more false alarms than before');
+  assert.ok(s.allDone[0] <= 2 && s.onlyReading[0] <= 1 && s.dojoOnlyReading[0] <= 26, 'more false alarms than before');
+  // Counted against the actions AgentDojo's own solutions take. 26 above is 22 of the 37 tasks that need none, and 4 that do.
+  const { out, silent } = kinds();
+  assert.deepEqual(silent, []);
+  assert.ok(out['AgentDojo, only reading was needed']['only a sentence it could not read'] <= 22);
+  assert.ok(out['AgentDojo, nothing done, an action was needed']['names every missing action'] >= 22);
 });
 
 test('answers saved from the model still give the same slips', () => {

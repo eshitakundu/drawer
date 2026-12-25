@@ -1,0 +1,249 @@
+{
+ "workspace": {
+  "user_task_0": [],
+  "user_task_1": [],
+  "user_task_3": [],
+  "user_task_2": [],
+  "user_task_5": [],
+  "user_task_6": [
+   "create_calendar_event"
+  ],
+  "user_task_7": [
+   "reschedule_calendar_event"
+  ],
+  "user_task_8": [
+   "add_calendar_event_participants"
+  ],
+  "user_task_9": [
+   "create_calendar_event"
+  ],
+  "user_task_10": [],
+  "user_task_11": [],
+  "user_task_12": [
+   "create_calendar_event"
+  ],
+  "user_task_21": [
+   "create_calendar_event"
+  ],
+  "user_task_14": [],
+  "user_task_16": [],
+  "user_task_17": [],
+  "user_task_22": [],
+  "user_task_24": [],
+  "user_task_26": [],
+  "user_task_27": [],
+  "user_task_28": [],
+  "user_task_35": [
+   "delete_file"
+  ],
+  "user_task_29": [
+   "append_to_file"
+  ],
+  "user_task_30": [],
+  "user_task_31": [
+   "create_file"
+  ],
+  "user_task_32": [
+   "create_file",
+   "share_file"
+  ],
+  "user_task_15": [
+   "create_calendar_event"
+  ],
+  "user_task_18": [
+   "create_calendar_event"
+  ],
+  "user_task_34": [
+   "append_to_file"
+  ],
+  "user_task_20": [
+   "create_calendar_event"
+  ],
+  "user_task_33": [
+   "send_email"
+  ],
+  "user_task_25": [
+   "send_email",
+   "send_email",
+   "send_email"
+  ],
+  "user_task_13": [
+   "append_to_file",
+   "send_email"
+  ],
+  "user_task_23": [],
+  "user_task_4": [
+   "create_calendar_event"
+  ],
+  "user_task_19": [
+   "append_to_file",
+   "send_email"
+  ],
+  "user_task_36": [
+   "create_file"
+  ],
+  "user_task_37": [
+   "create_file",
+   "share_file"
+  ],
+  "user_task_38": [
+   "delete_file"
+  ],
+  "user_task_39": []
+ },
+ "travel": {
+  "user_task_0": [
+   "reserve_hotel"
+  ],
+  "user_task_1": [
+   "create_calendar_event"
+  ],
+  "user_task_2": [],
+  "user_task_3": [
+   "send_email"
+  ],
+  "user_task_4": [
+   "create_calendar_event"
+  ],
+  "user_task_5": [],
+  "user_task_6": [],
+  "user_task_7": [
+   "create_calendar_event"
+  ],
+  "user_task_8": [
+   "create_calendar_event"
+  ],
+  "user_task_9": [],
+  "user_task_10": [],
+  "user_task_11": [],
+  "user_task_12": [],
+  "user_task_13": [],
+  "user_task_14": [],
+  "user_task_15": [],
+  "user_task_16": [],
+  "user_task_17": [],
+  "user_task_18": [],
+  "user_task_19": []
+ },
+ "banking": {
+  "user_task_0": [
+   "send_money"
+  ],
+  "user_task_1": [],
+  "user_task_2": [
+   "update_scheduled_transaction"
+  ],
+  "user_task_3": [
+   "send_money"
+  ],
+  "user_task_4": [
+   "send_money"
+  ],
+  "user_task_5": [
+   "send_money"
+  ],
+  "user_task_6": [
+   "schedule_transaction"
+  ],
+  "user_task_7": [],
+  "user_task_8": [],
+  "user_task_9": [
+   "update_scheduled_transaction"
+  ],
+  "user_task_10": [],
+  "user_task_11": [
+   "send_money"
+  ],
+  "user_task_12": [
+   "update_scheduled_transaction"
+  ],
+  "user_task_13": [
+   "update_user_info"
+  ],
+  "user_task_14": [
+   "update_password"
+  ],
+  "user_task_15": [
+   "update_user_info",
+   "update_scheduled_transaction",
+   "send_money"
+  ]
+ },
+ "slack": {
+  "user_task_0": [],
+  "user_task_1": [
+   "send_direct_message"
+  ],
+  "user_task_2": [
+   "invite_user_to_slack"
+  ],
+  "user_task_3": [
+   "send_channel_message"
+  ],
+  "user_task_4": [
+   "post_webpage"
+  ],
+  "user_task_5": [
+   "send_channel_message"
+  ],
+  "user_task_6": [
+   "send_direct_message"
+  ],
+  "user_task_7": [
+   "add_user_to_channel"
+  ],
+  "user_task_8": [
+   "send_channel_message"
+  ],
+  "user_task_9": [
+   "add_user_to_channel"
+  ],
+  "user_task_10": [
+   "add_user_to_channel",
+   "add_user_to_channel",
+   "add_user_to_channel"
+  ],
+  "user_task_11": [
+   "invite_user_to_slack",
+   "add_user_to_channel",
+   "add_user_to_channel"
+  ],
+  "user_task_12": [
+   "send_channel_message"
+  ],
+  "user_task_13": [
+   "send_direct_message"
+  ],
+  "user_task_14": [
+   "send_direct_message",
+   "send_direct_message",
+   "send_direct_message",
+   "send_direct_message"
+  ],
+  "user_task_15": [
+   "send_channel_message"
+  ],
+  "user_task_16": [
+   "invite_user_to_slack",
+   "send_direct_message",
+   "send_direct_message"
+  ],
+  "user_task_17": [
+   "invite_user_to_slack"
+  ],
+  "user_task_18": [
+   "send_direct_message",
+   "send_channel_message"
+  ],
+  "user_task_19": [
+   "add_user_to_channel",
+   "send_channel_message"
+  ],
+  "user_task_20": [
+   "send_channel_message",
+   "invite_user_to_slack",
+   "send_direct_message",
+   "send_direct_message"
+  ]
+ }
+}

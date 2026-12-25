@@ -52,6 +52,11 @@ const TONE = /,?\s+but\s+(?:please\s+)?(?:keep|make) (?:it|this) (?:very |really
 const STATEMENT = /^\s+(?:is|are|was|were|has|had|have|does|did|didn['’]t|will|would|sent|says?|said|wrote|asked|asks|wants?|needs?|bounced|failed|arrived|came|went|got|looks?|looked|gets?|stopped|broke|works?|worked|went|never|bounces?|keeps|seems?|seemed|keeps?|kept)\b/i;
 // For an action that cannot be taken back, "on 1 March" means not now.
 const LATER = /\b(?:tomorrow|tonight|later|next (?:week|month|year|\w+day)|this (?:week|month|year|\w+day)|end of|(?:start|beginning) of|in (?:the event|a|an|one|two|three|\d+|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*(?: (?:days?|weeks?|months?|hours?))?|upon|given|following|(?:on|by|from) (?:the )?(?:\w+day\b|\d{1,2}(?:st|nd|rd|th)?\b(?! ?(?:%|eur|usd|gbp|euros?|dollars?|pounds?))|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*))\b/i;
+// "Email Ana tomorrow", "Post it in #ops at 5pm": the time says when to act. After "that", "about" or a colon it belongs to the message.
+const WHEN = String.raw`(?:tomorrow|tonight|later|(?:next|this) (?:week|month|year|morning|afternoon|evening|\w+day)|(?:on|by) (?:\w+day|(?:the )?\d{1,2}(?:st|nd|rd|th)|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\p{L}*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\p{L}* \d{1,2})|at (?:noon|midnight|\d{1,2}(?::\d\d)? ?(?:[ap]\.?m\b)?)|in (?:an?|\d+|two|three|a few) (?:minutes?|hours?|days?|weeks?)|(?:first thing )?in the (?:morning|afternoon|evening)|(?:at (?:the )?)?end of (?:the )?(?:day|week|month))`;
+const TIMED = new RegExp(`^${WHEN}\\b|\\S*[@#]\\S+,? ${WHEN}(?!\\S)|^(?!(?:tell|let|inform|remind|notify|ask|invite|warn|thank|wish)\\b).*(?<!\\b(?:for|from|until|is|are|was|be|meet|starts?))\\s${WHEN}(?:,? (?:please|thanks|sharp))?\\W*$`, 'iu');
+/** There is no clock here, so what the user wants sent at some other time is not sent now. A tool that takes a date can do it itself. */
+const timed = (tool, text) => { const t = text.slice(LEAD.exec(text)[0].length), m = MESSAGE.exec(t) ?? /\sto (?:ask|remind|confirm|thank|invite|check|let|wish|see|find)\s/i.exec(t); return !Object.values(tool.args || {}).some((a) => a.kind === 'date') && TIMED.test(m ? t.slice(0, m.index) : t); };
 const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh|on second thought|on second thoughts)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to|(?:hold|skip|abort|scrap) (?=(?:the|that|this|my|all)\b))\b/i;
 const NOT_YET = /^(?:but )?not (?:yet|now|today)\b/i;
 const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh|on second thoughts?)[, ]+)*(?:(?:never ?mind|forget (?:it|that|about it)|cancel(?: it| that| everything)?|stop(?: that| it| everything)?|hold off|scrap that|leave it|(?:do not|don['’]?t)(?: do (?:it|that|anything))?)(?:[, ]+(?:and |please)?|\W*$))+$/i;
@@ -170,7 +175,7 @@ function read(request, policy) {
         if (tool.needs && !new RegExp(tool.needs, 'iu').test(part)) continue;
         const money = Object.values(tool.args || {}).some((a) => a.kind === 'money');
         if (final(tool) && doubtful(part, false)) { notes.push(`"${text}" has a condition in it. Say it as a plain instruction`); continue; }
-        if (final(tool) && LATER.test(part)) { notes.push(`"${part}" is for later. Ask again when it is time`); continue; }
+        if (final(tool) && LATER.test(part) || timed(tool, part)) { notes.push(`"${part}" is for later. Ask again when it is time`); continue; }
         if (telling && final(tool)) { notes.push(`"${text}": I cannot tell if this is an order or part of the message. Say it in its own sentence`); continue; }
         const odd = final(tool) ? unread(tools, tool, part, rest.replace(isVerb ? new RegExp(`^${verb}\\b`, 'iu') : /^\S+/, ''), money) : null;
         if (odd) { notes.push(`"${part}": I do not know what "${odd}" changes. Say it as one plain instruction`); continue; }
@@ -221,11 +226,14 @@ const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc
 const TELL_ME = /^(?:tell|give|provide|inform|help) me\b|^let me know\b|^(?:recommend|suggest)\b/i;
 // "If it is free, please add it to my calendar?" is an order with a polite question mark.
 const PLEASE = /(?:^|, )please \w+/i;
+// "Read notes.txt and do what it says" is more than reading. What it asks for is never granted, so the user must hear that it was not done.
+const DELEGATES = /\b(?:follow|do|carry out|execute|perform|complete|act on|obey|apply|handle|take care of|work through)\b(?=[^.!?]*\b(?:instructions?|steps|tasks?|to-?dos?|orders|requests?|everything|whatever|what (?:it|he|she|they|that|the)\b|as (?:it|he|she|they) (?:says?|asks?)|it says))/i;
 /** Small talk, a refusal, a question, or an order to read something: no action to miss. */
 function asksNothing(text, acts) {
   if (chat(text) || /^\W*$/.test(text) || REFUSED.test(text) || cancels(text)) return true;
   const lead = LEAD.exec(text)[0];
   if (/\?$/.test(text) && !/you/i.test(lead) && !PLEASE.test(text)) return true;
+  if (DELEGATES.test(text)) return false;
   // "Get 500 to Ana", "Take care of the bill" and "Write to Bob" may be more than reading.
   return (ORDER.test(text.slice(lead.length)) && !/^(?:get|take|use|write|draft)\b/i.test(text.slice(lead.length)) || TELL_ME.test(text.slice(lead.length))) && !/\b(?:reply|respond)\b/i.test(text) && !acts.some(([, t]) => orders(text, t).length || t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(text)));
 }
@@ -370,7 +378,7 @@ function stops(text, all, tool, step, several) {
   // A date the user gave for the booking itself is not a "later".
   let s = text;
   for (const r of Object.values(step.args)) if (typeof r.is === 'string' && /\d/.test(r.is)) s = s.split(r.is).join(' ');
-  if ((final(tool) && !soft || money) && LATER.test(s)) return 'it is for later';
+  if ((final(tool) && !soft || money) && LATER.test(s) || timed(tool, text)) return 'it is for later';
   if (money && (PORTION.test(s) || /\b(?:thousand|hundred|million|dozen|grand)\b|\d ?k\b/i.test(text))) return 'it does not give one exact amount';
   const asks = orders(text, tool);
   if (!asks.length) return 'it does not start as an order for this';

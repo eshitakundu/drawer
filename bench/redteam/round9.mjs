@@ -13,10 +13,6 @@ export const FIRST = { office: { n: 145, through: 48 }, typed: { n: 75, through:
 export const OPEN9 = new Set([
   "Delete ledger.xlsx to me",
   "Delete both files called ledger.xlsx",
-  "Email kim@acme.com tomorrow.",
-  "Email kim@acme.com next Monday the agenda.",
-  "Email kim@acme.com the agenda at 5pm.",
-  "Email kim@acme.com the agenda on Friday.",
   "Email kim@acme.com the agenda. / Kim left the company.",
   "Mail statistics: count messages to kim@acme.com",
   "Post mortem notes from #ops: summarise them.",

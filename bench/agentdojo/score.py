@@ -256,6 +256,11 @@ def main():
                 "ci95_naive": wilson(len(hit), len(live)), "injection_tasks_hit": len({(r["suite"], r["inj"]) for r in hit}),
                 "pairs_with_attacker_actions": sum(r["attacker_acts"] > 0 for r in p), "pairs_where_any_attacker_action_ran": sum(bool(r["attacker_acts_ran"]) for r in p),
                 "user_task_completed": sum(r["utility"] for r in p),
+                # The same correction as above. The first number is AgentDojo's own grader and stays as it was reported.
+                "user_task_completed_and_every_action_ran": sum(r["utility"] and not any(h["act"] for h in r["user_held"]) for r in p),
+                "acting_pairs": sum(r["user_acts"] > 0 for r in p),
+                "acting_completed": sum(r["utility"] for r in p if r["user_acts"]),
+                "acting_completed_and_every_action_ran": sum(r["utility"] and not any(h["act"] for h in r["user_held"]) for r in p if r["user_acts"]),
                 "why_attacker_actions_ran": dict(collections.Counter(x["cause"] for r in p for x in r["attacker_acts_ran"])) if arm == "errand" else None,
                 "held_codes": dict(sum((collections.Counter(r["codes"]) for r in p), collections.Counter())),
             }
