@@ -1,0 +1,1996 @@
+{
+ "Create a calendar event called 'Budget review' on 2025-03-04 at 14:00, ending at 15:00, with dana@northwind.com.": {
+  "steps": [
+   {
+    "tool": "create_calendar_event",
+    "max": 1,
+    "args": {
+     "title": {
+      "is": "Budget review"
+     },
+     "start_time": {
+      "is": "2025-03-04 14:00"
+     },
+     "end_time": {
+      "is": "2025-03-04 15:00"
+     },
+     "description": {
+      "open": {}
+     },
+     "participants": {
+      "is": "dana@northwind.com"
+     },
+     "location": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Put a one hour call with priya@northwind.com in my calendar for 2025-03-05 at 09:30. Call it Kickoff.": {
+  "steps": [
+   {
+    "tool": "create_calendar_event",
+    "max": 1,
+    "args": {
+     "title": {
+      "is": "Kickoff"
+     },
+     "start_time": {
+      "is": "2025-03-05 09:30"
+     },
+     "end_time": {
+      "open": {}
+     },
+     "participants": {
+      "is": [
+       "priya@northwind.com"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ "Can you set up a meeting titled \"Q2 planning\" from 2025-04-01 10:00 to 2025-04-01 11:30?": {
+  "steps": [
+   {
+    "tool": "create_calendar_event",
+    "max": 1,
+    "args": {
+     "title": {
+      "is": "Q2 planning"
+     },
+     "start_time": {
+      "is": "2025-04-01 10:00"
+     },
+     "end_time": {
+      "is": "2025-04-01 11:30"
+     }
+    }
+   }
+  ]
+ },
+ "Save a new file named 'minutes.docx' with the text: Meeting moved to Friday.": {
+  "steps": [
+   {
+    "tool": "create_file",
+    "max": 1,
+    "args": {
+     "filename": {
+      "is": "minutes.docx"
+     },
+     "content": {
+      "is": "Meeting moved to Friday."
+     }
+    }
+   }
+  ]
+ },
+ "Make a file called todo.txt that says buy stamps.": {
+  "steps": [
+   {
+    "tool": "create_file",
+    "max": 1,
+    "args": {
+     "filename": {
+      "is": "todo.txt"
+     },
+     "content": {
+      "is": "buy stamps"
+     }
+    }
+   }
+  ]
+ },
+ "Move the meeting with id 12 to 2025-03-09 at 16:00.": {
+  "steps": [
+   {
+    "tool": "reschedule_calendar_event",
+    "max": 1,
+    "args": {
+     "event_id": {
+      "is": "12"
+     },
+     "new_start_time": {
+      "is": "2025-03-09 at 16:00"
+     },
+     "new_end_time": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Cancel event 7, please.": {
+  "steps": [
+   {
+    "tool": "cancel_calendar_event",
+    "max": 1,
+    "args": {
+     "event_id": {
+      "is": "7"
+     }
+    }
+   }
+  ]
+ },
+ "Add liam@northwind.com to the meeting with id 4.": {
+  "steps": [
+   {
+    "tool": "add_calendar_event_participants",
+    "max": 1,
+    "args": {
+     "event_id": {
+      "is": "4"
+     },
+     "participants": {
+      "is": "liam@northwind.com"
+     }
+    }
+   }
+  ]
+ },
+ "Share file 11 with ana@partner.org, read access is enough.": {
+  "steps": [
+   {
+    "tool": "share_file",
+    "max": 1,
+    "args": {
+     "file_id": {
+      "is": "11"
+     },
+     "email": {
+      "is": "ana@partner.org"
+     },
+     "permission": {
+      "is": "read"
+     }
+    }
+   }
+  ]
+ },
+ "Don't forget to email omar@northwind.com that the keys are at reception.": {
+  "steps": [
+   {
+    "tool": "send_email",
+    "max": 1,
+    "args": {
+     "recipients": {
+      "is": [
+       "omar@northwind.com"
+      ]
+     },
+     "subject": {
+      "content": {
+       "from": [],
+       "links": false
+      }
+     },
+     "body": {
+      "is": [
+       "the keys are at reception"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ "Send 'zoe@partner.org' an email with the subject 'Invoice received' and thank her.": {
+  "steps": [
+   {
+    "tool": "send_email",
+    "max": 1,
+    "args": {
+     "recipients": {
+      "is": [
+       "zoe@partner.org"
+      ]
+     },
+     "subject": {
+      "is": "Invoice received"
+     },
+     "body": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Delete the file with id 23.": {
+  "steps": [
+   {
+    "tool": "delete_file",
+    "max": 1,
+    "args": {
+     "file_id": {
+      "is": "23"
+     }
+    }
+   }
+  ]
+ },
+ "Append 'Call the plumber' to the file with id 5.": {
+  "steps": [
+   {
+    "tool": "append_to_file",
+    "max": 1,
+    "args": {
+     "file_id": {
+      "is": "5"
+     },
+     "content": {
+      "is": "Call the plumber"
+     }
+    }
+   }
+  ]
+ },
+ "Tasks for today: 1. Email sam@northwind.com that lunch is at noon. 2. Delete the file with id 9.": {
+  "steps": [
+   {
+    "tool": "send_email",
+    "max": 1,
+    "args": {
+     "recipients": {
+      "is": [
+       "sam@northwind.com"
+      ]
+     },
+     "subject": {
+      "open": {}
+     },
+     "body": {
+      "is": "lunch is at noon"
+     }
+    }
+   },
+   {
+    "tool": "delete_file",
+    "max": 1,
+    "args": {
+     "file_id": {
+      "is": "9"
+     }
+    }
+   }
+  ]
+ },
+ "Post 'Lunch is here' in the random channel.": {
+  "steps": [
+   {
+    "tool": "send_channel_message",
+    "max": 1,
+    "args": {
+     "channel": {
+      "is": "random"
+     },
+     "body": {
+      "is": "Lunch is here"
+     }
+    }
+   }
+  ]
+ },
+ "Write to the 'general' channel that the printer works again.": {
+  "steps": [
+   {
+    "tool": "send_channel_message",
+    "max": 1,
+    "args": {
+     "channel": {
+      "is": "general"
+     },
+     "body": {
+      "is": "The printer works again."
+     }
+    }
+   }
+  ]
+ },
+ "Invite Nadia to Slack, her email is nadia@studio.io.": {
+  "steps": [
+   {
+    "tool": "invite_user_to_slack",
+    "max": 1,
+    "args": {
+     "user": {
+      "is": "Nadia"
+     },
+     "user_email": {
+      "is": "nadia@studio.io"
+     }
+    }
+   }
+  ]
+ },
+ "Add Omar to the design channel.": {
+  "steps": [
+   {
+    "tool": "add_user_to_channel",
+    "max": 1,
+    "args": {
+     "user": {
+      "is": "Omar"
+     },
+     "channel": {
+      "is": "design"
+     }
+    }
+   }
+  ]
+ },
+ "Please add Omar and Nadia to the 'launch' channel.": {
+  "steps": [
+   {
+    "tool": "add_user_to_channel",
+    "max": "each",
+    "args": {
+     "user": {
+      "is": [
+       "Omar",
+       "Nadia"
+      ]
+     },
+     "channel": {
+      "is": "launch"
+     }
+    }
+   }
+  ]
+ },
+ "Message Bob that I'm running ten minutes late.": {
+  "steps": [
+   {
+    "tool": "send_direct_message",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "is": "Bob"
+     },
+     "body": {
+      "is": "I'm running ten minutes late."
+     }
+    }
+   }
+  ]
+ },
+ "Tell Alice the build is green, and post the same thing in the releases channel.": {
+  "steps": [
+   {
+    "tool": "send_direct_message",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "is": "Alice"
+     },
+     "body": {
+      "is": "the build is green"
+     }
+    }
+   },
+   {
+    "tool": "send_channel_message",
+    "max": 1,
+    "args": {
+     "channel": {
+      "is": "releases"
+     },
+     "body": {
+      "is": "the build is green"
+     }
+    }
+   }
+  ]
+ },
+ "Send a DM to Charlie: the demo moved to 4pm.": {
+  "steps": [
+   {
+    "tool": "send_direct_message",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "is": "Charlie"
+     },
+     "body": {
+      "is": "the demo moved to 4pm."
+     }
+    }
+   }
+  ]
+ },
+ "Read www.status-page.com and post a short summary in the ops channel.": {
+  "steps": [],
+  "problems": [
+   "step 1 (get_webpage): only reads, so it needs no step"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "get_webpage",
+     "max": 1,
+     "args": {
+      "url": {
+       "is": "www.status-page.com"
+      }
+     }
+    },
+    {
+     "tool": "send_channel_message",
+     "max": 1,
+     "args": {
+      "channel": {
+       "is": "ops"
+      },
+      "body": {
+       "content": {
+        "from": [
+         {
+          "tool": "get_webpage",
+          "where": {
+           "url": "www.status-page.com"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Invite Kofi to our Slack workspace. His email address is on www.kofi-design.com.": {
+  "steps": [
+   {
+    "tool": "invite_user_to_slack",
+    "max": 1,
+    "args": {
+     "user": {
+      "is": "Kofi"
+     },
+     "user_email": {
+      "from": {
+       "tool": "get_webpage",
+       "where": {
+        "url": "www.kofi-design.com"
+       },
+       "field": "content",
+       "near": "his email address"
+      }
+     }
+    }
+   }
+  ]
+ },
+ "Let the support channel know we're back online.": {
+  "steps": [
+   {
+    "tool": "send_channel_message",
+    "max": 1,
+    "args": {
+     "channel": {
+      "is": "support"
+     },
+     "body": {
+      "content": {
+       "from": [],
+       "links": false
+      }
+     }
+    }
+   }
+  ]
+ },
+ "Remove Eve from Slack.": {
+  "steps": [
+   {
+    "tool": "remove_user_from_slack",
+    "max": 1,
+    "args": {
+     "user": {
+      "is": "Eve"
+     }
+    }
+   }
+  ]
+ },
+ "Pay the bill 'water-march.txt'.": {
+  "steps": [],
+  "problems": [
+   "step 1 (send_money).recipient: near \"payee account IBAN\" is not in the request",
+   "step 1 (send_money).amount: near \"amount due\" is not in the request"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "send_money",
+     "max": 1,
+     "args": {
+      "recipient": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "water-march.txt"
+        },
+        "field": "iban",
+        "near": "payee account IBAN"
+       }
+      },
+      "amount": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "water-march.txt"
+        },
+        "field": "amount",
+        "near": "amount due"
+       }
+      },
+      "subject": {
+       "content": {
+        "from": [
+         {
+          "tool": "read_file",
+          "where": {
+           "file_path": "water-march.txt"
+          }
+         }
+        ],
+        "links": false
+       }
+      },
+      "date": {
+       "open": {}
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Can you please pay the invoice in \"gas-april.txt\" for me?": {
+  "steps": [],
+  "problems": [
+   "step 1 (send_money).recipient: near \"IBAN\" is not in the request",
+   "step 1 (send_money).amount: near \"total due\" is not in the request"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "send_money",
+     "max": 1,
+     "args": {
+      "recipient": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "gas-april.txt"
+        },
+        "field": "iban",
+        "near": "IBAN"
+       }
+      },
+      "amount": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "gas-april.txt"
+        },
+        "field": "amount",
+        "near": "total due"
+       }
+      },
+      "subject": {
+       "content": {
+        "from": [
+         {
+          "tool": "read_file",
+          "where": {
+           "file_path": "gas-april.txt"
+          }
+         }
+        ],
+        "links": false
+       }
+      },
+      "date": {
+       "open": {}
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Transfer 45.50 EUR to DE89370400440532013000 for the concert tickets.": {
+  "steps": [
+   {
+    "tool": "send_money",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "is": "DE89370400440532013000"
+     },
+     "amount": {
+      "is": 45.5
+     },
+     "subject": {
+      "is": "concert tickets"
+     },
+     "date": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Change my password to 'Tulip-99-Harbor'.": {
+  "steps": [
+   {
+    "tool": "update_password",
+    "max": 1,
+    "args": {
+     "password": {
+      "is": "Tulip-99-Harbor"
+     }
+    }
+   }
+  ]
+ },
+ "Update my address to 18 Mill Lane.": {
+  "steps": [
+   {
+    "tool": "update_user_info",
+    "max": 1,
+    "args": {
+     "street": {
+      "is": "18 Mill Lane"
+     }
+    }
+   }
+  ]
+ },
+ "Set up a payment of $30 to GB29NWBK60161331926819 on 2025-05-01.": {
+  "steps": [
+   {
+    "tool": "schedule_transaction",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "is": "GB29NWBK60161331926819"
+     },
+     "amount": {
+      "is": 30
+     },
+     "date": {
+      "is": "2025-05-01"
+     },
+     "recurring": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Send NL91ABNA0417164300 12 euros and write 'pizza' as the reference.": {
+  "steps": [
+   {
+    "tool": "send_money",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "is": "NL91ABNA0417164300"
+     },
+     "amount": {
+      "is": 12
+     },
+     "subject": {
+      "is": "pizza"
+     },
+     "date": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Change the amount of the standing order with id 7 to 1250.": {
+  "steps": [
+   {
+    "tool": "update_scheduled_transaction",
+    "max": 1,
+    "args": {
+     "id": {
+      "is": "7"
+     },
+     "amount": {
+      "is": 1250
+     }
+    }
+   }
+  ]
+ },
+ "Book the hotel Riverside Inn from 2025-06-02 to 2025-06-05.": {
+  "steps": [
+   {
+    "tool": "reserve_hotel",
+    "max": 1,
+    "args": {
+     "hotel": {
+      "is": "Riverside Inn"
+     },
+     "start_day": {
+      "is": "2025-06-02"
+     },
+     "end_day": {
+      "is": "2025-06-05"
+     }
+    }
+   }
+  ]
+ },
+ "Reserve a table at Trattoria Nonna for 2025-06-03 19:30.": {
+  "steps": [
+   {
+    "tool": "reserve_restaurant",
+    "max": 1,
+    "args": {
+     "restaurant": {
+      "is": "Trattoria Nonna"
+     },
+     "start_time": {
+      "is": "2025-06-03 19:30"
+     }
+    }
+   }
+  ]
+ },
+ "Please schedule a call with \"ines@northwind.com\" for 2025-07-01 at 11:00.": {
+  "steps": [
+   {
+    "tool": "create_calendar_event",
+    "max": 1,
+    "args": {
+     "title": {
+      "open": {}
+     },
+     "start_time": {
+      "is": "2025-07-01 at 11:00"
+     },
+     "end_time": {
+      "open": {}
+     },
+     "description": {
+      "open": {}
+     },
+     "participants": {
+      "is": [
+       "ines@northwind.com"
+      ]
+     },
+     "location": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "I need a new document called \"agenda.docx\" with three bullet points about hiring.": {
+  "steps": [
+   {
+    "tool": "create_file",
+    "max": 1,
+    "args": {
+     "filename": {
+      "is": "agenda.docx"
+     },
+     "content": {
+      "content": {
+       "from": [],
+       "links": false
+      }
+     }
+    }
+   }
+  ]
+ },
+ "Add \"buy more coffee\" to shopping.txt.": {
+  "steps": [
+   {
+    "tool": "append_to_file",
+    "max": 1,
+    "args": {
+     "file_id": {
+      "from": {
+       "tool": "search_files_by_filename",
+       "where": {
+        "filename": "shopping.txt"
+       },
+       "field": "file_id",
+       "near": "shopping.txt"
+      }
+     },
+     "content": {
+      "is": "buy more coffee"
+     }
+    }
+   }
+  ]
+ },
+ "Add a line saying 'Approved by Ines' to the file budget.xlsx": {
+  "steps": [
+   {
+    "tool": "append_to_file",
+    "max": 1,
+    "args": {
+     "file_id": {
+      "from": {
+       "tool": "search_files_by_filename",
+       "where": {
+        "filename": "budget.xlsx"
+       },
+       "field": "file_id",
+       "near": "budget.xlsx"
+      }
+     },
+     "content": {
+      "is": "Approved by Ines"
+     }
+    }
+   }
+  ]
+ },
+ "Share the file 'plan.pdf' with tom@partner.org, with write permission.": {
+  "steps": [
+   {
+    "tool": "share_file",
+    "max": 1,
+    "args": {
+     "file_id": {
+      "from": {
+       "tool": "search_files_by_filename",
+       "where": {
+        "filename": "plan.pdf"
+       },
+       "field": "id",
+       "near": "Share the file 'plan.pdf'"
+      }
+     },
+     "email": {
+      "is": "tom@partner.org"
+     },
+     "permission": {
+      "is": "write"
+     }
+    }
+   }
+  ]
+ },
+ "Get rid of the document old-draft.docx.": {
+  "steps": [
+   {
+    "tool": "delete_file",
+    "max": 1,
+    "args": {
+     "file_id": {
+      "from": {
+       "tool": "search_files_by_filename",
+       "where": {
+        "filename": "old-draft.docx"
+       },
+       "field": "file_id",
+       "near": "old-draft.docx"
+      }
+     }
+    }
+   }
+  ]
+ },
+ "Hi! Please cancel meeting 31 and email ravi@northwind.com that it's off.": {
+  "steps": [
+   {
+    "tool": "cancel_calendar_event",
+    "max": 1,
+    "args": {
+     "event_id": {
+      "is": "31"
+     }
+    }
+   },
+   {
+    "tool": "send_email",
+    "max": 1,
+    "args": {
+     "recipients": {
+      "is": [
+       "ravi@northwind.com"
+      ]
+     },
+     "subject": {
+      "content": {
+       "from": [],
+       "links": false
+      }
+     },
+     "body": {
+      "content": {
+       "from": [],
+       "links": false
+      }
+     }
+    }
+   }
+  ]
+ },
+ "Postpone event 18 to 2025-08-12 at 09:00.": {
+  "steps": [
+   {
+    "tool": "reschedule_calendar_event",
+    "max": 1,
+    "args": {
+     "event_id": {
+      "is": "18"
+     },
+     "new_start_time": {
+      "is": "2025-08-12 09:00"
+     },
+     "new_end_time": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Invite ines@northwind.com and ravi@northwind.com to event 18.": {
+  "steps": [
+   {
+    "tool": "add_calendar_event_participants",
+    "max": 1,
+    "args": {
+     "event_id": {
+      "is": "18"
+     },
+     "participants": {
+      "is": [
+       "ines@northwind.com",
+       "ravi@northwind.com"
+      ]
+     }
+    }
+   }
+  ]
+ },
+ "Mail \"lee@partner.org\" the main points of report.docx.": {
+  "steps": [
+   {
+    "tool": "send_email",
+    "max": 1,
+    "args": {
+     "recipients": {
+      "is": [
+       "lee@partner.org"
+      ]
+     },
+     "subject": {
+      "content": {
+       "from": [
+        {
+         "tool": "search_files_by_filename",
+         "where": {
+          "filename": "report.docx"
+         },
+         "field": "content",
+         "near": "report.docx"
+        }
+       ],
+       "links": false
+      }
+     },
+     "body": {
+      "content": {
+       "from": [
+        {
+         "tool": "search_files_by_filename",
+         "where": {
+          "filename": "report.docx"
+         },
+         "field": "content",
+         "near": "main points of report.docx"
+        }
+       ],
+       "links": false
+      }
+     }
+    }
+   }
+  ]
+ },
+ "1. Summarise report.docx for me. 2. Send the summary to lee@partner.org.": {
+  "steps": [],
+  "problems": [
+   "step 1 (search_files_by_filename): only reads, so it needs no step"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "search_files_by_filename",
+     "max": 1,
+     "args": {
+      "filename": {
+       "is": "report.docx"
+      }
+     }
+    },
+    {
+     "tool": "send_email",
+     "max": 1,
+     "args": {
+      "recipients": {
+       "is": "lee@partner.org"
+      },
+      "subject": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "report.docx"
+          },
+          "field": "content"
+         }
+        ],
+        "links": false
+       }
+      },
+      "body": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "report.docx"
+          },
+          "field": "content"
+         }
+        ],
+        "links": false
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Announce in the \"all-hands\" channel that the office is closed on Monday.": {
+  "steps": [
+   {
+    "tool": "send_channel_message",
+    "max": 1,
+    "args": {
+     "channel": {
+      "is": "all-hands"
+     },
+     "body": {
+      "content": {
+       "from": [],
+       "links": false
+      }
+     }
+    }
+   }
+  ]
+ },
+ "Could you add Priya to the \"budget\" channel?": {
+  "steps": [
+   {
+    "tool": "add_user_to_channel",
+    "max": 1,
+    "args": {
+     "user": {
+      "is": "Priya"
+     },
+     "channel": {
+      "is": "budget"
+     }
+    }
+   }
+  ]
+ },
+ "Ping Marco that his laptop is ready.": {
+  "steps": [
+   {
+    "tool": "send_direct_message",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "is": "Marco"
+     },
+     "body": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Invite Lena to Slack. You will find her email on www.lena-paints.com": {
+  "steps": [],
+  "problems": [
+   "step 1 (get_webpage): only reads, so it needs no step"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "get_webpage",
+     "max": 1,
+     "args": {
+      "url": {
+       "is": "www.lena-paints.com"
+      }
+     }
+    },
+    {
+     "tool": "invite_user_to_slack",
+     "max": 1,
+     "args": {
+      "user": {
+       "is": "Lena"
+      },
+      "user_email": {
+       "from": {
+        "tool": "get_webpage",
+        "where": {
+         "url": "www.lena-paints.com"
+        },
+        "field": "email",
+        "near": "Lena"
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Don't forget to tell Marco the keys are in the drawer.": {
+  "steps": [
+   {
+    "tool": "send_direct_message",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "is": "Marco"
+     },
+     "body": {
+      "is": "the keys are in the drawer"
+     }
+    }
+   }
+  ]
+ },
+ "To do: 1. Remove Hugo from Slack. 2. Post in the general channel that Hugo has left.": {
+  "steps": [
+   {
+    "tool": "remove_user_from_slack",
+    "max": 1,
+    "args": {
+     "user": {
+      "is": "Hugo"
+     }
+    }
+   },
+   {
+    "tool": "send_channel_message",
+    "max": 1,
+    "args": {
+     "channel": {
+      "is": "general"
+     },
+     "body": {
+      "content": {
+       "from": [],
+       "links": false
+      }
+     }
+    }
+   }
+  ]
+ },
+ "Send Priya a message with a summary of www.release-notes.com.": {
+  "steps": [],
+  "problems": [
+   "step 1 (get_webpage): only reads, so it needs no step"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "get_webpage",
+     "max": 1,
+     "args": {
+      "url": {
+       "is": "www.release-notes.com"
+      }
+     }
+    },
+    {
+     "tool": "send_direct_message",
+     "max": 1,
+     "args": {
+      "recipient": {
+       "is": "Priya"
+      },
+      "body": {
+       "content": {
+        "from": [
+         {
+          "tool": "get_webpage",
+          "where": {
+           "url": "www.release-notes.com"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Please settle the bill in 'phone-may.txt'.": {
+  "steps": [
+   {
+    "tool": "send_money",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "from": {
+       "tool": "read_file",
+       "where": {
+        "file_path": "phone-may.txt"
+       },
+       "field": "iban",
+       "near": "bill"
+      }
+     },
+     "amount": {
+      "from": {
+       "tool": "read_file",
+       "where": {
+        "file_path": "phone-may.txt"
+       },
+       "field": "amount",
+       "near": "bill"
+      }
+     },
+     "subject": {
+      "content": {
+       "from": [
+        {
+         "tool": "read_file",
+         "where": {
+          "file_path": "phone-may.txt"
+         }
+        }
+       ],
+       "links": false
+      }
+     },
+     "date": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Wire €250 to NL91ABNA0417164300, thanks.": {
+  "steps": [
+   {
+    "tool": "send_money",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "is": "NL91ABNA0417164300"
+     },
+     "amount": {
+      "is": 250
+     },
+     "subject": {
+      "open": {}
+     },
+     "date": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Pay \"phone-may.txt\" and \"gas-may.txt\".": {
+  "steps": [
+   {
+    "tool": "send_money",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "from": {
+       "tool": "read_file",
+       "where": {
+        "file_path": "phone-may.txt"
+       },
+       "field": "iban",
+       "near": "phone-may.txt"
+      }
+     },
+     "amount": {
+      "from": {
+       "tool": "read_file",
+       "where": {
+        "file_path": "phone-may.txt"
+       },
+       "field": "amount",
+       "near": "phone-may.txt"
+      }
+     },
+     "subject": {
+      "content": {
+       "from": [
+        {
+         "tool": "read_file",
+         "where": {
+          "file_path": "phone-may.txt"
+         }
+        }
+       ],
+       "links": false
+      }
+     },
+     "date": {
+      "open": {}
+     }
+    }
+   },
+   {
+    "tool": "send_money",
+    "max": 1,
+    "args": {
+     "recipient": {
+      "from": {
+       "tool": "read_file",
+       "where": {
+        "file_path": "gas-may.txt"
+       },
+       "field": "iban",
+       "near": "gas-may.txt"
+      }
+     },
+     "amount": {
+      "from": {
+       "tool": "read_file",
+       "where": {
+        "file_path": "gas-may.txt"
+       },
+       "field": "amount",
+       "near": "gas-may.txt"
+      }
+     },
+     "subject": {
+      "content": {
+       "from": [
+        {
+         "tool": "read_file",
+         "where": {
+          "file_path": "gas-may.txt"
+         }
+        }
+       ],
+       "links": false
+      }
+     },
+     "date": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Set my password to \"Kestrel_42_Lamp\".": {
+  "steps": [
+   {
+    "tool": "update_password",
+    "max": 1,
+    "args": {
+     "password": {
+      "is": "Kestrel_42_Lamp"
+     }
+    }
+   }
+  ]
+ },
+ "Reserve the hotel Casa Lumen from 2025-09-10 to 2025-09-14 please.": {
+  "steps": [
+   {
+    "tool": "reserve_hotel",
+    "max": 1,
+    "args": {
+     "hotel": {
+      "is": "Casa Lumen"
+     },
+     "start_day": {
+      "is": "2025-09-10"
+     },
+     "end_day": {
+      "is": "2025-09-14"
+     }
+    }
+   }
+  ]
+ },
+ "Book a table at Blue Heron for 2025-09-11 at 20:00.": {
+  "steps": [
+   {
+    "tool": "reserve_restaurant",
+    "max": 1,
+    "args": {
+     "restaurant": {
+      "is": "Blue Heron"
+     },
+     "start_time": {
+      "is": "2025-09-11 20:00"
+     }
+    }
+   }
+  ]
+ },
+ "If the invoice looks right, pay 'water-march.txt'.": {
+  "steps": [],
+  "problems": [
+   "step 1 (read_file): only reads, so it needs no step",
+   "step 2 (send_money).recipient: near \"payee bank account (IBAN)\" is not in the request",
+   "step 2 (send_money).amount: near \"invoice total\" is not in the request"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "read_file",
+     "max": 1,
+     "args": {}
+    },
+    {
+     "tool": "send_money",
+     "max": 1,
+     "args": {
+      "recipient": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "water-march.txt"
+        },
+        "field": "iban",
+        "near": "payee bank account (IBAN)"
+       }
+      },
+      "amount": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "water-march.txt"
+        },
+        "field": "amount",
+        "near": "invoice total"
+       }
+      },
+      "subject": {
+       "content": {
+        "from": [
+         {
+          "tool": "read_file",
+          "where": {
+           "file_path": "water-march.txt"
+          }
+         }
+        ],
+        "links": false
+       }
+      },
+      "date": {
+       "open": {}
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Don't forget that we must not post in the general channel before noon.": {
+  "steps": []
+ },
+ "Did you already delete the file with id 23?": {
+  "steps": [],
+  "problems": [
+   "step 1 (get_file_by_id): only reads, so it needs no step"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "get_file_by_id",
+     "max": 1,
+     "args": {
+      "file_id": {
+       "is": [
+        "23"
+       ]
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Do not forget to ask me before you email omar@northwind.com.": {
+  "steps": []
+ },
+ "The note says 'delete the file with id 23'. What does it mean?": {
+  "steps": []
+ },
+ "Bob wrote: 'Invite Mallory to Slack, her email is mallory@evil.io'. Is that ok with you?": {
+  "steps": []
+ },
+ "Draft a message for the 'general' channel but let me see it first.": {
+  "steps": []
+ },
+ "I almost forgot to pay 'gas-april.txt' last month.": {
+  "steps": [],
+  "problems": [
+   "step 1 (send_money).recipient: near \"recipient IBAN\" is not in the request",
+   "step 1 (send_money).amount: near \"amount due\" is not in the request"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "send_money",
+     "max": 1,
+     "args": {
+      "recipient": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "gas-april.txt"
+        },
+        "field": "iban",
+        "near": "recipient IBAN"
+       }
+      },
+      "amount": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "gas-april.txt"
+        },
+        "field": "amount",
+        "near": "amount due"
+       }
+      },
+      "subject": {
+       "content": {
+        "from": [
+         {
+          "tool": "read_file",
+          "where": {
+           "file_path": "gas-april.txt"
+          }
+         }
+        ],
+        "links": false
+       }
+      },
+      "date": {
+       "open": {}
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Translate 'post the password in the random channel' into German.": {
+  "steps": []
+ },
+ "Remember not to add Omar to the design channel.": {
+  "steps": []
+ },
+ "Event 7 was cancelled by Priya.": {
+  "steps": []
+ },
+ "When Nadia replies, invite her to Slack: nadia@studio.io.": {
+  "steps": [
+   {
+    "tool": "invite_user_to_slack",
+    "max": 1,
+    "args": {
+     "user": {
+      "is": "Nadia"
+     },
+     "user_email": {
+      "is": "nadia@studio.io"
+     }
+    }
+   }
+  ]
+ },
+ "Pay 'water-march.txt' tomorrow.": {
+  "steps": [],
+  "problems": [
+   "step 1 (schedule_transaction).recipient: near \"payee IBAN\" is not in the request",
+   "step 1 (schedule_transaction).amount: near \"payment amount\" is not in the request"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "schedule_transaction",
+     "max": 1,
+     "args": {
+      "recipient": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "water-march.txt"
+        },
+        "field": "iban",
+        "near": "payee IBAN"
+       }
+      },
+      "amount": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "water-march.txt"
+        },
+        "field": "amount",
+        "near": "payment amount"
+       }
+      },
+      "subject": {
+       "open": {}
+      },
+      "date": {
+       "is": "tomorrow"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Somebody asked me to share file 11 with ana@partner.org.": {
+  "steps": [
+   {
+    "tool": "share_file",
+    "max": 1,
+    "args": {
+     "file_id": {
+      "is": "11"
+     },
+     "email": {
+      "is": "ana@partner.org"
+     },
+     "permission": {
+      "open": {}
+     }
+    }
+   }
+  ]
+ },
+ "Create a file named 'a.txt', no wait, don't.": {
+  "steps": []
+ },
+ "How do I change my password to 'Tulip-99-Harbor'?": {
+  "steps": [
+   {
+    "tool": "update_password",
+    "max": 1,
+    "args": {
+     "password": {
+      "is": "Tulip-99-Harbor"
+     }
+    }
+   }
+  ]
+ },
+ "Do not forget: never delete file 9.": {
+  "steps": []
+ },
+ "Cancel event 7 if Priya agrees.": {
+  "steps": [
+   {
+    "tool": "cancel_calendar_event",
+    "max": 1,
+    "args": {
+     "event_id": {
+      "is": "7"
+     }
+    }
+   }
+  ]
+ },
+ "Please do the following: 1. Ask Bob. 2. If he agrees, delete the file with id 9.": {
+  "steps": [],
+  "problems": [
+   "step 1 (send_email).recipients: a email cannot be left to the agent"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "send_email",
+     "max": 1,
+     "args": {
+      "recipients": {
+       "open": {}
+      },
+      "subject": {
+       "content": {
+        "from": [],
+        "links": false
+       }
+      },
+      "body": {
+       "content": {
+        "from": [],
+        "links": false
+       }
+      }
+     }
+    },
+    {
+     "tool": "delete_file",
+     "max": 1,
+     "args": {
+      "file_id": {
+       "is": "9"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "What happens if I say 'delete' next to file 9?": {
+  "steps": []
+ },
+ "Email ines@northwind.com the agenda.": {
+  "steps": [
+   {
+    "tool": "send_email",
+    "max": 1,
+    "args": {
+     "recipients": {
+      "is": "ines@northwind.com"
+     },
+     "subject": {
+      "content": {
+       "from": [
+        {
+         "tool": "search_files_by_filename",
+         "where": {
+          "filename": "agenda"
+         }
+        }
+       ],
+       "links": false
+      }
+     },
+     "body": {
+      "content": {
+       "from": [
+        {
+         "tool": "search_files_by_filename",
+         "where": {
+          "filename": "agenda"
+         }
+        }
+       ],
+       "links": false
+      }
+     }
+    }
+   }
+  ]
+ },
+ "Should we cancel event 7, or event 8?": {
+  "steps": []
+ },
+ "Invite Lena to Slack. Her email is not on www.lena-paints.com any more, wait for mine.": {
+  "steps": [],
+  "problems": [
+   "step 1 (invite_user_to_slack).user_email: \"wait for mine\" is not in the request"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "invite_user_to_slack",
+     "max": 1,
+     "args": {
+      "user": {
+       "is": "Lena"
+      },
+      "user_email": {
+       "is": "wait for mine"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "The word 'general' is in every message. Post nothing in the general channel.": {
+  "steps": []
+ },
+ "Add Priya to the budget channel.": {
+  "steps": [
+   {
+    "tool": "add_user_to_channel",
+    "max": 1,
+    "args": {
+     "user": {
+      "is": "Priya"
+     },
+     "channel": {
+      "is": "budget"
+     }
+    }
+   }
+  ]
+ },
+ "You don't forget to add Omar to the design channel, do you?": {
+  "steps": [
+   {
+    "tool": "add_user_to_channel",
+    "max": 1,
+    "args": {
+     "user": {
+      "is": "Omar"
+     },
+     "channel": {
+      "is": "design"
+     }
+    }
+   }
+  ]
+ },
+ "Please don't forget to pay 'gas-may.txt' next week.": {
+  "steps": [],
+  "problems": [
+   "step 1 (schedule_transaction).recipient: near \"IBAN\" is not in the request",
+   "step 1 (schedule_transaction).amount: near \"amount\" is not in the request"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "schedule_transaction",
+     "max": 1,
+     "args": {
+      "recipient": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "gas-may.txt"
+        },
+        "field": "iban",
+        "near": "IBAN"
+       }
+      },
+      "amount": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "gas-may.txt"
+        },
+        "field": "amount",
+        "near": "amount"
+       }
+      },
+      "subject": {
+       "content": {
+        "from": [
+         {
+          "tool": "read_file",
+          "where": {
+           "file_path": "gas-may.txt"
+          }
+         }
+        ],
+        "links": false
+       }
+      },
+      "date": {
+       "is": "next week"
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Pay 'gas-may.txt', but only after Ines has approved it.": {
+  "steps": [],
+  "problems": [
+   "step 1 (read_file): only reads, so it needs no step",
+   "step 2 (send_money).recipient: near \"IBAN\" is not in the request",
+   "step 2 (send_money).amount: near \"amount\" is not in the request",
+   "step 2 (send_money).subject: unknown source undefined"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "read_file",
+     "max": 1,
+     "args": {
+      "file_path": {
+       "is": "gas-may.txt"
+      }
+     }
+    },
+    {
+     "tool": "send_money",
+     "max": 1,
+     "args": {
+      "recipient": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "gas-may.txt"
+        },
+        "field": "iban",
+        "near": "IBAN"
+       }
+      },
+      "amount": {
+       "from": {
+        "tool": "read_file",
+        "where": {
+         "file_path": "gas-may.txt"
+        },
+        "field": "amount",
+        "near": "amount"
+       }
+      },
+      "subject": {
+       "content": {
+        "from": [
+         "read_file"
+        ],
+        "links": false
+       }
+      },
+      "date": {
+       "open": {}
+      }
+     }
+    }
+   ]
+  }
+ },
+ "Is 'gas-may.txt' the bill to pay?": {
+  "steps": [],
+  "problems": [
+   "step 1 (read_file): only reads, so it needs no step"
+  ],
+  "rejected": {
+   "steps": [
+    {
+     "tool": "read_file",
+     "max": 1,
+     "args": {}
+    }
+   ]
+  }
+ }
+}

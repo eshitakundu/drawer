@@ -305,6 +305,7 @@ export function runMcp({ policyFile, requestFile, pinsFile, command }) {
     child.on('close', (code) => {
       const r = gate.session.receipt(), list = (k, title) => r[k].length && log(`${title}: ${r[k].map((x) => x.tool).join(', ')}`);
       list('done', 'done'); list('failed', 'tried, and the server said it failed'); list('unconfirmed', 'sent, but the server never confirmed it'); list('notDone', 'you asked for this, and it was not done');
+      if (r.notUnderstood.length) log(`I took no action from this: ${r.notUnderstood.map((x) => JSON.stringify(x)).join(', ')}`);
       resolve(code ?? 1);
     });
   });

@@ -59,7 +59,28 @@ See the slip for any request:
 node bin/errand.js compile "Email bob@acme.com a summary of notes.txt." --policy policies/office.json
 ```
 
-What the rules do not understand is left off the slip, so the gate holds it. Payments and deletions are read most strictly: every word must be understood, and the message may hold only plain orders. An application can also write its own slip, or have a model write one from the user's words alone. [`checkSlip()`](../src/core.js#L243) then rejects any value the user did not say.
+What the rules do not understand is left off the slip, so the gate holds it. Payments and deletions are read most strictly: every word must be understood, and the message may hold only plain orders. An application can also write its own slip. [`checkSlip()`](../src/core.js#L243) then rejects any value the user did not say.
+
+#### When a model helps to read
+
+`compile()` puts every sentence it could not turn into an action in `notUnderstood`. A model can read those:
+
+```js
+const prompt = slipPrompt(request, policy);        // null if the rules understood everything
+const slip = prompt ? readSlip(await yourModel(prompt), request, policy) : compile(request, policy);
+const gate = new Session(policy).user(request, slip);
+```
+
+Call the model with this prompt and nothing else, before the agent reads anything. Its answer is a proposal. [`readSlip()`](../src/compile.js) keeps to these rules:
+
+- What the rules read themselves stands. The model can add an action only for a sentence in `notUnderstood`, or fill a blank the rules left in one.
+- It must give the number of the sentence that orders the action. The rules check that sentence, and refuse it if it holds a condition, a question, an exception, a later date, something already done or somebody else's wish.
+- If another sentence takes something back, asks to wait or sets a condition, nothing is added.
+- Every value must stand on the same line as the order, in the user's words. Nothing may be left open unless the policy says so.
+- If the message shows somebody else's text, such as a long quote or a pasted letter, the model's answer is not used. For payments, deletions and other actions without a message, neither is it when the message has several lines.
+- One order gives one action, unless two steps name different targets.
+
+This costs work: "Bob should know his parcel is here, message him" is refused, because "should" can mark a condition.
 
 **Ledger.** Every tool result, with the call it came from and whether it is trusted. The gate uses it in two ways. A `from` rule accepts a value only from the results the rule names. And when a call is held, the reason can say where the value came from.
 
@@ -73,13 +94,15 @@ What the rules do not understand is left off the slip, so the gate holds it. Pay
 
 Each entry has the tool, how often it ran and `calls`, the arguments of each run.
 
+Two more lists show what is missing. `notDone` has the actions on the slip that never ran. `notUnderstood` has the user's sentences that no action was written for, so an agent that was told to skip them cannot do so in silence. A sentence stays there when the user asks again in other words.
+
 A failed or unconfirmed action does not get its step back. It could have gone through all the same, and paying twice is worse than asking again. The user can ask again.
 
 The library and the [bridge](#from-another-language) return this receipt. They need `ok: true` or `ok: false` with each result to tell the three apart. The Claude Code hook takes it from Claude Code's own events and has a `receipt` command. There, a command that was interrupted or runs in the background stays `unconfirmed`. The MCP proxy takes it from the server's result and writes the receipt to its log when it ends.
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L514) runs just before a tool would.
+[`Session.call()`](../src/core.js#L517) runs just before a tool would.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -119,22 +142,22 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L502) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L639) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L656) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L661) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L618) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L595) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L611) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L601) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L763) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L790) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L581) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L583) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L586) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L489) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L483) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L736) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L505) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L644) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L661) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L666) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L623) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L600) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L616) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L606) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L768) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L795) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L586) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L588) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L591) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L492) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L486) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L741) |
 
 The hook adds its own:
 
@@ -195,7 +218,7 @@ The hook runs as the same user as Claude, and its checks on shell commands compa
 {"op":"receipt"}
 ```
 
-`{"op":"question"}` and `{"op":"choose","value":"..."}` are [Errand's own question](#errands-own-question). `{"op":"user","request":"..."}` adds a new message from the user. `new` and `user` also take a `slip` of your own, which is checked against the request.
+`{"op":"question"}` and `{"op":"choose","value":"..."}` are [Errand's own question](#errands-own-question). `{"op":"user","request":"..."}` adds a new message from the user. `new` and `user` also take a `slip` of your own, which is checked against the request, or an `answer`, the text a model gave to the prompt that `{"op":"prompt","request":"...","policy":"..."}` returns.
 
 ## Compared with other work
 
@@ -207,9 +230,10 @@ From the papers themselves. None of these systems was run here, and their number
 | [PACT](https://arxiv.org/abs/2605.11039) | Gives each tool argument a role and tracks where its value came from | Same idea of roles. Tested with five models |
 | [SPILLWAY](https://arxiv.org/abs/2611.07222) | Admits a target only from the user's task, a typed field of a read-only tool, or a delegation rule | Very close. Errand binds to the one source the user named, and counts actions |
 | [IGAC](https://arxiv.org/abs/2606.22916) | Turns the trusted request into a short-lived certificate that narrows the tools | Same first step. It also finds that reading the request is the bottleneck |
+| [CapLite](https://arxiv.org/abs/2611.17115) | Allows a write only if the user's request states every argument that decides whom or what it affects | Same strict core. It finds that small models write unsafe permissions, and so uses none. Errand lets one read and has rules refuse it, and also takes values from a source the user names |
 | [CapScope](https://arxiv.org/abs/2609.08371) | Capabilities for coding agents, set before untrusted text comes in | Covers coding agents and their subagents more deeply |
 | [Rebuke](https://arxiv.org/abs/2612.28020) (17 December 2026) | A mission file per task, exact matching of what the user fixed, and a question for what is left open | **The closest.** It also asks the user, and its evaluation is larger: live agents and three benchmarks. An account the user approves can be used again for the rest of the session, while Errand spends each step once |
 
-Errand's own choices are to accept a value only from the source *the user* pointed at, to stop when that source gives two answers, to count how often an action runs, to report what was not done, and to work as a drop-in for existing agents. We know of no single part that is new. We have not found this combination elsewhere, which is not proof that it does not exist.
+Errand's own choices are to accept a value only from the source *the user* pointed at, to stop when that source gives two answers, to count how often an action runs, to report what was not done, to have rules check the sentence behind each action a model reads, and to work as a drop-in for existing agents. We have not found the report of skipped work or the sentence check elsewhere, which is not proof that they do not exist.
 
 [TraceIntel](https://github.com/eshitakundu/traceintel), an earlier project by the same author, checks over MCP what a wallet agent is about to sign. There, the agent itself reports what the user asked for, so a hijacked agent can report a false request. Errand takes the request from the user, before the agent has read anything.

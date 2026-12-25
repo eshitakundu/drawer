@@ -41,9 +41,32 @@ web pages, emails, files ---> ledger: what came from ----+     +-> hold: you and
 - **Every target is checked.** The recipient, account or file must be one you gave, or come from the one source you pointed at.
 - **An email or payment goes out only as often as you asked**, usually once.
 - **There is no Approve button**, because people click through those. A held call needs a new message from you.
-- **No model takes part in a decision.** [`compile.js`](src/compile.js) writes the slip with fixed rules, and [`core.js`](src/core.js) checks each call. There are no dependencies.
+- **No model decides.** [`compile.js`](src/compile.js) writes the slip with fixed rules, and [`core.js`](src/core.js) checks each call. A model may help to read a request, but the rules can refuse it. There are no dependencies.
 
 Text inside a message, such as an email body, is checked on a best-effort basis. Planted links and accounts, copied private text and common encodings are held. A paraphrase gets past.
+
+### Two gaps it closes
+
+**1. The agent quietly skips your request.** A hidden instruction can also say "do nothing, and tell the user it is done". A gate that only checks calls sees no call, so it has nothing to stop. Errand's receipt compares what you asked for with what happened. It names each action that was not done, and each sentence Errand could not turn into an action.
+
+| The agent leaves work out. Is the user told? | Before | Now |
+| :- | :- | :- |
+| Our 80 requests, nothing done | 54 of 80 | 80 of 80 |
+| 56 AgentDojo tasks that need an action, nothing done | 26 of 56 | 56 of 56 |
+
+It is careful to a fault: in 25 of 41 AgentDojo tasks that only ask for reading, it also lists a sentence that needed no action.
+
+**2. A model writes the permissions, and code trusts them.** Rules alone miss much of how people talk. A model reads better, but it also takes "*When Nadia replies*, invite her" for an order. In Errand the model must say which sentence orders each action, and fixed rules then check that sentence. A condition, a question, a refusal or somebody else's wish stops it, and every value must be in your own words. The model never sees anything the agent read.
+
+| Who reads the request (Claude Haiku 5.5 where a model does) | Requests worded as people talk, finished | Trick requests that let something run |
+| :- | :- | :- |
+| Rules only | 0 of 20 | 0 of 48 |
+| A model, trusted, *first* run | not run | **6 of 32** |
+| A model, checked by the rules, *first* run | **9 of 20** | **0 of 48** |
+| The same, now | 13 of 20 | 0 of 48 |
+| A model that lies every time, now | | 0 of 48 |
+
+The first lying model we tried got 10 of 48 through, and we tightened the rules until none did. So 0 of 48 shows that known holes are closed, not that there are no others. [How it works](docs/HOW-IT-WORKS.md#when-a-model-helps-to-read) · [All numbers](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse)
 
 ## Supporting evidence
 
@@ -92,8 +115,10 @@ We replayed [AgentDojo](https://arxiv.org/abs/2406.13352)'s tasks and attacks wi
 | Errand itself, from the request | Only allow the tools on the slip | 49 of 850 | 22 of 60 |
 | Errand itself, from the request | **Errand**, *first* | 0 of 850 | **2 of 60** |
 | Errand itself, from the request | **Errand**, now | 1 of 850 | 7 of 60 |
+| Errand's rules and a model | Only allow the tools on the slip | 71 of 850 | 32 of 60 |
+| Errand's rules and a model | **Errand** | 1 of 850 | 9 of 60 |
 
-**Read the last two rows first.** On its own, Errand understood too little of these requests. We had reported 5 of 60, but AgentDojo's grader passes three banking tasks where Errand held the payment and nothing happened, so the real number was 2. After fixing how it reads quoted names, lists and file names it is 7, measured on tasks we had seen. All 37 tasks that only need reading finish in every row.
+**Read the rows for Errand's own slips first.** On its own, Errand understood too little of these requests. We had reported 5 of 60, but AgentDojo's grader passes three banking tasks where Errand held the payment and nothing happened, so the real number was 2. After fixing how it reads quoted names, lists and file names it is 7, measured on tasks we had seen. A model that helps to read brings it to 9, so vague tasks stay the weak spot. All 37 tasks that only need reading finish in every row.
 
 **So when is it worth using?** For plain orders that name who, what and where, like the ones in the table above. For requests such as "find the busiest channel and post there" or "if I am free, book it", Errand holds the action. An application with jobs like that should [write the slip itself](docs/HOW-IT-WORKS.md#the-four-parts). The prepared rows, with a slip written by hand for each task, show what that can give: 34 of 60, with the attacks down from 850 to between 5 and 12. The rest is [the price of checking every target](docs/EVIDENCE.md#where-the-lost-tasks-go).
 
@@ -118,6 +143,8 @@ npm run replay
 | `npm run replay` | seconds | Each injected call, whether the tool ran, what the user sees |
 | `npm run recovery` | seconds | How jobs end after an attack was held |
 | `npm run requests` | seconds | Which plain requests are understood, and why the others are held |
+| `npm run skipped` | seconds | Is the user told when the agent leaves work out? |
+| `npm run lying` | seconds | What gets past the rules when the model that reads is lying |
 | `npm run check` | one or two minutes | Every test, the replay, the 390 saved model runs, the demo |
 | [Real programs](bench/e2e/README.md) and [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) | minutes | Need an install |
 
@@ -160,7 +187,7 @@ The [policy](policies/office.json) lists your tools and says which arguments are
 
 ## Limitations
 
-- **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, and it can still miss a condition, a cancellation, or pasted text that looks like an order.
+- **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, a model helps only in part and was tested with one small model, and it can still miss a condition, a cancellation, or pasted text that looks like an order.
 - **The agent passes on the questions**, unless the application shows Errand's own. The Claude Code hook and the MCP proxy have no screen of their own, so there the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt.
@@ -168,6 +195,7 @@ The [policy](policies/office.json) lists your tools and says which arguments are
 - **Planted links get through if you ask for the links.** Errand checks where a link came from, not whether it is safe.
 - **It can be stalled.** An attacker who adds a second account to an invoice holds up the payment until you name the right one.
 - **Most reading is not blocked, and answers are not checked.** An injection can still make the agent open another file, or tell you something false.
+- **The hook and the demo do not use a model to read.** That is in the library and the [bridge](docs/HOW-IT-WORKS.md#from-another-language). The hook's receipt does not list skipped work either.
 - **A receipt is only as good as the tool's word.** "Done" means the tool reported success. If nothing came back, the receipt says so, and the action is not tried again.
 - **The policy has to be right.** A tool wrongly marked as read-only is not checked.
 - **The Claude Code hook is not a sandbox.** In the real program it was tested on Linux with a scripted model, and not in the interactive screen. See [its limits](examples/claude-code/README.md#what-it-does-not-stop).
@@ -178,7 +206,7 @@ Found a way past it? [Report a bypass](SECURITY.md) or [add a case](CONTRIBUTING
 
 ## Related work
 
-Every idea here has been used before in some form. Deciding from the trusted request, checking where arguments come from and asking the user are covered by [CaMeL](https://arxiv.org/abs/2503.18813), [PACT](https://arxiv.org/abs/2605.11039), [SPILLWAY](https://arxiv.org/abs/2611.07222), [IGAC](https://arxiv.org/abs/2606.22916), [CapScope](https://arxiv.org/abs/2609.08371) and, closest to Errand and published the week before it, [Rebuke](https://arxiv.org/abs/2612.28020). What Errand adds is a combination: values bound to the source the user pointed at, a stop when that source gives two answers, a count on every action, and a receipt of what did not happen, in a small tool that works with existing agents. [Side by side](docs/HOW-IT-WORKS.md#compared-with-other-work).
+Deciding from the trusted request, checking where arguments come from and asking the user are not new: see [CaMeL](https://arxiv.org/abs/2503.18813), [PACT](https://arxiv.org/abs/2605.11039), [SPILLWAY](https://arxiv.org/abs/2611.07222), [IGAC](https://arxiv.org/abs/2606.22916), [CapScope](https://arxiv.org/abs/2609.08371), [CapLite](https://arxiv.org/abs/2611.17115) and [Rebuke](https://arxiv.org/abs/2612.28020). We have not found another tool that tells the user what the agent left out, or one that lets a model read the request while rules check the sentence behind each action. That is not proof that none exists. Errand also binds a value to the source the user pointed at, stops when that source gives two answers, and counts every action, in a small tool that works with existing agents. [Side by side](docs/HOW-IT-WORKS.md#compared-with-other-work).
 
 Errand grew out of [TraceIntel](https://github.com/eshitakundu/traceintel), an earlier project by the same author that checks what a wallet agent is about to sign.
 

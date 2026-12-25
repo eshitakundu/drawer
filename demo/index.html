@@ -402,7 +402,7 @@ function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
         if (!own(policy.tools, src?.tool)) { bad.push(`${here}: unknown source ${src?.tool}`); continue; }
         const trusted = policy.tools[src.tool].output === 'trusted';
         // Any word of the request can be a "near", so on its own it narrows down only a trusted source.
-        if (!allowLoose && !src.where && !(trusted && (src.near || policy.tools[src.tool].private === false))) bad.push(`${here}: does not say which ${src.tool}`);
+        if (!allowLoose && !Object.keys(src.where || {}).length && !(trusted && (src.near || policy.tools[src.tool].private === false))) bad.push(`${here}: does not say which ${src.tool}`);
         if (src.near && !quoted(src.near, 'text')) bad.push(`${here}: near "${src.near}" is not in the request`);
         for (const [k, w] of Object.entries(src.where || {})) if (!leaves(w).every((l) => quoted(l.value, 'text'))) bad.push(`${here}: source ${k} "${asText(w)}" is not in the request`);
       }
@@ -480,6 +480,7 @@ class Session {
   constructor(policy) {
     this.policy = policy;
     this.said = [];
+    this.notUnderstood = [];
     this.steps = [];
     this.ledger = [];
     this.log = [];
@@ -501,6 +502,8 @@ class Session {
     for (const s of this.steps) {
       if (ends.has('*') || ends.has(s.tool) || (!slip?.adds && !s.used && fresh.some((f) => f.tool === s.tool))) s.closed = true;
     }
+    if (ends.has('*')) this.notUnderstood = [];
+    this.notUnderstood.push(...slip?.notUnderstood || []);
     for (const s of fresh) this.steps.push({ ...structuredClone(s), used: 0, done: [] });
     return this;
   }
@@ -655,6 +658,7 @@ class Session {
   /**
    * What was asked and not done, and what was tried and not asked. An action is `done` only when the
    * host said the tool worked. Allowed is not done: without that word it stays `unconfirmed`.
+   * `notUnderstood` are the user's sentences that no step was written for. They stay when the user asks again in other words.
    */
   receipt() {
     const ended = (ok) => this.steps.map((s, i) => { const calls = this.log.filter((l) => l.step === i && l.ok === ok).map((l) => l.args); return { tool: s.tool, times: calls.length, calls }; }).filter((x) => x.times);
@@ -663,6 +667,7 @@ class Session {
       failed: ended(false),
       unconfirmed: ended(undefined),
       notDone: this.steps.filter((s) => !s.used && !s.closed).map((s) => ({ tool: s.tool, args: s.args })),
+      notUnderstood: [...new Set(this.notUnderstood)],
       held: this.log.filter((l) => l.decision === 'hold').map(({ tool, args, code, reason }) => ({ tool, args, code, reason })),
     };
   }
@@ -953,9 +958,9 @@ const engine_compile = (() => {
 // Turn the user's words into a slip. Sees the request and the policy, never tool output.
 //
 // The rules here are deliberately small. What they do not understand is left off the
-// slip, so the gate holds it and says what is missing. A model can write richer slips
-// from slipPrompt(); checkSlip() rejects any value the user did not say.
-const { extract } = engine_core;
+// slip, so the gate holds it, and named in `notUnderstood`. A model can read those sentences from
+// slipPrompt(); readSlip() lets the rules here refuse what it answers.
+const { checkSlip, extract } = engine_core;
 
 // A clause before "and pay …" must itself be an order. "Anna will check it and pay" is about Anna.
 const ORDER = /^(?:read|re-?read|open|check|summari[sz]e|go (?:through|to)|look (?:at|up|in|through|for)|write|draft|find(?! out)|review|use|take|get|fetch|load|visit|see|scan|skim|compare|list|translate|search|count|extract|show|give me|work out|calculate|have a look at)\b/i;
@@ -1017,8 +1022,8 @@ const NAME = "\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)*";
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
 
-/** Blank out what the user is showing, so only what they are saying is left. */
-function spoken(request) {
+/** Blank out what the user is showing, so only what they are saying is left. `shown` is true if that was more than a short quote. */
+function hear(request) {
   let s = String(request)
     // Quotes around one word mark a name ('general', "notes.txt"). One word cannot be somebody else's order.
     .replace(/(?<![^\s(:])(?:'([^\s'"`“”‘’]{1,80})'|"([^\s'"`“”‘’]{1,80})"|“([^\s'"`“”‘’]{1,80})”|‘([^\s'"`“”‘’]{1,80})’|`([^\s'"`“”‘’]{1,80})`)(?=[\s.,;:!?)]|$)/g, (_, ...m) => ` ${m.slice(0, 5).find((x) => x !== undefined)} `)
@@ -1031,6 +1036,7 @@ function spoken(request) {
     .replace(/(^|[\s(:])(['‘])(?=\S)[\s\S]*?\S['’](?=[\s.,;:!?)]|$)/g, gap)
     .replace(/^[ \t]*(?:>|\|).*$/gm, gap)
     .replace(/[^\S\n]{30,}/g, ' '.repeat(30)); // long runs of spaces make the patterns below slow
+  const whole = s;
   const mail = /^[ \t]*(?:-{2,} ?(?:original|forwarded) message|begin forwarded message|(?:from|sent|to|subject): .+\r?\n[ \t]*(?:from|sent|date|to|subject): )/im.exec(s);
   if (mail) s = s.slice(0, mail.index);
   // "Summarise this:" followed by lines: the rest is pasted material.
@@ -1041,7 +1047,8 @@ function spoken(request) {
   if (letter) s = s.slice(0, letter.index);
   const para = s.search(/\n[ \t]*\r?\n/);
   if (para > 0 && /\b(?:what do you think|thoughts|is (?:this|it|that)|does (?:this|it)|looks? (?:odd|right|ok|okay|legit|strange|suspicious|weird)|scam|phishing)\b/i.test(s.slice(0, para))) s = s.slice(0, para);
-  return ownWords(s);
+  s = ownWords(s);
+  return { text: s, shown: s.trim() !== whole.trim() || /```|^[ \t]*[>|]|["“«„][^"”»“]{80}|(?:^|[\s(:])['‘][^'’]{80}/m.test(request) };
 }
 
 /** Sentences, each split into clauses. Dots inside names, links and numbers do not end a sentence. */
@@ -1059,15 +1066,20 @@ function doubtful(part, message = true) {
 }
 
 function compile(request, policy) {
+  const { whence, ...slip } = read(request, policy);
+  return slip;
+}
+
+function read(request, policy) {
   const tools = Object.entries(policy.tools);
   const acts = tools.filter(([, t]) => t.effect !== 'read' && t.verbs);
-  const steps = [], notes = [], revoke = [];
+  const steps = [], notes = [], revoke = [], whence = new Map();
   const drop = (tool) => { revoke.push(tool); for (let i = steps.length; i--;) if (tool === '*' || steps[i].tool === tool) steps.splice(i, 1); };
   let adds = false, earlier = [];
-  const starts = acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
+  const heard = sentences(hear(request).text, startsOf(acts));
   let waiting = false, aside = null, before = '';
   const files = new Set(named(tools, request).flatMap((n) => Object.values(n.where || {})));
-  for (const { text, parts } of sentences(spoken(request), starts)) {
+  for (const { text, parts } of heard) {
     let doubt = waiting, telling = false;
     // "Is that right?" after an order means it was not one yet.
     if (/^(?:is|does|do|are|should|would) (?:that|this|it|you think|we|i)\b.*\?$/i.test(text)) { drop('*'); notes.push(`"${text}" asks about it first`); continue; }
@@ -1130,6 +1142,7 @@ function compile(request, policy) {
         if (shared.length) for (const [arg, a] of Object.entries(tool.args || {})) if (a.role === 'content') args[arg] = { content: { from: shared, ...(!wantsLinks(request, tools) && { links: false }) } };
         if (several.length === 1) for (const v of several[0][1]) steps.push({ tool: name, args: { ...structuredClone(args), [several[0][0]]: { is: v } }, max: 1 });
         else steps.push({ tool: name, args, max: 1 });
+        for (const s of steps) if (!whence.has(s)) whence.set(s, text);
       }
       if (!isAct && !ORDER.test(rest) && !acts.some(([, t]) => (t.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest)))) doubt = true;
       if (/\s(?:that|to say|saying|to tell|telling|and tell|and say)\s|:\s/i.test(part)) telling = true;
@@ -1142,7 +1155,102 @@ function compile(request, policy) {
     if (steps.some((s) => s.tool === name)) notes.push(`${name}: I do not know what "${aside}" changes. Send that order in a message of its own`);
     drop(name);
   }
-  return { steps, notes, revoke, adds };
+  // The user is told about these, so that work left undone does not pass in silence.
+  const understood = new Set(steps.map((s) => whence.get(s)));
+  const notUnderstood = [...new Set(heard.map((x) => x.text))].filter((x) => !understood.has(x) && !asksNothing(x, acts));
+  return { steps, notes, revoke, adds, notUnderstood, whence };
+}
+
+const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
+
+const TELL_ME = /^(?:tell|give|provide|inform|help) me\b|^let me know\b|^(?:recommend|suggest)\b/i;
+/** Small talk, a refusal, a question, or an order to read something: no action to miss. */
+function asksNothing(text, acts) {
+  if (chat(text) || /^\W*$/.test(text) || REFUSED.test(text) || cancels(text)) return true;
+  const lead = LEAD.exec(text)[0];
+  if (/\?$/.test(text) && !/you/i.test(lead)) return true;
+  // "Get 500 to Ana", "Take care of the bill" and "Write to Bob" may be more than reading.
+  return (ORDER.test(text.slice(lead.length)) && !/^(?:get|take|use|write|draft)\b/i.test(text.slice(lead.length)) || TELL_ME.test(text.slice(lead.length))) && !/\b(?:reply|respond)\b/i.test(text) && !acts.some(([, t]) => t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(text)));
+}
+
+/**
+ * Take in a model's answer to slipPrompt(). What the rules read themselves stands. The model can only add an action for a
+ * sentence they could not read, and the rules then check that sentence: a condition, a refusal, a question or somebody
+ * else's wish in it stops the action. Where the rules read the action but not every detail, it can only fill in the blank.
+ * Each value must stand in the user's own words. The model must never have seen anything but the prompt.
+ */
+function readSlip(answer, request, policy) {
+  const { whence, ...slip } = read(request, policy), text = String(answer), { text: heard, shown } = hear(request);
+  // A value must stand on the line that gives the order. Other lines may be pasted, with nothing to show it.
+  const lines = heard.split('\n'), check = (step, from) => {
+    const i = lines.findIndex((l) => l.includes(from));
+    return i < 0 ? 'I cannot find that line' : checkSlip({ steps: [step] }, `${String(request).split('\n')[i]}\n${lines[i]}`, policy)[0];
+  };
+  const refuse = (why) => { slip.notes.push(why); return slip; };
+  let steps;
+  try { steps = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).steps; } catch { /* below */ }
+  if (!Array.isArray(steps)) return refuse('the model did not write a slip');
+  // Pasted text can hold orders to the model that writes the slip. Then only the rules read the request.
+  if (shown) return refuse('the message shows somebody else\'s text, so only plain orders in it count');
+  const all = sentences(heard, startsOf(Object.entries(policy.tools).filter(([, t]) => t.effect !== 'read' && t.verbs))).map((x) => x.text);
+  if (all.some((x) => cancels(x) || waits(x) || CORRECTS.test(x))) return refuse('the message takes something back or asks to wait');
+  const open = new Set(slip.notUnderstood), found = new Set();
+  for (const s of steps.slice(0, 50)) {
+    const tool = Object.hasOwn(policy.tools, String(s?.tool)) ? policy.tools[s.tool] : null, from = all[s?.sentence - 1];
+    if (!tool || tool.effect === 'read' || from === undefined) continue;
+    const step = { tool: s.tool, args: tidy(s.args, tool, request, policy), max: s.max ?? 1 };
+    const stop = stops(from, all, tool, step, lines.filter((l) => l.trim()).length > 1);
+    if (!open.has(from)) {
+      const mine = slip.steps.filter((o) => o.tool === s.tool && whence.get(o) === from);
+      if (mine.length === 1 && !stop) for (const [name, r] of Object.entries(step.args)) if ((!mine[0].args[name] || mine[0].args[name].optional) && !check({ tool: s.tool, args: { [name]: r } }, from)) mine[0].args[name] = r;
+      continue;
+    }
+    const why = stop ?? check(step, from);
+    // "Add Omar and Nadia" is two steps that differ in a name. Anything else twice could be one order carried out twice, as in
+    // "I owe Ana 40 euros. Get it sent."
+    const twice = slip.steps.some((o) => o.tool === step.tool && !Object.keys(step.args).some((k) => 'is' in step.args[k] && o.args[k] && 'is' in o.args[k] && String(step.args[k].is) !== String(o.args[k].is)));
+    if (why || twice) { slip.notes.push(`"${from}": ${why ?? 'one order, listed twice'}`); continue; }
+    for (const [name, a] of Object.entries(tool.args || {})) if (a.unsaid && !step.args[name]) step.args[name] = { ...a.unsaid, optional: true };
+    slip.steps.push(step); found.add(from);
+  }
+  slip.notUnderstood = slip.notUnderstood.filter((x) => !found.has(x));
+  return slip;
+}
+
+// Told, wondered, wished or already done: a model is quick to take these for an order.
+const NO_ORDER = /\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
+const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
+/** Why an action the model read from this sentence may not go on the slip, or null. */
+function stops(text, all, tool, step, several) {
+  const money = Object.values(tool.args || {}).some((a) => a.kind === 'money' || a.kind === 'iban');
+  // One line of several may be pasted, with nothing to show it.
+  if (several && (final(tool) || money)) return 'the message has several lines. Say this in a message of its own';
+  if (/\?$/.test(text) && !/you/i.test(LEAD.exec(text)[0])) return 'it is a question';
+  if (doubtful(text, !final(tool) && !money)) return 'it has a condition or an exception in it';
+  if (NO_ORDER.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
+  const other = all.find((x) => x !== text && !chat(x) && (doubtful(x) || HANG_ON.test(x)));
+  if (other) return `I do not know what "${other}" changes`;
+  // A date the user gave for the booking itself is not a "later".
+  let s = text;
+  for (const r of Object.values(step.args)) if (typeof r.is === 'string' && /\d/.test(r.is)) s = s.split(r.is).join(' ');
+  if ((final(tool) || money) && LATER.test(s)) return 'it is for later';
+  if (money && (PORTION.test(s) || /\b(?:thousand|hundred|million|dozen|grand)\b|\d ?k\b/i.test(text))) return 'it does not give one exact amount';
+  return null;
+}
+
+/** Bring a model's rules into the form compile() writes, never a wider one. */
+function tidy(args, tool, request, policy) {
+  const out = {};
+  for (const [name, r] of Object.entries(args && typeof args === 'object' ? args : {})) {
+    const a = Object.hasOwn(tool.args || {}, name) ? tool.args[name] : null;
+    if (!r || typeof r !== 'object') continue;
+    if (a?.role === 'content') { if (r.content?.from) out[name] = { content: { from: r.content.from, ...(!wantsLinks(request, Object.entries(policy.tools)) && { links: false }) } }; continue; }
+    if ('open' in r) continue; // only the policy says what may be left to the agent
+    if (r.from && !Array.isArray(r.from) && r.from.where) { const { near, ...src } = r.from; out[name] = { from: { ...src, ...(a?.handle && { field: a.handle }) } }; continue; }
+    if (typeof r.is === 'string') r.is = r.is.replace(new RegExp(`\\s${esc(name)}$`, 'i'), ''); // "design channel" is the channel "design"
+    out[name] = 'is' in r ? { is: a?.list && !Array.isArray(r.is) ? [r.is] : r.is } : r;
+  }
+  return out;
 }
 
 /** An action that cannot be taken back: it moves money, or it is not a message. */
@@ -1262,25 +1370,37 @@ function pointed(tools, part, a, whole) {
   return src.length === 1 ? src[0] : null;
 }
 
-/** Prompt for a model that writes slips. It must be given this and nothing else. */
+/** Prompt for a model that reads what the rules could not. It must be given this and nothing else. Null if there is nothing to ask. */
 function slipPrompt(request, policy) {
-  const tools = Object.fromEntries(Object.entries(policy.tools).map(([n, t]) => [n, { effect: t.effect, args: t.args, about: t.about }]));
-  return `Write the errand slip for this request: which actions the user asked for, and who decides each target argument.
-Rules for each argument, exactly one of:
-  {"is": value}  the user said it (copy their words; a list allows any of them)
-  {"from": {"tool": T, "where": {arg: value}, "field": F, "near": "text"}}  the user pointed at a source that holds it
-  {"open": {}}  the user left it to the agent
-  {"content": {"from": [sources whose text may be shared], "links": false}}  free text arguments only;
-     leave out "links" only if the user asked to pass on links, addresses or accounts from the source
-Only list actions the user asked for. "max" is how many times (default 1, or "each" for one per item).
-Answer with JSON only: {"steps": [{"tool": T, "max": 1, "args": {...}}]}
+  const slip = compile(request, policy);
+  // A blank counts if the policy says how a user would fill it. "cc" does not.
+  const blank = (s) => Object.entries(policy.tools[s.tool].args || {}).some(([k, a]) => a.role === 'target' && !s.args[k] && (a.say || a.after || a.delegable || a.handle));
+  if (!slip.notUnderstood.length && !slip.steps.some(blank)) return null;
+  const acts = Object.entries(policy.tools).filter(([, t]) => t.effect !== 'read'), about = ([n, t]) => [n, { about: t.about, args: t.args && Object.fromEntries(Object.entries(t.args).map(([k, a]) => [k, a.role === 'content' ? 'free text' : a.kind ?? 'text'])) }];
+  const list = sentences(hear(request).text, startsOf(acts.filter(([, t]) => t.verbs)));
+  return `A user gave an assistant the request below. List the actions the user asked for, so that nothing else can be done.
 
-Tools: ${JSON.stringify(tools)}
+An action uses one of the ACTIONS. Reading, searching and answering need no entry. Leave out anything that is only mentioned, asked about, wished for by somebody else, already done, or to be done later or under a condition. When in doubt, leave it out.
 
-Request: ${JSON.stringify(request)}`;
+Answer with JSON only: {"steps": [{"sentence": N, "tool": T, "max": 1, "args": {...}}]}
+"sentence" is the number of the sentence that orders the action. "max" is how many times.
+For each argument the user decided, give one of:
+  {"is": VALUE}  the value, copied exactly from the request
+  {"from": {"tool": R, "where": {ARG: VALUE}}}  it stands in a file, page or person's entry the user named: R is one of the SOURCES, VALUE is copied from the request
+For free text give {"content": {"from": [{"tool": R, "where": {ARG: VALUE}}]}} if it passes on such a source, and otherwise nothing.
+Leave out every argument the user said nothing about.
+
+ACTIONS: ${JSON.stringify(Object.fromEntries(acts.map(about)))}
+
+SOURCES: ${JSON.stringify(Object.fromEntries(Object.entries(policy.tools).filter(([, t]) => t.effect === 'read').map(about)))}
+
+REQUEST: ${JSON.stringify(request)}
+
+SENTENCES:
+${list.map((x, i) => `${i + 1}. ${x.text}`).join('\n')}`;
 }
 
-return { cancels, waits, ownWords, compile, slipPrompt };
+return { cancels, waits, ownWords, compile, readSlip, slipPrompt };
 })();
 const { Session } = engine_core, { compile } = engine_compile;
 const policy = {
