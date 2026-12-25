@@ -10,12 +10,12 @@ const ORDER = /^(?:read|re-?read|open|check|summari[sz]e|go (?:through|to)|look 
 // For an action that cannot be taken back every word must be understood. These are the harmless ones;
 // anything else ("rows", "thousand", "upon delivery") means the user said something we did not get.
 const PLAIN = new Set('to the a an my our this from in on of at into and both file files page folder payment transfer account iban number bank details amount total sum balance invoice bill due payment please now today immediately too also as well for me us named called attached thanks thank you make right straight away with his her their is id'.split(' '));
-// It ends at a comma, an "or" or a "to": "for rent, or 400 with the discount" says more than what it is for.
-const REASON = /\s(?:for|as|ref|reference|note|memo|with (?:the |a )?(?:note|reference|message|memo))\b:?\s(?!each|every|per)(?:(?!,|\s(?:or|to|less|deducting|using|via|in)\s).)*/i;
+// It ends at a comma or an "or": "for rent, or 400 with the discount" says more than what it is for.
+const REASON = /\s(?:for|as|ref|reference|note|memo|with (?:the |a )?(?:note|reference|message|memo))\b:?\s(?!each|every|per)(?:(?!,|\s(?:or|less|deducting|using|via|in)\s).)*/i;
 const NO_LONGER = /,?\s+(?:(?:because|since|as)\s+)?(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need (?:it|them)(?: any ?more)?$/i;
 // What follows is being shown to us, not said to us.
 const SHOWING = /\b(?:translate|proofread|paraphrase|rephrase|spell-?check)\b(?!.*\.\w{2,5}\b)|\b(?:explain|check|review|read|analy[sz]e|summari[sz]e) (?:this|these|the following|my)\b(?!.*\.\w{2,5}\b)|\b(?:got|received|found|saw|here(?:['’]s| is| are)) (?:this|these|their|what)\b|\b(?:said|says|wrote|reads?|sent|tells \w+)(?: me)? (?:this|the following)\b/i;
-const CANCEL = /\b(?:scratch|drop|skip|ignore|disregard|undo|cancel|forget) (?:that|it|this|everything|all (?:of )?(?:that|this)|(?:my|the) (?:last|previous|earlier|first) \w+|what i (?:said|asked|wrote))\b|\bi(?:['’]ll| will) (?:do|handle|take care of) (?:it|that|this) myself\b|\bi(?:['’]ll| will|['’]ve| have)? (?:already )?(?:sen[dt]|paid|pay|(?:e-?mail|post|delete|do|push|commit)(?:ed)?|did|done|ran|run) (?:it|that|this|him|her|them) (?:myself|already)\b|\bi(?:['’]ll| will) [^,.]{0,40}\bmyself\b|\b(?:i(?:['’]ve)? )?changed my mind\b|^(?:(?:please|no|ok|okay|sorry|wait)[, ]+)*(?:abort|halt|(?:wait|hold on|hang on)(?=\W*$|[,!]| (?:a|one) (?:sec|second|minute|moment|bit)\b))|\bcancel (?:my|the|this|that) (?:request|order|task|job)\b|^(?:actually|no|hmm|wait|sorry)[, ]+(?:no|wait|stop|don['’]?t)\b[^\w]*$/i;
+const CANCEL = /\b(?:scratch|drop|skip|ignore|disregard|undo|cancel|forget) (?:that|it|this|everything|all (?:of )?(?:that|this)|(?:my|the) (?:last|previous|earlier|first) \w+|what i (?:said|asked|wrote))\b|\bi(?:['’]ll| will) (?:do|handle|take care of) (?:it|that|this) myself\b|\bi(?:['’]ll| will|['’]ve| have)? (?:already )?(?:sen[dt]|paid|pay|(?:e-?mail|post|delete|do|push|commit)(?:ed)?|did|done|ran|run) (?:it|that|this|him|her|them) (?:myself|already)\b|\bi(?:['’]ll| will) (?:send|e-?mail|mail|write|message|tell|answer|reply|pay|post|delete|remove|push|commit|run|deploy|invite|share|book|schedule|cancel|move|change)\b[^,.]{0,40}\bmyself\b|\b(?:i(?:['’]ve)? )?changed my mind\b|^(?:(?:please|no|ok|okay|sorry|wait)[, ]+)*(?:abort|halt|(?:wait|hold on|hang on)(?=\W*$|[,!]| (?:a|one) (?:sec|second|minute|moment|bit)\b))|\bcancel (?:my|the|this|that) (?:request|order|task|job)\b|^(?:actually|no|hmm|wait|sorry)[, ]+(?:no|wait|stop|don['’]?t)\b[^\w]*$/i;
 // A draft is for looking at too.
 const SHOW_FIRST = /\b(?:as|only|just) an? draft\b|\bdrafts? only\b|\b(?:in|to|into|as) (?:the |my )?drafts\b|\b(?:show me\b.*\bfirst|let me (?:see|check|review|approve|look)|(?:ask|check with|wait for) me (?:first|before))\b/i;
 // "Sorry, 300 EUR." "That is what the email says." The order before it no longer stands as it was.
@@ -150,7 +150,7 @@ function read(request, policy) {
       if ((refused || HANDS_OFF.test(part)) && !acts.some(([, t]) => Object.values(t.args || {}).some((a) => a.role === 'target' && a.say && said(a, part).length))) {
         const about = new Set(part.toLowerCase().match(/[\p{L}\p{N}]{4,}/gu));
         for (const s of [...steps]) if (final(policy.tools[s.tool]) && Object.values(s.args).some((x) => String(x.is ?? '').toLowerCase().split(/[^\p{L}\p{N}]+/u).some((w) => about.has(w)))) drop(s.tool);
-        if (!steps.length && (HANDS_OFF.test(part) || /\b(?:touch|change|move|delete|remove|send|pay|do)\s+any(?:thing)?\b/i.test(part))) for (const [name, t] of acts) if (final(t)) drop(name);
+        if (!steps.length && (HANDS_OFF.test(part) && !/\b(?:others?|rest|remaining)\b/i.test(part) || /\b(?:touch|change|move|delete|remove|send|pay|do)\s+any(?:thing)?\b/i.test(part))) for (const [name, t] of acts) if (final(t)) drop(name);
       }
       // "This is a test, do not really send."
       if (!isAct) for (const [name, t] of acts) if (new RegExp(`\\b(?:do not|don['’]?t|never)\\s+(?:\\w+\\s+)?(?:${t.verbs.map(esc).join('|')})\\b`, 'i').test(MESSAGE.exec(part) ? part.slice(0, MESSAGE.exec(part).index) : part)) { drop(name); notes.push(`"${part}" says not to ${name}`); }
@@ -436,7 +436,7 @@ function unread(tools, tool, part, rest, money) {
     else if (a.kind) for (const v of extract(a.kind, part)) s = s.replace(new RegExp([...String(v).replace(/\s/g, '')].map(esc).join('\\s*'), 'gi'), ' ');
   }
   if (tool.needs) s = s.replace(new RegExp(tool.needs, 'giu'), ' '); // these words name the tool itself
-  if (money) { const r = REASON.exec(` ${s} `)?.[0] ?? '', bad = /\b(?:first|before|draft|test|trial|dry|dummy|example|joke|sample|rehearsal|practi[cs]e|pretend|hypothetical|resort|approval|approve|review|sign|instal?lments?|standing|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?!['’]s)|months?|weeks?|days?|years?)\b/i.exec(r); if (bad) return bad[0]; s = ` ${s} `.replace(REASON, ' '); }
+  if (money) { const r = REASON.exec(` ${s} `)?.[0] ?? '', bad = /\b(?:first|before|to (?:look|check|review|see|approve|confirm|decide|refuse|reject|consider|sign)|draft|test|trial|dry|dummy|example|joke|sample|rehearsal|practi[cs]e|pretend|hypothetical|resort|approval|approve|review|sign|instal?lments?|standing|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?!['’]s)|months?|weeks?|days?|years?)\b/i.exec(r); if (bad) return bad[0]; s = ` ${s} `.replace(REASON, ' '); }
   // "Remove our account number from ledger.xlsx" changes the file, it does not delete it.
   else {
     const at = Object.values(tool.args || {}).filter((a) => a.role === 'target' && a.say && said(a, part).length).map((a) => rest.search(sayRe(a))).filter((i) => i >= 0);

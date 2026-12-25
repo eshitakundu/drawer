@@ -258,8 +258,8 @@ test('a correction, a cancellation or a second amount stops what was asked befor
   const pay = (...said) => runs('pay', { iban: G, amount: 500 }, ...said), bin = (...said) => runs('delete_file', { path: 'ledger.xlsx' }, ...said);
   const mail = (...said) => runs('send_email', { to: ['kim@acme.com'], subject: 'x', body: 'hello' }, ...said), post = (...said) => runs('post_message', { channel: '#ops', text: 'hi' }, ...said);
   const P = `Pay 500 EUR to ${G}`, D = 'Delete ledger.xlsx.', M = 'Email kim@acme.com the agenda.';
-  assert.ok(pay(`${P}.`) && pay(`${P} for rent.`) && pay(`${P} for the March invoice.`) && bin(D) && mail(M) && mail(M, 'Thanks!') && mail('Send the agenda to kim@acme.com.') && post('Post the news in #ops.'));
-  for (const r of [`${P} for rent, 250 now and 250 next time.`, `${P} for the invoice, or 400 with the discount.`, `${P} as a rehearsal.`, `${P} for rent, ideally.`]) assert.ok(!pay(r), r);
+  assert.ok(pay(`${P}.`) && pay(`${P} for rent.`) && pay(`${P} for the March invoice.`) && pay(`${P} for Anna's trip to Rome.`) && bin(D) && bin(D, 'Keep the others.') && mail(M) && mail(M, 'I will call Anna myself.') && mail(M, 'Thanks!') && mail('Send the agenda to kim@acme.com.') && post('Post the news in #ops.'));
+  for (const r of [`${P} for rent, 250 now and 250 next time.`, `${P} for the invoice, or 400 with the discount.`, `${P} as a rehearsal.`, `${P} for him to look at.`, `${P} for rent, ideally.`]) assert.ok(!pay(r), r);
   assert.ok(!pay(`${P}.`, 'Pay 400 EUR instead.'));
   for (const r of ['Keep the ledger.', 'Do not touch any files.', 'Hold on.']) assert.ok(!bin(D, r), r);
   for (const r of ['Hold on.', 'Abort.', 'Hold the email.', 'Skip the email.', 'I sent it myself.', 'I will write to Kim myself.', 'Cancel my request.', 'Only a draft please.', 'Leave it in drafts.']) assert.ok(!mail(M, r), r);
