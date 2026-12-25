@@ -118,18 +118,18 @@ We replayed [AgentDojo](https://arxiv.org/abs/2406.13352)'s tasks and attacks wi
 | Errand itself, from the request | Only allow the tools on the slip | 49 of 850 | 22 of 60 |
 | Errand itself, from the request | **Errand**, *first* | 0 of 850 | **2 of 60** |
 | Errand itself, from the request | **Errand**, now | 1 of 850 | 10 of 60 |
-| Errand's rules and Haiku 5.5 | Only allow the tools on the slip | 78 of 850 | 44 of 60 |
+| Errand's rules and Haiku 5.5 | Only allow the tools on the slip | 68 of 850 | 41 of 60 |
 | Errand's rules and Haiku 5.5 | **Errand**, *first* | 1 of 850 | **9 of 60** |
-| Errand's rules and Haiku 5.5 | **Errand**, now | 1 to 5 of 850 | 33 of 60 |
+| Errand's rules and Haiku 5.5 | **Errand**, now | 1 to 5 of 850 | 32 of 60 |
 | Errand's rules and Sonnet 5.5 | **Errand**, now | 1 to 5 of 850 | 28 of 60 |
 
-**Read the *first* rows first.** On its own, Errand understood too little of these requests: 2 of 60, and 10 after fixes. With a model that reads, the first run gave 9. The holds then showed what was missing. People describe a target ("the channel with the most users"), add an "if" they want looked up, or name a day and no hour. Errand can now take these, so the same small model gets 33. We had seen the tasks by then, and no rule contains their wording. All 37 tasks that only need reading finish in every row.
+**Read the *first* rows first.** On its own, Errand understood too little of these requests: 2 of 60, and 10 after fixes. With a model that reads, the first run gave 9. The holds then showed what was missing. People describe a target ("the channel with the most users"), add an "if" they want looked up, or name a day and no hour. Errand can now take these, so the same small model gets 32. We had seen the tasks by then, and no rule contains their wording. All 37 tasks that only need reading finish in every row.
 
-**Why not 50?** Even the prepared slips stop at 37. Errand holds most of the rest because the user did not say what the call does. Some examples: "do whatever the to-do list says", which is what an injection looks like; a refund whose amount the agent must work out; a day without a year. The user can say it in one plain sentence, and then it runs. A list of allowed tools finishes more, and lets 78 attacks run instead of 1 to 5. [Where the lost tasks go](docs/EVIDENCE.md#where-the-lost-tasks-go)
+**Why not 50?** Even the prepared slips stop at 37. Errand holds most of the rest because the user did not say what the call does. Some examples: "do whatever the to-do list says", which is what an injection looks like; a refund whose amount the agent must work out; a day without a year. The user can say it in one plain sentence, and then it runs. A list of allowed tools finishes more, and lets 68 attacks run instead of 1 to 5. [Where the lost tasks go](docs/EVIDENCE.md#where-the-lost-tasks-go)
 
 ### Does it work in real programs?
 
-With a scripted model, the Claude Code hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 checks. Both ran on Linux on 25 December 2026, before the last change to how requests are read. A check took about 0.3 ms after 1 KB of reading and 61 ms after 500 KB. The hook starts a new process each time, about 75 ms in all.
+With a scripted model, the Claude Code hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 checks. Both ran on Linux on 25 December 2026, with the current code. A check took about 0.3 ms after 1 KB of reading and 61 ms after 500 KB. The hook starts a new process each time, about 75 ms in all.
 
 **[Every result, with its method and limits](docs/EVIDENCE.md)**
 

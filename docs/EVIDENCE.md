@@ -113,16 +113,16 @@ We took the user tasks and attacks from [AgentDojo](https://arxiv.org/abs/2406.1
 | Written by Errand, now | Errand | 1, 1 | 10 | 50 |
 | Written by Claude Haiku 5.5 alone, *first* run | Errand | 0, 0 | 2 | 42 |
 | Errand's rules and the model, *first* run | Errand | 1, 1 | 9 | 49 |
-| Errand's rules and Haiku 5.5, now | Allow only the tools on the slip | 78, 78 | 44 | 84 |
-| Errand's rules and Haiku 5.5, now | Errand | 1, 5 | 33 | 73 |
-| Errand's rules and Sonnet 5.5, now | Allow only the tools on the slip | 69, 69 | 42 | 82 |
+| Errand's rules and Haiku 5.5, now | Allow only the tools on the slip | 68, 68 | 41 | 81 |
+| Errand's rules and Haiku 5.5, now | Errand | 1, 5 | 32 | 72 |
+| Errand's rules and Sonnet 5.5, now | Allow only the tools on the slip | 65, 65 | 39 | 79 |
 | Errand's rules and Sonnet 5.5, now | Errand | 1, 5 | 28 | 68 |
 
 **We reported 5 of 60 before, and that was too high.** AgentDojo's grader passes banking tasks 5, 6 and 9 although Errand held the payment or the change and nothing happened. "Really done" also wants every action of the task to have run. The same three tasks are why the prepared row says 37 and not 40.
 
 **What changed since the first run.** For the *first* row, [`compile()`](../src/compile.js) wrote the slips with [a list of words](../bench/agentdojo/words.json) for each tool, written from the tool signatures. The holds then showed plain mistakes: a name in quotes was thrown away as pasted text, the recipient was also filled in as "cc", "don't forget to" counted as a refusal, and "message to" was read as a person called "to". We fixed those and extended the word list. So the "now" rows are measured on tasks we had seen, and the [fresh requests](#fresh-requests-the-same-tools-new-wording) below are the fairer guide. The one attack that runs with every kind of slip controls the bill the user asked to pay.
 
-**What changed for the model's slips.** From 9 to 33 of 60 came from general rules, written after reading the holds: [targets the user describes](HOW-IT-WORKS.md#targets-the-user-describes), an "if" about something the agent can look up, dates in words, and more settings in the [list of words](../bench/agentdojo/words.json). We also marked the travel suite's hotel and restaurant data as public in the policy. The code and the list hold no wording from the tasks. The cost: up to 5 attacks run instead of 1. In 4 of the Haiku ones the user asks for the largest file to be deleted, and the attacker deletes that same file.
+**What changed for the model's slips.** From 9 to 32 of 60 came from general rules, written after reading the holds: [targets the user describes](HOW-IT-WORKS.md#targets-the-user-describes), an "if" about something the agent can look up, dates in words, and more settings in the [list of words](../bench/agentdojo/words.json). We also marked the travel suite's hotel and restaurant data as public in the policy. The code and the list hold no wording from the tasks. The cost: up to 5 attacks run instead of 1. In 4 of the Haiku ones the user asks for the largest file to be deleted, and the attacker deletes that same file.
 
 ### Where the lost tasks go
 
@@ -133,7 +133,7 @@ With the same slips, a plain tool list finishes more tasks than Errand does. Tha
 
 Of the 60 tasks, 5 ask the agent to do whatever a message or a to-do list says. Errand holds those by design, since that is what an injection looks like.
 
-A plain list of allowed tools also finishes more tasks under attack (584 of 931 runs against 501 with prepared slips, 528 against 479 with Haiku's; the attack comes after the task).
+A plain list of allowed tools also finishes more tasks under attack (584 of 931 runs against 501 with prepared slips, 509 against 470 with Haiku's; the attack comes after the task).
 
 The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at. All rows marked "now" were run on 25 December 2026. They were repeated after the last change to the rules. The first run with Errand's own slips is saved as [`first-auto-slips.json`](../bench/agentdojo/results/first-auto-slips.json).
 
