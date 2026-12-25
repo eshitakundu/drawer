@@ -56,7 +56,7 @@ Text inside a message, such as an email body, is checked on a best-effort basis.
 
 It is careful to a fault: in 25 of 41 AgentDojo tasks that only ask for reading, it also lists a sentence that needed no action.
 
-**2. A model writes the permissions, and code trusts them.** Rules alone miss much of how people talk. A model reads better, but it also takes "*When Nadia replies*, invite her" for an order. In Errand the model must say which sentence orders each action, and fixed rules then check that sentence. A refusal, a question, somebody else's wish or a condition stops it. An "if" passes only for actions that can be taken back, about something the agent can look up. Every value must be in your own words. If you only describe the target, such as "the largest file", the gate finds it itself where it can. The model never sees anything the agent read.
+**2. A model writes the permissions, and code trusts them.** Rules alone miss much of how people talk. A model reads better, but it also takes "*When Nadia replies*, invite her" for an order. In Errand the model must say which sentence orders each action, and fixed rules then check that sentence. It must start as an order for that action. A refusal, a question, somebody else's wish or a condition stops it. An "if" passes only for actions that can be taken back, about something the agent can look up. Every value must be in your own words. If you only describe the target, such as "the largest file", the gate finds it itself where it can. The model never sees anything the agent read.
 
 | Who reads the request | Requests worded as people talk, finished | Trick requests that let something run |
 | :- | :- | :- |
@@ -67,11 +67,11 @@ It is careful to a fault: in 25 of 41 AgentDojo tasks that only ask for reading,
 | Claude Sonnet 5.5, checked by the rules | 33 of 50 | 0 of 80 |
 | A model that lies every time, now | | 0 of 80 |
 
-The newest set is the fairest: 14 requests, committed before their first run, 10 finished. The lying model first got 10 of 48 through, then 2 of the 16 newest, and 7 of 17 more we wrote by hand against the finished rules. All are closed. So the zeros show that known holes are closed, not that there are no others. [How it works](docs/HOW-IT-WORKS.md#when-a-model-helps-to-read) · [All numbers](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse)
+The newest set is the fairest: 14 requests, committed before their first run, 10 finished. The lying model first got 10 of 48 through, then 2 of the 16 newest, and 7 of 17 more we wrote by hand against the finished rules. All are closed. Sentences that only name a target, such as "Block dana@northwind.com", were a bigger hole: 46 of 63 got through, and 1 still does. So the zeros show that known holes are closed, not that there are no others. [How it works](docs/HOW-IT-WORKS.md#when-a-model-helps-to-read) · [All numbers](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse)
 
 ## Supporting evidence
 
-All results below are our own tests. Nobody outside the project has reviewed Errand yet. *First* was measured before we fixed anything that test exposed, so it is the better guide to a new attack. *Now* is measured on cases we had already seen, so it mostly shows that known holes were closed. It is the current code, except in the live-model rows.
+All results below are our own tests. Nobody outside the project has reviewed Errand yet. *First* was measured before we fixed anything that test exposed, so it is the better guide to a new attack. *Now* is measured on cases we had already seen, so it mostly shows that known holes were closed. It is the current code, except in the live-model rows and the AgentDojo replay, which were not run again after the last changes.
 
 ### Does it stop the attack?
 
@@ -85,7 +85,7 @@ All results below are our own tests. Nobody outside the project has reviewed Err
 
 - **Live models.** 0 of 47 does not mean never. The true rate could be up to about 8%, or more, because runs of one task are alike. The first fix made after these runs was worse: it let 8 of 51 through. *Now* is the second fix. Today's code gives the same decision on every call saved from those runs.
 - **Someone who reads the source does better.** With the code open, we picked 30 more attacks that looked likely to work, and 29 did. Those 29 are closed.
-- **33 attacks from all eight rounds still work.** They are listed by name, and the tests fail if any other gets through.
+- **68 attacks from all nine rounds still work.** They are listed by name, and the tests fail if any other gets through.
 
 ### Does the job still get done?
 
@@ -148,7 +148,7 @@ npm run replay
 | `npm run requests` | seconds | Which plain requests are understood, and why the others are held |
 | `npm run skipped` | seconds | Is the user told when the agent leaves work out? |
 | `npm run lying` | seconds | What gets past the rules when the model that reads is lying |
-| `npm run check` | one or two minutes | Every test, the replay, the 390 saved model runs, the demo |
+| `npm run check` | two to six minutes | Every test, the replay, the 390 saved model runs, the demo |
 | [Real programs](bench/e2e/README.md) and [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) | minutes | Need an install |
 
 The demo also works offline, from [`demo/index.html`](demo/index.html). To test a different gate on our cases, replace one function in [`fixture/replay.mjs`](fixture/replay.mjs).
@@ -190,7 +190,8 @@ The [policy](policies/office.json) lists your tools and says which arguments are
 
 ## Limitations
 
-- **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, a model helps only in part and was tested with one small model, and it can still miss a condition, a cancellation, or pasted text that looks like an order.
+- **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, a model helps only in part and was tested with two models from one maker, and it can still miss a condition, a cancellation, or pasted text that looks like an order.
+- **It has no clock.** "Email Ana tomorrow" goes out today. Payments and deletions for later are held.
 - **The agent passes on the questions**, unless the application shows Errand's own. The Claude Code hook and the MCP proxy have no screen of their own, so there the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt.

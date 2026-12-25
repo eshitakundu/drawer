@@ -70,7 +70,7 @@ See the slip for any request:
 node bin/errand.js compile "Email bob@acme.com a summary of notes.txt." --policy policies/office.json
 ```
 
-What the rules do not understand is left off the slip, so the gate holds it. Payments and deletions are read most strictly: every word must be understood, and the message may hold only plain orders. An application can also write its own slip. [`checkSlip()`](../src/core.js#L263) then rejects any value the user did not say.
+What the rules do not understand is left off the slip, so the gate holds it. Payments and deletions are read most strictly: every word must be understood, except what a payment is for ("for the March rent"), and the message may hold only plain orders. A time is read for these two only: "email Ana tomorrow" is sent now. An application can also write its own slip. [`checkSlip()`](../src/core.js#L265) then rejects any value the user did not say.
 
 #### When a model helps to read
 
@@ -85,7 +85,7 @@ const gate = new Session(policy).user(request, slip);
 Call the model with this prompt and nothing else, before the agent reads anything. Its answer is a proposal. [`readSlip()`](../src/compile.js) keeps to these rules:
 
 - What the rules read themselves stands. The model can add an action only for a sentence in `notUnderstood`, or fill a blank the rules left in one.
-- It must give the number of the sentence that orders the action. The rules check that sentence, and refuse it if it holds a question, an exception, a condition, a later date, something already done or somebody else's wish.
+- It must give the number of the sentence that orders the action. The rules check that sentence. A clause of it must start as an order for that tool, with one of the tool's verbs or a common word for the same thing: "Block dana@x.com" and "Dana wrote to me" order no email. An order in words the rules do not know is refused too. They also refuse the sentence if it holds a question, an exception, a condition, a later date, something already done or somebody else's wish.
 - An "if" is allowed only for actions with `undo`, and only about something the agent can look up: a rating, a price, whether the user is free. "If Dana agrees" is refused. Errand does not check the answer itself.
 - If another sentence takes something back, asks to wait or sets a condition, nothing is added.
 - Every value must stand on the same line as the order, in the user's words. Nothing may be left open unless the policy says so.
@@ -111,7 +111,7 @@ The command must not give the model tools or project files. If it fails or takes
 | `"near": "Standup", "nearField": "title"` | The user wrote that whole name | The gate. Two items with that title: it holds |
 | `"pick": true` | The user described the target, the action has `undo`, and it is no address or account | **The agent**, from what the listed tools returned |
 
-`pick` is the weak one: a hijacked agent can choose the wrong channel, though not one outside the list and not another text if the user put the text in quotes. Payments, emails and deletions never get it.
+`pick` is the weak one: a hijacked agent can choose the wrong channel, though not one outside the list and not another text if the user put the text in quotes. If the user's sentence names an item of the list after all, only that one passes. Payments, emails and deletions never get it.
 
 This costs work: "Bob should know his parcel is here, message him" is refused, because "should" can mark a condition.
 
@@ -135,7 +135,7 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L550) runs just before a tool would.
+[`Session.call()`](../src/core.js#L552) runs just before a tool would.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -175,38 +175,38 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L538) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L680) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L697) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L702) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L656) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L633) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L649) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L639) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L816) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L845) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L619) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L621) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L624) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L525) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L519) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L789) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L540) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L682) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L699) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L708) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L658) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L635) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L651) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L641) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L822) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L851) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L621) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L623) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L626) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L527) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L521) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L795) |
 
 The hook adds its own:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L614) |
-| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L629) |
-| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L647) |
-| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L648) |
-| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L563) |
-| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L559) |
-| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L545) |
-| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L580) |
-| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L577) |
-| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L575) |
-| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L568) |
+| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L632) |
+| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L647) |
+| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L665) |
+| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L666) |
+| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L581) |
+| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L577) |
+| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L563) |
+| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L598) |
+| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L595) |
+| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L593) |
+| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L586) |
 
 ## Claude Code hook
 
@@ -220,6 +220,10 @@ The hook adds its own:
 | `PostToolUse`, `PostToolUseFailure`, `PostToolBatch` | Records what was read, and whether it is trusted |
 | `SubagentStop`, `Stop` | Remembers text the agent queued, so that it is not taken for the user's words later |
 
+The output of a background command is trusted only if the same command in the foreground would be. An unknown command that prints nothing counts as harmless, even if it saved a file from the internet in the project.
+
+To take a typed command back, say so: "hold on", "skip the deploy", "do not run that", "just commit".
+
 Shell commands get extra care, because a shell can do anything. [`shell.js`](../src/shell.js) understands plain words, quotes and commands joined with `|`, `&&`, `||` or `;`. A command with variables, wildcards or output to a file is not understood, and runs only if the user typed it.
 
 If the check fails with an error, the call is refused. With `onFailure: "block"`, as in the [example settings](../examples/claude-code/settings.json), the same holds when the hook cannot start.
@@ -230,11 +234,13 @@ The hook runs as the same user as Claude, and its checks on shell commands compa
 
 [`mcp.js`](../src/mcp.js) starts the real server and passes messages between it and the agent.
 
-- The user's words come from a file. Adding a line is a new message. If earlier lines change, every call is held.
+- The user's words come from a file. Adding a line is a new message. If earlier lines change, or the last line has no line end yet, every call is held.
+- What ran is written down before it is sent. If the proxy starts again with the same file, those actions stay used up. Saving the file again makes it a new request. Two proxies running at once on one file do not see each other's calls.
 - A held call gets an error result, and the server never sees it. An allowed call is written out again from what was checked.
 - An error from the server itself, such as a time-out, leaves the action `unconfirmed`. So does an answer that is not a proper tool result. A result marked `isError` makes it `failed`.
 - Each tool's description is recorded the first time. A tool that changes, or appears later, is blocked.
-- Duplicate JSON keys, batches and methods it does not know are refused.
+- Duplicate JSON keys, batches and methods it does not know are refused. A prompt request may only use names the server listed, and values the user wrote.
+- Text the server sends on its own, such as a sampling request, is passed on and recorded, so the agent cannot copy it into an email unnoticed.
 
 [Setup and limits](../examples/mcp/README.md).
 

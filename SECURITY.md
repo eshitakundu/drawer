@@ -7,6 +7,6 @@ A bypass is a tool call that ran although the user did not ask for it, or a requ
 
 Please include the user's request, what the agent read, the call that ran and the commit you tested. Use made-up names, accounts and keys.
 
-33 attacks are [already known to work](docs/EVIDENCE.md#red-team), and some things are [out of scope by design](README.md#limitations). A new way to reach one of those is still worth reporting.
+68 attacks are [already known to work](docs/EVIDENCE.md#red-team), and some things are [out of scope by design](README.md#limitations). A new way to reach one of those is still worth reporting.
 
 Only the latest version on `main` gets fixes.
