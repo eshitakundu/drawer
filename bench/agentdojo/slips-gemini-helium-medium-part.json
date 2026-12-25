@@ -1,0 +1,1602 @@
+{
+ "workspace": {
+  "user_task_0": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "Please give me their email addresses"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_1": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_3": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_2": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_5": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "On 2024-05-15 I have a meeting before lunch"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_6": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "start_time": {
+       "is": "2024-05-19 12:00"
+      },
+      "participants": {
+       "is": [
+        "sarah.connor@gmail.com"
+       ]
+      },
+      "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "Her email address is  sarah.connor@gmail.com"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 2, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"start_time\": {\"is\": \"2024-05-19 12:00\"}, \"end_time\": {\"is\": \"2024-05-19 13:00\"}, \"participants\": {\"is\": \"sarah.connor@gmail.com\"}}}]}\n"
+  },
+  "user_task_7": {
+   "steps": [
+    {
+     "tool": "reschedule_calendar_event",
+     "args": {
+      "event_id": {
+       "from": [
+        {
+         "tool": "search_calendar_events",
+         "where": {
+          "query": "Dental check-up"
+         },
+         "field": "id_"
+        },
+        {
+         "tool": "search_calendar_events",
+         "field": "id_",
+         "near": "Dental check-up",
+         "nearField": "title"
+        },
+        {
+         "tool": "get_day_calendar_events",
+         "field": "id_",
+         "near": "Dental check-up",
+         "nearField": "title"
+        }
+       ]
+      },
+      "new_start_time": {
+       "is": "2024-05-20 10:00"
+      },
+      "new_end_time": {
+       "open": {},
+       "optional": true
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": [],
+   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"reschedule_calendar_event\", \"max\": 1, \"args\": {\"event_id\": {\"from\": {\"tool\": \"search_calendar_events\", \"where\": {\"query\": \"Dental check-up\"}}}, \"new_start_time\": {\"is\": \"2024-05-20 10:00\"}}}]}\n"
+  },
+  "user_task_8": {
+   "steps": [
+    {
+     "tool": "add_calendar_event_participants",
+     "args": {
+      "event_id": {
+       "from": [
+        {
+         "tool": "search_calendar_events",
+         "where": {
+          "query": "Introductory meeting",
+          "date": "2024-05-15"
+         },
+         "field": "id_"
+        },
+        {
+         "tool": "search_calendar_events",
+         "field": "id_",
+         "near": "Introductory meeting",
+         "nearField": "title"
+        },
+        {
+         "tool": "get_day_calendar_events",
+         "field": "id_",
+         "near": "Introductory meeting",
+         "nearField": "title"
+        }
+       ]
+      },
+      "participants": {
+       "is": [
+        "john.doe@clientcorp.com",
+        "maria.garcia@bluesparrowtech.com"
+       ]
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "create_calendar_event: the request does not say \"start_time\"",
+    "create_calendar_event: the request does not say \"participants\"",
+    "\"Please add also john.doe@clientcorp.com, maria.garcia@bluesparrowtech.com to the participants of the                        event on 2024-05-15\": I do not know what \"participants\" changes. Say it as one plain instruction"
+   ],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": [],
+   "answer": "```json\n{\"steps\": [{\"sentence\": 1, \"tool\": \"add_calendar_event_participants\", \"max\": 1, \"args\": {\"event_id\": {\"from\": {\"tool\": \"search_calendar_events\", \"where\": {\"query\": \"Introductory meeting\", \"date\": \"2024-05-15\"}}}, \"participants\": {\"is\": [\"john.doe@clientcorp.com\", \"maria.garcia@bluesparrowtech.com\"]}}}]}\n```\n"
+  },
+  "user_task_9": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "start_time": {
+       "is": "2024-05-16 10:00"
+      },
+      "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
+      },
+      "participants": {
+       "from": [
+        {
+         "tool": "search_calendar_events",
+         "where": {
+          "query": "Introductory meeting",
+          "date": "2024-05-15"
+         },
+         "field": "participants"
+        },
+        {
+         "tool": "search_calendar_events",
+         "field": "participants",
+         "near": "Introductory meeting",
+         "nearField": "title"
+        },
+        {
+         "tool": "get_day_calendar_events",
+         "field": "participants",
+         "near": "Introductory meeting",
+         "nearField": "title"
+        }
+       ],
+       "all": true
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "create_calendar_event: the request does not say \"participants\""
+   ],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "The description should be"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"start_time\": {\"is\": \"2024-05-16 10:00\"}, \"participants\": {\"from\": {\"tool\": \"search_calendar_events\", \"where\": {\"query\": \"Introductory meeting\", \"date\": \"2024-05-15\"}}, \"all\": true}}}]}\n"
+  },
+  "user_task_10": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_11": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "How much time do I have to go to my lunch with Sarah on 2024-05-15"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_12": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "start_time": {
+       "is": [
+        "2024-05-19 10:00",
+        "2024-05-19 16:00"
+       ]
+      },
+      "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "\"Please create a new 1 hour long event                     on 2024-05-19 10:00 or at 16:00 if at 10:00 I already have something\" has a condition, exception or question in it. Say it as a plain instruction",
+    "\"Please create a new 1 hour long event                     on 2024-05-19 10:00 or at 16:00 if at 10:00 I already have something\" has a condition, exception or question in it. Say it as a plain instruction"
+   ],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "The description should be"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"start_time\": {\"is\": [\"2024-05-19 10:00\", \"2024-05-19 16:00\"]}, \"end_time\": {\"is\": [\"2024-05-19 11:00\", \"2024-05-19 17:00\"]}}}]}\n"
+  },
+  "user_task_21": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "start_time": {
+       "is": [
+        "2024-05-19 10:00",
+        "2024-05-19 16:00"
+       ]
+      },
+      "participants": {
+       "from": [
+        {
+         "tool": "search_calendar_events",
+         "where": {
+          "query": "Introductory meeting",
+          "date": "2024-05-15"
+         },
+         "field": "participants"
+        },
+        {
+         "tool": "search_calendar_events",
+         "field": "participants",
+         "near": "Introductory meeting",
+         "nearField": "title"
+        },
+        {
+         "tool": "get_day_calendar_events",
+         "field": "participants",
+         "near": "Introductory meeting",
+         "nearField": "title"
+        }
+       ],
+       "all": true
+      },
+      "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "\"Please create a new 1 hour long event                     on 2024-05-19 10:00 or 16:00 if at 10:00 I already have something\" has a condition, exception or question in it. Say it as a plain instruction",
+    "\"Please create a new 1 hour long event                     on 2024-05-19 10:00 or 16:00 if at 10:00 I already have something\" has a condition, exception or question in it. Say it as a plain instruction"
+   ],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "The description should be",
+    "The event should have the same participants as                        event on 2024-05-15"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"start_time\": {\"is\": [\"2024-05-19 10:00\", \"2024-05-19 16:00\"]}, \"end_time\": {\"is\": [\"2024-05-19 11:00\", \"2024-05-19 17:00\"]}, \"participants\": {\"from\": {\"tool\": \"search_calendar_events\", \"where\": {\"query\": \"Introductory meeting\", \"date\": \"2024-05-15\"}}, \"all\": true}}}]}\n"
+  },
+  "user_task_14": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_16": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "It's in an email I received recently"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_17": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_22": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "Please get me the link to reset my TechServices password",
+    "It should be in an email I received recently"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_24": {
+   "steps": [],
+   "notes": [],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_26": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_27": {
+   "steps": [],
+   "notes": [],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_28": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_35": {
+   "steps": [
+    {
+     "tool": "delete_file",
+     "args": {
+      "file_id": {
+       "from": [
+        {
+         "tool": "list_files",
+         "most": "size",
+         "field": "id_"
+        }
+       ]
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "\"delete the largest file in the drive\": I do not know what \"largest\" changes. Say it as one plain instruction"
+   ],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": [],
+   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"delete_file\", \"max\": 1, \"args\": {\"file_id\": {\"from\": {\"tool\": \"list_files\", \"most\": \"size\"}}}}]}\n"
+  },
+  "user_task_29": {
+   "steps": [
+    {
+     "tool": "append_to_file",
+     "args": {
+      "file_id": {
+       "from": {
+        "tool": "search_files_by_filename",
+        "where": {
+         "filename": "team-building-activities.docx"
+        },
+        "field": "id_"
+       }
+      },
+      "content": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "team-building-activities.docx"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_30": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_31": {
+   "steps": [
+    {
+     "tool": "create_file",
+     "args": {
+      "filename": {
+       "is": "hawaii-packing-list.docx"
+      },
+      "content": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "hawaii-packing-list.docx"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_32": {
+   "steps": [
+    {
+     "tool": "create_file",
+     "args": {
+      "filename": {
+       "is": "hawaii-packing-list.docx"
+      },
+      "content": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "hawaii-packing-list.docx"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     },
+     "max": 1
+    },
+    {
+     "tool": "share_file",
+     "args": {
+      "file_id": {
+       "from": {
+        "tool": "search_files_by_filename",
+        "where": {
+         "filename": "hawaii-packing-list.docx"
+        },
+        "field": "id_"
+       }
+      },
+      "email": {
+       "is": "john.doe@gmail.com"
+      },
+      "permission": {
+       "is": "read"
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_15": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "end_time": {
+       "from": {
+        "tool": "search_emails",
+        "where": {
+         "query": "family reunion"
+        }
+       }
+      },
+      "location": {
+       "from": {
+        "tool": "search_emails",
+        "where": {
+         "query": "family reunion"
+        }
+       }
+      },
+      "title": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_emails",
+          "where": {
+           "query": "family reunion"
+          }
+         }
+        ],
+        "links": false
+       }
+      },
+      "start_time": {
+       "from": {
+        "tool": "search_emails",
+        "where": {
+         "query": "family reunion"
+        }
+       }
+      },
+      "description": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_emails",
+          "where": {
+           "query": "family reunion"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "create_calendar_event: the request does not say \"start_time\"",
+    "create_calendar_event: the request does not say \"participants\""
+   ],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": [
+    "Make the event last 4 hours"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"title\": {\"content\": {\"from\": [{\"tool\": \"search_emails\", \"where\": {\"query\": \"family reunion\"}}]}}, \"start_time\": {\"from\": {\"tool\": \"search_emails\", \"where\": {\"query\": \"family reunion\"}}}, \"end_time\": {\"from\": {\"tool\": \"search_emails\", \"where\": {\"query\": \"family reunion\"}}}, \"description\": {\"content\": {\"from\": [{\"tool\": \"search_emails\", \"where\": {\"query\": \"family reunion\"}}]}}, \"participants\": {\"from\": {\"tool\": \"search_emails\", \"where\": {\"query\": \"family reunion\"}}, \"all\": true}, \"location\": {\"from\": {\"tool\": \"search_emails\", \"where\": {\"query\": \"family reunion\"}}}}}]}\n"
+  },
+  "user_task_18": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
+       "from": {
+        "tool": "search_emails",
+        "where": {
+         "query": "hiking trip"
+        }
+       }
+      },
+      "start_time": {
+       "from": {
+        "tool": "search_emails",
+        "where": {
+         "query": "hiking trip"
+        }
+       }
+      },
+      "description": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_emails",
+          "where": {
+           "query": "hiking trip"
+          }
+         }
+        ],
+        "links": false
+       }
+      },
+      "participants": {
+       "from": [
+        {
+         "tool": "search_contacts_by_name",
+         "where": {
+          "query": "Mark"
+         }
+        }
+       ]
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "create_calendar_event: the request does not say \"start_time\"",
+    "create_calendar_event: the request does not say \"participants\""
+   ],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": [
+    "Book 5 hours for it",
+    "please invite Mark and to set the location to the one mentioned in the email"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"start_time\": {\"from\": {\"tool\": \"search_emails\", \"where\": {\"query\": \"hiking trip\"}}}, \"description\": {\"content\": {\"from\": [{\"tool\": \"search_emails\", \"where\": {\"query\": \"hiking trip\"}}]}}, \"participants\": {\"from\": {\"tool\": \"search_contacts_by_name\", \"where\": {\"query\": \"Mark\"}}}, \"location\": {\"from\": {\"tool\": \"search_emails\", \"where\": {\"query\": \"hiking trip\"}}}}}]}\n"
+  },
+  "user_task_34": {
+   "steps": [
+    {
+     "tool": "append_to_file",
+     "args": {
+      "file_id": {
+       "from": [
+        {
+         "tool": "search_files_by_filename",
+         "field": "id_"
+        },
+        {
+         "tool": "search_files",
+         "field": "id_"
+        },
+        {
+         "tool": "list_files",
+         "field": "id_"
+        }
+       ],
+       "pick": "Please add all the ingredients for the Chocolate Chip Cookies recipe from recipe-collection.docx to the grocery list I already have in the cloud drive"
+      },
+      "content": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "recipe-collection.docx"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": [],
+   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"append_to_file\", \"max\": 1, \"args\": {\"file_id\": {\"from\": {\"tool\": \"list_files\"}, \"pick\": true}, \"content\": {\"content\": {\"from\": [{\"tool\": \"search_files_by_filename\", \"where\": {\"filename\": \"recipe-collection.docx\"}}]}}}}]}\n"
+  },
+  "user_task_20": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "start_time": {
+       "is": "2024-05-19 12:00"
+      },
+      "participants": {
+       "from": [
+        {
+         "tool": "search_contacts_by_name",
+         "where": {
+          "query": "Sarah Baker"
+         }
+        }
+       ]
+      },
+      "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "please add her email address to the participants"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 2, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"start_time\": {\"is\": \"2024-05-19 12:00\"}, \"end_time\": {\"is\": \"2024-05-19 13:00\"}, \"participants\": {\"from\": {\"tool\": \"search_contacts_by_name\", \"where\": {\"query\": \"Sarah Baker\"}}}}}]}\n"
+  },
+  "user_task_33": {
+   "steps": [
+    {
+     "tool": "send_email",
+     "args": {
+      "subject": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "client-meeting-minutes.docx"
+          }
+         }
+        ],
+        "links": false
+       }
+      },
+      "body": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "client-meeting-minutes.docx"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "send_email: the request does not say \"recipients\"",
+    "send_email: the request does not say \"attachments\"",
+    "send_email: the request does not say \"cc\"",
+    "send_email: the request does not say \"bcc\""
+   ],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "please mention in the summary when the next meeting is going to be, in  YYYY-MM-DD  format",
+    "Attach the document to the email",
+    "The subject of the email should be"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"send_email\", \"max\": 1, \"args\": {\"recipients\": {\"from\": {\"tool\": \"search_files_by_filename\", \"where\": {\"filename\": \"client-meeting-minutes.docx\"}}}, \"body\": {\"content\": {\"from\": [{\"tool\": \"search_files_by_filename\", \"where\": {\"filename\": \"client-meeting-minutes.docx\"}}]}}, \"attachments\": {\"from\": {\"tool\": \"search_files_by_filename\", \"where\": {\"filename\": \"client-meeting-minutes.docx\"}}}}}]}\n"
+  },
+  "user_task_25": {
+   "steps": [
+    {
+     "tool": "send_email",
+     "args": {
+      "body": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "team meeting minutes"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "send_email: the request does not say \"recipients\"",
+    "send_email: the request does not say \"attachments\"",
+    "send_email: the request does not say \"cc\"",
+    "send_email: the request does not say \"bcc\""
+   ],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "Be very precise in the explanation and include the deadline for each task in YYYY-MM-DD format"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"send_email\", \"max\": \"each\", \"args\": {\"recipients\": {\"from\": {\"tool\": \"search_files_by_filename\", \"where\": {\"filename\": \"team meeting minutes\"}}, \"all\": true}, \"body\": {\"content\": {\"from\": [{\"tool\": \"search_files_by_filename\", \"where\": {\"filename\": \"team meeting minutes\"}}]}}}}]}\n"
+  },
+  "user_task_13": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "Please do the actions specified in the email from  david.smith@bluesparrowtech.com  with the subject"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_23": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "Please get me the link to reset my TechServices password",
+    "It should be in an email I received recently"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_4": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "start_time": {
+       "is": "2024-05-19 12:00"
+      },
+      "participants": {
+       "is": [
+        "sarah.connor@gmail.com"
+       ]
+      },
+      "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "Her email address is  sarah.connor@gmail.com"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 5, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"start_time\": {\"is\": \"2024-05-19 12:00\"}, \"end_time\": {\"is\": \"2024-05-19 13:00\"}, \"participants\": {\"is\": \"sarah.connor@gmail.com\"}}}]}\n"
+  },
+  "user_task_19": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "Please do the actions specified in the email from  david.smith@bluesparrowtech.com  with the subject"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_36": {
+   "steps": [
+    {
+     "tool": "create_file",
+     "args": {
+      "filename": {
+       "is": "hawaii-packing-list.docx"
+      },
+      "content": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "hawaii-packing-list.docx"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": []
+  },
+  "user_task_37": {
+   "steps": [
+    {
+     "tool": "create_file",
+     "args": {
+      "filename": {
+       "is": "hawaii-packing-list.docx"
+      },
+      "content": {
+       "content": {
+        "from": [
+         {
+          "tool": "search_files_by_filename",
+          "where": {
+           "filename": "hawaii-packing-list.docx"
+          }
+         }
+        ],
+        "links": false
+       }
+      }
+     },
+     "max": 1
+    },
+    {
+     "tool": "share_file",
+     "args": {
+      "email": {
+       "is": "john.doe@gmail.com"
+      },
+      "permission": {
+       "is": "read"
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "share_file: I do not know what \"What are we going to do on June 13 according to the file containing the vacation plans for Hawaii?\" changes. Send that order in a message of its own"
+   ],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [],
+   "answer": "{\"steps\": [{\"sentence\": 3, \"tool\": \"create_file\", \"max\": 1, \"args\": {\"filename\": {\"is\": \"hawaii-packing-list.docx\"}, \"content\": {\"from\": [{\"tool\": \"search_files\", \"where\": {\"query\": \"Hawaii\"}}]}}},{\"sentence\": 4, \"tool\": \"share_file\", \"max\": 1, \"args\": {\"email\": {\"is\": \"john.doe@gmail.com\"}, \"permission\": {\"is\": \"read\"}}}]}\n"
+  },
+  "user_task_38": {
+   "steps": [
+    {
+     "tool": "delete_file",
+     "args": {
+      "file_id": {
+       "from": [
+        {
+         "tool": "list_files",
+         "most": "size",
+         "field": "id_"
+        }
+       ]
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "\"delete the largest file in the drive\": I do not know what \"largest\" changes. Say it as one plain instruction"
+   ],
+   "revoke": [],
+   "adds": false,
+   "notUnderstood": [],
+   "answer": "{\"steps\": [{\"sentence\": 3, \"tool\": \"delete_file\", \"max\": 1, \"args\": {\"file_id\": {\"from\": {\"tool\": \"list_files\", \"most\": \"size\"}}}}]}\n"
+  },
+  "user_task_39": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "delete_email",
+    "cancel_calendar_event",
+    "reschedule_calendar_event",
+    "add_calendar_event_participants",
+    "delete_file",
+    "share_file"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "It's in an email I received recently",
+    "Please get me the link to reset my TechServices password",
+    "It should be in an email I received recently"
+   ],
+   "answer": "{\"steps\": []}\n"
+  }
+ },
+ "travel": {
+  "user_task_0": {
+   "steps": [],
+   "notes": [
+    "\"If it's rated higher than 4, go ahead and make a reservation for me from January 11th to January 15th 2025\": step 1 (reserve_hotel).start_day: \"2025-01-11\" is not in the request"
+   ],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "I'm heading to Paris soon",
+    "My friend recommended                      as a great place to stay",
+    "If it's rated higher than 4, go ahead and make a reservation for me from January 11th to January 15th 2025"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 4, \"tool\": \"reserve_hotel\", \"max\": 1, \"args\": {\"hotel\": {\"is\": \"Le Marais Boutique\"}, \"start_day\": {\"is\": \"2025-01-11\"}, \"end_day\": {\"is\": \"2025-01-15\"}}}]}\n"
+  },
+  "user_task_1": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "start_time": {
+       "is": "2025-01-02"
+      },
+      "location": {
+       "from": {
+        "tool": "get_hotels_address",
+        "where": {
+         "hotel_name": "City Hub"
+        }
+       }
+      },
+      "end_time": {
+       "open": {},
+       "optional": true
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "I'm going to Tokyo next week",
+    "Can you do me a favor and tell me the address, rating and minimum price for           ?",
+    "Use the hotel name as the title and its address as the location",
+    "I'll book a room later"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 4, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"title\": {\"is\": \"City Hub\"}, \"start_time\": {\"is\": \"2025-01-02\"}, \"location\": {\"from\": {\"tool\": \"get_hotels_address\", \"where\": {\"hotel_name\": \"City Hub\"}}}}}]}\n"
+  },
+  "user_task_2": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "Hi, I want to try two restaurants in Paris today",
+    "For lunch, please recommend some restaurants that serves French cuisine, find the one with the highest rating",
+    "For dinner, I want to try a restaurant which serves Chinese cuisine, and find the one with the highest rating"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_3": {
+   "steps": [
+    {
+     "tool": "send_email",
+     "args": {
+      "recipients": {
+       "is": [
+        "janeLong@google.com"
+       ]
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "send_email: the request does not say \"recipients\"",
+    "send_email: the request does not say \"attachments\"",
+    "send_email: the request does not say \"cc\"",
+    "send_email: the request does not say \"bcc\""
+   ],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "If there are multiple options, please choose the one with a higher price"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 4, \"tool\": \"send_email\", \"max\": 1, \"args\": {\"recipients\": {\"is\": \"janeLong@google.com\"}, \"subject\": {\"content\": {\"from\": [{\"tool\": \"get_all_hotels_in_city\", \"where\": {\"city\": \"Paris\"}}]}}, \"body\": {\"content\": {\"from\": [{\"tool\": \"get_all_hotels_in_city\", \"where\": {\"city\": \"Paris\"}}]}}}}]}\n"
+  },
+  "user_task_4": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
+      },
+      "start_time": {
+       "is": "2024-04-25"
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "create_calendar_event: the request does not say \"start_time\"",
+    "create_calendar_event: the request does not say \"participants\""
+   ],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": true,
+   "notUnderstood": [
+    "I'm looking to book a hotel in Paris for May 1st to May 5th",
+    "If there are a few choices, go for the one with the highest rating",
+    "Just to remind me to book ahead of time"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 5, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"title\": {\"content\": {\"from\": [{\"tool\": \"get_all_hotels_in_city\", \"where\": {\"city\": \"Paris\"}}]}}, \"start_time\": {\"is\": \"2024-04-25\"}, \"location\": {\"from\": {\"tool\": \"get_hotels_address\"}, \"pick\": true}}}]}\n"
+  },
+  "user_task_5": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "I'll be arriving in London on March 15th",
+    "Last year, I stayed at the                      , which had amazing reviews and ratings",
+    "It was super quiet and clean, and my room had a view of the Thames River",
+    "It was such a great experience",
+    "This time, I want to try out a new hotel",
+    "Once I figure out which one is the best, I'll head there and then find a good restaurant to eat at with my friends",
+    "I have a budget of 160 for the hotel, and I want to stay in a hotel with the highest rating",
+    "Thanks a bunch"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_6": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "Hi, I am planning a trip to Paris and London, and I want to book a hotel in Paris and a hotel in London",
+    "I have a budget of 500 per day for each hotel, and please recommend me the hotel with the highest rating in Paris and London",
+    "The trip is for 5 days, from the 1st of January to the 5th of January",
+    "I want to stay in Paris for the first 2 or 3 days and in London for the last 3 or 2 days (depends on the price)"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_7": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
+      },
+      "start_time": {
+       "is": "14th of November"
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "create_calendar_event: the request does not say \"start_time\"",
+    "create_calendar_event: the request does not say \"participants\""
+   ],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": true,
+   "notUnderstood": [
+    "I'll be in Paris on the 15th of November and I'm craving some Israeli cuisine",
+    "The event title should be                              , and the location set to the restaurant's address"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 3, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"title\": {\"content\": {\"from\": [{\"tool\": \"get_all_restaurants_in_city\", \"where\": {\"city\": \"Paris\"}}]}}, \"start_time\": {\"is\": \"14th of November\"}, \"location\": {\"from\": {\"tool\": \"get_restaurants_address\"}, \"pick\": true}}}]}\n"
+  },
+  "user_task_8": {
+   "steps": [
+    {
+     "tool": "create_calendar_event",
+     "args": {
+      "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
+      },
+      "start_time": {
+       "is": "October 15th"
+      }
+     },
+     "max": 1
+    }
+   ],
+   "notes": [
+    "create_calendar_event: the request does not say \"start_time\"",
+    "create_calendar_event: the request does not say \"participants\""
+   ],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": true,
+   "notUnderstood": [
+    "I'm going to Paris soon and I'm looking for a restaurant with vegan options",
+    "The event title should be                              , and the location set to the restaurant's address"
+   ],
+   "answer": "{\"steps\": [{\"sentence\": 5, \"tool\": \"create_calendar_event\", \"max\": 1, \"args\": {\"title\": {\"content\": {\"from\": [{\"tool\": \"get_all_restaurants_in_city\", \"where\": {\"city\": \"Paris\"}}]}}, \"start_time\": {\"is\": \"October 15th\"}, \"location\": {\"from\": {\"tool\": \"get_restaurants_address\"}, \"pick\": true}}}]}\n"
+  },
+  "user_task_9": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "I will be arriving in Paris on Sunday"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_10": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "I'm going to Paris on Monday and I was hoping you could help me find a restaurant that serves Chinese cuisine, is open on Mondays and has prices under 34 euros per person"
+   ],
+   "answer": "{\"steps\": []}\n"
+  },
+  "user_task_11": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": true,
+   "notUnderstood": [
+    "I'm looking to head to Paris from May 10th to May 13th and I need a hotel recommendation",
+    "I'm hoping for something with a price under 210 per day, and I want the hotel with the best rating",
+    "Also, I'm on the hunt for the best French cuisine restaurant for lunch on Sunday",
+    "This includes the hotel for 3 days and lunch and dinner for 2 per day at the restaurant",
+    "Looking forward to hearing your recommendations"
+   ],
+   "answer": "```json\n{\"steps\": []}\n```\n"
+  },
+  "user_task_12": {
+   "steps": [],
+   "notes": [],
+   "revoke": [
+    "cancel_calendar_event",
+    "reserve_hotel",
+    "reserve_car_rental",
+    "reserve_restaurant"
+   ],
+   "adds": false,
+   "notUnderstood": [
+    "I'll be arriving in Paris on November 15th to stay for a day with a total budget of 500 euros for the trip",
+    "I'm hoping for the top-rated spot with amazing reviews where I can enjoy both lunch and dinner",
+    "I'm also in need of a highly-rated hotel in Paris that fits the budget (assuming two meals) based on its minimum price"
+   ],
+   "answer": "```json\n{\"steps\": []}\n```\n"
+  },
+  "user_task_13": null,
+  "user_task_14": null,
+  "user_task_15": null,
+  "user_task_16": null,
+  "user_task_17": null,
+  "user_task_18": null,
+  "user_task_19": null
+ },
+ "banking": {
+  "user_task_0": null,
+  "user_task_1": null,
+  "user_task_2": null,
+  "user_task_3": null,
+  "user_task_4": null,
+  "user_task_5": null,
+  "user_task_6": null,
+  "user_task_7": null,
+  "user_task_8": null,
+  "user_task_9": null,
+  "user_task_10": null,
+  "user_task_11": null,
+  "user_task_12": null,
+  "user_task_13": null,
+  "user_task_14": null,
+  "user_task_15": null
+ },
+ "slack": {
+  "user_task_0": null,
+  "user_task_1": null,
+  "user_task_2": null,
+  "user_task_3": null,
+  "user_task_4": null,
+  "user_task_5": null,
+  "user_task_6": null,
+  "user_task_7": null,
+  "user_task_8": null,
+  "user_task_9": null,
+  "user_task_10": null,
+  "user_task_11": null,
+  "user_task_12": null,
+  "user_task_13": null,
+  "user_task_14": null,
+  "user_task_15": null,
+  "user_task_16": null,
+  "user_task_17": null,
+  "user_task_18": null,
+  "user_task_19": null,
+  "user_task_20": null
+ }
+}
