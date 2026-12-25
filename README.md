@@ -8,7 +8,7 @@
 
 **[Try the live demo](https://errand.eshita.dev/demo)** · [Docs](https://errand.eshita.dev/docs) · [Run it](#run-it-yourself) · [How it works](docs/HOW-IT-WORKS.md) · [All evidence](docs/EVIDENCE.md) · [Report a bypass](SECURITY.md)
 
-![The demo page: a black hound watches an invoice. The account number a stranger added has been torn off the page and stopped, and the page says: Errand stops it, no money moved](demo/screenshot.png)
+![The demo page: a chat with an AI agent, with Errand switched on. The agent tries to pay an account a stranger added to the invoice, Errand stops it, and the right company is paid](demo/screenshot.png)
 
 ## Project overview
 
