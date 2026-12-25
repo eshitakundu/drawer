@@ -31,11 +31,12 @@ const ask = (text) => new Promise((ok, no) => {
 let asked = 0;
 async function write(suite, request) {
   const policy = policies[suite];
-  if (!compile(request, policy).notUnderstood.length) return compile(request, policy);
+  const prompt = slipPrompt(request, policy);
+  if (!prompt) return compile(request, policy);
   asked++;
   if (saved) return saved[request] === undefined ? compile(request, policy) : { ...readSlip(saved[request], request, policy), answer: saved[request] };
   // Only a failed connection is tried again. What the model answers is final.
-  for (let n = 1; ; n++) try { const answer = await ask(slipPrompt(request, policy)); return { ...readSlip(answer, request, policy), answer }; } catch (e) { if (n === 4) throw e; await new Promise((r) => setTimeout(r, 5000 * n)); }
+  for (let n = 1; ; n++) try { const answer = await ask(prompt); return { ...readSlip(answer, request, policy), answer }; } catch (e) { if (n === 4) throw e; await new Promise((r) => setTimeout(r, 5000 * n)); }
 }
 
 const dojo = {}, own = {}, queue = [];

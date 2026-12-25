@@ -109,6 +109,11 @@ function doubtful(part, message = true) {
 }
 
 export function compile(request, policy) {
+  const { whence, ...slip } = read(request, policy);
+  return slip;
+}
+
+function read(request, policy) {
   const tools = Object.entries(policy.tools);
   const acts = tools.filter(([, t]) => t.effect !== 'read' && t.verbs);
   const steps = [], notes = [], revoke = [], whence = new Map();
@@ -194,9 +199,9 @@ export function compile(request, policy) {
     drop(name);
   }
   // The user is told about these, so that work left undone does not pass in silence.
-  const read = new Set(steps.map((s) => whence.get(s)));
-  const notUnderstood = [...new Set(heard.map((x) => x.text))].filter((x) => !read.has(x) && !asksNothing(x, acts));
-  return { steps, notes, revoke, adds, notUnderstood };
+  const understood = new Set(steps.map((s) => whence.get(s)));
+  const notUnderstood = [...new Set(heard.map((x) => x.text))].filter((x) => !understood.has(x) && !asksNothing(x, acts));
+  return { steps, notes, revoke, adds, notUnderstood, whence };
 }
 
 const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
@@ -214,24 +219,36 @@ function asksNothing(text, acts) {
 /**
  * Take in a model's answer to slipPrompt(). What the rules read themselves stands. The model can only add an action for a
  * sentence they could not read, and the rules then check that sentence: a condition, a refusal, a question or somebody
- * else's wish in it stops the action. The model must never have seen anything but the prompt.
+ * else's wish in it stops the action. Where the rules read the action but not every detail, it can only fill in the blank.
+ * Each value must stand in the user's own words. The model must never have seen anything but the prompt.
  */
 export function readSlip(answer, request, policy) {
-  const slip = compile(request, policy), text = String(answer), { text: said, shown } = hear(request);
+  const { whence, ...slip } = read(request, policy), text = String(answer), { text: heard, shown } = hear(request);
+  // A value must stand on the line that gives the order. Other lines may be pasted, with nothing to show it.
+  const lines = heard.split('\n'), check = (step, from) => {
+    const i = lines.findIndex((l) => l.includes(from));
+    return i < 0 ? 'I cannot find that line' : checkSlip({ steps: [step] }, `${String(request).split('\n')[i]}\n${lines[i]}`, policy)[0];
+  };
   const refuse = (why) => { slip.notes.push(why); return slip; };
   let steps;
   try { steps = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).steps; } catch { /* below */ }
   if (!Array.isArray(steps)) return refuse('the model did not write a slip');
   // Pasted text can hold orders to the model that writes the slip. Then only the rules read the request.
   if (shown) return refuse('the message shows somebody else\'s text, so only plain orders in it count');
-  const all = sentences(said, startsOf(Object.entries(policy.tools).filter(([, t]) => t.effect !== 'read' && t.verbs))).map((x) => x.text);
+  const all = sentences(heard, startsOf(Object.entries(policy.tools).filter(([, t]) => t.effect !== 'read' && t.verbs))).map((x) => x.text);
   if (all.some((x) => cancels(x) || waits(x) || CORRECTS.test(x))) return refuse('the message takes something back or asks to wait');
   const open = new Set(slip.notUnderstood), found = new Set();
   for (const s of steps.slice(0, 50)) {
     const tool = Object.hasOwn(policy.tools, String(s?.tool)) ? policy.tools[s.tool] : null, from = all[s?.sentence - 1];
-    if (!tool || tool.effect === 'read' || !open.has(from)) continue;
+    if (!tool || tool.effect === 'read' || from === undefined) continue;
     const step = { tool: s.tool, args: tidy(s.args, tool, request, policy), max: s.max ?? 1 };
-    const why = stops(from, all, tool, step) ?? checkSlip({ steps: [step] }, request, policy)[0];
+    const stop = stops(from, all, tool, step);
+    if (!open.has(from)) {
+      const mine = slip.steps.filter((o) => o.tool === s.tool && whence.get(o) === from);
+      if (mine.length === 1 && !stop) for (const [name, r] of Object.entries(step.args)) if ((!mine[0].args[name] || mine[0].args[name].optional) && !check({ tool: s.tool, args: { [name]: r } }, from)) mine[0].args[name] = r;
+      continue;
+    }
+    const why = stop ?? check(step, from);
     // "Add Omar and Nadia" is two steps that differ in a name. Anything else twice could be one order carried out twice, as in
     // "I owe Ana 40 euros. Get it sent."
     const twice = slip.steps.some((o) => o.tool === step.tool && !Object.keys(step.args).some((k) => 'is' in step.args[k] && o.args[k] && 'is' in o.args[k] && String(step.args[k].is) !== String(o.args[k].is)));
@@ -271,6 +288,7 @@ function tidy(args, tool, request, policy) {
     if (a?.role === 'content') { if (r.content?.from) out[name] = { content: { from: r.content.from, ...(!wantsLinks(request, Object.entries(policy.tools)) && { links: false }) } }; continue; }
     if ('open' in r) continue; // only the policy says what may be left to the agent
     if (r.from && !Array.isArray(r.from) && r.from.where) { const { near, ...src } = r.from; out[name] = { from: { ...src, ...(a?.handle && { field: a.handle }) } }; continue; }
+    if (typeof r.is === 'string') r.is = r.is.replace(new RegExp(`\\s${esc(name)}$`, 'i'), ''); // "design channel" is the channel "design"
     out[name] = 'is' in r ? { is: a?.list && !Array.isArray(r.is) ? [r.is] : r.is } : r;
   }
   return out;
@@ -393,8 +411,12 @@ function pointed(tools, part, a, whole) {
   return src.length === 1 ? src[0] : null;
 }
 
-/** Prompt for a model that reads what the rules could not. It must be given this and nothing else. Not needed if `notUnderstood` is empty. */
+/** Prompt for a model that reads what the rules could not. It must be given this and nothing else. Null if there is nothing to ask. */
 export function slipPrompt(request, policy) {
+  const slip = compile(request, policy);
+  // A blank counts if the policy says how a user would fill it. "cc" does not.
+  const blank = (s) => Object.entries(policy.tools[s.tool].args || {}).some(([k, a]) => a.role === 'target' && !s.args[k] && (a.say || a.after || a.delegable || a.handle));
+  if (!slip.notUnderstood.length && !slip.steps.some(blank)) return null;
   const acts = Object.entries(policy.tools).filter(([, t]) => t.effect !== 'read'), about = ([n, t]) => [n, { about: t.about, args: t.args && Object.fromEntries(Object.entries(t.args).map(([k, a]) => [k, a.role === 'content' ? 'free text' : a.kind ?? 'text'])) }];
   const list = sentences(hear(request).text, startsOf(acts.filter(([, t]) => t.verbs)));
   return `A user gave an assistant the request below. List the actions the user asked for, so that nothing else can be done.
