@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{TITLE}}</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; font-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="{{ABOUT}}">
+{{HEAD}}
+<meta property="og:type" content="website"><meta property="og:site_name" content="Errand"><meta property="og:title" content="{{TITLE}}"><meta property="og:description" content="{{ABOUT}}"><meta property="og:image" content="https://errand.eshita.dev/og.png"><meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56'/%3E%3CclipPath id='r'%3E%3Ccircle cx='128' cy='128' r='101'/%3E%3C/clipPath%3E%3Ccircle cx='128' cy='128' r='114' fill='none' stroke='%23f3f4f7' stroke-width='13'/%3E%3Cpath clip-path='url(%23r)' fill='%23f3f4f7' d='M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z'/%3E%3C/svg%3E">
+<meta name="theme-color" content="#000000">
+<link rel="preload" href="/host-grotesk.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face{font-family:Host;font-weight:300 800;src:url(/host-grotesk.woff2) format("woff2");font-display:swap}
+@media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
+*{margin:0;box-sizing:border-box}
+html{background:#000;color:#d3d7df;color-scheme:dark;font:400 17px/1.65 Host,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scroll-padding-top:32px;--edge:clamp(22px,5vw,72px);--line:#24272d}
+a{color:#f3f4f7;text-decoration-thickness:1px;text-underline-offset:.25em;text-decoration-color:#7d828d}a:hover{text-decoration-color:#f3f4f7}
+:focus-visible{outline:2px solid #f1f3f8;outline-offset:4px;border-radius:4px}
+.skip{position:absolute;left:-999px}.skip:focus{left:var(--edge);top:8px;z-index:9;background:#000}
+
+header{display:flex;justify-content:space-between;align-items:center;padding:28px var(--edge)}
+header a{color:#f3f4f7;text-decoration:none;font-size:16px;line-height:1.3}.brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:20px;letter-spacing:-.01em}
+.top{display:flex;gap:28px}.top a{opacity:.9;padding:12px 0}.top a:hover{opacity:1}
+
+.body{display:grid;grid-template-columns:220px minmax(0,780px);gap:clamp(40px,6vw,96px);padding:36px var(--edge) 96px}
+.body:not(:has(.side)){grid-template-columns:minmax(0,780px)}
+.side{position:sticky;top:32px;align-self:start;max-height:calc(100vh - 64px);overflow-y:auto;font-size:16px;line-height:1.4}
+.side ul{list-style:none;padding:0}.side a{display:block;padding:7px 0;color:#a7adb8;text-decoration:none}.side a:hover,.side [aria-current]{color:#f3f4f7}.side [aria-current]{font-weight:600}
+.side ul ul{margin:2px 0 10px;padding-left:14px;border-left:1px solid var(--line);font-size:15px}.side ul ul a{padding:5px 0}
+
+main{overflow-wrap:break-word}
+h1,h2,h3,h4{color:#f3f4f7;font-weight:500;letter-spacing:-.025em;line-height:1.15;text-wrap:balance}
+h1{font-size:clamp(38px,4.4vw,56px);letter-spacing:-.035em;margin-bottom:24px}h2{font-size:30px;margin:64px 0 16px}h3{font-size:22px;margin:44px 0 12px}h4{font-size:18px;font-weight:600;letter-spacing:-.01em;margin:36px 0 10px}
+h2 a,h3 a,h4 a{color:inherit;text-decoration:none}h2 a:hover,h3 a:hover,h4 a:hover{text-decoration:underline;text-decoration-thickness:1px}
+main p,main ul,main ol,main pre,.wide{margin:0 0 18px}main ul,main ol{padding-left:22px}main li{margin:6px 0}main li::marker{color:#7d828d}main li>pre{margin:12px 0}
+strong{color:#f3f4f7;font-weight:600}
+code{font:.88em/1.5 ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;background:#15171b;border-radius:5px;padding:.12em .36em}
+pre{background:#0d0f12;border:1px solid var(--line);border-radius:10px;padding:16px 18px;overflow-x:auto}pre code{background:none;padding:0;font-size:14.5px;line-height:1.6;color:#e4e7ed}
+.wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.5;overflow-wrap:normal}th,td{text-align:left;vertical-align:top;padding:11px 18px 11px 0;border-bottom:1px solid var(--line);min-width:6em}td{overflow-wrap:anywhere}th{color:#a7adb8;font-weight:500}
+.next{margin-top:64px;padding-top:24px;border-top:1px solid var(--line);font-size:20px}
+footer{padding:28px var(--edge) 44px;border-top:1px solid var(--line);color:#a7adb8;font-size:15px;display:flex;flex-wrap:wrap;gap:6px 24px;justify-content:space-between}
+
+@media(max-width:900px){
+ header{padding:18px 22px 10px}.brand{gap:10px}.top{gap:18px}
+ .body{display:block;padding-top:14px}
+ .side{position:static;max-height:none;margin-bottom:36px;padding-bottom:14px;border-bottom:1px solid var(--line)}.side ul ul{display:none}.side>ul{display:flex;flex-wrap:wrap;gap:0 20px}.side a{padding:10px 0}
+ h2{font-size:26px;margin-top:52px}
+}
+@media(max-width:350px){.brand{font-size:0}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the text</a>
+<header><a class="brand" href="/"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="#f3f4f7" stroke-width="13"/><path clip-path="url(#r)" fill="#f3f4f7" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg>Errand</a><nav class="top" aria-label="Site"><a href="/demo">Demo</a><a href="/docs">Docs</a><a href="https://github.com/eshitakundu/drawer">GitHub</a></nav></header>
+<div class="body">{{NAV}}<main id="main">{{BODY}}</main></div>
+<footer><span>Errand is made by <a href="https://eshita.dev">Eshita Kundu</a>. Open source, MIT licence.</span><a href="/docs/report">Report a bypass</a></footer>
+</body>
+</html>

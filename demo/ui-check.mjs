@@ -42,7 +42,8 @@ async function open(size, { hash = '', still = false } = {}) {
         const paper = box(document.getElementById('paper')), say = box(document.getElementById('head'));
         if (say.top < paper.bottom && say.right > paper.left) out.push('the heading sits on the paper');
         if (document.scrollingElement.scrollTop || document.body.scrollTop || document.body.scrollLeft) out.push('the page has scrolled');
-        if (![...document.querySelectorAll('header nav a')].some((a) => /33 known attacks/.test(a.textContent) && box(a).width)) out.push('the known attacks are not linked');
+        for (const name of ['Demo', 'Docs', 'GitHub']) if (![...document.querySelectorAll('header nav a')].some((a) => a.textContent === name && box(a).width)) out.push(`${name} is not in the header`);
+        if (/got past/.test(document.getElementById('head').textContent) && !(box(document.getElementById('known')).width && document.getElementById('known').getAttribute('href') === '/docs/evidence#red-team')) out.push('the known attacks are not linked');
         const ask = box(document.querySelector('.ask')); if (ask.bottom > paper.top + 12) out.push('the request sits on the paper');
         if (document.getElementById('ink').scrollHeight > document.getElementById('ink').clientHeight + 4) out.push('the paper overflows');
         return out;

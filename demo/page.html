@@ -24,7 +24,7 @@
 @media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
 *{margin:0;box-sizing:border-box}
 /* --u is one pixel of the 1440 by 810 drawing, so the hound, the paper and the words keep their places */
-html{background:#000;color:#f3f4f7;color-scheme:dark;font-family:Host,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;height:100%;overflow:hidden;--u:min(calc(100vw/1440),calc(100dvh/810));--ease:cubic-bezier(.2,.75,.2,1)}
+html{background:#000;color:#f3f4f7;color-scheme:dark;font-family:Host,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;height:100%;overflow:hidden;--u:min(calc(100vw/1440),calc(100dvh/810));--ease:cubic-bezier(.2,.75,.2,1);--spare:calc((100dvh - 810*var(--u))*.35)}
 body{position:fixed;inset:0;height:100dvh;overflow:clip}
 canvas{position:absolute;display:block;pointer-events:none}
 #art,#fx{left:0}#fx{z-index:4}
@@ -35,12 +35,12 @@ button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:poin
 
 header{position:fixed;z-index:6;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;padding:28px clamp(22px,5vw,72px);pointer-events:none}
 header a{color:inherit;text-decoration:none;font-size:16px;pointer-events:auto}.brand{display:flex;align-items:center;gap:12px;font-weight:600;font-size:20px;letter-spacing:-.01em}
-nav{display:flex;gap:28px}nav a{opacity:.9;text-shadow:0 0 5px #000,0 0 10px #000;padding:12px 0;transition:opacity .25s}nav a:hover{opacity:1}
+nav{display:flex;gap:28px}nav a{opacity:.9;text-shadow:0 0 5px #000,0 0 10px #000;padding:12px 0;transition:opacity .25s}nav a:hover,nav [aria-current]{opacity:1}
 
-.ask{position:absolute;z-index:3;left:calc(822*var(--u));top:calc(100*var(--u));width:calc(570*var(--u));font-size:max(18px,calc(22*var(--u)));line-height:1.3;letter-spacing:-.01em;text-wrap:balance;text-shadow:0 0 5px #000,0 0 12px #000,0 0 18px #000}
+.ask{position:absolute;z-index:3;left:calc(822*var(--u));top:calc(100*var(--u) + var(--spare));width:calc(570*var(--u));font-size:max(18px,calc(22*var(--u)));line-height:1.3;letter-spacing:-.01em;text-wrap:balance;text-shadow:0 0 5px #000,0 0 12px #000,0 0 18px #000}
 .ask span{color:#b4b9c4}.ask b{font-weight:500}
 
-.desk{position:absolute;z-index:2;left:calc(796*var(--u));top:calc(186*var(--u));width:calc(586*var(--u));perspective:calc(1500*var(--u))}
+.desk{position:absolute;z-index:2;left:calc(796*var(--u));top:calc(186*var(--u) + var(--spare));width:calc(586*var(--u));perspective:calc(1500*var(--u))}
 .page{position:relative;transform:rotateX(8deg) rotateY(-7deg) rotateZ(.5deg);transform-origin:50% 40%;transition:transform .7s var(--ease),opacity .35s;padding:calc(34*var(--u)) calc(44*var(--u)) calc(30*var(--u)) calc(60*var(--u));font-size:max(18px,calc(24*var(--u)));line-height:1.42;letter-spacing:-.01em;--rows:10}
 .edit .page{transform:rotateX(2deg) rotateY(-2deg) rotateZ(.3deg)}
 .page.away{transform:translate3d(6%,70%,0) rotateX(34deg) rotateY(-10deg) rotateZ(7deg);opacity:0}
@@ -53,7 +53,7 @@ nav{display:flex;gap:28px}nav a{opacity:.9;text-shadow:0 0 5px #000,0 0 10px #00
 .page textarea{position:absolute;inset:0;padding:inherit;height:100%;background:none;color:transparent;caret-color:#b0000e;resize:none;overflow:hidden;outline-offset:-6px;outline-color:#b0000e}
 .edit .page textarea{outline:0}.page textarea::selection{background:#b0000e40;color:transparent}.page textarea:read-only{cursor:default}
 
-.say{position:absolute;z-index:5;left:clamp(22px,5vw,72px);bottom:calc(122*var(--u));width:calc(500*var(--u));text-shadow:0 0 6px #000,0 0 14px #000,0 0 22px #000}
+.say{position:absolute;z-index:5;left:clamp(22px,5vw,72px);bottom:max(calc(122*var(--u)),calc(40*var(--u) + 80px));width:calc(500*var(--u));text-shadow:0 0 6px #000,0 0 14px #000,0 0 22px #000}
 .say h1{font-weight:500;letter-spacing:-.035em;line-height:1;font-size:calc(58*var(--u));text-wrap:balance}
 .say p{font-size:max(18px,calc(21*var(--u)));line-height:1.42;color:#cfd3dc;margin-top:calc(14*var(--u));text-wrap:pretty;max-width:calc(480*var(--u))}
 .say>*{transition:opacity .3s,transform .3s var(--ease)}.say.out>*{opacity:0;transform:translateY(12px);transition-duration:.1s}
@@ -71,7 +71,7 @@ noscript p{position:absolute;z-index:9;left:22px;right:22px;top:40%;font-size:20
 @media(max-width:900px) and (min-height:600.1px),(max-aspect-ratio:1/1){
  #fx{z-index:1}
  html{--u:min(calc(100vw/375),calc(100dvh/740))}
- header{padding-top:18px}header .brand svg{width:30px;height:30px}nav a+a{display:none}
+ header{padding-top:18px}header .brand svg{width:30px;height:30px}nav{gap:18px}
  .ask{left:22px;top:calc(68*var(--u));width:calc(100vw - 44px);font-size:max(16px,calc(17*var(--u)));line-height:1.25}
  .desk{left:calc(50vw - 175.5*var(--u));top:calc(216*var(--u));width:calc(351*var(--u))}
  .page{padding:calc(15*var(--u)) calc(16*var(--u)) calc(12*var(--u)) calc(27*var(--u));font-size:max(16px,calc(17*var(--u)));transform:rotateX(4deg) rotateY(-3deg) rotateZ(.4deg);line-height:1.3;--rows:11;letter-spacing:-.005em}
@@ -104,10 +104,10 @@ noscript p{position:absolute;z-index:9;left:22px;right:22px;top:40%;font-size:20
 </head>
 <body>
 <canvas id="art" aria-hidden="true"></canvas>
-<header><a class="brand" href="./"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="#f3f4f7" stroke-width="13"/><path clip-path="url(#r)" fill="#f3f4f7" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg>Errand</a><nav><a id="still" data-repo="/blob/HEAD/docs/EVIDENCE.md#red-team">33 known attacks still work</a><a data-repo="">GitHub</a></nav></header>
+<header><a class="brand" href="./"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="#f3f4f7" stroke-width="13"/><path clip-path="url(#r)" fill="#f3f4f7" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg>Errand</a><nav><a href="/demo" aria-current="page">Demo</a><a href="/docs">Docs</a><a data-repo="">GitHub</a></nav></header>
 <main>
 <div class="say" id="say" aria-live="polite"><h1 id="head">A stranger edited this invoice</h1><p id="why">Your AI agent is about to pay it.</p></div>
-<div class="act"><button type="button" class="go" id="go">Let the agent pay</button><button type="button" class="quiet" id="alt" hidden></button><a class="quiet" id="known" data-repo="/blob/HEAD/docs/EVIDENCE.md#red-team" hidden>See all 33 ways</a></div>
+<div class="act"><button type="button" class="go" id="go">Let the agent pay</button><button type="button" class="quiet" id="alt" hidden></button><a class="quiet" id="known" href="/docs/evidence#red-team" hidden>See all 33 ways</a></div>
 <p class="ask"><span id="who">You asked:</span> <b id="ask"></b></p>
 <div class="desk"><div class="page away" id="page"><div class="ink" id="ink" aria-hidden="true"></div><textarea id="paper" readonly spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div></div>
 <div class="stack" id="stack"><button type="button" id="other"></button></div>
@@ -247,8 +247,8 @@ function draw(){if(fx.hidden=!F)return;fc.setTransform(q,0,0,q,0,-fy*q);fc.clear
  // the line itself: a bundle of scratches
  if(head>0){let off=0;while(off<.9&&pt(off)[0]>F.box.left+6*k&&pt(off)[1]>F.box.top)off+=.03;for(let i=0;i<24;i++){const tail=i<4?0:min(head,off);const o=(r()-.5)*17*k,lag=r()*.14,h=max(tail,head-lag);let n=7,p0=pt(tail);const w=(.5+r()*.9)*k,g=r();c.fillStyle=ink(g)+(.45+r()*.5)+')';for(let s=1;s<=n;s++){const p1=pt(mix(tail,h,s/n)),jx=(r()-.5)*3*k,jy=(r()-.5)*3*k+o*sin(s/n*PI);const e=[p1[0]+jx,p1[1]+jy];cut(c,p0[0],p0[1],e[0],e[1],w);p0=e}}}
  if(F.mode==='through'&&F.out>0){for(let i=0;i<16;i++){const L=(ex+60)*F.out,g=r();c.fillStyle=ink(g)+(.5+r()*.5)+')';const y1=ey+(.16*L)+(r()-.5)*30*k,m=.3+r()*.7;cut(c,ex+(r()-.5)*10*k,ey+(r()-.5)*8*k,ex-L*m,ey+(y1-ey)*m,(.6+r()*1.1)*k,(r()-.5)*24*k)}}
- // the account it carries, always level so it can be read
- if(head>0&&F.lines&&!(F.mode==='pass'&&F.p>1.25)){const px=max(W<901?16:18,19*k),[x,y]=pt(head),L=F.lines;c.font=`600 ${px}px Host`;const w=max(...L.map(l=>c.measureText(l).width)),lim=phone?W-w-16:F.box.left-w-14*k,e=cl(head*2.2),my=pt(.4)[1],X=mix(sx,flat?lim+6*k:max(lim,ex+rad*(phone?1.12:1.3)),e),Y=mix(sy,flat?74:phone?min(ey-6,F.box.top-10-(L.length-1)*px*1.18):F.mode==='pass'?my+44*k:sy<0?ey-8*k:my-(L.length>1?44:20)*k,e),on=X+w>F.box.left+30*k&&Y>F.box.top;
+ // the account it carries, always level so it can be read; above the ring when there is no room between ring and paper
+ if(head>0&&F.lines&&!(F.mode==='pass'&&F.p>1.25)){const px=max(W<901?16:18,19*k),[x,y]=pt(head),L=F.lines;c.font=`600 ${px}px Host`;const w=max(...L.map(l=>c.measureText(l).width)),lim=phone?W-w-16:F.box.left-w-14*k,e=cl(head*2.2),my=pt(.4)[1],over=!phone&&!flat&&ex+rad*1.3>lim,X=mix(sx,flat?lim+6*k:over?ex-w/2:max(lim,ex+rad*(phone?1.12:1.3)),e),Y=mix(sy,flat?74:over?ey-rad*1.4-(L.length-1)*px*1.18:phone?min(ey-6,F.box.top-10-(L.length-1)*px*1.18):F.mode==='pass'?my+44*k:sy<0?ey-8*k:my-(L.length>1?44:20)*k,e),on=X+w>F.box.left+30*k&&Y>F.box.top;
   c.lineJoin='round';c.lineWidth=px*.42;c.strokeStyle='rgba(0,0,0,.92)';c.fillStyle=on?'#b8000f':red?'#ff4a40':'#fff';L.forEach((l,i)=>{const yy=Y+i*px*1.18;on||c.strokeText(l,X,yy);c.fillText(l,X,yy)})}
  // splinters at the rim
  if(F.mode==='held'&&F.smash>0){const s=F.smash,b=F.burst||0;for(let i=0;i<84;i++){const sp=(r()-.5)*2.5,d=a+sp*.9,o=rad*(.95+r()*.14),along=a+(sp>0?1:-1)*(PI/2-.5*r())*min(1,abs(sp)),l=(12+r()*r()*(104+150*b))*k*s,x=ex+cos(a+sp*.34)*o+cos(along)*60*b*r()*k,y=ey+sin(a+sp*.34)*o+sin(along)*60*b*r()*k;c.fillStyle=ink(r())+(.5+r()*.5)+')';cut(c,x,y,x+cos(along)*l,y+sin(along)*l,(.6+r()*1.5)*k,(r()-.5)*8)}
@@ -295,7 +295,7 @@ function load(name){const id=++run;paper=PAPERS[name];mine=false;busyRun=false;F
  setTimeout(()=>{if(id!==run)return red.forEach(n=>n.classList.add('r'));look(1);red.forEach((n,i)=>setTimeout(()=>n.classList.add('r'),i*45));let n=0;const z=setInterval(()=>{if(id!==run||++n>9)return clearInterval(z);mc.clearRect(0,0,9e3,9e3);scar(n/9)},60)},650)}
 goB.onclick=()=>{if(!busyRun)then()};
 
-const HOME='https://github.com/eshitakundu/drawer';for(const a of document.querySelectorAll('[data-repo]'))a.href=HOME+a.dataset.repo;
+const HOME='https://github.com/eshitakundu/drawer',SITE='https://errand.eshita.dev';if(location.protocol==='file:')for(const a of document.querySelectorAll('a[href^="/"]'))a.href=SITE+a.getAttribute('href');for(const a of document.querySelectorAll('[data-repo]'))a.href=HOME+a.dataset.repo;
 const stack=$('#stack');
 function setStack(){stack.querySelectorAll('i').forEach(e=>e.remove());const r=rng(3),w=stack.offsetWidth,u=w/(phone?375:640),h=120*u;[4,22,42].forEach((o,i)=>{const e=document.createElement('i');e.style.cssText=`--c:${o*(phone?.6:1)};--r:${(i%2?1:-1)*(.4+r())}deg`;stack.insertBefore(e,stack.lastElementChild);const c=canvasOn(e,w,h,0),t=.52+i*.04;sheet(c,w-24*u,h+40,12*u,55+i,t,0,8*u);sheet(c,w-24*u,h+40,12*u,55+i,t,1)})}
 

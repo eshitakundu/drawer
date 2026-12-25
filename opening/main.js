@@ -174,7 +174,7 @@ addEventListener('scroll',scr,{passive:true});addEventListener('resize',size);si
 if(!still&&matchMedia('(pointer:fine)').matches)addEventListener('pointermove',e=>{eye.tx=e.clientX/W-.5;eye.ty=e.clientY/H-.5},{passive:true});
 let intro=0,t=0,last=0,slow=0,avg=.016,was=0,capped=false;const top=pr,res=v=>{pr=v;R.setPixelRatio(pr);R.setSize(W,H,false)};
 function words(io){for(let i=0;i<text.length;i++){const d=s-i,{e,l}=text[i],on=abs(d)<.62;if(e.on!==on){e.on=on;e.style.visibility=on?'visible':'hidden'}if(!on)continue;
- for(let j=0;j<l.length;j++){const n=l.length>1?j/(l.length-1):0,a=d<0?ss((-d-.10)/.36+(n*.14-.10)*(d<-.10)):ss((d-.12)/.34-n*.10*(d>.12)),u=max(i==0&&d<0?0:a,i==0?1-ss(io*2.2-.9-n*.25):0),y=l[j].style,o=(1-u).toFixed(3);
+ for(let j=0;j<l.length;j++){const n=l.length>1?j/(l.length-1):0,a=d<0?ss((-d-.10)/.36+(n*.14-.10)*(d<-.10)):ss((d-.12)/.34-n*.10*(d>.12)),u=i==0&&d<0?0:a,y=l[j].style,o=(1-u).toFixed(3);
   if(l[j].o===o)continue;l[j].o=o;y.transform=still||!u?'none':`translate3d(0,${((d<0||io<1?1:-1)*u*30).toFixed(1)}px,0)`;y.opacity=o}}
  bar.style.transform=`scaleX(${(s/N).toFixed(4)})`;cue.style.opacity=(max(0,1-s*5)*ss(io*2.2-1.2)).toFixed(2)}
 // ---- one circle all the way: the ring behind the hound, the edge of its pupil, the gate inside, the ring again. The end is a full stop: the demo button stays put.
