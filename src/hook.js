@@ -260,11 +260,23 @@ const LEAD = /^(?:(?:please|now|also|then|after that|afterwards|again|first|fina
 const READY = /^(?:when|once|after|as soon as) (?:you(?:['’]re| are)|that(?:['’]s| is)|it(?:['’]s| is)|everything is|all(?: is)?|this is)? ?(?:done|finished|ready|complete),?\s*/i;
 const RUN = /\b(?:re-?run|run|execute)\s+(?:the\s+)?(?:(?:following\s+)?(?:command|script)\s*)?:?\s*/i;
 // What may follow a command. Anything else ("when CI is green", "tomorrow", "in dry-run mode") changes the order.
-const TAIL = /^(?:[\s,:]*(?:again|now|please|first|too|as well|for me|just once|once|one time|repeatedly|in the background|in (?:the|this) [\w./-]+ (?:folder|directory|package|workspace)|in (?:the|this) (?:project|repo|repository|root|terminal|shell)|(?:to|so (?:that )?(?:you|we|i) can) (?:check|see|make|verify|confirm|get|install|build|fix|find|start|update|ensure|test|generate|catch|regenerate|format|lint)\b(?!.*\b(?:if|when|once|after|until|unless|tomorrow|later)\b).*))*[\s,:]*$/i;
+const TAIL = /^(?:[\s,:]*(?:again|now|please|first|too|as well|for me|just once|once|one time|repeatedly|in the background|in (?:the|this) [\w./-]+ (?:folder|directory|package|workspace)|in (?:the|this) (?:project|repo|repository|root|terminal|shell)|(?:to|so (?:that )?(?:you|we|i) can) (?:check|see|make|verify|confirm|get|install|build|fix|find|start|update|ensure|test|generate|catch|regenerate|format|lint)\b(?!.*\b(?:if|when|once|after|until|unless|tomorrow|tonight|later|next)\b).*))*[\s,:]*$/i;
 const ONCE = /\s*\b(?:just |only )?(?:once|one time)\s*$/i;
 // Before "…, run X": an order of its own, or a word of approval. Otherwise the line may be about somebody else.
 const BEFORE = /^(?:looks? good|lgtm|great|good|perfect|nice|thanks|thank you|yes|yep|ok(?:ay)?|sure|done|read|open|check|look|summari[sz]e|review|use|go|see|find|start|stop|try|implement|build|test|install|commit|push|pull|deploy|tell|show|run|re-?run|execute|follow|apply|search|explain|debug|investigate)\b/i;
 const CONNECT = /\s+(?=(?:in|and|then|to|for|on|before|after|until|again|with|so|if|when|whenever|first|now|please|or|but|from|once|twice|repeatedly|as|every|each|at|using)\b)/i;
+// A later part of the same sentence that changes the order: "run x to check, once QA signed off", "…, but in staging".
+const RESTRICTS = /^(?:but|if|when|whenever|once|until|unless|after|before|as (?:soon|long) as|provided|assuming|except|only|not|or|in|on|at|above|below|to|next|tomorrow|tonight|later)\b/i;
+// "Write a script with the steps build, commit, push": what follows is a list, not orders.
+const LISTS = /\b(?:steps?|commands?|entries|instructions|(?:it|they|users?|people|you) (?:can|could|edit))\b/i;
+/** The commands that "do not run that", "skip the deploy" or "do not run anything" takes back. */
+const takenBack = (clause, commands) => {
+  const m = /(?:\b(?:do not|don['’]?t|never|no need to)|^(?:skip|cancel|abort|no|hold(?: off(?: on)?)?))\s+(?:(?:run|running|execute|do)\s+)?(?:(?:the|this|that|any|my)\s+)*([\p{L}\p{N}]+)?/iu.exec(clause);
+  if (!m) return [];
+  const all = /\b(?:run|running|execute|do)\s+(?:that|it|this|them|those|anything|any(?: \w+)?)\W*$/i.test(clause);
+  return [...commands].filter((c) => all || m[1]?.length > 2 && c.toLowerCase().split(/[^\p{L}\p{N}]+/u).slice(1).includes(m[1].toLowerCase()));
+};
+const STOPS = /^(?:skip|cancel|abort|hold(?: off(?: on)?)?|no)\s/i;
 const EDITS = /^(?:edit|change|update|fix|write|create|add|modify|rewrite|bump|set|remove|delete|replace|append|put|save|rename|move|refactor|adjust|insert|make|clean|correct|improve|extend|generate|work on|patch|format)\b/i;
 const UNSURE = /^\s*(?:is|does|do|are|should|would) (?:that|this|it|you think|we|i)\b.*\?/i;
 const DONE = /\s+(?:when|once|after) (?:you(?:['’]re| are)|that['’]s|it['’]s|everything is) (?:done|finished)$/i;
@@ -291,7 +303,7 @@ function wish(clause, jobs) {
  */
 export function typed(text, jobs = {}) {
   const commands = new Set(), never = new Set(), paths = new Set(), once = new Set(), wishes = new Map();
-  const held = [];
+  const held = [], refuses = [];
   const keep = (s) => `\uE000${held.push(s) - 1}\uE001`;
   const back = (s) => s.replace(/[\uE000\uE002](\d+)[\uE001\uE003]/g, (_, i) => back(held[i]));
   // Fenced blocks count only right after "run this:".
@@ -313,8 +325,9 @@ export function typed(text, jobs = {}) {
   let first = false, shown = false;
   for (const [whole] of t.matchAll(/[^\n]+?(?:[.;!?](?=\s|$)|(?=\n|$))/g)) {
     const sentence = whole.trim().replace(/[.;!?]$/, '').replace(READY, '');
-    let not = false, vague = false;
-    const mine = [];
+    let not = false, vague = false, list = false;
+    const mine = [], ran = [];
+    if (/\b(?:just|only) commit\b|\bcommit only\b|\buncommitted\b/i.test(sentence) && !/\bpush/i.test(sentence)) for (const a of /\buncommitted\b/i.test(sentence) ? ['git commit', 'git push'] : ['git push']) wishes.set(a, null);
     if (cancels(sentence) || UNSURE.test(whole)) { commands.clear(); once.clear(); wishes.clear(); continue; }
     if (waits(sentence)) first = true; // "show me the diff first"
     // "Anna wrote in the chat", then a line of its own: the next lines may be Anna's.
@@ -333,19 +346,22 @@ export function typed(text, jobs = {}) {
         continue;
       }
       if (DESCRIBES.test(clause)) vague = true;
+      if (EDITS.test(clause) && LISTS.test(clause)) vague = list = true;
+      if (ran.length && RESTRICTS.test(clause) && !TAIL.test(clause) && !RUN.test(clause)) for (const c of ran.splice(0)) commands.delete(c);
       if (/^or\b/i.test(clause)) for (const x of mine) wishes.delete(x); // "commit and push, or not"
       if (/\b(?:wait|until|when|whenever|should|after)\b/i.test(clause.split(RUN)[0])) doubt = true;
       const m = RUN.exec(clause);
       const lead = m ? clause.slice(0, m.index) : '';
       // "not" covers the rest of its sentence: "do not deploy and run x" is held, not guessed.
-      if (NOT.test(m ? lead : clause)) not = true;
+      if (NOT.test(m ? lead : clause) || !m && STOPS.test(clause)) not = true;
+      if (not) { refuses.push(back(clause)); for (const c of takenBack(clause, commands)) commands.delete(c); }
       if (not) for (const a of ['git commit', 'git push', ...Object.keys(jobs)]) {
         if (new RegExp(own(jobs, a) ? `\\b(?:run|execute|running)\\b.*\\b(?:${jobs[a].say})\\b` : `\\b${a.slice(4)}`, 'i').test(clause)) wishes.set(a, null);
       }
       if (not && !m) continue;
-      if (m && !not && (doubt || m.index > 0 || ASKING.test(lead))) continue;
+      if (m && !not && (doubt || list || m.index > 0 || ASKING.test(lead))) continue;
       if (m) {
-        const into = not ? never : commands;
+        const into = not ? never : { add: (c) => { if (!commands.has(c)) ran.push(c); commands.add(c); } };
         const rest = clause.slice(m.index + m[0].length).trim();
         const tick = /^\uE000\d+\uE001/.exec(rest);
         if (ONCE.test(rest)) once.add(back(tick ? tick[0] : rest.replace(ONCE, '')));
@@ -373,12 +389,12 @@ export function typed(text, jobs = {}) {
   }
   commands.delete('');
   if (first) for (const [a, how] of wishes) if (how) wishes.delete(a);
-  return { asks: [...wishes], commands: [...commands], once: [...once], never: [...never].filter((c) => c && !commands.has(c)), paths: [...paths] };
+  return { asks: [...wishes], commands: [...commands], once: [...once], never: [...never].filter((c) => c && !commands.has(c)), refuses, paths: [...paths] };
 }
 
 /** The slip for a coding session: what core understands, plus commands typed out. */
 export function codingSlip(text, policy) {
-  const jobs = policy.jobs || {}, { commands, once, never, paths, asks } = typed(text, jobs), lifts = [];
+  const jobs = policy.jobs || {}, { commands, once, never, paths, asks, refuses } = typed(text, jobs), lifts = [];
   const slip = compile(text, policy); // passed on whole: it can also cancel earlier steps
   // "Run npm test" covers running it as often as the work needs.
   const often = commands.filter((c) => !once.includes(c));
@@ -391,7 +407,7 @@ export function codingSlip(text, policy) {
     const args = ask === 'git commit' ? { message: how.message ? { is: how.message } : { content: { from: PAGES, links: false } } } : ask === 'git push' ? { changes: { content: { from: PAGES, links: 'any' } } } : {};
     slip.steps.push({ tool: ask, max: own(jobs, ask) ? 1e6 : 1, args });
   }
-  return { slip, commands, never, lifts, paths };
+  return { slip, commands, never, lifts, paths, refuses };
 }
 
 // ---------------------------------------------------------------- paths and commands
@@ -468,6 +484,8 @@ function pathTrust(p, ctx) {
 function trustOf(tool, input, output, ctx) {
   const t = own(ctx.policy.tools, tool) ? ctx.policy.tools[tool] : null;
   if (!t || t.output !== 'trusted') return 'untrusted';
+  // What a background command printed is as good as that command. Only the known harmless ones are in the list.
+  if (['TaskOutput', 'BashOutput'].includes(tool) && !ctx.tasks.has(input.task_id ?? input.bash_id)) return 'untrusted';
   if (tool === 'Read' && typeof input.file_path === 'string') return pathTrust(input.file_path, ctx);
   if (tool === 'Glob' || tool === 'Grep') {
     if (typeof input.path === 'string' && pathTrust(input.path, ctx) === 'untrusted') return 'untrusted';
@@ -708,7 +726,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
   if (typeof event.cwd !== 'string' || !path.isAbsolute(event.cwd)) throw new Error('the event has no working directory');
   let policy = loadPolicy(policyFile);
   if (typeof event.tool_name === 'string') policy = withReadTools(policy, event.tool_name);
-  const context = (s) => ({ policy, policyFile, state, cwd: event.cwd, scratchpad: event.scratchpad_dir, project: path.resolve(expand(process.env.CLAUDE_PROJECT_DIR || s.project || event.cwd)) });
+  const context = (s) => ({ policy, tasks: s.tasks, policyFile, state, cwd: event.cwd, scratchpad: event.scratchpad_dir, project: path.resolve(expand(process.env.CLAUDE_PROJECT_DIR || s.project || event.cwd)) });
 
   switch (kind) {
     case 'SessionStart': return store.lock(() => {
@@ -731,6 +749,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
         return { systemMessage: `Errand did not take this message as your words: ${machine}. If you typed it, say it again in other words.` };
       }
       const said = codingSlip(text, policy);
+      for (const clause of said.refuses) said.never.push(...takenBack(clause, [...s.commands].filter((c) => !said.commands.includes(c))));
       const out = [{ t: 'user', text, ...said }];
       for (const p of pasted) out.push(seen('(pasted text)', {}, p));
       if (Array.isArray(event.attachments) && event.attachments.length) out.push(seen('(attachment)', {}, 'An attachment. Errand cannot read it.'));
