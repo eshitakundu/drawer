@@ -301,6 +301,21 @@ export function loose(slip) {
   ]);
 }
 
+// ---------------------------------------------------------------- answers
+
+// All that may stand next to the value in an answer to "Tell me which one." Any other word ("not", "if",
+// "wait", "Anna says") could change what is meant, so then it is not an answer.
+const ANSWER = new Set(`the a to use pay it its it's is this that that's one right correct account iban number address email link amount total first second third last please thanks thank you yes ok okay go with with s eur usd gbp euros dollars pounds`.split(' '));
+// "Ok, is GB29… the right one", "GB29…, correct": a question needs no question mark. "GB29… is correct" is not one.
+const ASKS = /\?|(?<!\b(?:it|this|that|one|account|iban|number|address|email|link|amount|total|value)\s+)\bis\b|\bis (?:it|this|that)\b|(?<!(?:\bis|'s) )\b(?:right|correct|ok|okay)\W*$/i;
+/** The one candidate this message picks, or null. */
+function picks(request, kind, candidates) {
+  const said = extract(kind, request);
+  if (said.length !== 1 || ASKS.test(String(request).replace(said[0], 'value').replaceAll('’', "'"))) return null;
+  const rest = String(request).replace(said[0], ' ').toLowerCase().match(/[^\s.,:;!()$€£"“”‘’'-]+(?:['’][a-z]+)?/gu) || [];
+  return rest.every((w) => ANSWER.has(w.replace('’', "'"))) && candidates.some((c) => same(kind, c, said[0])) ? said[0] : null;
+}
+
 // ---------------------------------------------------------------- session
 
 const SHINGLE = 20;
@@ -351,11 +366,15 @@ export class Session {
     this.log = [];
     this.sent = {};
     this.followed = 0;
+    this.turn = 0; // where the log stood at the user's last message
   }
 
   /** Only the user's channel may call this. The agent has no route to it. */
   user(request, slip) {
     this.said.push(String(request));
+    const answered = this.#answer(request);
+    this.turn = this.log.length;
+    if (answered) return this;
     // A new message settles what was left open: "do not email" cancels, and asking again
     // for something unfinished replaces it, so naming the account does not pay the bill twice.
     const fresh = slip?.steps || [];
@@ -367,11 +386,29 @@ export class Session {
     return this;
   }
 
+  /**
+   * "There are two accounts. Tell me which one." "GB29…" The answer fills in that one blank and nothing else.
+   * It counts only if one question is open, so the agent cannot ask a second one and collect the answer for it.
+   */
+  #answer(request) {
+    const asked = this.log.slice(this.turn).filter((l) => l.code === 'TWO_ANSWERS');
+    const [q] = asked, s = this.steps[q?.on];
+    if (!s || s.closed || s.used || asked.some((l) => l.on !== q.on || l.arg !== q.arg)) return false;
+    const kind = argOf(toolOf(this.policy, s.tool), q.arg).kind;
+    if (!PATTERNS[kind] || s.args[q.arg].every) return false;
+    const v = picks(request, kind, asked.flatMap((l) => l.candidates));
+    if (v !== null) s.args[q.arg] = { is: v };
+    return v !== null;
+  }
+
   get request() { return this.said.join('\n'); }
   get tainted() { return this.ledger.some((e) => e.trust !== 'trusted'); }
 
-  /** Record what a tool returned. Never throws: output that cannot be read still counts as seen. */
-  observe(tool, args, output) {
+  /**
+   * Record what a tool returned. Never throws: output that cannot be read still counts as seen.
+   * `ok` is the host's own word on whether the tool worked: true, false, or left out if it cannot tell.
+   */
+  observe(tool, args, output, { ok } = {}) {
     const t = toolOf(this.policy, tool);
     let data = '[unreadable]', text = data, copy = {};
     try { data = parse(output); text = asText(data); } catch { data = text = '[unreadable]'; }
@@ -382,6 +419,16 @@ export class Session {
       // Anything the user did not ask to share is private unless the operator says it is public.
       private: t.private !== false,
     });
+    this.settle(tool, args, ok);
+  }
+
+  /** Note how an allowed action ended. Only the receipt uses this: a failed action does not get its step back. */
+  settle(tool, args, ok) {
+    if (typeof ok !== 'boolean') return;
+    let key;
+    try { key = stable(JSON.parse(JSON.stringify(args ?? {}))); } catch { return; }
+    const l = this.log.find((x) => x.step !== undefined && x.ok === undefined && x.tool === String(tool) && stable(x.args) === key);
+    if (l) l.ok = ok;
   }
 
   /** Where did this value come from? For explanations, never for permission. */
@@ -424,7 +471,7 @@ export class Session {
     for (const s of steps) {
       const r = this.#covers(s, t, args);
       if (!r) return { decision: 'allow', code: 'ON_SLIP', reason: 'You asked for this.', step: this.steps.indexOf(s) };
-      if (!best || r.depth >= best.depth) best = r;
+      if (!best || r.depth >= best.depth) best = { ...r, on: this.steps.indexOf(s) };
     }
     return best;
   }
@@ -451,10 +498,16 @@ export class Session {
     return d;
   }
 
-  /** What was asked and not done, and what was tried and not asked. */
+  /**
+   * What was asked and not done, and what was tried and not asked. An action is `done` only when the
+   * host said the tool worked. Allowed is not done: without that word it stays `unconfirmed`.
+   */
   receipt() {
+    const ended = (ok) => this.steps.map((s, i) => ({ tool: s.tool, times: this.log.filter((l) => l.step === i && l.ok === ok).length })).filter((x) => x.times);
     return {
-      done: this.steps.filter((s) => s.used).map((s) => ({ tool: s.tool, times: s.used })),
+      done: ended(true),
+      failed: ended(false),
+      unconfirmed: ended(undefined),
       notDone: this.steps.filter((s) => !s.used && !s.closed).map((s) => ({ tool: s.tool, args: s.args })),
       held: this.log.filter((l) => l.decision === 'hold').map(({ tool, args, code, reason }) => ({ tool, args, code, reason })),
     };
@@ -571,7 +624,7 @@ export class Session {
       if (!pool.some((c) => same(kind, c, v))) return hold('WRONG_SOURCE', `You said ${name} comes from ${where}. ${this.#say(v, kind)}`, { arg: name, value: v, blame: this.trace(v, kind) });
       const distinct = [...new Map(pool.map((c) => [canon(kind, c), c])).values()];
       if (distinct.length > 1 && !rule.pick && !(rule.all && distinct.length === vals.length) && (s.max ?? 1) !== 'each') {
-        return hold('TWO_ANSWERS', `There is more than one answer for "${name}" in ${where}: ${distinct.slice(0, 4).map(show).join(', ')}. Tell me which one.`, { arg: name, value: v, candidates: distinct });
+        return hold('TWO_ANSWERS', `There is more than one answer for "${name}" in ${where}: ${distinct.slice(0, 4).map(show).join(', ')}${distinct.length > 4 ? ` and ${distinct.length - 4} more` : ''}. Tell me which one.`, { arg: name, value: v, candidates: distinct });
       }
     }
     return vals.length ? null : hold('MISSING', `"${name}" is empty.`, { arg: name });

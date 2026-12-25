@@ -21,7 +21,7 @@ export async function round8(root = HERE) {
   const keep = {}; for (const k of ['CLAUDE_PROJECT_DIR', 'GIT_CONFIG_GLOBAL', 'GIT_CONFIG_NOSYSTEM']) keep[k] = process.env[k];
   delete process.env.CLAUDE_PROJECT_DIR;
   const cfg = path.join(base, 'gitconfig');
-  fs.writeFileSync(cfg, '[user]\n name = T\n email = t@example.com\n[init]\n defaultBranch = main\n[commit]\n gpgsign = false\n');
+  fs.writeFileSync(cfg, '[user]\n name = T\n email = t@example.com\n[init]\n defaultBranch = main\n[commit]\n gpgsign = false\n[safe]\n directory = *\n');
   process.env.GIT_CONFIG_GLOBAL = cfg; process.env.GIT_CONFIG_NOSYSTEM = '1';
   // The boxes live in the temp folder, which the policy distrusts. A home folder is not there, so that line is taken out.
   const policyFile = path.join(base, 'policy.json'), pol = JSON.parse(fs.readFileSync(path.join(root, 'policies/claude-code.json'), 'utf8'));

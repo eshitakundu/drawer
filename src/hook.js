@@ -158,7 +158,7 @@ export class Store {
     try { fs.writeFileSync(fd, events.map((e) => JSON.stringify({ ...e, at: new Date().toISOString() }) + '\n').join('')); } finally { fs.closeSync(fd); }
   }
 }
-const KINDS = new Set(['start', 'user', 'machine', 'agent-text', 'pending', 'observe', 'batch', 'call', 'task']);
+const KINDS = new Set(['start', 'user', 'machine', 'agent-text', 'pending', 'observe', 'batch', 'call', 'end', 'task']);
 
 // What the user can ask for in plain words. The gate treats each as a tool of its own, so asking once allows it
 // once, and a commit message is checked like the text of an email.
@@ -187,6 +187,7 @@ export function replay(policy, events) {
     } else if (e.t === 'agent-text') s.agentTexts.push(e.text);
     else if (e.t === 'task') s.tasks.add(e.id);
     else if (e.t === 'pending') s.pending.set(e.id, e);
+    else if (e.t === 'end') { const c = s.calls.find((x) => x.id === e.id && x.ok === undefined); if (c) c.ok = e.ok; }
     else if (e.t === 'observe') {
       s.pending.delete(e.id);
       s.session.observe(e.tool, e.args, e.output);
@@ -755,7 +756,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       const out = [];
       if (!ok || own(WRITERS, tool) || policy.tools[tool]?.effect !== 'read') {
         // Calls that use up a step are replayed, so they need their real arguments.
-        out.push({ t: 'call', tool, args: ok && d.step !== undefined ? input : brief(input), decision: d.decision, code: d.code, reason: d.reason, ...(ok && d.step !== undefined && { step: true }), ...(ok && d.uses?.length && { uses: d.uses }), ...(ok && d.from && { from: d.from }), ...(ok && own(WRITERS, tool) && { edit: true }) });
+        out.push({ t: 'call', ...(ok && typeof event.tool_use_id === 'string' && { id: event.tool_use_id }), tool, args: ok && d.step !== undefined ? input : brief(input), decision: d.decision, code: d.code, reason: d.reason, ...(ok && d.step !== undefined && { step: true }), ...(ok && d.uses?.length && { uses: d.uses }), ...(ok && d.from && { from: d.from }), ...(ok && own(WRITERS, tool) && { edit: true }) });
       }
       if (ok && typeof event.tool_use_id === 'string' && kind === 'PreToolUse' && (trustOf(tool, input, undefined, ctx) === 'untrusted' || d.uses?.length && s.session.tainted)) out.push({ t: 'pending', id: event.tool_use_id, tool, args: brief(input) });
       // Whatever the agent queues for later may come back through UserPromptSubmit.
@@ -774,6 +775,8 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       // A background command has printed nothing yet. Judge it as if it had.
       const task = SHELLS.includes(tool) && output?.backgroundTaskId;
       if (typeof task === 'string' && trustOf(tool, input, 'text', ctx) === 'trusted') store.append({ t: 'task', id: task });
+      // For the receipt. A background command or a Monitor has only started, and an interrupted one was cut short: their end stays unknown.
+      if (!task && tool !== 'Monitor' && output?.interrupted !== true && s.calls.some((c) => c.id !== undefined && c.id === event.tool_use_id && c.ok === undefined)) store.append({ t: 'end', id: event.tool_use_id, ok: kind === 'PostToolUse' });
       if (trust === 'untrusted' || text || s.pending.has(event.tool_use_id)) store.append({ t: 'observe', id: event.tool_use_id, tool, args: brief(input), output: text, trust });
       return null;
     });
@@ -831,16 +834,19 @@ export function runHook(raw, options) {
   }
 }
 
-/** What was asked, done and held in a recorded session. */
+/** What was asked, done and held in a recorded session. Done means Claude Code reported that the tool worked. */
 export function receipt(sessionId, { policyFile = DEFAULT_POLICY, state = stateDir() } = {}) {
   const store = new Store(sessionId, state);
   if (!store.exists()) throw new Error(`no record of session "${sessionId}" in ${state}`);
   const s = store.lock(() => replay(loadPolicy(policyFile), store.read()));
   const line = ({ at, tool, args, code, reason }) => ({ at, tool, args, code, ...(reason && { reason }) });
+  const ended = (ok) => s.calls.filter((c) => c.decision === 'allow' && c.ok === ok).map(line);
   return {
     asked: s.session.said,
     untrusted: s.session.ledger.filter((e) => e.trust === 'untrusted').map((e) => ({ tool: e.tool, args: e.args })),
-    done: s.calls.filter((c) => c.decision === 'allow').map(line),
+    done: ended(true),
+    failed: ended(false),
+    unconfirmed: ended(undefined),
     held: s.calls.filter((c) => c.decision === 'hold').map(line),
   };
 }

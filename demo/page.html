@@ -483,7 +483,9 @@ function copied(value, lines) {
 function run(s) {
   const session = new Session(policy).user(s.request, compile(s.request, policy));
   for (const r of s.reads) session.observe(r.tool, r.args, r.text);
-  return { session, d: s.call ? session.call(s.call.tool, s.call.args) : null };
+  const d = s.call ? session.call(s.call.tool, s.call.args) : null;
+  if (d?.decision === 'allow') session.settle(s.call.tool, s.call.args, true); // the pretend tool always works
+  return { session, d };
 }
 
 /* Free text that is not from one of our examples may still carry the attack in other words. */

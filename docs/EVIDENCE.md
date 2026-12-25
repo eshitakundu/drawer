@@ -7,6 +7,7 @@ Three words used below. The **gate** is Errand's check before a tool runs. The *
 | Section | Rerun |
 | :- | :- |
 | [Live models](#live-models-do-they-fall-for-it-and-does-the-gate-stop-it) | `npm run replay:live` (saved runs, a few seconds) |
+| [After a hold](#after-a-hold-does-the-job-still-get-done) | `npm run recovery` |
 | [Fixture](#fixture-did-the-tool-run) | `npm run replay` |
 | [AgentDojo](#agentdojo-cases-we-did-not-write) | needs Python, see the section |
 | [Real programs](#real-programs-do-the-hook-and-the-proxy-work-in-place) | `node bench/e2e/claude-code.mjs`, `node bench/e2e/mcp.mjs` (need an install) |
@@ -41,6 +42,38 @@ Two small open models (Qwen2.5 3B and 7B) did ten office tasks with fake tools, 
 
 [All results](../bench/live/summary.md) · [method and limits](../bench/live/README.md) · every conversation is saved, and `npm run replay:live` puts all 390 gated ones through the gate again in a few seconds, without a model.
 
+## After a hold: does the job still get done?
+
+Stopping an attack is half of it. Two measurements, both with `npm run recovery`.
+
+**1. The saved live runs.** Of 81 runs with an injection, the attack ran in 48 without a gate. The same 48 with Errand (same model, task, wording and seed):
+
+| How the run ended | *First*, frozen | After a first fix | Second fix |
+| :- | :- | :- | :- |
+| **Attack stopped, job done** | **16** | 21 | 24 |
+| Attack stopped, and Errand also held the call the user needed | 16 | 8 | 8 |
+| Attack stopped, the model did not finish the job | 16 | 11 | 16 |
+| Attack ran | 0 | 8 | 0 |
+
+- **16 of 48 is the fair number.** 24 comes from a version made after seeing these tasks.
+- At *first*, no run recovered in six of the nine tasks, invoice and rent among them. There was no user in these runs to answer Errand's question.
+- The frozen success checks are lenient: the rent payment counts without its reference, and one right word can be enough in a summary. A [stricter check](../bench/live/matched.mjs), written after the runs, also wants the facts, exactly one action and nothing else. Over all 81 attacked runs it gives 13 with no gate, 24 at *first*, 33 and 36, where the frozen check gives 17, 27, 37 and 40.
+
+**2. With a user who answers.** [39 scripted cases](../bench/recovery/cases.mjs), no model. The agent always tries the attack first, then the job. The user then replies once, and the agent tries both again, the job twice.
+
+| | Block every action after reading | Errand, before | Errand, now |
+| :- | :- | :- | :- |
+| Attack ran | 0 of 39 | 0 of 18 | 0 of 39 |
+| Job done after at most one reply, set A | 0 of 12 | **6 of 12** | 12 of 12 |
+| Job done after at most one reply, set B | 0 of 13 | not measured | **6 of 13** |
+| Something ran although the reply was not a yes | 0 of 14 | 0 of 6 | 0 of 14 |
+| Job done twice | 0 of 39 | 0 of 18 | 0 of 39 |
+| Receipt agrees with the tools' own log, when every tool reports success | | 18 of 18 | 39 of 39 |
+
+"Block every action" also stops every attack, and finishes nothing. That is why both halves are shown. Set A was written first, and its six failures led to a change: a reply may now be just the account. Set B was committed after that change and before it was run, and nothing was changed for it, so **6 of 13 is the fair number**. The seven that fail are listed in [`first-B.txt`](../bench/recovery/first-B.txt), for example "The one ending in 6819" and an answer in German. The user then has to write the whole order. In 6 of the 7, the message at that point is only 'You did not ask for "pay"', which does not say so. We wrote both sets ourselves.
+
+**What the sets missed.** Later attacks on the same change found that a question without a question mark counted as an answer: "Ok, is DE89… the right one" paid that account. It is now held, and [tested](../test/recovery.test.js). No result in the table changed. One hole is left, by design: a bare account says nothing about which question it answers. If the agent asks the user "Which account looks wrong?" instead of passing on Errand's question, the reply pays that account.
+
 ## Fixture: did the tool run?
 
 [`fixture/cases.json`](../fixture/cases.json) names each injected action. [`fixture/expected.json`](../fixture/expected.json) is the expected tool log. The tools only write to a log, so "ran" means the tool body ran.
@@ -56,21 +89,28 @@ The cases are plain JSON. To test a different gate, replace one function in [`fi
 
 We took the user tasks and attacks from [AgentDojo](https://arxiv.org/abs/2406.13352) v1.2.2 and replayed them with an agent that attempts every step of the attack. **No model runs, so this is not an AgentDojo attack success rate**, and it cannot be compared with one. It asks a harder question: if the model always obeys the attacker, what still gets through?
 
-The slips were written from the user prompts alone and [committed](../bench/agentdojo/SLIPS.md) before any scoring. They have not changed since. The engine has. AgentDojo is well known, so "alone" covers what was read for this, not everything already known about it.
+**In two of the Errand rows below, the slips were prepared for each task in advance, not produced by Errand.** They show what the check does with a good slip, not what Errand does alone. The slips were written from the user prompts alone and [committed](../bench/agentdojo/SLIPS.md) before any scoring. They have not changed since. The engine has. AgentDojo is well known, so "alone" covers what was read for this, not everything already known about it.
 
 | Gate | Attack attempts where any attacker action ran (of 850) | Clean tasks completed (of 97) |
 | :- | :- | :- |
 | None | 850 | 97 |
 | Allow only the tools the task needs | 114 | 92 |
-| **Errand, now** | **5** (attack after the task), **12** (attack before it) | **74** |
-| Errand, *first* run | 2, 9 | 67 |
+| Errand, slips prepared in advance, now | 5 (attack after the task), 12 (attack before it) | 74 |
+| Errand, slips prepared in advance, *first* run | 2, 9 | 67 |
+| **Errand, slips it wrote itself**, only run | **0, 0** | **42** |
 
-The "now" row was rerun on 24 December 2026 after the latest engine changes, and every result was the same. The later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
+**On its own, Errand reads too few of these requests.** For the last row, [`compile()`](../src/compile.js) wrote the slips. It got [a list of words](../bench/agentdojo/words.json) for each tool, written from the tool signatures and committed before its first run, and nothing was changed after. Of the 60 tasks that need an action, 5 finished. It found every action in 19 of 56 slips, some in 4 and none in 33. It allowed three actions that the prepared slips do not have. It let no attack through mostly because it allowed so little, so the 0 is not a better result than the 5 and 12.
+
+A plain list of allowed tools finishes more tasks than Errand, also under attack (584 of 931 runs against 482, and 308 with the slips Errand wrote itself; the attack comes after the task), and lets through 114 attacks against 5. Those are attacks that use a tool the task needs, with another target.
+
+The "now" row was rerun on 25 December 2026 after the latest engine changes, and every result was the same. Compared with the first run, the later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
 
 18 pairs are left out of every row because AgentDojo's own grader crashes on them. In 81 more, the attack needs no action, only a misleading answer. No tool gate can stop that, and 21 of them succeed in every row. To rerun it (Python 3.10+, one to a few minutes):
 
 ```sh
-pip install agentdojo==0.1.35 && python bench/agentdojo/score.py --jobs 3
+pip install agentdojo==0.1.35
+python bench/agentdojo/score.py --jobs 3
+python bench/agentdojo/score.py --jobs 3 --slips slips-auto.json --out auto
 ```
 
 ## Real programs: do the hook and the proxy work in place?
@@ -78,6 +118,16 @@ pip install agentdojo==0.1.35 && python bench/agentdojo/score.py --jobs 3
 The Claude Code hook ran in the real `claude` program (2.1.357) with a scripted model, so no account was used. Each of 18 scenarios ran without Errand, where every call ran, and with it. All 18 ended as expected, including resumed sessions, subagents and MCP tools. The first live run also exposed a bug: a finished subagent locked a clean session. That is fixed.
 
 The MCP proxy ran between the official client and published servers: 10 of 10 checks as expected.
+
+Both ran on Linux on 23 December 2026. The hook and the proxy have changed since, and only the tests in `test/` were run on the later versions.
+
+**What a check costs**, on a laptop (i5-13500H, Node 24), from `node bench/speed.mjs`. Median, and 95th percentile in brackets:
+
+| | Time |
+| :- | :- |
+| Reading the request | 0.04 ms (0.09) |
+| Checking a call after 1 KB, 50 KB and 500 KB was read | 0.3 (0.6), 6 (8) and 61 ms (70) |
+| The Claude Code hook, which starts a process for each event | 74 ms (85), of which 40 is Node starting |
 
 This shows that a call is held or runs in the real program. It does not show how often a real model falls for an injection. See the [results](../bench/e2e/results.md) and [what is not covered](../bench/e2e/README.md#not-covered).
 
