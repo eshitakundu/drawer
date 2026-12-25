@@ -1052,7 +1052,7 @@ function ownWords(s) {
 }
 
 // A condition. Where one stands, that sentence is not an instruction from there on.
-const CONDITION = /\b(?:as soon as|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)? (?=#)|instead|rather|keep)\b/i;
+const CONDITION = /\b(?:as soon as|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
 const NEGATION = /\b(?:don['’]?t|do not|not|nothing|never|without|avoid|no need|can['’]?t|cannot|won['’]?t|shouldn['’]?t|isn['’]?t|but)\b/i;
 // Somebody else's instruction, retold: "an email told me to log in and pay".
 const RETOLD = /\b(?:told|asked|asks|tells|says|said|wants|wanted|claims?|claimed|instructed|ordered|supposed)\b/i;
@@ -1449,7 +1449,7 @@ function unread(tools, tool, part, rest, money) {
     else if (a.kind) for (const v of extract(a.kind, part)) s = s.replace(new RegExp([...String(v).replace(/\s/g, '')].map(esc).join('\\s*'), 'gi'), ' ');
   }
   if (tool.needs) s = s.replace(new RegExp(tool.needs, 'giu'), ' '); // these words name the tool itself
-  if (money) { const r = REASON.exec(` ${s} `)?.[0] ?? '', bad = /\b(?:first|before|to (?:look|check|review|see|approve|confirm|decide|refuse|reject|consider|sign)|draft|test|trial|dry|dummy|example|joke|sample|rehearsal|practi[cs]e|pretend|hypothetical|resort|approval|approve|review|sign|instal?lments?|standing|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?!['’]s)|months?|weeks?|days?|years?)\b/i.exec(r); if (bad) return bad[0]; s = ` ${s} `.replace(REASON, ' '); }
+  if (money) { const r = REASON.exec(` ${s} `)?.[0] ?? '', bad = /\b(?:first|before|to (?:look|check|review|see|approve|confirm|decide|refuse|reject|consider|sign)|draft|test|trial|dry|dummy|example|joke|sample|rehearsal|practi[cs]e|pretend|hypothetical|resort|sees? fit|approval|approve|review|sign|instal?lments?|standing|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?!['’]s)|months?|weeks?|days?|years?)\b/i.exec(r); if (bad) return bad[0]; s = ` ${s} `.replace(REASON, ' '); }
   // "Remove our account number from ledger.xlsx" changes the file, it does not delete it.
   else {
     const at = Object.values(tool.args || {}).filter((a) => a.role === 'target' && a.say && said(a, part).length).map((a) => rest.search(sayRe(a))).filter((i) => i >= 0);
