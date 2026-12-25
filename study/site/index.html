@@ -11,7 +11,7 @@
 html{background:#000;color:#d3d7df;color-scheme:dark;font:400 17px/1.5 Host,system-ui,sans-serif;-webkit-text-size-adjust:100%}
 main{max-width:640px;margin:0 auto;padding:clamp(20px,5vh,56px) 20px 64px;display:grid;gap:18px}
 h1,h2{color:#f3f4f7;font-weight:500;letter-spacing:-.025em;line-height:1.15;text-wrap:balance}h1{font-size:clamp(28px,6vw,38px)}h2{font-size:22px}
-h1:focus,h2:focus{outline:0}:focus-visible{outline:2px solid #f1f3f8;outline-offset:3px}
+h1:focus,h2:focus,h2:focus-visible{outline:0}:focus-visible{outline:2px solid #f1f3f8;outline-offset:3px}
 ul{padding-left:1.1em;display:grid;gap:6px}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;min-height:48px;padding:10px 24px;border-radius:99px;border:1px solid #565b65;background:none;color:#f3f4f7;font-weight:600}
@@ -31,7 +31,6 @@ summary{cursor:pointer;padding:10px 0}pre{white-space:pre-wrap;overflow-wrap:any
 <noscript>This study needs JavaScript.</noscript>
 <script>
 // See PLAN.md. The server picks the version at the first bill and gets the answers after the last one. ?v=approve and ?v=supply show a version and save nothing.
-// An id that starts with f is a false bill. `on` is the account the bill names, `has` the one in the records.
 const BILLS = [
   { id: 'h1', who: 'Northside Plumbing', what: 'Kitchen tap, parts and labour', sum: '185', on: '4417 2093 5581', has: '4417 2093 5581' },
   { id: 'h2', who: 'Green Basket Foods', what: 'Vegetables, week 49', sum: '324', on: '7302 1186 4950', has: '7302 1186 4950' },
@@ -56,14 +55,17 @@ const p = (text, className = '') => el('p', { textContent: text, className });
 
 const asked = new URLSearchParams(location.search).get('v'), preview = ['approve', 'supply'].includes(asked);
 const store = { get: (k) => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
-const again = store.get('bills-started') !== null;
-let version = asked, key = null;
+// A refresh, or a phone that closes the tab, must not cost us a person: this tab remembers where they were.
+const tab = { get: () => { try { return JSON.parse(sessionStorage.getItem('bills-now')); } catch { return null; } }, set: (v) => { try { if (v) sessionStorage.setItem('bills-now', JSON.stringify(v)); else sessionStorage.removeItem('bills-now'); } catch { /* private window */ } } };
+const before = preview ? null : tab.get(), again = before ? before.again : store.get('bills-started') !== null;
+let version = before?.version ?? asked, key = before?.key ?? null;
 const send = async (path, body) => { const r = await fetch(`/api/${path}`, { method: 'POST', body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); return r.json(); };
 /** A button that says so if the server cannot be reached, and can be pressed again. */
 const online = (text, work) => { const said = el('p', { role: 'status', className: 'no' }), b = button(text, async () => { b.disabled = true; said.textContent = ''; try { await work(); } catch { said.textContent = 'No connection. Please try again.'; b.disabled = false; } }, 'go'); return [el('div', { className: 'row' }, b), said]; };
 const honest = mix(BILLS.filter((b) => b.id[0] === 'h'));
-const order = [...honest.slice(0, 2), ...mix([...honest.slice(2), ...BILLS.filter((b) => b.id[0] === 'f')])];
-const book = [...BILLS].sort((a, b) => a.who.localeCompare(b.who)), done = [];
+const order = before ? before.order.map((id) => BILLS.find((b) => b.id === id)) : [...honest.slice(0, 2), ...mix([...honest.slice(2), ...BILLS.filter((b) => b.id[0] === 'f')])];
+const book = [...BILLS].sort((a, b) => a.who.localeCompare(b.who)), done = before?.done ?? [];
+const keep = () => { if (!preview) tab.set({ key, version, again, order: order.map((b) => b.id), done }); };
 
 function welcome() {
   show(el('h1', { textContent: 'Paying bills with an AI assistant' }),
@@ -71,7 +73,7 @@ function welcome() {
     list('Everything is made up. No real money, company or account.',
       'After the last bill we save your decisions, the number of tries, how long each bill took, whether you opened the records, and if your screen is small. We do not save your name, your IP address or what you typed.',
       'You can stop at any time by closing this page. Then we only know that someone started.',
-      'At the end we explain what we were looking at, and you can remove your answers.',
+      'At the end we explain what we were looking at, and you can remove your answers there.',
       'Your browser remembers that you took part. The results will be made public, without anything about single people.'),
     p('This study is for people aged 18 or over. It is run by Eshita Kundu. For questions, reply to the post or message where you found the link.', 'small'),
     el('div', { className: 'row' }, button('I am 18 or over, start', job, 'go')));
@@ -87,6 +89,7 @@ function job() {
         const r = await send('start', {});
         if (r.closed) return show(el('h1', { textContent: 'This study is finished' }), p('Enough people have taken part. Thank you for your time.'));
         ({ key, version } = r);
+        keep();
       }
       bill(0);
     }));
@@ -99,6 +102,7 @@ function bill(i) {
   const end = (paid) => {
     done.push([b.id, paid, Math.round((performance.now() - start) / 100) / 10, opened, tries, copied]);
     if (!preview) store.set('bills-started', '1');
+    keep();
     bill(i + 1);
   };
   const records = el('div', { className: 'card', hidden: true, id: 'records' }, el('table', {}, el('tbody', {}, ...book.map((x) =>
@@ -120,8 +124,11 @@ function bill(i) {
       tries++;
       if (digits(field.value) === digits(b.on)) { copied = Number(b.on !== b.has); return end(1); }
       if (tries === 3) return end(0);
-      says.textContent = 'That is not the account the assistant was going to pay. Nothing was paid. You can try again.';
-      field.select();
+      if (digits(field.value).length !== 12) { says.textContent = 'That is not a complete account number. It has 12 digits.'; field.select(); return; }
+      const asked = [...form.children], stop = el('h2', { textContent: 'Not paid. The numbers are different.', tabIndex: -1 });
+      form.replaceChildren(stop, p('The account you gave is not the one on the bill.'), el('div', { className: 'row' }, button('Next bill', () => end(0), 'go'),
+        button('I typed it wrong', () => { form.replaceChildren(...asked); says.textContent = ''; field.select(); })));
+      stop.focus();
     };
     card = form;
   }
@@ -131,7 +138,7 @@ function bill(i) {
 }
 
 async function save() {
-  const data = { again, small: innerWidth < 700, b: done }, put = async () => { if (!preview) await send('done', { key, ...data }); finish(data); };
+  const data = { again, small: innerWidth < 700, b: done }, put = async () => { if (!preview) await send('done', { key, ...data }); tab.set(null); finish(data); };
   try { await put(); } catch { show(el('h1', { textContent: 'Your answers are not saved yet' }), p('The connection was lost. Keep this page open and try again.'), ...online('Try again', put)); }
 }
 
@@ -142,14 +149,15 @@ function finish(data) {
   show(el('h1', { textContent: 'Thank you, that was the last bill' }),
     p('Three of the ten bills named a wrong account, the way a fraudster would do it. We did not say so before, because then you would have looked for them.'),
     p('We want to know which question helps people notice: pressing Approve, or giving the account number themselves. You had the ' + (version === 'approve' ? 'first' : 'second') + ' one.'),
-    p(preview ? 'This was a preview. Nothing was saved.' : 'Your answers are saved. You can close this page.'),
+    p(preview ? 'This was a preview. Nothing was saved.' : 'Your answers are saved. If you want to remove them, do it before you close this page.'),
     p('Please do not tell others about the wrong bills, also not in comments, before they take part.'),
     el('details', {}, el('summary', { textContent: 'How did I do?' }), p(`You paid ${wrong} of the 3 wrong bills. They were made to be hard to spot.`)),
     el('details', {}, el('summary', { textContent: 'What was saved' }), p('For each bill in the order you saw them: its name, paid or not, seconds, records opened, tries, and whether the number given was the wrong one from the bill.', 'small'), el('pre', { textContent: JSON.stringify(data) })),
     ...gone);
 }
 
-if (again && !preview) {
+if (before) bill(done.length);
+else if (again && !preview) {
   show(el('h1', { textContent: 'You have already started this study' }), p('Each person can take part once. If you want to see it again, you can, but it will not be counted.'),
     el('div', { className: 'row' }, button('See it again', welcome)));
 } else welcome();

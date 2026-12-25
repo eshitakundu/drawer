@@ -11,14 +11,16 @@ async function full(db) {
 }
 
 export default {
-  async fetch(request, { DB }) {
+  async fetch(request, { DB, LIMIT }) {
     const path = new URL(request.url).pathname;
     if (request.method !== 'POST' || !['/api/start', '/api/done', '/api/remove'].includes(path)) return say({ error: 'not found' }, 404);
+    // The address is only looked at to count requests in the last minute. It is not stored.
+    if (path === '/api/start' && !(await LIMIT.limit({ key: request.headers.get('cf-connecting-ip') ?? 'unknown' })).success) return say({ error: 'too many' }, 429);
     if (path === '/api/start') {
       if (Date.now() > END || await full(DB)) return say({ closed: true });
       const key = crypto.randomUUID();
-      // shortcut: 500 starts in all, so a script can end the study but not fill the database. Use a rate limit if that happens.
-      const r = await DB.prepare('INSERT INTO people (key) SELECT ? WHERE (SELECT count(*) FROM people) < 500 RETURNING p').bind(key).first();
+      // shortcut: 5000 starts in all, so a patient script can end the study but not fill the database. Raise it if that happens.
+      const r = await DB.prepare('INSERT INTO people (key) SELECT ? WHERE (SELECT count(*) FROM people) < 5000 RETURNING p').bind(key).first();
       return r ? say({ key, version: versionOf(r.p) }) : say({ closed: true });
     }
     const text = await request.text();

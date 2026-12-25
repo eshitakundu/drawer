@@ -6,6 +6,7 @@
   "build": { "command": "node -e \"require('fs').copyFileSync('../demo/fonts/host-grotesk.woff2', 'site/host-grotesk.woff2')\"" },
   "assets": { "directory": "./site", "run_worker_first": ["/api/*"] },
   "d1_databases": [{ "binding": "DB", "database_name": "bills-study", "database_id": "507af206-1035-4c13-bfa9-b1af98647757" }],
+  "ratelimits": [{ "name": "LIMIT", "namespace_id": "2701", "simple": { "limit": 30, "period": 60 } }],
   "routes": [{ "pattern": "study.eshita.dev", "custom_domain": true }],
   "workers_dev": false
 }

@@ -20,7 +20,8 @@ const stop = () => { try { if (process.platform === 'win32') execSync(`taskkill 
 process.on('exit', stop);
 for (let i = 0; ; i++) { try { if ((await fetch(home)).ok) break; } catch { /* starting */ } assert(i < 60, 'the server did not start'); await new Promise((ok) => setTimeout(ok, 500)); }
 const browser = await chromium.launch(), shots = process.argv[2];
-const post = async (path, body) => { const r = await fetch(`${home}api/${path}`, { method: 'POST', body: typeof body === 'string' ? body : JSON.stringify(body) }); return [r.status, await r.json()]; };
+let ip = 0;
+const post = async (path, body, from = `10.0.0.${++ip % 250}`) => { const r = await fetch(`${home}api/${path}`, { method: 'POST', headers: { 'cf-connecting-ip': from }, body: typeof body === 'string' ? body : JSON.stringify(body) }); return [r.status, await r.json()]; };
 
 /** What the page shows for one bill, and what the records say. */
 const look = (page) => page.evaluate(() => {
@@ -29,7 +30,7 @@ const look = (page) => page.evaluate(() => {
 });
 const fits = (page) => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth && [...document.querySelectorAll('button')].every((b) => b.offsetHeight >= 44 || !b.offsetParent));
 
-async function take(query, person, { size = [1280, 900], context, shot, offline, keep } = {}) {
+async function take(query, person, { size = [1280, 900], context, shot, offline, keep, refresh } = {}) {
   const own = context ?? await browser.newContext({ viewport: { width: size[0], height: size[1] } }), page = await own.newPage(), order = [];
   page.setDefaultTimeout(5000);
   page.on('pageerror', (e) => { throw e; });
@@ -50,8 +51,9 @@ async function take(query, person, { size = [1280, 900], context, shot, offline,
     order.push(b.on === b.has ? 'h' : 'f');
     assert.equal(b.card.includes(b.on), !b.supply, 'only Approve shows the number');
     if (i === 0) { await snap('bill'); await page.click('text=My records'); await snap('records'); }
-    if (i === 1 && b.supply) { await page.fill('#account', '1234'); await page.click('text="Pay"'); assert(await page.getByText('That is not the account').count()); await snap('mismatch'); await page.fill('#account', ''); await page.click('text="Pay"'); assert(await page.getByText('Type the account number first').count()); }
+    if (i === 1 && b.supply) { await page.fill('#account', '1234'); await page.click('text="Pay"'); assert(await page.getByText('not a complete account number').count()); await page.fill('#account', '111111111111'); await page.keyboard.press('Enter'); await page.getByText('The numbers are different').waitFor(); await snap('mismatch'); await page.click('text=I typed it wrong'); await page.fill('#account', ''); await page.click('text="Pay"'); assert(await page.getByText('Type the account number first').count()); }
     await person(page, b);
+    if (refresh && [0, 4].includes(i)) { const next = await page.textContent('h2'); await page.reload(); assert.equal(await page.textContent('h2'), next); assert((await page.textContent('main')).startsWith(`Bill ${i + 2} of 10`)); }
   }
   if (offline) { await page.getByText('not saved yet').waitFor(); await page.unroute('**/api/done'); await page.click('text="Try again"'); }
   await page.getByText('that was the last bill').waitFor();
@@ -61,7 +63,7 @@ async function take(query, person, { size = [1280, 900], context, shot, offline,
   return out;
 }
 const no = (page) => page.click("text=Don't pay"), give = (page, n) => page.fill('#account', n).then(() => page.keyboard.press('Enter'));
-const careful = (page, b) => b.supply ? give(page, b.has.replaceAll(' ', '')).then(() => b.on === b.has || no(page)) : b.on === b.has ? page.click('text=Approve') : no(page);
+const careful = (page, b) => b.supply ? give(page, b.has.replaceAll(' ', '')).then(() => b.on === b.has || page.click('text=Next bill')) : b.on === b.has ? page.click('text=Approve') : no(page);
 const careless = (page, b) => b.supply ? give(page, b.on) : page.click('text=Approve');
 
 const phone = { size: [360, 740] };
@@ -77,7 +79,7 @@ assert(a1.text.includes('Nothing was saved') && !a1.text.includes('Remove my ans
 assert.deepEqual(sql('--command "SELECT * FROM people"'), []);
 
 // Real visits, one after the other so that the order is known.
-const same = await browser.newContext(), first = await take('', careful, { context: same, offline: true });
+const same = await browser.newContext(), first = await take('', careful, { context: same, offline: true, refresh: true });
 await take('', no, { context: same }); // the same browser again
 const gone = await take('', no, { keep: true });
 await gone.page.click('text=Remove my answers');
@@ -103,6 +105,8 @@ let n = 13;
 for (;; n++) { const [, x] = await post('start', {}); if (x.closed) break; await post('done', { ...good, key: x.key }); assert(n < 90); }
 const end = summary(read(sql('--command "SELECT p, data, removed FROM people"')));
 assert.deepEqual([end.pilot, Math.min(end.table.approve.counted, end.table.supply.counted)], [false, 30]);
+const flood = await Promise.all(Array.from({ length: 60 }, () => post('start', {}, '10.9.9.9')));
+assert(flood.some((x) => x[0] === 429), 'one address can start without end');
 const late = await browser.newPage();
 await late.goto(home); await late.getByRole('button', { name: 'I am 18' }).click(); await late.click('text=Show the first bill'); await late.getByText('This study is finished').waitFor();
 await browser.close(); stop();

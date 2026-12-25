@@ -8,7 +8,7 @@ Written before anyone took part. Later changes are listed at the end, with the d
 
 **Two versions**, given out by the server when a person opens the first bill. Of every two people in a row one gets each, in an order set beforehand:
 - **Approve:** shows the account number the assistant will use, with Approve and Don't pay.
-- **Supply:** asks for the account number without showing it again, with Pay and Don't pay. The page compares the answer with the number the assistant will use, and says so if they differ. That tells people the assistant had another number, as the real tool would, and some may then type the one from the bill. It counts against Supply. Three wrong answers skip the bill.
+- **Supply:** asks for the account number without showing it again, with Pay and Don't pay. The page compares the answer with the number the assistant will use, and stops if they differ, as the real tool does. People can then go on, or say they typed it wrong and answer again. Some may then type the one from the bill, which counts against Supply. A third wrong answer skips the bill.
 
 The bill, the records and the reminder to use the records are the same in both. So a difference cannot come from the reminder.
 
@@ -22,6 +22,8 @@ The bill, the records and the reminder to use the records are the same in both. 
 
 **Left out:** people who did not finish, people who removed their answers, and answers from a browser that had already started the study. We report how many of each, and how many started and were counted in each version.
 
+**A refresh** brings people back to the bill they were at. The time for that bill then starts again.
+
 **What people are told.** Before: that the bills are made up, what is saved, that they can stop, and that the purpose is explained at the end. After: that three bills were false. How many they paid is one tap away and not on show, because people who did badly might otherwise remove their answers. The page saves the answers after the last bill and before it explains the purpose, so that what people learn there does not decide whose answers we get. They can then remove them. No name, IP address or typed text is saved. The page is public and people come from a public post, so we do not know who they are.
 
 **Limits known now.**
@@ -30,7 +32,7 @@ The bill, the records and the reminder to use the records are the same in both. 
 - The records are always right and one tap away.
 - If clearly more people quit one version, the main result is less certain. We report both numbers.
 - Someone could take part twice in another browser, or send made-up answers with a script. We would not always see it.
-- The page makes the comparison itself. It does not run Errand or an AI model.
+- The bills can be read in the page's code by someone who looks. The page makes the comparison itself. It does not run Errand or an AI model.
 
 ## Changes
 
