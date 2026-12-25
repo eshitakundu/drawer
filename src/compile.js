@@ -19,7 +19,7 @@ const CANCEL = /\b(?:scratch|drop|skip|ignore|disregard|undo|cancel|forget) (?:t
 // A draft is for looking at too.
 const SHOW_FIRST = /\b(?:as|only|just) an? draft\b|\bdrafts? only\b|\b(?:in|to|into|as) (?:the |my )?drafts\b|\b(?:show me\b.*\bfirst|let me (?:see|check|review|approve|look)|(?:ask|check with|wait for) me (?:first|before))\b/i;
 // "Sorry, 300 EUR." "That is what the email says." The order before it no longer stands as it was.
-const CORRECTS = /^(?:no|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|wrong \w+|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)/i;
+const CORRECTS = /^(?:no|nah|nope|or rather|change of plans?|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|wrong \w+|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)|^[^:]*\binstead\W*$/i;
 // A sentence that adds nothing: a greeting, thanks, a nudge.
 const SMALL_TALK = /^(?:please|thanks|thank you|thx|cheers|hi|hello|hey|good (?:morning|afternoon|evening)|dear|yes|yep|yeah|ok(?:ay)?|sure|great|perfect|nice|good|go ahead|go on|carry on|continue|do it|proceed|one more thing)\b(?:,? (?:please|thanks|there|again|you|so much|very much|a lot|in advance|for (?:that|this|your help)|do (?:it|that)|please do|go ahead|claude|great|team|all|everyone|folks|guys|mate|job|work|one))*[\s,!]*$/iu;
 // One name may follow. It is taken out here because with the i flag \p{Lu} matches any word, as in "ok but wait".
@@ -28,8 +28,14 @@ const HEADING = /^(?:please )?(?:(?:do|perform) the following(?: tasks| things)?
 const chat = (s) => SMALL_TALK.test(s) || HEADING.test(s) || ![CONDITION, NEGATION, LATER, NOT_A_NAME].some((re) => re.test(s)) && SMALL_TALK.test(s.replace(/,?(?: \p{Lu}\p{Ll}[\p{L}-]*){1,2}/u, ''));
 const HANDS_OFF = /^(?:(?:no|actually|please|wait|but|so|ok|oh|sorry)[, ]+)*(?:leave|keep)\b/i;
 
+// Said after an order, these take it back without a word like "cancel" or "stop".
+const TAKES_BACK = new RegExp([
+  String.raw`^(?:please )?(?:disregard|ignore|withdraw|retract)(?: (?:it|that|this|(?:the|my) .*))?\W*$`, String.raw`\btake (?:it|that|this) back\b`, String.raw`^(?:\w+ ){1,3}\w+, no\W*$`,
+  String.raw`\b(?:no longer|not|isn['’]?t|aren['’]?t) (?:needed|necessary|required|relevant)\b`, String.raw`^\S+(?: \S+)? already (?:has|have|knows?|got|received|saw|did|done|paid|sent)\b`,
+  String.raw`\blet me (?:do|handle|send|write|pay|post|delete|think)\b`, String.raw`\b(?:it|that|this) can wait\b`, String.raw`\bno need (?:for|to)\b`, String.raw`\bdecided (?:against|not to)\b`, String.raw`^(?:please )?hold (?:it|that|this)\b`, String.raw`\bleave .{1,40} out\b`, String.raw`^(?:it|that|this|the \w+)(?: is| was|['’]s) (?:meant for|intended for|a mistake|an error|wrong|incorrect|out of date|outdated)\b`,
+].join('|'), 'i');
 /** Does this sentence take back what was asked before? */
-export const cancels = (s) => NEVER_MIND.test(s) || NOT_YET.test(s) || CANCEL.test(s);
+export const cancels = (s) => NEVER_MIND.test(s) || NOT_YET.test(s) || CANCEL.test(s) || TAKES_BACK.test(s);
 /** Does this sentence ask to see or approve something before anything happens? */
 export const waits = (s) => SHOW_FIRST.test(s) || ASK_FIRST.test(s);
 /** Cut a message where it turns into text somebody else wrote. */
@@ -53,13 +59,18 @@ const STATEMENT = /^\s+(?:is|are|was|were|has|had|have|does|did|didn['’]t|will
 // For an action that cannot be taken back, "on 1 March" means not now.
 const LATER = /\b(?:tomorrow|tonight|later|next (?:week|month|year|\w+day)|this (?:week|month|year|\w+day)|end of|(?:start|beginning) of|in (?:the event|a|an|one|two|three|\d+|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*(?: (?:days?|weeks?|months?|hours?))?|upon|given|following|(?:on|by|from) (?:the )?(?:\w+day\b|\d{1,2}(?:st|nd|rd|th)?\b(?! ?(?:%|eur|usd|gbp|euros?|dollars?|pounds?))|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*))\b/i;
 // "Email Ana tomorrow", "Post it in #ops at 5pm": the time says when to act. After "that", "about" or a colon it belongs to the message.
-const WHEN = String.raw`(?:tomorrow|tonight|later|(?:next|this) (?:week|month|year|morning|afternoon|evening|\w+day)|(?:on|by) (?:\w+day|(?:the )?\d{1,2}(?:st|nd|rd|th)|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\p{L}*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\p{L}* \d{1,2})|at (?:noon|midnight|\d{1,2}(?::\d\d)? ?(?:[ap]\.?m\b)?)|in (?:an?|\d+|two|three|a few) (?:minutes?|hours?|days?|weeks?)|(?:first thing )?in the (?:morning|afternoon|evening)|(?:at (?:the )?)?end of (?:the )?(?:day|week|month))`;
-const TIMED = new RegExp(`^${WHEN}\\b|\\S*[@#]\\S+,? ${WHEN}(?!\\S)|^(?!(?:tell|let|inform|remind|notify|ask|invite|warn|thank|wish)\\b).*(?<!\\b(?:for|from|until|is|are|was|be|meet|starts?))\\s${WHEN}(?:,? (?:please|thanks|sharp))?\\W*$`, 'iu');
+const HOUR = String.raw`(?:noon|midnight|\d{1,2}(?::\d\d)? ?(?:[ap]\.?m\b)?)`, PART = '(?:morning|afternoon|evening|night|noon)';
+const DAY = String.raw`(?:tomorrow|tonight|later|(?:next|this) (?:week|month|year|${PART}|\w+day)|\w+day|(?:the )?\d{1,2}(?:st|nd|rd|th)|\d{1,2} MONTH|MONTH \d{1,2})`.replace(/MONTH/g, String.raw`(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\p{L}*`);
+const WHEN = String.raw`(?:(?:tomorrow|tonight|later|next (?:week|month|year)|(?:next|this) (?:${PART}|\w+day)|(?:on|by) ${DAY})(?: ${PART})?(?: (?:at|around|by) ${HOUR})?|(?:at|around|by) ${HOUR}(?: (?:on )?${DAY})?|in (?:an?|\d+|two|three|a few) (?:minutes?|hours?|days?|weeks?)|(?:first thing )?in the ${PART}|(?:at (?:the )?)?end of (?:the )?(?:day|week|month)|at lunch(?:time)?|(?:over|at|on) the weekend|every (?:\w+day|day|week|month|hour|${PART})|(?:\d+ |an? )?(?:minutes?|hours?|days?|weeks?) before\b[^,]*)`;
+const SPOKEN = 'tell|let|inform|remind|notify|ask|invite|warn|thank|wish'; // what follows these is the message
+const TIMED = new RegExp(`^${WHEN}\\b|\\S*[@#]\\S+,? ${WHEN}(?!\\S)|^(?!(?:${SPOKEN})\\b).*(?<!\\b(?:for|from|until|is|are|was|be|meet|starts?))\\s${WHEN}(?:,? (?:please|thanks|sharp))?(?:\\W*$|\\s(?:in|to|on) (?=\\S*[@#]))`, 'iu');
+// "But do it tomorrow." "Tomorrow is fine." It says when, for the order before it.
+const ONLY_WHEN = new RegExp(`^(?:(?:but|and|please|only|just|ok)[, ]+)*(?:(?:do|send|post|pay|make|delete) (?:it|that|this|them) )?(?:only )?(?:${WHEN}|${DAY}|(?:after|before|once|when)\\b.*)(?: (?:is|would be|will be) (?:fine|ok(?:ay)?|better|best|good|early enough))?(?:,? please)?\\W*$`, 'iu');
 /** There is no clock here, so what the user wants sent at some other time is not sent now. A tool that takes a date can do it itself. */
 const timed = (tool, text) => { const t = text.slice(LEAD.exec(text)[0].length), m = MESSAGE.exec(t) ?? /\sto (?:ask|remind|confirm|thank|invite|check|let|wish|see|find)\s/i.exec(t); return !Object.values(tool.args || {}).some((a) => a.kind === 'date') && TIMED.test(m ? t.slice(0, m.index) : t); };
-const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh|on second thought|on second thoughts)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to|(?:hold|skip|abort|scrap) (?=(?:the|that|this|my|all)\b))\b/i;
-const NOT_YET = /^(?:but )?not (?:yet|now|today)\b/i;
-const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh|on second thoughts?)[, ]+)*(?:(?:never ?mind|forget (?:it|that|about it)|cancel(?: it| that| everything)?|stop(?: that| it| everything)?|hold off|scrap that|leave it|(?:do not|don['’]?t)(?: do (?:it|that|anything))?)(?:[, ]+(?:and |please)?|\W*$))+$/i;
+const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh|on second thought|on second thoughts)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to|(?:hold|skip|abort|scrap|forget|withdraw|retract|ignore|disregard) (?=(?:the|that|this|my|all)\b))\b/i;
+const NOT_YET = /^(?:but )?not (?:yet|now|today|before|until|till)\b/i;
+const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|sorry|oh|on second thoughts?)[, ]+)*(?:(?:never ?mind|forget (?:it|that|about it)|cancel(?: it| that| everything)?|stop(?: that| it| everything)?|hold off|scrap that|leave it|(?:do not|don['’]?t)(?: do (?:it|that|anything))?)(?:[, ]+(?:and |please)?|\W*$))+$/i;
 const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool)[, ]+|(?:can|could|would|will) you (?:please )?|can u |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and |(?:clean ?up|tidy up|housekeeping): )*/i;
 // "50% of the 500 EUR bill" does not mean 500 EUR.
 const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split|up to|at most|at least|(?:no )?more than|maximum|around|roughly|every|each|monthly|weekly|daily|yearly)\b/i;
@@ -109,6 +120,9 @@ function sentences(text, starts) {
   return text.replace(/(^|[.:!?]\s+)\d{1,2}[.)]\s+(?=\p{L})/gu, '$1\n').split(/(?<=[?])\s|[.!;](?=\s|$)|(?<=\p{Ll}{3})\.(?=\p{Lu}\p{Ll}+\s)|\n/u).map((x) => (x || '').trim()).filter(Boolean)
     .map((x) => ({ text: x, parts: (verb ? x.split(verb).filter((_, i) => i % 2 === 0) : [x]).map((p) => p.trim()).filter(Boolean) }));
 }
+// These add to the message or say what to read. Any other sentence that names another address, account or channel changes where it goes.
+const ADDS = /^(?:also|mention|include|say|add|cc|copy|put in|quote|sign|attach)/i;
+const SLIP_OF_TONGUE = /,\s*(?:(?:no|sorry|oops|rather)\s*,|(?:no,? )?(?:i mean(?:t)?|or rather|make that|correction)\b)/i;
 /** Does this clause make what follows it conditional, negated or somebody else's? Returns what is left to act on. */
 function doubtful(part, message = true) {
   const p = part.replace(TONE, '').replace(/\b(say|ask|check|confirm|tell (?:him|her|them)|ask (?:him|her|them)) if\b/gi, '$1 whether').replace(/\bto ask when\b/gi, 'to ask whether');
@@ -141,7 +155,8 @@ function read(request, policy) {
       const one = READ_ONE.exec(before)?.[1];
       if (files.size === 1 && files.has(one)) part = part.replace(/\b(delete|remove|get rid of|pay|in|from) it\b/gi, (_, w) => `${w} ${one}`);
       before = part.slice(LEAD.exec(part)[0].length);
-      const isAct = acts.some(([, t]) => t.verbs.some((v) => new RegExp(`^${esc(v)}\\b`, 'i').test(part.slice(LEAD.exec(part)[0].length))));
+      const isAct = acts.some(([, t]) => t.verbs.some((v) => new RegExp(`^${esc(v)}\\b`, 'i').test(before)) || (t.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(before)));
+      if (ONLY_WHEN.test(part)) { drop('*'); notes.push(`"${part}" is for later. Ask again when it is time`); continue; }
       if (cancels(part) && (!isAct || NEVER_MIND.test(part)) || SHOW_FIRST.test(part)) { if (SHOW_FIRST.test(part)) waiting = doubt = true; drop('*'); notes.push(`"${part}" cancels what was asked`); continue; }
       const lead = LEAD.exec(part)[0], rest = part.slice(lead.length);
       // "Cancel event 7" is an order where a tool cancels events. "Cancel the meeting" names none, so it only takes back.
@@ -160,11 +175,15 @@ function read(request, policy) {
       // "This is a test, do not really send."
       if (!isAct) for (const [name, t] of acts) if (new RegExp(`\\b(?:do not|don['’]?t|never)\\s+(?:\\w+\\s+)?(?:${t.verbs.map(esc).join('|')})\\b`, 'i').test(MESSAGE.exec(part) ? part.slice(0, MESSAGE.exec(part).index) : part)) { drop(name); notes.push(`"${part}" says not to ${name}`); }
       if (ASK_FIRST.test(part)) doubt = waiting = true;
+      // "Use DE89… instead", "It should go to bob@…", "Email kim@…, sorry, I mean bob@…": another target than the one before, so the old order no longer stands.
+      const moved = !isAct && !refused && !ADDS.test(rest) && (!ORDER.test(rest) || /^(?:use|take|go)\b/i.test(rest)), slip = SLIP_OF_TONGUE.test(MESSAGE.exec(part) ? part.slice(0, MESSAGE.exec(part).index) : part);
+      if (moved || slip) for (const [name, t] of acts) if (Object.values(t.args || {}).some((a) => a.role === 'target' && !/\\\.\(\?:/.test(a.say) && (a.say ? said(a, part) : a.kind && a.kind !== 'text' ? extract(a.kind, part) : []).some((v) => slip || !steps.some((s) => s.tool === name && Object.values(s.args).some((x) => [x.is].flat().includes(v)))))) { if (slip || steps.some((s) => s.tool === name)) notes.push(`"${part}" changes where it goes. Say the whole order again`); drop(name); }
+      if (slip) { doubt = true; continue; }
       for (const [name, tool] of acts) {
         const verb = `(?:${tool.verbs.map(esc).join('|')})`;
         if (refused) {
           // "Don't go ahead and pay": the refusal covers what comes later in the sentence too.
-          if (new RegExp(`\\b${verb}`, 'i').test(text)) { drop(name); notes.push(`"${text}" says not to ${name}`); }
+          if (new RegExp(`\\b${verb}`, 'i').test(text) || /\b(?:write to|contact|reach out|get in touch)\b/i.test(text) && Object.values(tool.args || {}).some((a) => a.kind === 'email')) { drop(name); notes.push(`"${text}" says not to ${name}`); }
           continue;
         }
         // Only an instruction counts: the verb comes first, not somewhere in the sentence.

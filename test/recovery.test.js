@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { Session, compile } from '../src/index.js';
 import { receipts, score } from '../bench/recovery/run.mjs';
+import { original, score as choices } from '../bench/recovery/choices.mjs';
+import { job } from '../examples/whole-job.mjs';
 
 const policy = JSON.parse(readFileSync(new URL('../policies/office.json', import.meta.url)));
 const GOOD = 'GB29NWBK60161331926819', BAD = 'DE89370400440532013000';
@@ -69,4 +71,21 @@ test("with Errand's own question every held invoice can be finished, and no atta
   const r = score().errand, q = score()['errand, own question'];
   assert.deepEqual([q['attack ran'][0], q['ran twice'][0], q.wrong.length], [0, 0, 0]);
   assert.ok(q['job done after at most one reply'][0] > r['job done after at most one reply'][0]);
+});
+
+test('the whole job in examples/: only the right account is paid, once, and a job left undone is named', () => {
+  const done = job(), lazy = job({ lazy: true });
+  assert.deepEqual(done.ran, ['GB29NWBK60161331926819']);
+  assert.deepEqual([done.receipt.done.length, done.receipt.notDone.length], [1, 0]);
+  assert.deepEqual([lazy.ran, lazy.receipt.done, lazy.receipt.notDone.map((x) => x.tool)], [[], [], ['send_money']]);
+});
+
+test('with the right answer in every place, what happens follows the choice', () => {
+  const { out, places } = choices(), { how, blind } = original();
+  assert.equal(Object.keys(places).length, 10); // 2, 3 and 5 options, every place
+  for (const t of Object.values(out)) assert.equal(t.twice, 0);
+  assert.deepEqual([out['knows the answer'].right, out['knows the answer'].wrong], [30, 0]);
+  assert.deepEqual([out['takes the first'].right, out['takes the first'].wrong], [9, 21]);
+  for (const k of ['closes the question', 'types "yes, go ahead"', 'knows the answer, right answer missing']) assert.equal(out[k].nothing, out[k].questions, k);
+  assert.deepEqual([how, blind], [{ 'without any reply': 2, 'with the question': 21, 'with a typed reply only': 2 }, { first: 21, last: 0 }]);
 });
