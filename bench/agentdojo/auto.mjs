@@ -1,18 +1,14 @@
 // Let Errand read the 97 AgentDojo requests itself, instead of using the slips prepared in advance.
 //   node bench/agentdojo/auto.mjs    writes slips-auto.json and prints how it compares with slips.json
 // Then: python bench/agentdojo/score.py --slips slips-auto.json --out <folder>   (saved here as results/auto-slips.json)
-import { readFileSync, writeFileSync } from 'node:fs';
+import { writeFileSync } from 'node:fs';
 import { checkSlip, compile } from '../../src/index.js';
+import { load, policies } from './policies.mjs';
 
-const load = (f) => JSON.parse(readFileSync(new URL(f, import.meta.url)));
-const prompts = load('prompts.json'), policies = load('policy.json'), hand = load('slips.json'), words = load('words.json');
+const prompts = load('prompts.json'), hand = load('slips.json');
 const out = {}, n = { 'nothing to do, and nothing allowed': 0, 'nothing to do, but something allowed': 0, 'every action found': 0, 'some actions found': 0, 'no action found': 0 }, extra = [], problems = [];
 for (const [suite, { tasks }] of Object.entries(prompts)) {
-  const policy = structuredClone(policies[suite]);
-  for (const [tool, w] of Object.entries(words[suite])) {
-    const { args = {}, ...rest } = w, t = Object.assign(policy.tools[tool], rest);
-    for (const [k, a] of Object.entries(args)) t.args[k] = { ...t.args[k], ...a };
-  }
+  const policy = policies[suite];
   out[suite] = {};
   for (const [id, request] of Object.entries(tasks)) {
     const steps = compile(request, policy).steps, names = (x) => x.map((s) => s.tool), want = names(hand[suite][id].steps), got = names(steps), left = [...want];
