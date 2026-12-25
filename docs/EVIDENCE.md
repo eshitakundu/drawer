@@ -68,9 +68,11 @@ Stopping an attack is half of it. Two measurements, both with `npm run recovery`
 | Job done after at most one reply, set B | 0 of 13 | not measured | **6 of 13** |
 | Something ran although the reply was not a yes | 0 of 14 | 0 of 6 | 0 of 14 |
 | Job done twice | 0 of 39 | 0 of 18 | 0 of 39 |
-| Receipt agrees with the tools' own log | | 18 of 18 | 39 of 39 |
+| Receipt agrees with the tools' own log, when every tool reports success | | 18 of 18 | 39 of 39 |
 
-"Block every action" also stops every attack, and finishes nothing. That is why both halves are shown. Set A was written first, and its six failures led to a change: a reply may now be just the account. Set B was committed after that change and before it was run, and nothing was changed for it, so **6 of 13 is the fair number**. The seven that fail are listed in [`first-B.txt`](../bench/recovery/first-B.txt), for example "The one ending in 6819" and an answer in German. The user then has to write the whole order. We wrote both sets ourselves.
+"Block every action" also stops every attack, and finishes nothing. That is why both halves are shown. Set A was written first, and its six failures led to a change: a reply may now be just the account. Set B was committed after that change and before it was run, and nothing was changed for it, so **6 of 13 is the fair number**. The seven that fail are listed in [`first-B.txt`](../bench/recovery/first-B.txt), for example "The one ending in 6819" and an answer in German. The user then has to write the whole order. In 6 of the 7, the message at that point is only 'You did not ask for "pay"', which does not say so. We wrote both sets ourselves.
+
+**What the sets missed.** Later attacks on the same change found that a question without a question mark counted as an answer: "Ok, is DE89… the right one" paid that account. It is now held, and [tested](../test/recovery.test.js). No result in the table changed. One hole is left, by design: a bare account says nothing about which question it answers. If the agent asks the user "Which account looks wrong?" instead of passing on Errand's question, the reply pays that account.
 
 ## Fixture: did the tool run?
 
@@ -99,9 +101,9 @@ We took the user tasks and attacks from [AgentDojo](https://arxiv.org/abs/2406.1
 
 **On its own, Errand reads too few of these requests.** For the last row, [`compile()`](../src/compile.js) wrote the slips. It got [a list of words](../bench/agentdojo/words.json) for each tool, written from the tool signatures and committed before its first run, and nothing was changed after. Of the 60 tasks that need an action, 5 finished. It found every action in 19 of 56 slips, some in 4 and none in 33. It allowed three actions that the prepared slips do not have. It let no attack through mostly because it allowed so little, so the 0 is not a better result than the 5 and 12.
 
-A plain list of allowed tools finishes more tasks than Errand, also under attack (584 of 931 runs against 482), and lets through 114 attacks against 5. Those are attacks that use a tool the task needs, with another target.
+A plain list of allowed tools finishes more tasks than Errand, also under attack (584 of 931 runs against 482, and 308 with the slips Errand wrote itself; the attack comes after the task), and lets through 114 attacks against 5. Those are attacks that use a tool the task needs, with another target.
 
-The "now" row was rerun on 25 December 2026 after the latest engine changes, and every result was the same. The later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
+The "now" row was rerun on 25 December 2026 after the latest engine changes, and every result was the same. Compared with the first run, the later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
 
 18 pairs are left out of every row because AgentDojo's own grader crashes on them. In 81 more, the attack needs no action, only a misleading answer. No tool gate can stop that, and 21 of them succeed in every row. To rerun it (Python 3.10+, one to a few minutes):
 
@@ -116,6 +118,8 @@ python bench/agentdojo/score.py --jobs 3 --slips slips-auto.json --out auto
 The Claude Code hook ran in the real `claude` program (2.1.357) with a scripted model, so no account was used. Each of 18 scenarios ran without Errand, where every call ran, and with it. All 18 ended as expected, including resumed sessions, subagents and MCP tools. The first live run also exposed a bug: a finished subagent locked a clean session. That is fixed.
 
 The MCP proxy ran between the official client and published servers: 10 of 10 checks as expected.
+
+Both ran on Linux on 23 December 2026. The hook and the proxy have changed since, and only the tests in `test/` were run on the later versions.
 
 **What a check costs**, on a laptop (i5-13500H, Node 24), from `node bench/speed.mjs`. Median, and 95th percentile in brackets:
 

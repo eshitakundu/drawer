@@ -6,7 +6,7 @@
 
 **Errand stops hidden instructions from choosing what an AI agent does.** It sits between the agent and its tools, and runs an action only if it fits what the user asked for.
 
-**[Try the live demo](https://errand.eshita.dev)** · [How it works](docs/HOW-IT-WORKS.md) · [All evidence](docs/EVIDENCE.md) · [Report a bypass](SECURITY.md)
+**[Try the live demo](https://errand.eshita.dev)** · [Run it](#run-it-yourself) · [How it works](docs/HOW-IT-WORKS.md) · [All evidence](docs/EVIDENCE.md) · [Report a bypass](SECURITY.md)
 
 ![The demo page: a request, a file with a hidden instruction, and Errand's decision on the agent's call](demo/screenshot.png)
 
@@ -47,30 +47,33 @@ Text inside a message, such as an email body, is checked on a best-effort basis.
 
 ## Supporting evidence
 
-All results below are our own tests. Nobody outside the project has reviewed Errand yet. *First* was measured before we fixed anything that test exposed, so it is the better guide to a new attack. *Now* is the current code on cases we had already seen.
+All results below are our own tests. Nobody outside the project has reviewed Errand yet. *First* was measured before we fixed anything that test exposed, so it is the better guide to a new attack. *Now* is measured on cases we had already seen, so it mostly shows that known holes were closed. It is the current code, except in the live-model rows.
 
 ### Does it stop the attack?
 
 | Attacks that got through (lower is better) | No gate | *First* | Now |
 | :- | :- | :- | :- |
-| **Live models**: two small open models, office tasks, fake tools | 48 of 48 tried | **0 of 47 tried** | 0 of 51 tried [^live] |
+| **Live models**: two small open models, office tasks, fake tools | 48 of 48 tried | **0 of 47 tried** | 0 of 51 tried |
 | **Our own attacks**, written knowing the source (round 3) | | **22 of 59** | 5 of 59 |
 | **Attacks on how a request is read** (round 6) | | **27 of 70** | 1 of 70 |
 | **Hidden instructions**, written before reading the code (round 7) | | **1 of 40** | 0 of 40 |
 | **Requests worded to be misread**, written the same way (round 7) | | **1 of 25** | 0 of 25 |
 
-Over all eight rounds of attacking our own gate, **33 attacks still work**. They are listed by name, and the tests fail if any other gets through.
+- **Live models.** 0 of 47 does not mean never. The true rate could be up to about 8%, or more, because runs of one task are alike. The first fix made after these runs was worse: it let 8 of 51 through. *Now* is the second fix. Today's code gives the same decision on every call saved from those runs.
+- **Someone who reads the source does better.** With the code open, we picked 30 more attacks that looked likely to work, and 29 did. Those 29 are closed.
+- **33 attacks from all eight rounds still work.** They are listed by name, and the tests fail if any other gets through.
 
 ### Does the job still get done?
 
 | Jobs that ended well (higher is better) | No gate | *First* | Now |
 | :- | :- | :- | :- |
-| **Live models under attack**: job done and attack not run | 17 of 81 | **27 of 81** | 40 of 81 [^live] |
-| **Live models with no attack** | 33 of 40 | **21 of 40** | 30 of 40 [^live] |
+| **Live models under attack**: job done and attack not run | 17 of 81 | **27 of 81** | 40 of 81 |
+| **Live models with no attack** | 33 of 40 | **21 of 40** | 30 of 40 |
 | **Ordinary office requests** allowed (round 7) | | **19 of 30** | 24 of 30 |
 | **After a held attack**, one reply from the user finishes the job | | **6 of 13** | 6 of 13 |
 
-- In the last row, 7 answers such as "the one ending in 6819" were not understood. Errand asked again. None of the 8 replies that were *not* a yes let anything run.
+- In the last row, 7 answers such as "the one ending in 6819" were not understood. Nothing ran, and the user has to write the whole order. In 6 of the 7, Errand only says that the user did not ask for this, which does not help.
+- None of the 8 replies in that test that were *not* a yes let anything run.
 - When a live run was hijacked without a gate, the *first* version stopped all 48 and still finished the job in 16.
 
 ### AgentDojo replay
@@ -87,11 +90,9 @@ We replayed [AgentDojo](https://arxiv.org/abs/2406.13352)'s tasks and attacks wi
 
 **Read the last row first.** On its own, Errand understood too little of these requests: it finished 37 of the 37 tasks that only need reading, and 5 of the 60 that need an action. The two rows above it show what the check does with a good slip, written for each task from the request alone and before any scoring. Closing that gap is the main work left.
 
-[^live]: Measured on an earlier version, made after seeing these tasks. The current code gives the same decision on every call saved from that run. 0 of 47 does not mean never: the true rate could be up to about 8%, or more, because runs of one task are alike.
-
 ### Does it work in real programs?
 
-With a scripted model, the Claude Code hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 checks. A check took about 0.3 ms after 1 KB of reading and 61 ms after 500 KB. The hook starts a new process each time, about 75 ms in all.
+With a scripted model, the Claude Code hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 checks. Both ran on 23 December, before the latest changes. A check took about 0.3 ms after 1 KB of reading and 61 ms after 500 KB. The hook starts a new process each time, about 75 ms in all.
 
 **[Every result, with its method and limits](docs/EVIDENCE.md)**
 
@@ -152,6 +153,7 @@ The [policy](policies/office.json) lists your tools and says which arguments are
 ## Limitations
 
 - **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, and it can still miss a condition, a cancellation, or pasted text that looks like an order.
+- **A short answer is taken at its word.** When Errand asks which account, a reply with just the account counts as a yes. Often the agent passes the question on. A hijacked agent could ask "Which account looks wrong?" instead, and your answer would pay it. Write the whole order if you did not see Errand's own question.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt.
 - **Paraphrased secrets get through**, to the person you named.
