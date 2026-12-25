@@ -423,14 +423,18 @@ const jobs = [
     if (await rows() <= before || await more.getAttribute('aria-expanded') !== 'true') fail('more lines', 'the button does not show the rest');
     if (await page.evaluate(() => document.activeElement.id === 'file')) fail('more lines', 'showing the rest starts an edit');
   } },
-  // Nothing may start by itself.
+  // The page may move, but not for someone who asked for less motion, and not after the pause button.
   ...['reduce', 'no-preference'].map((motion) => ({
     checks: ['plays by itself'], width: 1280, scheme: 'light', motion,
     async run({ page, eye, fail }) {
       await page.waitForTimeout(700);
+      if (motion !== 'reduce') {
+        if (await page.evaluate(() => document.querySelector('video').paused)) fail('plays by itself', 'the eye never moves');
+        await page.click('#pause'); await page.waitForTimeout(500);
+      }
       const a = await page.screenshot(); await page.waitForTimeout(1800);
       const n = await eye.evaluate(([x, y]) => window.changed(x, y, 1.05), [a.toString('base64'), (await page.screenshot()).toString('base64')]);
-      if (n > 20) fail('plays by itself', `the page changes with nobody touching it (${n} px, motion: ${motion})`);
+      if (n > 20) fail('plays by itself', `the page still changes (${n} px, motion: ${motion})`);
     },
   })),
   // 200%: the browser's zoom, which halves the width, and text alone.

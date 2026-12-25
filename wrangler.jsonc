@@ -1,8 +1,9 @@
-// npx wrangler deploy  publishes demo/index.html at https://errand.eshita.dev
+// npx wrangler deploy  publishes the opening at https://errand.eshita.dev and the demo at /demo
 {
   "name": "errand",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./demo" },
+  "build": { "command": "node opening/site.mjs" },
+  "assets": { "directory": "./.site" },
   "routes": [{ "pattern": "errand.eshita.dev", "custom_domain": true }],
   "workers_dev": false
 }
