@@ -5,9 +5,9 @@
 // gate is worth nothing: keep the file outside anything the agent can reach.
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn, spawnSync } from 'node:child_process';
+import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { Session, compile } from './index.js';
+import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { flatten, loadPolicy, parseStrict, privateDir, stateDir } from './hook.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -92,10 +92,10 @@ export class Pins {
 
 /** The proxy without any I/O: feed it lines, it calls back with messages. */
 export class Gate {
-  constructor({ policy, requests, pins, toServer, toClient, log = () => {} }) {
+  constructor({ policy, requests, pins, toServer, toClient, log = () => {}, read = compile }) {
     policy = { ...policy, tools: { ...policy.tools } };
     for (const [k, v] of Object.entries(READS)) if (!own(policy.tools, k)) policy.tools[k] = v;
-    Object.assign(this, { policy, requests, pins, toServer, toClient, log });
+    Object.assign(this, { policy, requests, pins, toServer, toClient, log, read });
     this.session = new Session(policy);
     // Ids and progress tokens are free text too, so the server only sees our own numbers.
     this.waiting = new Map(); // our id -> { id, method, tool, args, token }
@@ -109,7 +109,7 @@ export class Gate {
   listen() {
     try {
       const text = this.requests.next();
-      if (text) this.session.user(text, compile(text, this.policy));
+      if (text) this.session.user(text, this.read(text, this.policy));
       return null;
     } catch (e) { return `Errand cannot read what the user asked for: ${e.message}.`; }
   }
@@ -274,8 +274,15 @@ function start([file, ...args]) {
   return spawn(file, args, { stdio });
 }
 
+/** Let the operator's own command, which runs a model, read what the rules could not. The prompt goes to its stdin. Without an answer the rules stand alone. */
+const withReader = (command, log) => (request, policy) => {
+  const prompt = slipPrompt(request, policy);
+  if (!prompt) return compile(request, policy);
+  try { return readSlip(execSync(command, { input: prompt, encoding: 'utf8', timeout: 60_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }), request, policy); } catch (e) { log(`the reader gave no answer (${e.code ?? `exit ${e.status}`}), so only the rules read the request`); return compile(request, policy); }
+};
+
 /** Run the proxy on this process's stdin and stdout. Resolves with the exit code. */
-export function runMcp({ policyFile, requestFile, pinsFile, command }) {
+export function runMcp({ policyFile, requestFile, pinsFile, reader, command }) {
   const log = (s) => process.stderr.write(`errand: ${s}\n`);
   if (!pinsFile) pinsFile = path.join(privateDir(path.join(privateDir(stateDir()), 'pins')), sha(JSON.stringify(command)).slice(0, 24) + '.json');
   const policy = loadPolicy(policyFile), requests = new RequestFile(requestFile), pins = new Pins(pinsFile);
@@ -292,7 +299,7 @@ export function runMcp({ policyFile, requestFile, pinsFile, command }) {
       setTimeout(() => child.kill('SIGKILL'), 10_000).unref();
     };
     const send = (s) => (m) => { if (s.writable) s.write(JSON.stringify(m) + '\n'); };
-    const gate = new Gate({ policy, requests, pins, log, toServer: send(child.stdin), toClient: send(process.stdout) });
+    const gate = new Gate({ policy, requests, pins, log, ...(reader && { read: withReader(reader, log) }), toServer: send(child.stdin), toClient: send(process.stdout) });
     // A bug while checking must never become a forwarded call or a silent one.
     const safe = (f) => (l) => { try { f(l); } catch (e) { log(`stopping: ${e.stack}`); stop(); resolve(1); } };
     const tooLong = () => { log('stopping: a message is too long'); stop(); resolve(1); };

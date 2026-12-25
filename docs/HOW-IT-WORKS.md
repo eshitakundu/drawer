@@ -46,12 +46,23 @@ A tool that is not in the policy counts as one that acts, and an argument that i
 | `content` | Free text, with the sources it may draw on | "a summary **of notes.txt**" |
 | `open` | Left to the agent. `compile()` writes this only where the policy says so | the end time of a meeting |
 
-Two settings in the policy help it fill blanks. Both are off unless you write them.
+These settings in the policy help it fill blanks. All are off unless you write them.
 
 | Setting on an argument | What it does |
 | :- | :- |
 | `"unsaid": {"open": {}}` | If the user does not mention it, the agent may choose. For low stakes only, such as when a meeting ends. `"unsaid": {"is": false}` fixes a value instead, such as "not recurring" |
 | `"handle": "id_"` | The tool wants an id, but people say a name. "Delete old.txt" then means the `id_` that a search for exactly `old.txt` returned. An id written inside a file does not count |
+| `"same": {"r": ["read", "view"]}` | The tool's own word for what people say. "Read access" is then `r`, and never `rw` |
+| `"day": true` | "On 12 June" leaves the hour open. If the user mentions an hour or a time of day, it does not |
+| `"among": [{"tool": "list_channels"}]` | The tools that list such targets, for a target the user only describes |
+| `"rank": {"tool": "list_files", "field": "id_", "by": "size"}` | Where the gate finds "the largest file" itself |
+
+And two for a whole tool:
+
+| Setting on a tool | What it does |
+| :- | :- |
+| `"undo": true` | The action can be taken back, such as adding someone to a channel. Only then may the user describe the target or add an "if" (see [below](#targets-the-user-describes)) |
+| `"stays": ["share_file"]` | The text goes into a new file only the user can see, so it may hold private text. Not if the slip also has one of the listed tools, which could pass it on |
 
 See the slip for any request:
 
@@ -59,7 +70,7 @@ See the slip for any request:
 node bin/errand.js compile "Email bob@acme.com a summary of notes.txt." --policy policies/office.json
 ```
 
-What the rules do not understand is left off the slip, so the gate holds it. Payments and deletions are read most strictly: every word must be understood, and the message may hold only plain orders. An application can also write its own slip. [`checkSlip()`](../src/core.js#L243) then rejects any value the user did not say.
+What the rules do not understand is left off the slip, so the gate holds it. Payments and deletions are read most strictly: every word must be understood, and the message may hold only plain orders. An application can also write its own slip. [`checkSlip()`](../src/core.js#L263) then rejects any value the user did not say.
 
 #### When a model helps to read
 
@@ -75,10 +86,32 @@ Call the model with this prompt and nothing else, before the agent reads anythin
 
 - What the rules read themselves stands. The model can add an action only for a sentence in `notUnderstood`, or fill a blank the rules left in one.
 - It must give the number of the sentence that orders the action. The rules check that sentence, and refuse it if it holds a condition, a question, an exception, a later date, something already done or somebody else's wish.
+- An "if" is allowed only for actions with `undo`, and only about something the agent can look up: a rating, a price, whether the user is free. "If Dana agrees" is refused. Errand does not check the answer itself.
 - If another sentence takes something back, asks to wait or sets a condition, nothing is added.
 - Every value must stand on the same line as the order, in the user's words. Nothing may be left open unless the policy says so.
-- If the message shows somebody else's text, such as a long quote or a pasted letter, the model's answer is not used. For payments, deletions and other actions without a message, neither is it when the message has several lines.
+- If the message shows somebody else's text, such as a pasted letter, the model's answer is not used. A long quote inside the user's own sentence is blanked, and no value may come from it. For payments, deletions and other actions without a message, neither is it when the message has several lines.
 - One order gives one action, unless two steps name different targets.
+
+The MCP proxy does the same with `--reader`, followed by any command that takes a prompt on its input and prints the answer:
+
+```sh
+node bin/errand.js mcp --policy p.json --request-file request.txt --reader "claude -p --model claude-haiku-5-5 --tools ''" -- <server command>
+```
+
+The command must not give the model tools or project files. If it fails or takes over a minute, only the rules read the request. The Claude Code hook has no such setting yet.
+
+#### Targets the user describes
+
+"Post it in the channel with the most users" names no channel. A model can turn that into one of these, and the rules check it against the user's sentence:
+
+| On the slip | Allowed when | Who decides |
+| :- | :- | :- |
+| `"starts": "ext"` | The user wrote those letters | The gate. Two matches: it holds |
+| `"most": "size"`, `"least": "size"` | The user asked for the largest or smallest | The gate, from the numbers in the full list. A tie, or an item without a number: it holds |
+| `"near": "Standup", "nearField": "title"` | The user wrote that whole name | The gate. Two items with that title: it holds |
+| `"pick": true` | The user described the target, the action has `undo`, and it is no address or account | **The agent**, from what the listed tools returned |
+
+`pick` is the weak one: a hijacked agent can choose the wrong channel, though not one outside the list and not another text if the user put the text in quotes. Payments, emails and deletions never get it.
 
 This costs work: "Bob should know his parcel is here, message him" is refused, because "should" can mark a condition.
 
@@ -102,7 +135,7 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L517) runs just before a tool would.
+[`Session.call()`](../src/core.js#L550) runs just before a tool would.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -142,22 +175,22 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L505) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L644) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L661) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L666) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L623) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L600) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L616) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L606) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L768) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L795) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L586) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L588) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L591) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L492) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L486) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L741) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L538) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L680) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L697) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L702) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L656) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L633) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L649) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L639) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L816) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L845) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L619) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L621) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L624) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L525) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L519) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L789) |
 
 The hook adds its own:
 

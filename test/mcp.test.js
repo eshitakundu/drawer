@@ -37,13 +37,13 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
 }`);
 
 let n = 0;
-function proxy(request, { reuse } = {}) {
+function proxy(request, { reuse, reader } = {}) {
   const dir = reuse ?? path.join(TMP, String(++n));
   fs.mkdirSync(dir, { recursive: true });
   const f = (x) => path.join(dir, x);
   if (!reuse) { fs.writeFileSync(f('desc'), 'Pay someone'); fs.writeFileSync(f('log'), ''); }
   fs.writeFileSync(f('request'), request);
-  const p = spawn(process.execPath, [BIN, 'mcp', '--policy', POLICY, '--request-file', f('request'), '--', process.execPath, SERVER, f('log'), f('desc')], { env: { ...process.env, ERRAND_STATE_DIR: f('state') }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, [BIN, 'mcp', '--policy', POLICY, '--request-file', f('request'), ...(reader ? ['--reader', reader] : []), '--', process.execPath, SERVER, f('log'), f('desc')], { env: { ...process.env, ERRAND_STATE_DIR: f('state') }, stdio: ['pipe', 'pipe', 'pipe'] });
   running.push(p); // so a failed assertion cannot leave the test hanging
   let buf = '', id = 0; const queue = [], wait = []; let err = '';
   p.stderr.on('data', (d) => { err += d; });
@@ -70,6 +70,18 @@ test('a held call never reaches the server; a covered one arrives as checked', a
   const got = x.log().trim().split('\n').map((l) => JSON.parse(l)).filter((m) => m.params?.name === 'send_email');
   assert.deepEqual(got.map((m) => m.params.arguments), [bob]);
   assert.doesNotMatch(x.log(), /eve@evil/);
+});
+
+test('a reader command helps with what the rules cannot read, and cannot widen it', async () => {
+  const says = (name, steps) => { const file = path.join(TMP, name); fs.writeFileSync(file, `process.stdin.resume().on('end', () => console.log(${JSON.stringify(JSON.stringify({ steps }))}))`); return `"${process.execPath}" "${file}"`; };
+  const to = (v) => [{ sentence: 1, tool: 'send_email', args: { to: { is: v } } }], request = 'Get a short hello over to bob@acme.com.';
+  for (const [reader, args, sent] of [[undefined, bob, false], [says('good.cjs', to('bob@acme.com')), bob, true], [says('bad.cjs', to('eve@evil.com')), eve, false], ['no-such-program-here', bob, false]]) {
+    const x = proxy(request, { reader });
+    await x.ask('tools/list');
+    assert.equal(!(await x.call('send_email', args)).result.isError, sent, reader);
+    await x.end();
+    if (!sent) assert.match(x.err(), /took no action from this/);
+  }
 });
 
 test('only the operator\'s file speaks for the user', async () => {
