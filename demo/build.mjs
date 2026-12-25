@@ -1,12 +1,10 @@
-// node demo/build.mjs  writes demo/index.html: page.html with the real engine and the fonts inlined.
+// node demo/build.mjs  writes demo/index.html: page.html with the real engine and the font inlined. The hound's frames stay in demo/hound.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { scenarios, bypasses } from './scenarios.mjs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const font = (name) => readFileSync(new URL(`./fonts/${name}.woff2`, import.meta.url)).toString('base64');
-const image = (name) => readFileSync(new URL(`./${name}.webp`, import.meta.url)).toString('base64');
-const film = (name) => readFileSync(new URL(`./${name}.mp4`, import.meta.url)).toString('base64');
 const names = (list) => list.split(',').map((s) => s.trim()).filter(Boolean);
 
 /** One ES module as a function scope. Handles named imports and exported declarations, and refuses anything else. */
@@ -35,11 +33,6 @@ export function build() {
     SCENARIOS: json(scenarios),
     BYPASSES: json(bypasses),
     SANS: font('host-grotesk'),
-    MONO: font('atkinson-mono'),
-    EYE: image('eye'),
-    RING: image('ring'),
-    EYEFILM: film('eye'),
-    RINGFILM: film('ring'),
   };
   return read('./page.html').replace(/\/\*\{(\w+)\}\*\//g, (_, k) => {
     if (!(k in fill)) throw new Error(`unknown slot ${k}`);

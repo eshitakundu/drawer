@@ -1,7 +1,5 @@
 host-grotesk.woff2: Host Grotesk, Latin subset, variable weight
-atkinson-mono.woff2: Atkinson Hyperlegible Mono, Latin, from @fontsource-variable/atkinson-hyperlegible-mono 5.3.1
 
-Copyright 2020-2024 The Atkinson Hyperlegible Mono Project Authors (https://github.com/googlefonts/atkinson-hyperlegible-next-mono)
 Copyright 2023 The Host Grotesk Project Authors (https://github.com/Element-Type/HostGrotesk)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
