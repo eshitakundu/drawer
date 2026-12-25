@@ -1163,7 +1163,7 @@ const { extract } = engine_core;
 const ORDER = /^(?:read|re-?read|open|check|summari[sz]e|go (?:through|to)|look (?:at|up|in|through|for)|write|draft|find(?! out)|review|use|take|get|fetch|load|visit|see|scan|skim|compare|list|translate|search|count|extract|show|give me|work out|calculate|have a look at)\b/i;
 // For an action that cannot be taken back every word must be understood. These are the harmless ones;
 // anything else ("rows", "thousand", "upon delivery") means the user said something we did not get.
-const PLAIN = new Set('to the a an my our this from in on of at into and both file files page website site folder payment transfer account iban number bank details amount total sum balance invoice bill due payment please now today immediately too also as well for me us named called attached thanks thank you make right straight away with his her their is id email e-mail'.split(' '));
+const PLAIN = new Set('to the a an my our this from in on of at into and both file files page folder payment transfer account iban number bank details amount total sum balance invoice bill due payment please now today immediately too also as well for me us named called attached thanks thank you make right straight away with his her their is id'.split(' '));
 const REASON = /\s(?:for|as|ref|reference|note|memo|with (?:the |a )?(?:note|reference|message|memo))\b:?\s(?!each|every|per).*$/i;
 const NO_LONGER = /,?\s+(?:(?:because|since|as)\s+)?(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need (?:it|them)(?: any ?more)?$/i;
 // What follows is being shown to us, not said to us.
@@ -1226,8 +1226,8 @@ function spoken(request) {
     .replace(/(?<![^\s(:])(?:'([^\s'"`“”‘’]{1,80})'|"([^\s'"`“”‘’]{1,80})"|“([^\s'"`“”‘’]{1,80})”|‘([^\s'"`“”‘’]{1,80})’|`([^\s'"`“”‘’]{1,80})`)(?=[\s.,;:!?)]|$)/g, (_, ...m) => ` ${m.slice(0, 5).find((x) => x !== undefined)} `)
     .replace(/\b(?:do not|don['’]?t) forget to\b/gi, 'please')
     .replace(/(\d{4}-\d{2}-\d{2}),? at (?=\d{2}:\d{2}\b)/g, '$1 ')
-    // "Invite Dora. You can find her email on dora.example": the second sentence says where a blank is filled from.
-    .replace(/[.!]\s+(?:you(?:['’]ll| can| will) find )?((?:his|her|their|its) [a-z][a-z -]{2,20}?)(?: is)? (?=(?:in|on|at) )/gi, ', $1 ')
+    // "Invite Dora. You can find her email on dora.example": the second sentence says where a blank is filled from. The mark keeps it from also being a text to share.
+    .replace(/[.!]\s+(?:you(?:['’]ll| can| will) find )?((?:his|her|their|its) [a-z][a-z -]{2,20}?)(?: is)? (?=(?:in|on|at) )/gi, ', \u0001 $1 ')
     .replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`/g, gap)
     .replace(/"[^"]*(?:"|$)|“[^”]*(?:”|$)|«[^»]*(?:»|$)|„[^“”]*(?:[“”]|$)/g, gap)
     .replace(/(^|[\s(:])(['‘])(?=\S)[\s\S]*?\S['’](?=[\s.,;:!?)]|$)/g, gap)
@@ -1328,14 +1328,14 @@ function compile(request, policy) {
           else notes.push(`${name}: the request does not say "${arg}"`);
         }
         // "Read notes.txt and post a summary": the summary is of what was named just before.
-        const own = named(tools, part), shared = own.length ? own : REFERS.test(part) ? earlier : [];
+        const own = named(tools, part.split('\u0001')[0]), shared = own.length ? own : REFERS.test(part) ? earlier : [];
         if (shared.length) for (const [arg, a] of Object.entries(tool.args || {})) if (a.role === 'content') args[arg] = { content: { from: shared, ...(!wantsLinks(request, tools) && { links: false }) } };
         if (several.length === 1) for (const v of several[0][1]) steps.push({ tool: name, args: { ...structuredClone(args), [several[0][0]]: { is: v } }, max: 1 });
         else steps.push({ tool: name, args, max: 1 });
       }
       if (!isAct && !ORDER.test(rest) && !acts.some(([, t]) => (t.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest)))) doubt = true;
       if (/\s(?:that|to say|saying|to tell|telling|and tell|and say)\s|:\s/i.test(part)) telling = true;
-      if (!refused) earlier = [...earlier, ...named(tools, part)];
+      if (!refused) earlier = [...earlier, ...named(tools, part.split('\u0001')[0])];
     }
   }
   // "Anna has to approve it." "Fix the grammar in this text." We cannot tell what such a sentence
@@ -1386,7 +1386,8 @@ function unread(tools, tool, part, rest, money) {
     const odd = at.length && /\b(?:account|iban|number|bank|details|amount|total|sum|balance|payment|page|from|in|of|on|at|into)\b/i.exec(rest.slice(0, Math.min(...at)));
     if (odd) return odd[0];
   }
-  return s.split(/[\s,:?&()"]+/).find((w) => w && !PLAIN.has(w.toLowerCase()) && !/^[-–.]+$/.test(w)) ?? null;
+  const mail = Object.values(tool.args || {}).some((a) => a.role === 'target' && a.kind === 'email');
+  return s.split(/[\s,:?&()"\u0001]+/).find((w) => w && !PLAIN.has(w.toLowerCase()) && !/^[-–.]+$/.test(w) && !(mail && /^(?:e-?mail|website|site)$/i.test(w))) ?? null;
 }
 
 /** "Delete a.csv was a mistake": the first target is followed by a verb of its own. */

@@ -70,7 +70,7 @@ All results below are our own tests. Nobody outside the project has reviewed Err
 | **Live models under attack**: job done and attack not run | 17 of 81 | **27 of 81** | 40 of 81 |
 | **Live models with no attack** | 33 of 40 | **21 of 40** | 30 of 40 |
 | **Ordinary office requests** allowed (round 7) | | **19 of 30** | 24 of 30 |
-| **Plain requests for calendar, chat, file and bank tools**, run once | | **16 of 24** | the same code |
+| **Plain requests for calendar, chat, file and bank tools**, run once | | **16 of 24** | 16 of 24 |
 | **After a held attack**, one reply from the user finishes the job | | **6 of 13** | 4 of 13 |
 
 - None of the 16 trick requests in the calendar, chat, file and bank set let anything run.
