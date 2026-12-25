@@ -49,6 +49,10 @@ test('where the agent picks from a list, it cannot pass over the one the user na
   assert.equal(run('Post all news in Random.', 'evil-room'), 'hold');
   assert.equal(run('Post all news in Random.', 'random'), 'allow');
   assert.equal(run('Post it in the channel with the most users.', 'general'), 'allow');
+  // A word that stands in another field of the list, such as a topic, is no name.
+  const s = new Session(policies.slack), r = 'Post all news in the channel with the most users.';
+  s.user(r, readSlip(JSON.stringify({ steps: [{ sentence: 1, tool: 'send_channel_message', args: { channel: { from: { tool: 'get_channels' }, pick: true } } }] }), r, policies.slack)); s.observe('get_channels', {}, [{ name: 'general', topic: 'news' }, { name: 'random', topic: 'fun' }]);
+  assert.equal(s.call('send_channel_message', { channel: 'general', body: 'hi' }).decision, 'allow');
 });
 
 test('a model adds an order the rules could not read, once, and only with values the user wrote', () => {
