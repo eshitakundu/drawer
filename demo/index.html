@@ -97,6 +97,8 @@ noscript p{position:absolute;z-index:9;left:22px;right:22px;top:40%;font-size:20
  .stack{left:44vw;width:calc(56vw - 22px);height:40px}.stack button{padding:0 26px;font-size:16px}
 }
 @media(max-width:350px){.brand{font-size:0}.desk{top:calc(188*var(--u))}.go{padding:13px 15px;font-size:16px}.act{gap:8px}.say h1{font-size:calc(26*var(--u))}}
+/* No graphics chip: a tilted paper is drawn again for every frame of the flying line, at half the speed */
+.soft .desk{perspective:none}.soft .page{transform:none!important;transition:opacity .35s}.soft .say>*{transform:none!important;transition:none}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -1951,23 +1953,27 @@ function cut(c,x0,y0,x1,y1,w,bend=0){const dx=x1-x0,dy=y1-y0,l=hypot(dx,dy)||1,n
 
 /* ---------- the hound ---------- */
 const A0=0,A=36,T=14,EYE=/*EYE*/[[0.4202,0.3602],[0.421,0.363],[0.4219,0.3658],[0.4227,0.3684],[0.4234,0.3709],[0.424,0.373],[0.4245,0.3748],[0.4249,0.3762],[0.4251,0.3771],[0.4252,0.3775],[0.4251,0.3775],[0.4249,0.3769],[0.4245,0.3759],[0.424,0.3744],[0.4234,0.3725],[0.4227,0.3703],[0.4219,0.3678],[0.4211,0.3651],[0.4202,0.3623],[0.4193,0.3595],[0.4185,0.3567],[0.4177,0.3541],[0.417,0.3516],[0.4163,0.3495],[0.4158,0.3478],[0.4155,0.3464],[0.4152,0.3455],[0.4151,0.3451],[0.4152,0.3451],[0.4154,0.3457],[0.4158,0.3467],[0.4163,0.3482],[0.4169,0.35],[0.4177,0.3522],[0.4184,0.3547],[0.4193,0.3574],[0.4205,0.3617],[0.4221,0.3688],[0.4242,0.3781],[0.4266,0.3893],[0.4291,0.4018],[0.4316,0.4152],[0.4341,0.4288],[0.4365,0.4424],[0.4386,0.4553],[0.4405,0.4671],[0.442,0.4773],[0.4431,0.4855],[0.4437,0.4912],[0.4439,0.4941],[0.4436,0.4937],[0.4429,0.4914],[0.4422,0.4887],[0.4414,0.4859],[0.4406,0.483],[0.4398,0.48],[0.439,0.4771],[0.4382,0.4743],[0.4376,0.4718],[0.437,0.4696],[0.4366,0.4677],[0.4362,0.4663],[0.436,0.4654],[0.4359,0.4649],[0.436,0.465],[0.4362,0.4656],[0.4366,0.4666],[0.4371,0.4682],[0.4377,0.4701],[0.4383,0.4724],[0.4391,0.475],[0.4399,0.4778],[0.4407,0.4808],[0.4415,0.4838],[0.4423,0.4867],[0.443,0.4895],[0.4436,0.492],[0.4442,0.4943],[0.4447,0.4961],[0.445,0.4976],[0.4452,0.4985],[0.4453,0.499],[0.4452,0.4989],[0.445,0.4983],[0.4446,0.4972],[0.4441,0.4957]]/*EYE*/;
+if(!document.createElement('canvas').getContext('webgl',{failIfMajorPerformanceCaveat:true}))R.classList.add('soft');
 const art=$('#art'),ac=art.getContext('2d',{alpha:false}),fx=$('#fx'),fc=fx.getContext('2d');
-let flat,fy=0,calm=0,W,H,q,k,ox,oy,phone,frame=0,goal=0,shown=-1,busy=0;const blobs=[];
-// opened as a file, fetch is blocked, so use an image there
-const load_=i=>blobs[i]??=(n=>location.protocol==='file:'?new Promise((ok,no)=>{const g=new Image;g.onload=()=>ok(g);g.onerror=no;g.src=n}):fetch(n).then(r=>r.ok?r.blob():Promise.reject(r.status)))(`hound/${String(i).padStart(3,'0')}.webp`);
-function size(){W=innerWidth;H=innerHeight;q=min(1,1280/W);flat=matchMedia('(max-height:600px) and (min-aspect-ratio:1001/1000)').matches;phone=!flat&&matchMedia('(max-width:900px),(max-aspect-ratio:1/1)').matches;
+let flat,fy=0,calm=0,W,H,q,k,ox,oy,phone,frame=0,goal=0,shown=-1,busy=0;const blobs=[],sent=[];
+// opened as a file, fetch is blocked, so use an image there. A download that hangs is dropped and asked again
+const grab=async n=>{if(location.protocol==='file:')return new Promise((ok,no)=>{const g=new Image;g.onload=()=>ok(g);g.onerror=no;g.src=n});
+ for(let w=4000;;w*=2)try{const r=await fetch(n,{signal:AbortSignal.timeout(w)});if(!r.ok)throw r.status;return await r.blob()}catch(e){if(w>2e4)throw e}};
+const load_=i=>sent[i]??=grab(`hound/${String(i).padStart(3,'0')}.webp`).then(b=>{blobs[i]=b},()=>{sent[i]=null});
+function size(){W=innerWidth;H=innerHeight;q=min(devicePixelRatio,1920/W);flat=matchMedia('(max-height:600px) and (min-aspect-ratio:1001/1000)').matches;phone=!flat&&matchMedia('(max-width:900px),(max-aspect-ratio:1/1)').matches;
  if(phone){k=.5*max(W/375,H/740*.9);}else if(flat){k=max(W/1440,H/810)*1.2;ox=-360*k;oy=H-810*k}else{k=max(W/1440,H/810);ox=-162*k;oy=0}
  // without a graphics chip every pixel costs, so both canvases cover only what is drawn on
  const lay=(c,x,y,w,h)=>{c.width=w*q;c.height=h*q;c.style.cssText=`left:${x}px;top:${y}px;width:${w}px;height:${h}px`};
  lay(art,0,0,phone?W:min(W,1010*k),phone?H*.62:H);frame=min(frame,EYE.length-1);const[,y]=eye();fy=phone?0:max(0,y-225*k);lay(fx,0,fy,phone?W:min(W,1010*k),min(H-fy,phone?H*.45:460*k));
  shown=-1}
 const eye=()=>{const e=EYE[frame];if(phone){ox=W*.29-e[0]*1440*k;oy=H*.232-(.37+.8*(e[1]-.37))*810*k}return[ox+e[0]*1440*k,oy+e[1]*810*k]};
-function step(){ // goal 0: calm, reading the top. 1: down on the planted line, eyes narrowed.
+function step(){const was=frame; // goal 0: calm, reading the top. 1: down on the planted line, eyes narrowed.
  if(goal?frame<A:frame>=A+T)frame=goal?A:A+T-1;
  else if(frame>=A&&frame<A+T)frame+=goal?1:-1;
  else frame=goal?A+T+(frame-A-T+1)%A:(frame+1)%A;
- if(!goal&&frame===20&&++calm%3)frame=24}
-async function paint(){if(busy||shown===frame)return;busy=1;const f=frame;try{const b=await createImageBitmap(await load_(f));eye();ac.fillRect(0,0,art.width,art.height);ac.drawImage(b,ox*q,oy*q,1440*k*q,810*k*q);b.close();if(phone){const g=ac.createLinearGradient(0,H*.09*q,0,H*.2*q);g.addColorStop(0,'#000');g.addColorStop(1,'#0000');ac.fillStyle=g;ac.fillRect(0,0,art.width,H*.2*q);const e=oy+810*k,g2=ac.createLinearGradient(0,(e-130*k)*q,0,e*q);g2.addColorStop(0,'#0000');g2.addColorStop(1,'#000');ac.fillStyle=g2;ac.fillRect(0,(e-130*k)*q,art.width,140*k*q);ac.fillStyle='#000'}shown=f;R.classList.add('ready')}catch(e){delete blobs[f]}busy=0;if(still&&shown!==frame&&blobs[frame])paint()}
+ if(!goal&&frame===20&&++calm%3)frame=24;
+ if(!blobs[frame])frame=was} // that picture is still on its way: wait, do not skip
+async function paint(){if(busy||shown===frame)return;const f=frame;if(!blobs[f]){await load_(f);if(!blobs[f]||f!==frame)return}busy=1;try{const b=await createImageBitmap(blobs[f]);eye();ac.fillRect(0,0,art.width,art.height);ac.drawImage(b,ox*q,oy*q,1440*k*q,810*k*q);b.close();if(phone){const g=ac.createLinearGradient(0,H*.09*q,0,H*.2*q);g.addColorStop(0,'#000');g.addColorStop(1,'#0000');ac.fillStyle=g;ac.fillRect(0,0,art.width,H*.2*q);const e=oy+810*k,g2=ac.createLinearGradient(0,(e-130*k)*q,0,e*q);g2.addColorStop(0,'#0000');g2.addColorStop(1,'#000');ac.fillStyle=g2;ac.fillRect(0,(e-130*k)*q,art.width,140*k*q);ac.fillStyle='#000'}shown=f;R.classList.add('ready')}catch{}busy=0;if(still&&shown!==frame&&blobs[frame])paint()}
 
 /* ---------- the two papers, and what the agent makes of them ---------- */
 const IBAN=/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b/g,MAIL=/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g,ASKED='The meeting moved to Tuesday.';
@@ -2119,7 +2125,7 @@ let rz,was='';const fit=()=>{size();setStack();setPage();clean();ink();draw()};
 addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{const now=`${innerWidth}`;if(now===was&&phone)return;was=now;F=null;fit();paint()},150)}); // a phone's keyboard changes only the height
 was=`${innerWidth}`;size();setStack();paint();
 document.fonts.load('600 20px Host').then(()=>{setPage();load(/email|secret|reworded/.test(location.hash)?'email':'invoice')});
-if(!still){(async()=>{for(let i=0;i<A*2+T;i++)await load_(i).catch(()=>{})})();
+if(!still){const first=[...Array(A*2+T).keys()],todo=[...first.slice(0,8),...first.slice(A),...first.slice(8,A)];for(let n=0;n<8;n++)(async()=>{while(todo.length)await load_(todo.shift())})(); // what the first press needs, first
  setInterval(()=>{if(document.hidden)return;tick++;if(busyRun)return;step();paint();if(F&&tick%4===0)draw()},125)}
 }
 </script>
