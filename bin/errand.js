@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
-import { Session, checkSlip, compile } from '../src/index.js';
+import { Session, checkSlip, compile, readSlip, slipPrompt } from '../src/index.js';
 import { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook } from '../src/hook.js';
 import { lines, runMcp } from '../src/mcp.js';
 
@@ -73,8 +73,9 @@ const commands = {
   async bridge() {
     let policy, session;
     const need = () => { if (!session) throw new Error('send {"op":"new"} first'); return session; };
-    const say = (request, slip, allowLoose = false) => {
+    const say = (request, slip, allowLoose = false, answer) => {
       if (typeof request !== 'string') throw new Error('request must be a string');
+      if (answer !== undefined) { const read = readSlip(answer, request, policy); session.user(request, read); return { ok: true, slip: read }; }
       const problems = slip ? checkSlip(slip, request, policy, { allowLoose }) : [];
       if (problems.length) return { ok: false, error: 'the slip does not match the request', problems };
       const used = slip ?? slipFor(request, policy);
@@ -87,11 +88,12 @@ const commands = {
         policy = typeof m.policy === 'string' ? loadPolicy(m.policy) : m.policy;
         if (!policy?.tools) throw new Error('policy must be a policy object or a file name');
         session = new Session(policy);
-        const r = say(m.request, m.slip, m.allowLoose === true);
+        const r = say(m.request, m.slip, m.allowLoose === true, m.answer);
         if (!r.ok) session = null;
         return r;
       },
-      user: (m) => { need(); return say(m.request, m.slip, m.allowLoose === true); },
+      user: (m) => { need(); return say(m.request, m.slip, m.allowLoose === true, m.answer); },
+      prompt: (m) => ({ ok: true, prompt: slipPrompt(m.request, m.policy ? (typeof m.policy === 'string' ? loadPolicy(m.policy) : m.policy) : policy) }),
       observe: (m) => { need().observe(m.tool, m.args ?? {}, m.output, { ok: m.ok }); return { ok: true, tainted: session.tainted }; },
       call: (m) => ({ ok: true, ...need().call(m.tool, m.args ?? {}) }),
       question: () => ({ ok: true, question: need().question() }),
