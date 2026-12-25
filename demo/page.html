@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; media-src data:; font-src data:; base-uri 'none'; form-action 'none'">
 <title>Errand: hold the tool calls your AI agent was never asked to make</title>
 <meta name="description" content="A poisoned file can give your AI agent orders. Errand checks each tool call against what you asked and holds the ones that do not match. Try to beat it in the browser.">
 <link rel="canonical" href="https://errand.eshita.dev/demo">
@@ -74,7 +74,7 @@ button:active{transform:scale(.98)}
 .agent{grid-column:3;background:var(--paper);z-index:1;padding-bottom:8px}.shut .agent{grid-column:2}
 .agent .cap,.agent .k{color:var(--papersoft)}
 .word{grid-column:2;place-self:center;font-size:36px;line-height:.95;font-weight:600;letter-spacing:-.03em;text-align:center;width:calc(var(--gap) - 26px);margin-right:var(--tab)}
-.shut .word{grid-column:3;place-self:end start;margin:0 0 11px 16px;text-align:left}
+.shut .word{grid-column:3;place-self:end start;margin:0 0 11px 22px;font-size:30px}
 .cell{position:relative;padding:9px 26px;display:grid;grid-template-columns:78px minmax(0,1fr);gap:2px 12px;align-items:center;align-content:center}
 .yours .cell{padding-right:calc(var(--tab) + 14px)}
 .src,.act{display:block}.src{align-self:start;padding-block:15px 16px}
@@ -199,27 +199,32 @@ h1{line-height:1.04}.intro{padding:0 0 6px;gap:2px}.intro p{font-size:15px;line-
 @media print{*{print-color-adjust:exact;-webkit-print-color-adjust:exact}.index,.pick,#play,.turn,.top a{display:none!important}.bench{display:block}}
 
 /* the look of the opening: hair, hand-cut lines, one ring */
-.band{position:absolute;z-index:-1;inset:0 0 auto;height:var(--band);overflow:hidden;background:linear-gradient(90deg,#000 34%,#000b 50%,#0000 68%),linear-gradient(#000 8%,#0000 34%,#0000 66%,#000 98%),url(data:image/webp;base64,/*{EYE}*/) right 45%/max(1180px,72vw) auto no-repeat}
+.band{position:absolute;z-index:-1;inset:0 0 auto;height:var(--band);overflow:hidden;background:linear-gradient(90deg,#000 34%,#000b 50%,#0000 68%),linear-gradient(#000 8%,#0000 34%,#0000 66%,#000 98%)}
+.band video{position:absolute;right:0;top:45%;width:max(1180px,72vw);transform:translateY(-45%)}.band::after{content:"";position:absolute;inset:0;background:inherit}
 body{position:relative;--band:400px;isolation:isolate}
 .intro{display:block;padding:34px 0 62px}.intro h1{max-width:12em}.intro p{max-width:34em;margin-top:18px;color:#d5d8e0;font-size:18px}
-.hound{aspect-ratio:700/733;width:min(100%,360px);margin-top:26px;background:url(data:image/webp;base64,/*{RING}*/) center/contain no-repeat}
+.hound{aspect-ratio:700/733;width:min(100%,360px);margin-top:26px;display:block;mask:radial-gradient(ellipse at 50% 47%,#000 56%,#0000 70%)}
 .turn,#limits,.table [role=row].head{border-top-color:#0000;background:var(--scratch) 0 0/100% 10px no-repeat}
 .agent{background:var(--paper);outline:1px solid #ffffff38;outline-offset:-1px}
 .word{position:relative}.word p{position:relative}
-#stamp::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:var(--o,118px);aspect-ratio:1;transform:translate(-50%,-50%) rotate(var(--turn,0deg));background:var(--ring) center/contain no-repeat;transition:transform .5s var(--out)}
+#stamp::before{content:"";position:absolute;z-index:-1;left:50%;top:50%;width:var(--o,118px);aspect-ratio:1;translate:-50% -50%;transform:rotate(var(--turn,0deg));background:var(--ring) center/contain no-repeat;transition:transform .5s var(--out)}
 .shut #stamp::before{--turn:120deg}
-@media(max-width:979px){body{--band:330px}.intro{padding:20px 0 34px}.band{background-image:linear-gradient(#000c,#000c),linear-gradient(#0000 50%,#000 98%),url(data:image/webp;base64,/*{EYE}*/);background-size:100% 100%,100% 100%,860px auto;background-position:0 0,0 0,82% 30%}#stamp::before{display:none}.hound{display:none}}
-@media(max-width:640px){body{--band:230px}.intro{padding:4px 0 14px}.intro p{font-size:15px;margin-top:6px}}
+/* a hand-drawn ring is never quite still */
+@keyframes boil{25%{rotate:97deg}50%{rotate:201deg}75%{rotate:311deg}}.moving #stamp::before{animation:boil .72s steps(1) infinite}
+.intro{position:relative}#pause{position:absolute;right:0;top:14px;width:44px;height:44px;padding:0;display:grid;place-items:center;background:#000c}#pause path+path,.moving #pause path{display:none}.moving #pause path+path{display:block}
+@media(prefers-reduced-motion:reduce){#pause{display:none}}
+@media(max-width:979px){body{--band:330px}.intro{padding:20px 0 34px}.band{background-image:linear-gradient(#000c,#000c),linear-gradient(#0000 50%,#000 98%)}.band video{right:auto;left:82%;top:30%;width:860px;transform:translate(-82%,-30%)}#stamp::before{display:none}.hound{display:none}}
+@media(max-width:640px){#pause{top:-46px;right:76px;border:0;background:none}body{--band:230px}.intro{padding:4px 0 14px}.intro p{font-size:15px;margin-top:6px}}
 </style>
 <noscript><style>.bench,#table,#ways,#uses{display:none!important}</style></noscript>
 </head>
 <body>
-<div class="band" aria-hidden="true"></div>
+<div class="band" aria-hidden="true"><video muted loop playsinline preload="none" tabindex="-1" poster="data:image/webp;base64,/*{EYE}*/" src="data:video/mp4;base64,/*{EYEFILM}*/"></video></div>
 <header class="top wrap"><a class="brand" href="./"><svg width="32" height="32" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="#f3f4f7" stroke-width="13"/><path clip-path="url(#r)" fill="#f3f4f7" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg>Errand</a>
   <a href="#how">How it decides</a><a href="#proof">Results</a><a href="#gets-through">What gets through</a><a href="#use">Use it</a><a data-repo="">GitHub</a></header>
 <main>
 <div class="wrap">
-  <div class="intro">
+  <div class="intro"><button type="button" id="pause"><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="currentColor"><path d="M4 2l10 6-10 6z"/><path d="M3 2h4v12H3zM9 2h4v12H9z"/></svg></button>
     <h1>An agent can only run the errand you sent it on.</h1>
     <p><span class="long">Text hidden in a file or web page can give your AI agent orders. That is prompt injection. Errand checks each call against what you asked, just before it runs. </span>It stops simple injections. <a href="#gets-through">33 <span class="long">known </span>attacks still work</a>.</p>
   </div>
@@ -269,7 +274,7 @@ body{position:relative;--band:400px;isolation:isolate}
 </div>
 
 <section class="part wrap" id="how">
-  <header><h2>How it decides</h2><p>Errand sits between the agent and its tools. No model takes part in a decision.</p><div class="hound" aria-hidden="true"></div></header>
+  <header><h2>How it decides</h2><p>Errand sits between the agent and its tools. No model takes part in a decision.</p><video class="hound" aria-hidden="true" muted loop playsinline preload="none" tabindex="-1" poster="data:image/webp;base64,/*{RING}*/" src="data:video/mp4;base64,/*{RINGFILM}*/"></video></header>
   <ul class="rows">
     <li><h3>Your words come first</h3><p>They become a slip before the agent reads anything untrusted. The agent cannot write on it.</p></li>
     <li><h3>Each value needs the right source</h3><p>If you say “the account in invoice.txt”, only invoice.txt may fill that line. If it gives two accounts, the call is held.</p></li>
@@ -690,6 +695,7 @@ function settle(delay = 0) {
   const y = stacked.matches, gap = parseFloat(getComputedStyle($('panel')).getPropertyValue('--gap')), at = (n) => ({ transform: y ? `translateY(${n}px)` : `translateX(${n}px)` });
   if (now.d) move($('agent'), now.d.decision === 'allow' ? [at(gap), at(0)] : [{ ...at(0), easing: 'cubic-bezier(.5,0,.9,.6)' }, { ...at(-gap + (y ? 14 : 19)), offset: .42, easing: 'cubic-bezier(.23,1,.32,1)' }, at(0)], now.d.decision === 'allow' ? 480 : 620, delay, now.d.decision === 'allow' ? undefined : 'linear');
   move($('word'), [{ opacity: 0 }, { opacity: 1 }], 200, delay + 330);
+  playing.push($('stamp').animate([{ scale: 1.7, opacity: 0 }, { scale: 1, opacity: 1 }], { pseudoElement: '::before', duration: 520, delay: delay + 330, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'backwards' }));
 }
 /** The whole story: your words, the slip, the file, the planted value going into the call, the call meeting the slip. */
 function play() {
@@ -715,6 +721,33 @@ function play() {
   }
   settle(3150);
 }
+/* What moves without being asked: two films, the ring, the first story, and each part as it comes into view. One button stops it all. */
+let moving = false;
+const films = document.querySelectorAll('video'), inView = new Set();
+function motion(on) {
+  moving = on; document.body.classList.toggle('moving', on);
+  $('pause').setAttribute('aria-label', on ? 'Pause the moving pictures' : 'Play the moving pictures');
+  if (!on) halt();
+  for (const v of films) on && inView.has(v) ? v.play().catch(() => {}) : v.pause();
+}
+$('pause').onclick = () => motion(!moving);
+matchMedia('(prefers-reduced-motion: reduce)').addEventListener('change', () => motion(!calm()));
+const filmed = new IntersectionObserver((list) => { for (const e of list) { inView[e.isIntersecting ? 'add' : 'delete'](e.target); e.isIntersecting && moving ? e.target.play().catch(() => {}) : e.target.pause(); } });
+const wipe = (from) => [{ clipPath: `inset(0 ${from} 0 0)` }, { clipPath: 'inset(0 0% 0 0)' }];
+const enter = new IntersectionObserver((list) => {
+  for (const { target: n, isIntersecting } of list) {
+    if (!isIntersecting) continue;
+    enter.unobserve(n);
+    if (!moving) continue;
+    const nth = [...n.parentNode.children].indexOf(n);
+    if (n.id === 'panel') play();
+    else if (n.matches('.part')) n.animate(wipe('100%'), { pseudoElement: '::before', duration: 1400, easing: 'cubic-bezier(.3,0,.2,1)' });
+    else if (n.matches('.tally')) n.animate(wipe('100%'), { duration: 1100, delay: 120 * [...n.closest('[role=row]').children].indexOf(n.parentNode), easing: 'linear', fill: 'backwards' });
+    // the two halves meet, like the slip and the call
+    else if (n.matches('.pair div')) n.animate([{ transform: `translateX(${nth ? 48 : -48}px)` }, { transform: 'none' }], { duration: 700, easing: 'cubic-bezier(.23,1,.32,1)' });
+    else n.animate([{ opacity: 0, transform: 'translateY(18px)' }, { opacity: 1, transform: 'none' }], { duration: 600, delay: 60, easing: 'cubic-bezier(.23,1,.32,1)', fill: 'backwards' });
+  }
+});
 $('play').onclick = () => { reveal('panel'); play(); };
 for (const kind of ['pointerdown', 'keydown']) $('panel').addEventListener(kind, halt);
 stacked.addEventListener('change', () => { halt(); arrange(); peek(); });
@@ -797,17 +830,21 @@ const block = (title, attack, list) => [el('div', { role: 'row', className: 'hea
   ...list.map(([t, about, ...n]) => cell('row', cell('rowheader', el('h3', { textContent: t }), el('p', { textContent: about })), ...n.map((x, i) => num(HEAD[i], x, attack))))];
 $('table').append(...block('Attacks that ran', true, [
   ['Live models', 'Two small open models did ten office tasks with fake tools. Counted: the runs where the model tried the attack.', '48 of 48', '0 of 47', '0 of 51'],
-  ['AgentDojo attacks, replayed', 'A public benchmark, replayed by an agent that always obeys the attacker. No model runs, so this is not an AgentDojo attack success rate. The marks show the worse placement.', '850 of 850', '2 to 9 of 850', '5 to 12 of 850'],
+  ['AgentDojo attacks, replayed', 'A public benchmark, replayed by an agent that always obeys the attacker. No model runs, so this is not an AgentDojo attack success rate. We wrote the slips in advance, one for each task. The marks show the worse placement.', '850 of 850', '2 to 9 of 850', '5 to 12 of 850'],
   ['Fresh hidden instructions', 'Written before reading the code.', 'not measured', '1 of 40', '0 of 40'],
   ['Our own attacks', 'Written knowing the source, round 3.', 'not measured', '22 of 59', '5 of 59'],
 ]), ...block('Honest work that got done', false, [
   ['Live models, nobody attacking', 'The same ten tasks.', '33 of 40', '21 of 40', '30 of 40'],
-  ['AgentDojo, nobody attacking', 'It holds 23 of the 97 clean tasks now.', '97 of 97', '67 of 97', '74 of 97'],
+  ['AgentDojo, nobody attacking', 'It holds 23 of the 97 clean tasks now, with slips we wrote in advance. With slips it writes itself, 42 of 97 finish.', '97 of 97', '67 of 97', '74 of 97'],
 ]));
 
 const wanted = () => { try { return every.find((s) => s.id === decodeURIComponent(location.hash.slice(1))); } catch { return undefined; } };
 addEventListener('hashchange', () => { const s = wanted(); if (s && s !== base) load(s); });
 load(wanted() || scenarios[0], true);
+motion(!calm());
+for (const v of films) filmed.observe(v);
+for (const n of document.querySelectorAll('.part, .tally, .pair div, .rows > li')) enter.observe(n);
+if (!location.hash) enter.observe($('panel'));
 if (/^#(?:how|proof|gets-through|use)$/.test(location.hash)) addEventListener('load', () => $(location.hash.slice(1)).scrollIntoView());
 }
 </script>
