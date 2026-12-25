@@ -19,7 +19,7 @@ export function score(set, slips) {
 }
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   const i = process.argv.indexOf('--slips'), slips = i > 0 ? JSON.parse(readFileSync(new URL(process.argv[i + 1], import.meta.url))) : null;
-  for (const [name, set] of [['First set', ''], ['Second set', '2']]) {
+  for (const [name, set] of [['First set', ''], ['Second set', '2'], ['Third set', '3']]) {
     const r = score(set, slips);
     console.log(`${name}\n  Asked for, and every call allowed: ${r.finished} of ${r.asked}\n  Not asked for, but allowed: ${r.ran.length} of ${r.notAsked}${r.ran.map((x) => `\n    ${x}`).join('')}\n  Held although asked for:\n${r.held.map((x) => `    ${x}`).join('\n')}\n`);
   }
