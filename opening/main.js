@@ -209,17 +209,27 @@ window.__errand={get s(){return s},get pr(){return pr},draw,set(v,tt=4,ph=2.1){R
 // shortcut: frames are 16:9, so a phone without a GPU sees them cropped; add a portrait set if that matters.
 const FN=108;
 function lite(){R.dispose();const c=document.createElement('canvas');canvas.replaceWith(c);const x=c.getContext('2d',{alpha:false}),im=new Map,busy=new Set;let cur=-1,shown=-1,dir=1,rest=0;
- const fit=()=>{c.width=min(1280,innerWidth);c.height=Math.round(c.width*innerHeight/innerWidth);shown=-1};addEventListener('resize',fit);fit();
- // Image.decode() can stall for seconds without a graphics chip; decoding from a blob does not. Opened as a local file, fetch is blocked, so use an image there
- const files=[],load=n=>location.protocol==='file:'?new Promise((ok,no)=>{const g=new Image;g.onload=()=>ok(g);g.onerror=no;g.src=n}):fetch(n).then(r=>r.ok?r.blob():Promise.reject(r.status)),file=i=>files[i]??=load(`frames/${String(i).padStart(3,'0')}.webp`).catch(e=>{delete files[i];throw e});
- (async()=>{for(let i=0;i<=FN;i++)await file(i).catch(()=>{});for(const b of[300,400,200])for(let i=b;i<b+48;i++)await file(i).catch(()=>{})})();
- const LP=200,LN=48,REST=[300,400,200,300],nx=(i,k)=>{if(i<LP)return i+k;const b=i-i%100;return b+((i-b+k)%LN+LN)%LN},far=(a,b)=>{const d=abs(a-b);return a>=LP&&d<LN?min(d,LN-d):d};let mix=0;
- const get=i=>{if(i<0||i>FN&&i<LP||im.has(i)||busy.has(i))return;busy.add(i);file(i).then(createImageBitmap).then(b=>{busy.delete(i);if(far(i,cur)>14)b.close();else im.set(i,b)},()=>busy.delete(i))};
- const step=now=>{const dt=max(0,min(.25,(now-last)/1000));last=now;t+=dt;intro=min(1,intro+dt/.9);go(dt);
-  if(s!==target)rest=t;const i=s===target&&!still&&t>rest?REST[s]+Math.floor((t-rest)*12)%LN:Math.round(s/N*FN);if(i!==cur){if(cur>=LP&&i<LP)mix=3;dir=i>=LP||i>cur?1:-1;cur=i;for(const[k,b]of im)if(far(k,i)>14){b.close();im.delete(k)}}
+ // drawn at the screen's own size: letting the browser stretch a smaller canvas halves the frame rate without a graphics chip
+ const fit=()=>{c.width=min(1920,Math.round(innerWidth*devicePixelRatio));c.height=Math.round(c.width*innerHeight/innerWidth);for(const b of im.values())b.close();im.clear();shown=-1};addEventListener('resize',fit);fit();
+ const LP=200,LN=48,REST=[300,400,200,300],nx=(i,k)=>{if(i<LP)return i+k;const b=i-i%100;return b+((i-b+k)%LN+LN)%LN},far=(a,b)=>{const d=abs(a-b);return a>=LP&&d<LN?min(d,LN-d):d};let mix=0,held=0;
+ // One request in forty can hang for half a minute on an ordinary connection, so a stuck one is dropped and asked again. Opened as a local file, fetch is blocked, so use an image there
+ const have=new Map,grab=async n=>{if(location.protocol==='file:')return new Promise((ok,no)=>{const g=new Image;g.onload=()=>ok(g);g.onerror=no;g.src=n});
+  for(let w=4000;;w*=2)try{const r=await fetch(n,{signal:AbortSignal.timeout(w)});if(!r.ok)throw r.status;return await r.blob()}catch(e){if(w>2e4)throw e}};
+ // a rough version of the whole story first, so every scene has its picture; then the first scene's loop, then the rest. What the scroll is passing through goes first
+ const run=(a,b,d)=>{const o=[];for(let i=a;i<b;i+=d)o.push(i);return o},todo=[...new Set([0,36,72,108,...run(0,FN+1,12),...run(0,FN+1,4),...run(0,FN+1,2),...run(300,348,1),...run(0,FN+1,1),...run(400,448,1),...run(200,248,1)])];
+ const next=()=>{const a=s/N*FN,b=target/N*FN,p=a===b?0:todo.findIndex(i=>i>=min(a,b)-2&&i<=max(a,b)+2);return todo.splice(max(0,p),1)[0]};
+ for(let n=0;n<10;n++)(async()=>{while(todo.length){const i=next();await grab(`frames/${String(i).padStart(3,'0')}.webp`).then(b=>have.set(i,b),()=>{})}})();
+ const whole=b=>{for(let i=0;i<LN;i++)if(!have.has(b+i))return false;return true},near=i=>{for(const k of im.keys())if(k<LP&&abs(k-i)<=6)return true;return false};
+ const cropped=b=>{const k=min(1280/c.width,720/c.height),w=c.width*k,h=c.height*k;return createImageBitmap(b,(1280-w)/2,(720-h)/2,w,h,{resizeWidth:c.width,resizeHeight:c.height,resizeQuality:'low'})};
+ const get=i=>{if(!have.has(i)||im.has(i)||busy.has(i))return;busy.add(i);cropped(have.get(i)).then(b=>{busy.delete(i);if(far(i,cur)>14||b.width!==c.width)b.close();else im.set(i,b)},()=>busy.delete(i))};
+ window.__errand.lite=()=>({cur,shown,have:have.size,moving:s!==target});
+ // the words wait for their picture, but never longer than 2.5 s
+ const step=now=>{const dt=max(0,min(.25,(now-last)/1000)),at=Math.round(s/N*FN);last=now;t+=dt;intro=min(1,intro+dt/.9);
+  if(s===target||still||near(at)){held=0;go(dt)}else if((held+=dt)>2.5)go(dt);
+  if(s!==target||!whole(REST[s]))rest=t;const i=s===target&&!still&&t>rest?REST[s]+Math.floor((t-rest)*12)%LN:Math.round(s/N*FN);if(i!==cur){if(cur>=LP&&i<LP)mix=3;dir=i>=LP?1:Math.sign(target-s)||1;cur=i;for(const[k,b]of im)if(far(k,i)>14){b.close();im.delete(k)}}
   for(let k=0;k<=9&&busy.size<4;k++){get(nx(i,dir*k));if(k<4&&busy.size<4&&i<LP)get(i-dir*k)}
   let j=i;for(let k=0;k<28&&!im.has(j);k++)j=nx(i,(k%2?1:-1)*((k>>1)+1));
-  if(im.has(j)&&j!==shown){shown=j;const b=im.get(j),k=max(c.width/b.width,c.height/b.height);x.globalAlpha=mix>0?.45:1;mix--;x.drawImage(b,(c.width-b.width*k)/2,(c.height-b.height*k)/2,b.width*k,b.height*k);root.classList.add('ready','lite')}
+  if(im.has(j)&&j!==shown){shown=j;x.globalAlpha=mix>0?.45:1;mix--;x.drawImage(im.get(j),0,0);root.classList.add('ready','lite')}
   words(still?1:intro);requestAnimationFrame(step)};last=performance.now();requestAnimationFrame(step)}
 if(soft)lite();else{ // draw everything once, unseen, so nothing has to load mid-scroll
  s=2;draw(1,0,0);s=1.7;draw(1,0,0);s=.5;draw(1,0,0);const gl=R.getContext(),px=new Uint8Array(4),cost=()=>{const a=performance.now();draw(1,0,0);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);return performance.now()-a};cost();const ms=window.__errand.ms=min(cost(),cost(),cost());s=target;
