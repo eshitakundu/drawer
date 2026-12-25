@@ -66,11 +66,11 @@ What the rules do not understand is left off the slip, so the gate holds it. Pay
 
 A failed or unconfirmed action does not get its step back. It could have gone through all the same, and paying twice is worse than asking again. The user can ask again.
 
-The library and the [bridge](#from-another-language) return this receipt. They need `ok: true` or `ok: false` with each result to tell the three apart. The Claude Code hook takes it from Claude Code's own events and has a `receipt` command. The MCP proxy takes it from the server's result and writes the receipt to its log when it ends.
+The library and the [bridge](#from-another-language) return this receipt. They need `ok: true` or `ok: false` with each result to tell the three apart. The Claude Code hook takes it from Claude Code's own events and has a `receipt` command. There, a command that was interrupted or runs in the background stays `unconfirmed`. The MCP proxy takes it from the server's result and writes the receipt to its log when it ends.
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L478) runs just before a tool would.
+[`Session.call()`](../src/core.js#L480) runs just before a tool would.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -84,8 +84,10 @@ There is no way to approve a held call. The user says something new, and that ad
 When a source gave two answers, the reply can be just the value: "GB29 NWBK 6016 1331 9268 19", or "Use GB29…, please." That fills in the one blank Errand asked about and nothing else. It counts only if
 
 - one question is open. If the agent caused two, the user has to give the whole order;
-- the value is one of the candidates Errand showed the agent and the user;
-- every other word in the message is harmless. "Not GB29…", "GB29… tomorrow" and "Anna says GB29…" are not answers.
+- the value is one of those Errand found in the source. The question shows up to four and says how many more there are;
+- every other word in the message is harmless. "Not GB29…", "GB29… tomorrow", "Anna says GB29…" and "Ok, is GB29… the right one" are not answers.
+
+Errand cannot tell which question the user saw. If the agent asks "Which account looks wrong?" and the user replies with just that account, the reply counts as the answer. An application should show the user the text of the hold itself, not the agent's version of it.
 
 ## Why a call is held
 
@@ -93,22 +95,22 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L466) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L603) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L620) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L625) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L582) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L559) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L575) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L565) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L727) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L754) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L545) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L547) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L550) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L453) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L447) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L700) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L468) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L605) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L622) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L627) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L584) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L561) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L577) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L567) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L729) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L756) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L547) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L549) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L552) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L455) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L449) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L702) |
 
 The hook adds its own:
 
@@ -150,7 +152,7 @@ The hook runs as the same user as Claude, and its checks on shell commands compa
 
 - The user's words come from a file. Adding a line is a new message. If earlier lines change, every call is held.
 - A held call gets an error result, and the server never sees it. An allowed call is written out again from what was checked.
-- An error from the server itself, such as a time-out, leaves the action `unconfirmed`. A result marked `isError` makes it `failed`.
+- An error from the server itself, such as a time-out, leaves the action `unconfirmed`. So does an answer that is not a proper tool result. A result marked `isError` makes it `failed`.
 - Each tool's description is recorded the first time. A tool that changes, or appears later, is blocked.
 - Duplicate JSON keys, batches and methods it does not know are refused.
 
