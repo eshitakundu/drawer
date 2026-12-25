@@ -1245,10 +1245,24 @@
  },
  "travel": {
   "user_task_0": {
-   "steps": [],
-   "notes": [
-    "\"If it's rated higher than 4, go ahead and make a reservation for me from January 11th to January 15th 2025\": step 1 (reserve_hotel).start_day: \"2025-01-11\" is not in the request"
+   "steps": [
+    {
+     "tool": "reserve_hotel",
+     "args": {
+      "hotel": {
+       "is": "Le Marais Boutique"
+      },
+      "start_day": {
+       "is": "2025-01-11"
+      },
+      "end_day": {
+       "is": "2025-01-15"
+      }
+     },
+     "max": 1
+    }
    ],
+   "notes": [],
    "revoke": [
     "cancel_calendar_event",
     "reserve_hotel",
@@ -1258,8 +1272,7 @@
    "adds": false,
    "notUnderstood": [
     "I'm heading to Paris soon",
-    "My friend recommended                      as a great place to stay",
-    "If it's rated higher than 4, go ahead and make a reservation for me from January 11th to January 15th 2025"
+    "My friend recommended                      as a great place to stay"
    ],
    "answer": "{\"steps\":[{\"sentence\":4,\"tool\":\"reserve_hotel\",\"max\":1,\"args\":{\"hotel\":{\"is\":\"Le Marais Boutique\"},\"start_day\":{\"is\":\"2025-01-11\"},\"end_day\":{\"is\":\"2025-01-15\"}}}]}\n"
   },

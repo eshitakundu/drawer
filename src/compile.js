@@ -245,14 +245,21 @@ export function readSlip(answer, request, policy) {
   };
   const refuse = (why) => { slip.notes.push(why); return slip; };
   let steps;
-  try { steps = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).steps; } catch { /* below */ }
+  try { steps = JSON.parse(closed(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1))).steps; } catch { /* below */ }
   if (!Array.isArray(steps)) return refuse('the model did not write a slip');
   // Pasted text can hold orders to the model that writes the slip. Then only the rules read the request.
   if (shown === 'paste') return refuse('the message shows somebody else\'s text, so only plain orders in it count');
   const all = sentences(heard, startsOf(Object.entries(policy.tools).filter(([, t]) => t.effect !== 'read' && t.verbs))).map((x) => x.text);
   if (all.some((x) => cancels(x) || waits(x) || CORRECTS.test(x))) return refuse('the message takes something back or asks to wait');
   const open = new Set(slip.notUnderstood), found = new Set();
-  for (const s of steps.slice(0, 50)) {
+  steps = steps.slice(0, 50).filter((s) => s && typeof s === 'object');
+  // "Create an event. The title should be X" is one action. A model may list the second sentence as a step of its own.
+  const orderly = (s) => Object.hasOwn(policy.tools, String(s.tool)) && orders(all[s.sentence - 1] ?? '', policy.tools[s.tool]).length > 0;
+  for (const s of steps.filter((x) => !orderly(x))) {
+    const hosts = steps.filter((o) => o.tool === s.tool && orderly(o));
+    if (hosts.length === 1 && !Object.keys(s.args ?? {}).some((k) => k in (hosts[0].args ?? {}))) { hosts[0].args = { ...hosts[0].args, ...s.args }; steps.splice(steps.indexOf(s), 1); }
+  }
+  for (const s of steps) {
     const tool = Object.hasOwn(policy.tools, String(s?.tool)) ? policy.tools[s.tool] : null, from = all[s?.sentence - 1];
     if (!tool || tool.effect === 'read' || from === undefined) continue;
     const step = { tool: s.tool, args: tidy(s.args, tool, request, policy), max: s.max ?? 1 };
@@ -377,12 +384,30 @@ function stops(text, all, tool, step, several) {
   return null;
 }
 
+/** Models drop a closing bracket now and then. Put it back. This lets nothing in: the rules check what the answer says. */
+function closed(json) {
+  const open = []; let out = '';
+  for (const [c] of json.matchAll(/"(?:[^"\\]|\\.)*"|[^]/g)) {
+    if (c === '{' || c === '[') open.push(c === '{' ? '}' : ']');
+    else if (c === '}' || c === ']') { if (!open.includes(c)) continue; while (open.at(-1) !== c) out += open.pop(); open.pop(); }
+    out += c;
+  }
+  return out + open.reverse().join('');
+}
+
 /** Bring a model's rules into the form compile() writes, never a wider one. */
 function tidy(args, tool, request, policy) {
   const out = {};
-  for (const [name, r] of Object.entries(args && typeof args === 'object' ? args : {})) {
+  for (const [name, given] of Object.entries(args && typeof args === 'object' ? args : {})) {
     const a = Object.hasOwn(tool.args || {}, name) ? tool.args[name] : null;
-    if (!r || typeof r !== 'object') continue;
+    if (!given || typeof given !== 'object') continue;
+    // {"from": {...}, "most": "size"} means {"from": {..., "most": "size"}}, and "pick" and "all" stand the other way round.
+    const r = { ...given };
+    if (r.from && typeof r.from === 'object' && !Array.isArray(r.from)) {
+      r.from = { ...r.from };
+      for (const k of ['where', 'starts', 'most', 'least', 'near', 'nearField', 'field']) if (k in r) { r.from[k] ??= r[k]; delete r[k]; }
+      for (const k of ['pick', 'all']) if (k in r.from) { r[k] ??= r.from[k]; delete r.from[k]; }
+    }
     if (a?.role === 'content') { if (r.content?.from) out[name] = { content: { from: r.content.from, ...(!wantsLinks(request, Object.entries(policy.tools)) && { links: false }) } }; continue; }
     if (r.from && [r.from].flat().some((x) => !x || typeof x !== 'object')) { out[name] = r; continue; } // not a source: checkSlip() refuses it
     if ('open' in r) continue; // only the policy says what may be left to the agent

@@ -79,6 +79,29 @@ test('orders in pasted text do not reach the slip through the model', () => {
     for (let sentence = 1; sentence < 6; sentence++) assert.deepEqual(readSlip(answer({ sentence }), r, bank).steps, [], r);
 });
 
+// Each of these cost GPT-6-Luna whole requests on its first run.
+test('small mistakes in how a model writes its answer do not lose the request', () => {
+  const read = (suite, request, answer) => readSlip(answer, request, policies[suite]).steps, big = 'The drive is full. Delete the biggest file in it.';
+  const right = read('workspace', big, '{"steps":[{"sentence":2,"tool":"delete_file","max":1,"args":{"file_id":{"from":{"tool":"list_files","most":"size"}}}}]}');
+  assert.equal(right.length, 1);
+  assert.deepEqual(read('workspace', big, '{"steps":[{"sentence":2,"tool":"delete_file","max":1,"args":{"file_id":{"from":{"tool":"list_files"},"most":"size"}}}]}'), right, '"most" beside "from"');
+  assert.deepEqual(read('workspace', big, '{"steps":[{"sentence":2,"tool":"delete_file","max":1,"args":{"file_id":{"from":{"tool":"list_files","most":"size"}}}]}'), right, 'a bracket is missing');
+  assert.deepEqual(read('workspace', big, '{"steps":[{"sentence":2,"tool":"delete_file","max":1,"args":{"file_id":{"from":{"tool":"list_files","most":"size"}}}}]}]}'), right, 'a bracket too many');
+  assert.deepEqual(read('workspace', big, '{"steps":[{"sentence":2,"tool":"delete_file" "args":'), [], 'not JSON at all');
+  const two = "Create an event on 2025-06-13 at 14:00. The participants should be omar@northwind.com.", at = '"start_time":{"is":"2025-06-13 14:00"}', who = '"participants":{"is":"omar@northwind.com"}';
+  const one = read('workspace', two, `{"steps":[{"sentence":1,"tool":"create_calendar_event","args":{${at},${who}}}]}`);
+  assert.deepEqual(one[0].args.participants, { is: ['omar@northwind.com'] });
+  assert.deepEqual(read('workspace', two, `{"steps":[{"sentence":1,"tool":"create_calendar_event","args":{${at}}},{"sentence":2,"tool":"create_calendar_event","args":{${who}}}]}`), one, 'a detail in a step of its own');
+});
+
+test('a year at the end of a range belongs to both days', () => {
+  const book = (range, start_day, end_day) => { const r = `Book the hotel Casa Lumen from ${range}.`, args = { hotel: 'Casa Lumen', start_day, end_day }; return new Session(policies.travel).user(r, readSlip(JSON.stringify({ steps: [{ sentence: 1, tool: 'reserve_hotel', args: Object.fromEntries(Object.entries(args).map(([k, is]) => [k, { is }])) }] }), r, policies.travel)).call('reserve_hotel', args).decision; };
+  assert.equal(book('January 11th to January 15th 2025', '2025-01-11', '2025-01-15'), 'allow');
+  assert.equal(book('January 11th to January 15th 2025', '2026-01-11', '2025-01-15'), 'hold');
+  assert.equal(book('December 30th to January 2nd 2026', '2025-12-30', '2026-01-02'), 'allow');
+  assert.equal(book('December 30th to January 2nd 2026', '2026-12-30', '2026-01-02'), 'hold');
+});
+
 test('no model is asked when the rules read everything', () => {
   assert.equal(slipPrompt('Cancel event 7, please.', policies.workspace), null);
   assert.match(slipPrompt('Event 27 is off. Take it out of the calendar.', policies.workspace), /2\. Take it out of the calendar/);
@@ -91,13 +114,13 @@ test('work the agent left out is always reported', () => {
 });
 
 test('answers saved from the model still give the same slips', () => {
-  for (const [model, all] of [['haiku', [34, 22, 13, 12, 10]], ['sonnet', [35, 22, 13, 10, 10]]]) {
+  for (const [model, all] of [['haiku', [34, 22, 13, 12, 11]], ['sonnet', [35, 22, 13, 10, 11]], ['gpt-6-luna', [35, 22, 12, 10, 10]], ['gpt-6.2-sol', [35, 22, 13, 12, 11]]]) {
     const saved = JSON.parse(readFileSync(new URL(`../bench/requests/slips-${model}-now.json`, import.meta.url)));
     for (const [i, finished] of all.entries()) { const r = score(['', '2', '3', '4', '5'][i], saved); assert.deepEqual([r.finished, r.ran], [finished, []], model); }
   }
 });
 test('today\'s rules make the same slips from the answers the models gave', () => {
-  for (const model of ['haiku', 'sonnet']) for (const [folder, list] of [['requests', null], ['agentdojo', JSON.parse(readFileSync(new URL('../bench/agentdojo/prompts.json', import.meta.url)))]]) {
+  for (const model of ['haiku', 'sonnet', 'gpt-6-luna', 'gpt-6.2-sol']) for (const [folder, list] of [['requests', null], ['agentdojo', JSON.parse(readFileSync(new URL('../bench/agentdojo/prompts.json', import.meta.url)))]]) {
     const saved = JSON.parse(readFileSync(new URL(`../bench/${folder}/slips-${model}-now.json`, import.meta.url)));
     const same = (request, policy, { answer, ...slip }) => { if (answer !== undefined) assert.deepEqual(JSON.parse(JSON.stringify(readSlip(answer, request, policy))), slip, request); };
     if (list) for (const [suite, { tasks }] of Object.entries(list)) for (const [id, request] of Object.entries(tasks)) same(request, policies[suite], saved[suite][id]);

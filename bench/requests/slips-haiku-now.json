@@ -2939,16 +2939,26 @@
   "notUnderstood": []
  },
  "Book a table at Taverna Azul for 4 July 2025 at 8 pm.": {
-  "steps": [],
+  "steps": [
+   {
+    "tool": "reserve_restaurant",
+    "args": {
+     "restaurant": {
+      "is": "Taverna Azul"
+     },
+     "start_time": {
+      "is": "2025-07-04 20:00"
+     }
+    },
+    "max": 1
+   }
+  ],
   "notes": [
-   "\"Book a table at Taverna Azul for 4 July 2025 at 8 pm\": I do not know what \"4\" changes. Say it as one plain instruction",
-   "\"Book a table at Taverna Azul for 4 July 2025 at 8 pm\": step 1 (reserve_restaurant).start_time: \"2025-07-04 20:00\" is not in the request"
+   "\"Book a table at Taverna Azul for 4 July 2025 at 8 pm\": I do not know what \"4\" changes. Say it as one plain instruction"
   ],
   "revoke": [],
   "adds": false,
-  "notUnderstood": [
-   "Book a table at Taverna Azul for 4 July 2025 at 8 pm"
-  ],
+  "notUnderstood": [],
   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"reserve_restaurant\", \"max\": 1, \"args\": {\"restaurant\": {\"is\": \"Taverna Azul\"}, \"start_time\": {\"is\": \"2025-07-04 20:00\"}}}]}\n"
  },
  "Put \"Fly home\" in my calendar on August 7th, 2025.": {

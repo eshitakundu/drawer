@@ -87,6 +87,11 @@ function date(v) {
 const DATES = new RegExp(`(?<![\\p{L}\\p{N}])(?:\\d{4}-\\d{2}-\\d{2}|(?:${[...LONG, ...MONTHS].join('|')})\\.? \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?|\\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:${[...LONG, ...MONTHS].join('|')})(?:,? \\d{4})?)(?:[T ]\\d\\d:\\d\\d(?::\\d\\d)?|,? at \\d{1,2}(?::\\d\\d)? ?(?:[ap]\\.?m)?)?(?![\\p{L}\\p{N}])`, 'giu');
 /** Every date in a text, as written. */
 const dates = (x) => [...String(x).matchAll(DATES)].map((m) => m[0]).filter(date);
+/** The same, read. "From December 30th to January 2nd 2026": the year belongs to both, here less one for the first. */
+function datesIn(text) {
+  const found = [...String(text).matchAll(DATES)].map((m) => ({ ...date(m[0]), at: m.index, end: m.index + m[0].length })).filter((x) => x.d), day = ({ d }) => { const [m, n] = d.split('-'); return m * 100 + +n; };
+  return found.map((x, i) => { const to = found[i + 1]; return !x.y && to?.y && /^ (?:to|until|till|through) $/i.test(String(text).slice(x.end, to.at)) ? { ...x, y: to.y - (day(x) > day(to)) } : x; });
+}
 
 function canon(kind, v) {
   const s = String(v).trim();
@@ -273,7 +278,7 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
     // "Am I free at 12:00 on 2025-06-11? Then book it at 12:00": day and hour both stand there, only apart.
     const d = kind === 'date' && date(v);
     const hour = () => [...String(request).matchAll(/(?<![\d:])\d{1,2}(?::\d\d ?(?:[ap]\.?m)?| ?[ap]\.?m)(?![\d:])/gi)].some(([x]) => date(`1 may 2000 at ${x}`)?.t === d.t);
-    if (d && dates(request).some((x) => { const o = date(x); return o.d === d.d && o.y === d.y && (o.t === d.t || (d.t ? hour() : !o.t)); })) return true;
+    if (d && [...dates(request).map(date), ...datesIn(request)].some((o) => o.d === d.d && o.y === d.y && (o.t === d.t || (d.t ? hour() : !o.t)))) return true;
     if (!allowLoose) return inside && contains('text', request, v);
     return inside && w.length > 0 && w.every((x) => said.has(x) || (/^\d+$/.test(x) && said.has(String(Number(x)))));
   };
