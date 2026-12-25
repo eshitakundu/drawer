@@ -246,12 +246,18 @@ function lite(){R.dispose();const c=document.createElement('canvas');canvas.repl
  const fit=()=>{c.width=min(1920,Math.round(innerWidth*devicePixelRatio));c.height=Math.round(c.width*innerHeight/innerWidth);for(const b of im.values())b.close();im.clear();shown=-1};addEventListener('resize',fit);fit();
  const LP=200,LN=48,REST=[300,400,200,500],nx=(i,k)=>{if(i<LP)return i+k;const b=i-i%100;return b+((i-b+k)%LN+LN)%LN},far=(a,b)=>{const d=abs(a-b);return a>=LP&&d<LN?min(d,LN-d):d};let mix=0,held=0;
  // One request in forty can hang for half a minute on an ordinary connection, so a stuck one is dropped and asked again. Opened as a local file, fetch is blocked, so use an image there
- const have=new Map,grab=async n=>{if(location.protocol==='file:')return new Promise((ok,no)=>{const g=new Image;g.onload=()=>ok(g);g.onerror=no;g.src=n});
-  for(let w=4000;;w*=2)try{const r=await fetch(n,{signal:AbortSignal.timeout(w)});if(!r.ok)throw r.status;return await r.blob()}catch(e){if(w>2e4)throw e}};
+ const have=new Map,grab=async(n,again)=>{if(location.protocol==='file:')return new Promise((ok,no)=>{const g=new Image;g.onload=()=>ok(g);g.onerror=no;g.src=n});
+  for(let w=4000;;w*=2)try{const r=await fetch(n,{signal:AbortSignal.timeout(w),cache:again?'reload':'default'});if(!r.ok)throw r.status;return await r.blob()}catch(e){if(w>2e4||e>0)throw e}};
  // a rough version of the whole story first, so every scene has its picture; then the first scene's loop, then the rest. What the scroll is passing through goes first
  const run=(a,b,d)=>{const o=[];for(let i=a;i<b;i+=d)o.push(i);return o},todo=[...new Set([0,36,72,FN,...run(0,FN+1,12),...run(0,FN+1,4),...run(0,FN+1,2),...run(300,348,1),...run(0,FN+1,1),...run(400,448,1),...run(200,248,1),...run(500,548,1)])];
  const next=()=>{const a=FR(s),b=FR(target),p=a===b?0:todo.findIndex(i=>i>=min(a,b)-2&&i<=max(a,b)+2);return todo.splice(max(0,p),1)[0]};
- for(let n=0;n<10;n++)(async()=>{while(todo.length){const i=next();await grab(`frames/${String(i).padStart(3,'0')}.webp`).then(b=>have.set(i,b),()=>{})}})();
+ // While an update spreads, a picture can be missing for a moment, and the browser keeps that "not found" for a year. So the missing ones are asked for again later, past the cache.
+ // If not one is there, this is the old page and its folder is gone: load the page again, three times at most, further apart each time
+ const missed=[];let gone=false,went=3;try{went=+sessionStorage.errandAgain||0}catch{}
+ for(let n=0;n<10;n++)(async()=>{for(let r=0;r<5;r++){while(todo.length){const i=next();await grab(`frames/${String(i).padStart(3,'0')}.webp`,r).then(b=>have.set(i,b),e=>{missed.push(i);if(e===404)gone=true})}
+  if(r<4)await new Promise(k=>setTimeout(k,2000<<max(r,went)));
+  if(gone&&!have.size&&went<3){sessionStorage.errandAgain=++went;went=3;location.reload()}
+  todo.push(...missed.splice(0))}})();
  const whole=b=>{for(let i=0;i<LN;i++)if(!have.has(b+i))return false;return true},near=i=>{for(const k of im.keys())if(k<LP&&abs(k-i)<=6)return true;return false};
  const cropped=b=>{const k=min(1280/c.width,720/c.height),w=c.width*k,h=c.height*k;return createImageBitmap(b,(1280-w)/2,(720-h)/2,w,h,{resizeWidth:c.width,resizeHeight:c.height,resizeQuality:'low'})};
  const get=i=>{if(!have.has(i)||im.has(i)||busy.has(i))return;busy.add(i);cropped(have.get(i)).then(b=>{busy.delete(i);if(far(i,cur)>14||b.width!==c.width)b.close();else im.set(i,b)},()=>busy.delete(i))};

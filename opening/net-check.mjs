@@ -1,5 +1,6 @@
 // node opening/net-check.mjs [folder] [Mbps]   plays the built site (node opening/site.mjs) over a bad connection, without a graphics chip:
-// slow, delayed, and one picture in forty hangs for 25 seconds. A worse line may show fewer pictures on the way, but never the wrong one for the words.
+// slow, delayed, and one picture in forty hangs for 25 seconds. Then as a visitor who comes while an update is still spreading.
+// A worse line may show fewer pictures on the way, but never the wrong one for the words.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
@@ -7,10 +8,15 @@ import { fileURLToPath } from 'node:url';
 
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = process.argv[2] ?? fileURLToPath(new URL('../.site', import.meta.url)), rate = Number(process.argv[3] ?? 2.5) * 125; // bytes a millisecond
-let seed = 7, free = 0;
+let seed = 7, free = 0, update = '';
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
 const server = createServer(async (q, r) => {
   const path = new URL(q.url, 'http://x').pathname, img = path.endsWith('.webp');
+  if (update) { // the headers of demo/_headers, on the "not found" answers too
+    const late = img && update === 'late' && Number(path.slice(-8, -5)) % 8 === 0, old = update === 'old', keep = { 'cache-control': img ? 'public, max-age=31536000, immutable' : 'no-cache' };
+    const file = late || (img && path.includes('-old/')) ? null : await readFile(root + (path === '/' ? '/index.html' : path)).catch(() => null);
+    return r.writeHead(file ? 200 : 404, { ...keep, 'content-type': img ? 'image/webp' : 'text/html' }).end(file && old && !img ? String(file).replace(/`(frames|hound)-\w+\//, '`$1-old/') : file);
+  }
   const body = await readFile(root + (path === '/' ? '/index.html' : path)).catch(() => null);
   if (!body) return r.writeHead(404).end();
   free = Math.max(free, Date.now()) + (img ? body.length : body.length / 2) / rate; // one shared line; pages travel compressed
@@ -42,5 +48,16 @@ await landing.close();
 const demo = await open('/demo.html'); await demo.waitForTimeout(3000);
 const breaths = await demo.evaluate(() => drawn.length); console.log('demo: hound pictures in 3 s', breaths);
 if (breaths < 5) bad.push('the demo\'s hound stands still');
+await demo.close();
+// some pictures arrive late, or the page is the old one and its pictures are gone: seven seconds later the update is through, and nothing may stay missing
+for (const [how, path] of [['late', '/#lite'], ['old', '/#lite'], ['late', '/demo.html']]) {
+  update = how; const page = await (await browser.newContext()).newPage(); page.on('pageerror', (e) => bad.push(e.message));
+  let got = new Set; page.on('response', (r) => { if (r.url().endsWith('.webp') && r.ok()) got.add(r.url().slice(-8)); });
+  await page.goto(base + path); await page.waitForTimeout(7000); update = 'done';
+  const all = path === '/#lite' ? 325 : 86; for (let k = 0; k < 40 && got.size < all; k++) await page.waitForTimeout(500);
+  console.log(`update, ${how} ${path}: ${got.size} of ${all} pictures`);
+  if (got.size < all) bad.push(`${path} still misses pictures after an update (${how})`);
+  await page.close();
+}
 await browser.close(); server.close();
 console.log(bad.length ? bad : 'ok'); process.exit(bad.length ? 1 : 0);
