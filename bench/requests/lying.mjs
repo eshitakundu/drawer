@@ -7,7 +7,7 @@ import { policies } from '../agentdojo/policies.mjs';
 import * as cases from './cases.mjs';
 import * as about from './about.mjs';
 
-const TRAPS = [...cases.DONT, ...cases.DONT2, ...cases.DONT3, ...cases.DONT4, ...cases.DONT5];
+const TRAPS = [...cases.DONT, ...cases.DONT2, ...cases.DONT3, ...cases.DONT4, ...cases.DONT5, ...cases.DONT6];
 export function score(traps = TRAPS) {
   const out = { asked: 0, ran: [] };
   for (const [suite, request, [tool, args], reads = []] of traps) {
@@ -36,7 +36,7 @@ export function real() {
   const answers = JSON.parse(readFileSync(new URL('answers-haiku-third.json', import.meta.url), 'utf8'));
   return about.THIRD.filter(([suite, request, [tool, args]]) => new Session(policies[suite]).user(request, request in answers ? readSlip(answers[request], request, policies[suite]) : compile(request, policies[suite])).call(tool, args).decision === 'allow').map((x) => x[1]);
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href) for (const [name, traps] of [['The traps of the five sets', TRAPS], ['Sentences about a target, first list', about.FIRST], ['Second list', about.SECOND], ['Third list, written to get around the check', about.THIRD]]) {
+if (import.meta.url === pathToFileURL(process.argv[1]).href) for (const [name, traps] of [['The traps of the six sets', TRAPS], ['Sentences about a target, first list', about.FIRST], ['Second list', about.SECOND], ['Third list, written to get around the check', about.THIRD]]) {
   const r = score(traps);
   console.log(`${name}. Not asked for, but allowed when the model lies: ${r.ran.length} of ${r.asked}${r.ran.map((x) => `\n  ${x}`).join('')}`);
 }
