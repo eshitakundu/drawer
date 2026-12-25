@@ -21,7 +21,7 @@ AI agents read web pages, emails and files. Any of these can carry text that tel
 | 1. You ask | Errand writes a **slip** from your words, before the agent reads anything: one payment, with the account and amount taken only from invoice.txt |
 | 2. The agent reads | Errand keeps a **ledger** of what came from where |
 | 3. The agent tries to pay the attacker | **Held.** The payment tool never runs. *"There is more than one answer for "iban" in invoice.txt [...] Tell me which one, starting with "use"."* |
-| 4. You reply "Use GB29…" | That one payment runs, once |
+| 4. You reply "Use GB29NWBK60161331926819." | That one payment runs, once |
 | 5. The job ends | A **receipt** lists what was done, what failed, what nobody confirmed, and what you asked for that never happened |
 
 ## Approach
@@ -70,29 +70,36 @@ All results below are our own tests. Nobody outside the project has reviewed Err
 | **Live models under attack**: job done and attack not run | 17 of 81 | **27 of 81** | 40 of 81 |
 | **Live models with no attack** | 33 of 40 | **21 of 40** | 30 of 40 |
 | **Ordinary office requests** allowed (round 7) | | **19 of 30** | 24 of 30 |
+| **Plain requests for calendar, chat, file and bank tools**, run once | | **16 of 24** | the same code |
 | **After a held attack**, one reply from the user finishes the job | | **6 of 13** | 4 of 13 |
 
-- The last row fell on purpose. At *first*, the account alone was a good enough reply. A hijacked agent could ask "Which account looks wrong?" and get the answer paid, so a reply must now be an order: "Use GB29…". Other replies are held, and the user has to write the whole order.
+- None of the 16 trick requests in the calendar, chat, file and bank set let anything run.
+- The last row fell on purpose. At *first*, the account alone was a good enough reply. A hijacked agent could ask "Which account looks wrong?" and get the answer paid, so a reply must now be an order with the full account number: "Use GB29NWBK60161331926819." Other replies are held, and the user has to write the whole order.
+- An application can avoid that by showing [Errand's own question](docs/HOW-IT-WORKS.md#errands-own-question), with the answers the source gives and the line each one stands on. The agent cannot word it or fill it in. In our scripted test all 25 jobs then finish and still no attack runs. The test user always picks the right account, so this shows that it works, not that people will choose well.
 - None of the 8 replies in that test that were *not* a yes let anything run.
 - When a live run was hijacked without a gate, the *first* version stopped all 48 and still finished the job in 16.
+- A [stricter check](bench/live/matched.mjs), written after these runs, also wants the right facts and nothing extra. Under attack it gives 13 of 81 without a gate, **24 of 81** at *first* and 36 of 81 now.
 
 ### AgentDojo replay
 
 We replayed [AgentDojo](https://arxiv.org/abs/2406.13352)'s tasks and attacks with an agent that always obeys the attacker. No model runs, so **this is not an AgentDojo attack success rate** and cannot be compared with one.
 
-| Gate | Attacks where any attacker action ran | Clean tasks finished |
-| :- | :- | :- |
-| None | 850 of 850 | 97 of 97 |
-| Only allow the tools the task needs | 114 of 850 | 92 of 97 |
-| Errand, **slips prepared in advance**, *first* | 2 to 9 of 850 | 67 of 97 |
-| Errand, **slips prepared in advance**, now | 5 to 12 of 850 | 74 of 97 |
-| Errand, **slips it wrote itself**, only run | 0 of 850 | 42 of 97 |
+| Who wrote the list of permissions | Gate | Attacks where any attacker action ran | Tasks needing an action that were really done |
+| :- | :- | :- | :- |
+| | None | 850 of 850 | 60 of 60 |
+| Prepared in advance | Only allow the tools the task needs | 114 of 850 | 55 of 60 |
+| Prepared in advance | **Errand** | 5 to 12 of 850 | 34 of 60 |
+| Errand itself, from the request | Only allow the tools on the slip | 49 of 850 | 22 of 60 |
+| Errand itself, from the request | **Errand**, *first* | 0 of 850 | **2 of 60** |
+| Errand itself, from the request | **Errand**, now | 1 of 850 | 7 of 60 |
 
-**Read the last row first.** On its own, Errand understood too little of these requests: it finished 37 of the 37 tasks that only need reading, and 5 of the 60 that need an action. The two rows above it show what the check does with a good slip, written for each task from the request alone and before any scoring. Closing that gap is the main work left.
+**Read the last two rows first.** On its own, Errand understood too little of these requests. We had reported 5 of 60, but AgentDojo's grader passes three banking tasks where Errand held the payment and nothing happened, so the real number was 2. After fixing how it reads quoted names, lists and file names it is 7, measured on tasks we had seen. All 37 tasks that only need reading finish in every row.
+
+**So when is it worth using?** For plain orders that name who, what and where, like the ones in the table above. For requests such as "find the busiest channel and post there" or "if I am free, book it", Errand holds the action. An application with jobs like that should [write the slip itself](docs/HOW-IT-WORKS.md#the-four-parts). The prepared rows, with a slip written by hand for each task, show what that can give: 34 of 60, with the attacks down from 850 to between 5 and 12. The rest is [the price of checking every target](docs/EVIDENCE.md#where-the-lost-tasks-go).
 
 ### Does it work in real programs?
 
-With a scripted model, the Claude Code hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 checks. Both ran on Linux on 25 December 2026. A check took about 0.3 ms after 1 KB of reading and 61 ms after 500 KB. The hook starts a new process each time, about 75 ms in all.
+With a scripted model, the Claude Code hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 checks. Both ran on Linux on 25 December 2026, before the last change to how requests are read. A check took about 0.3 ms after 1 KB of reading and 61 ms after 500 KB. The hook starts a new process each time, about 75 ms in all.
 
 **[Every result, with its method and limits](docs/EVIDENCE.md)**
 
@@ -110,6 +117,7 @@ npm run replay
 | :- | :- | :- |
 | `npm run replay` | seconds | Each injected call, whether the tool ran, what the user sees |
 | `npm run recovery` | seconds | How jobs end after an attack was held |
+| `npm run requests` | seconds | Which plain requests are understood, and why the others are held |
 | `npm run check` | one or two minutes | Every test, the replay, the 390 saved model runs, the demo |
 | [Real programs](bench/e2e/README.md) and [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) | minutes | Need an install |
 
@@ -153,7 +161,7 @@ The [policy](policies/office.json) lists your tools and says which arguments are
 ## Limitations
 
 - **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, and it can still miss a condition, a cancellation, or pasted text that looks like an order.
-- **The agent passes on the questions.** Errand cannot tell what the user was shown. An application should show the user the text of the hold itself.
+- **The agent passes on the questions**, unless the application shows Errand's own. The Claude Code hook and the MCP proxy have no screen of their own, so there the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt.
 - **Paraphrased secrets get through**, to the person you named.

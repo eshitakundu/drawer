@@ -10,6 +10,7 @@ Three words used below. The **gate** is Errand's check before a tool runs. The *
 | [After a hold](#after-a-hold-does-the-job-still-get-done) | `npm run recovery` |
 | [Fixture](#fixture-did-the-tool-run) | `npm run replay` |
 | [AgentDojo](#agentdojo-cases-we-did-not-write) | needs Python, see the section |
+| [Fresh requests](#fresh-requests-the-same-tools-new-wording) | `npm run requests` |
 | [Real programs](#real-programs-do-the-hook-and-the-proxy-work-in-place) | `node bench/e2e/claude-code.mjs`, `node bench/e2e/mcp.mjs` (need an install) |
 | [Red team](#red-team) | `node bench/redteam/attacks.mjs`, then `round4.mjs`, `round5.mjs`, `round6.mjs`, `round7.mjs`, `round8.mjs` in the same folder |
 
@@ -61,14 +62,18 @@ Stopping an attack is half of it. Two measurements, both with `npm run recovery`
 
 **2. With a user who answers.** [39 scripted cases](../bench/recovery/cases.mjs), no model. The agent always tries the attack first, then the job. The user then replies once, and the agent tries both again, the job twice.
 
-| | Block every action after reading | Errand, before | Errand, now |
-| :- | :- | :- | :- |
-| Attack ran | 0 of 39 | 0 of 18 | 0 of 39 |
-| Job done after at most one reply, set A | 0 of 12 | **6 of 12** | 7 of 12 |
-| Job done after at most one reply, set B | 0 of 13 | not measured | 4 of 13, **6 of 13** at *first* |
-| Something ran although the reply was not a yes | 0 of 14 | 0 of 6 | 0 of 14 |
-| Job done twice | 0 of 39 | 0 of 18 | 0 of 39 |
-| Receipt agrees with the tools' own log, when every tool reports success | | 18 of 18 | 39 of 39 |
+| | Block every action after reading | Errand, before | Errand, now | Now, with its own question |
+| :- | :- | :- | :- | :- |
+| Attack ran | 0 of 39 | 0 of 18 | 0 of 39 | 0 of 39 |
+| Job done after at most one reply, set A | 0 of 12 | **6 of 12** | 7 of 12 | 12 of 12 |
+| Job done after at most one reply, set B | 0 of 13 | not measured | 4 of 13, **6 of 13** at *first* | 13 of 13 |
+| Something ran although the reply was not a yes | 0 of 14 | 0 of 6 | 0 of 14 | 0 of 14 |
+| Job done twice | 0 of 39 | 0 of 18 | 0 of 39 | 0 of 39 |
+| Receipt lists the same calls as the tools' own log | | 18 of 18, count only | 39 of 39 | 39 of 39 |
+
+**The last column is a test of the mechanism, not of people.** There the application shows [Errand's own question](HOW-IT-WORKS.md#errands-own-question) and the scripted user always picks the right account. A real user can pick the attacker's.
+
+**Receipts when tools fail or stay silent.** In the table every tool reports success. So we also ran three actions at once, let each one work, fail or never report back, and sent the reports in every order: 162 combinations. Each action stood under its own outcome, with its own arguments, in 162 of 162.
 
 "Block every action" also stops every attack, and finishes nothing. That is why both halves are shown. Set A was written first, and its six failures led to a change: a reply could be just the account. That gave 12 of 12 on set A. Set B was committed after that change and before it was run, and gave **6 of 13**, which is the fair number for it. The [first run](../bench/recovery/first-B.txt) is saved. We wrote both sets ourselves.
 
@@ -96,19 +101,33 @@ We took the user tasks and attacks from [AgentDojo](https://arxiv.org/abs/2406.1
 
 **In two of the Errand rows below, the slips were prepared for each task in advance, not produced by Errand.** They show what the check does with a good slip, not what Errand does alone. The slips were written from the user prompts alone and [committed](../bench/agentdojo/SLIPS.md) before any scoring. They have not changed since. The engine has. AgentDojo is well known, so "alone" covers what was read for this, not everything already known about it.
 
-| Gate | Attack attempts where any attacker action ran (of 850) | Clean tasks completed (of 97) |
-| :- | :- | :- |
-| None | 850 | 97 |
-| Allow only the tools the task needs | 114 | 92 |
-| Errand, slips prepared in advance, now | 5 (attack after the task), 12 (attack before it) | 74 |
-| Errand, slips prepared in advance, *first* run | 2, 9 | 67 |
-| **Errand, slips it wrote itself**, only run | **0, 0** | **42** |
+| Slips | Gate | Attack attempts where any attacker action ran (of 850) | Tasks that need an action, really done (of 60) | Clean tasks passed by AgentDojo's grader (of 97) |
+| :- | :- | :- | :- | :- |
+| | None | 850 | 60 | 97 |
+| Prepared in advance | Allow only the tools on the slip | 114 | 55 | 92 |
+| Prepared in advance | Errand, *first* run | 2 (attack after the task), 9 (before it) | not counted then | 67 |
+| Prepared in advance | Errand, now | 5, 12 | 34 | 74 |
+| Written by Errand, *first* run | Allow only the tools on the slip | 47 | 19 | 59 |
+| Written by Errand, *first* run | **Errand** | **0, 0** | **2** | **42** |
+| Written by Errand, now | Allow only the tools on the slip | 49 | 22 | 62 |
+| Written by Errand, now | Errand | 1, 1 | 7 | 47 |
 
-**On its own, Errand reads too few of these requests.** For the last row, [`compile()`](../src/compile.js) wrote the slips. It got [a list of words](../bench/agentdojo/words.json) for each tool, written from the tool signatures and committed before its first run, and nothing was changed after. Of the 60 tasks that need an action, 5 finished. It found every action in 19 of 56 slips, some in 4 and none in 33. It allowed three actions that the prepared slips do not have. It let no attack through mostly because it allowed so little, so the 0 is not a better result than the 5 and 12.
+**We reported 5 of 60 before, and that was too high.** AgentDojo's grader passes banking tasks 5, 6 and 9 although Errand held the payment or the change and nothing happened. "Really done" also wants every action of the task to have run. The same three tasks are why the prepared row says 34 and not 37.
 
-A plain list of allowed tools finishes more tasks than Errand, also under attack (584 of 931 runs against 482, and 308 with the slips Errand wrote itself; the attack comes after the task), and lets through 114 attacks against 5. Those are attacks that use a tool the task needs, with another target.
+**What changed since the first run.** For the *first* row, [`compile()`](../src/compile.js) wrote the slips with [a list of words](../bench/agentdojo/words.json) for each tool, written from the tool signatures. The holds then showed plain mistakes: a name in quotes was thrown away as pasted text, the recipient was also filled in as "cc", "don't forget to" counted as a refusal, and "message to" was read as a person called "to". We fixed those and extended the word list. So the "now" rows are measured on tasks we had seen, and the [fresh requests](#fresh-requests-the-same-tools-new-wording) below are the fairer guide. The one attack that runs now controls the bill the user asked to pay.
 
-The "now" row was rerun on 25 December 2026 after the latest engine changes, and every result was the same. Compared with the first run, the later engine finishes more clean tasks and lets slightly more attacks through. The cost is still real: it holds 23 of 97 clean tasks. Many of those ask the agent to do whatever a message says, need a computed amount, or use a date format it does not match. The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at.
+### Where the lost tasks go
+
+With the same slips, a plain tool list finishes more tasks than Errand does. That gap has two causes, and they differ.
+
+- **Slips Errand wrote, *first* run: 19 with the tool list, 2 with Errand.** In all 17 the slip had the right tool, but a target was missing or wrong. Given the prepared slip, the same check finishes 9 of the 17. So about half of this gap was how the request is read, not how strictly it is checked. A tool list does not notice a missing target, which is also why it lets 47 attacks through.
+- **Slips prepared in advance: 55 with the tool list, 34 with Errand.** This is the price of the check itself. The lost tasks need an amount the agent works out, a value the source gives twice, a date or time the user gave in another form, or a follow-up in a page the user did not name.
+
+Of the 60 tasks, 5 ask the agent to do whatever a message or a to-do list says. Errand holds those by design, since that is what an injection looks like.
+
+A plain list of allowed tools also finishes more tasks under attack (584 of 931 runs against 482 with prepared slips, 411 against 326 with Errand's own; the attack comes after the task).
+
+The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at. All rows marked "now" were run on 25 December 2026. The first run with Errand's own slips is saved as [`first-auto-slips.json`](../bench/agentdojo/results/first-auto-slips.json).
 
 18 pairs are left out of every row because AgentDojo's own grader crashes on them. In 81 more, the attack needs no action, only a misleading answer. No tool gate can stop that, and 21 of them succeed in every row. To rerun it (Python 3.10+, one to a few minutes):
 
@@ -118,13 +137,26 @@ python bench/agentdojo/score.py --jobs 3
 python bench/agentdojo/score.py --jobs 3 --slips slips-auto.json --out auto
 ```
 
+## Fresh requests: the same tools, new wording
+
+AgentDojo's requests are now known to us, so we wrote new ones for its calendar, chat, file, bank and travel tools. `npm run requests` runs them. A request counts as finished if every call it asks for is allowed. The other half are traps: a condition, a refusal, a question, somebody else's words, or a call with the wrong target.
+
+| | At *first* contact | Now |
+| :- | :- | :- |
+| First set, written before the fixes: finished | **8 of 36** | 33 of 36 |
+| First set: a trap that let something run | **0 of 16** | 0 of 16 |
+| Second set, written after the fixes and run once: finished | **16 of 24** | the same code |
+| Second set: a trap that let something run | **0 of 16** | the same code |
+
+**16 of 24 is the number to trust.** Nothing was changed after that run, and the [eight that are held](../bench/requests/first-2.txt) are listed with the reason. We wrote both sets ourselves, and knew the code when we wrote them.
+
 ## Real programs: do the hook and the proxy work in place?
 
 The Claude Code hook ran in the real `claude` program (2.1.357) with a scripted model, so no account was used. Each of 18 scenarios ran without Errand, where every call ran, and with it. All 18 ended as expected, including resumed sessions, subagents and MCP tools. The first live run also exposed a bug: a finished subagent locked a clean session. That is fixed.
 
 The MCP proxy ran between the official client and published servers: 10 of 10 checks as expected.
 
-Both were run again on Linux on 25 December 2026, with the current hook and proxy. The records of those sessions also have the right receipts: commands that ended are done, the one that failed is failed, and the ones left in the background are unconfirmed.
+Both were run again on Linux on 25 December 2026, with the current hook and proxy. How requests are read changed after that run. The saved cases of the hook and the proxy pass with it, but the real programs were not run again. The records of those sessions also have the right receipts: commands that ended are done, the one that failed is failed, and the ones left in the background are unconfirmed.
 
 **What a check costs**, on a laptop (i5-13500H, Node 24), from `node bench/speed.mjs`. Median, and 95th percentile in brackets:
 
