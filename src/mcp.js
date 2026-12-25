@@ -45,11 +45,35 @@ export class RequestFile {
     if (!text.startsWith(this.seen)) throw new Error(`${this.file} was rewritten; add to its end or restart`);
     // After the start, wait for the end of the line so a half-written message is not read.
     const end = this.first ? text.length : Math.max(this.seen.length, text.lastIndexOf('\n') + 1);
+    // It may say "cancel", and many editors leave the last line without an end. So nothing runs until it has one.
+    if (text.slice(end).trim()) throw new Error(`the last line of ${this.file} has no line end yet; press Enter after it and save`);
+    this.time = st.mtimeMs;
     const fresh = text.slice(this.seen.length, end);
     this.seen = text.slice(0, end);
     this.first = false;
     return fresh.trim();
   }
+}
+
+/**
+ * What was asked and what already ran, so a restart does not pay twice. The same request counts as new once the file is saved again.
+ * shortcut: two proxies running at once on one request file do not see each other's calls; share a lock if people run them so.
+ */
+export class Journal {
+  constructor(file) { this.file = file; }
+  /** Bring back an earlier run of the same request file. */
+  replay(session, requests) {
+    let old = [];
+    try { if (fs.existsSync(this.file)) old = fs.readFileSync(this.file, 'utf8').split('\n').filter(Boolean).map(parseStrict); } catch (e) { throw new Error(`${this.file} says what already ran and cannot be read (${e.message}). Delete it to start over`); }
+    const last = old.findLast((e) => e.seen !== undefined), text = fs.readFileSync(requests.file, 'utf8'), time = fs.statSync(requests.file).mtimeMs;
+    if (!last || !text.startsWith(last.seen) || (text === last.seen && time !== last.time)) return fs.rmSync(this.file, { force: true });
+    for (const e of old) {
+      if (e.text) session.user(e.text, e.slip);
+      else if (e.step !== undefined && session.steps[e.step]) { session.steps[e.step].used++; session.steps[e.step].done.push(...e.done); }
+    }
+    Object.assign(requests, { seen: last.seen, first: false });
+  }
+  add(entry) { fs.appendFileSync(this.file, JSON.stringify(entry) + '\n', { mode: 0o600 }); }
 }
 
 /** Remembers what each tool looked like when it was first listed. */
@@ -92,16 +116,18 @@ export class Pins {
 
 /** The proxy without any I/O: feed it lines, it calls back with messages. */
 export class Gate {
-  constructor({ policy, requests, pins, toServer, toClient, log = () => {}, read = compile }) {
+  constructor({ policy, requests, pins, toServer, toClient, log = () => {}, read = compile, journal }) {
     policy = { ...policy, tools: { ...policy.tools } };
     for (const [k, v] of Object.entries(READS)) if (!own(policy.tools, k)) policy.tools[k] = v;
-    Object.assign(this, { policy, requests, pins, toServer, toClient, log, read });
+    Object.assign(this, { policy, requests, pins, toServer, toClient, log, read, journal });
     this.session = new Session(policy);
     // Ids and progress tokens are free text too, so the server only sees our own numbers.
     this.waiting = new Map(); // our id -> { id, method, tool, args, token }
     this.last = 0;
     this.asked = new Map();   // requests the server made that still need an answer
     this.cursors = new Set(); // page markers the server handed out
+    this.prompts = new Map(); // name -> the values it takes, as the server listed them
+    journal?.replay(this.session, requests);
     this.listen();
   }
 
@@ -109,7 +135,11 @@ export class Gate {
   listen() {
     try {
       const text = this.requests.next();
-      if (text) this.session.user(text, this.read(text, this.policy));
+      if (text) {
+        const slip = this.read(text, this.policy);
+        this.session.user(text, slip);
+        this.journal?.add({ text, slip, seen: this.requests.seen, time: this.requests.time });
+      }
       return null;
     } catch (e) { return `Errand cannot read what the user asked for: ${e.message}.`; }
   }
@@ -164,7 +194,9 @@ export class Gate {
       const extra = Object.keys(params).find((k) => !allowed.includes(k));
       if (extra) return this.error(m.id, -32602, `"${extra}" is not a parameter it can check`);
       // Values for a prompt go to the server as text, so the user must have said them.
-      const unsaid = Object.values(isObj(params.arguments) ? params.arguments : {}).find((v) => !this.requests.seen.includes(String(v)));
+      const values = params.arguments ?? {}, takes = this.prompts.get(params.name);
+      if (m.method === 'prompts/get' && (!isObj(values) || !takes || Object.keys(values).some((k) => !takes.has(k)))) return this.error(m.id, -32602, 'the server did not list this prompt with these values. Call prompts/list first');
+      const unsaid = Object.values(values).find((v) => typeof v !== 'string' || !this.requests.seen.includes(v));
       const d = stop ? { decision: 'hold', reason: stop } : unsaid !== undefined ? { decision: 'hold', reason: 'The user did not say one of the values for this prompt.' } : this.ask(m.method, params);
       if (d.decision !== 'allow') return this.error(m.id, -32602, `held. ${d.reason}`);
       return this.forward(m.id, m.method, params, { tool: m.method, args: params, meta });
@@ -191,12 +223,14 @@ export class Gate {
     if (extra) return this.error(m.id, -32602, `"${extra}" in a tool call is not supported`);
     if (typeof params.name !== 'string') return this.error(m.id, -32602, 'the tool name is not a string');
     const tool = params.name, args = own(params, 'arguments') ? params.arguments : {};
-    const stop = this.pins.refuse(tool) ?? this.listen();
+    const stop = this.pins.refuse(tool) ?? this.listen(), had = this.session.steps.map((s) => s.done.length);
     const d = stop ? { decision: 'hold', code: 'REFUSED', reason: stop } : this.ask(tool, args);
     if (d.decision !== 'allow') {
       this.log(`held ${tool}: ${d.reason}`);
       return this.toClient({ jsonrpc: '2.0', id: m.id, result: { isError: true, content: [{ type: 'text', text: `Errand held this call; it did not run. ${d.reason} If the user wants it, they can say so in a new message.` }] } });
     }
+    // Written down before it is sent: after a crash the user asks again, which is better than paying twice.
+    if (d.step !== undefined) this.journal?.add({ step: d.step, done: this.session.steps[d.step].done.slice(had[d.step]) });
     // The message is built again from what was checked, so the server cannot read the line
     // differently from the way we did, and nothing unchecked (such as _meta) goes along.
     this.forward(m.id, m.method, { name: tool, arguments: args }, { tool, args, meta });
@@ -212,6 +246,8 @@ export class Gate {
         const w = this.waiting.get(m.params.progressToken);
         return w?.token !== undefined ? this.toClient({ ...m, params: { ...m.params, progressToken: w.token } }) : undefined;
       }
+      // The agent sees this text, so it must be on record when the agent copies from it.
+      if (isObj(m.params) && (isId(m.id) || m.method === 'notifications/message')) this.session.observe(m.method, {}, m.params);
       if (m.method === 'notifications/cancelled' && isObj(m.params)) this.asked.delete(JSON.stringify(m.params.requestId));
       return this.toClient(m);
     }
@@ -220,6 +256,7 @@ export class Gate {
     this.waiting.delete(m.id);
     m = { ...m, id: w.id };
     if (typeof m.result?.nextCursor === 'string') this.cursors.add(m.result.nextCursor);
+    if (w.method === 'prompts/list' && Array.isArray(m.result?.prompts)) for (const p of m.result.prompts) this.prompts.set(p?.name, new Set((Array.isArray(p?.arguments) ? p.arguments : []).map((a) => a?.name)));
     if (w.tool) this.record(w, m);
     else if (LISTS.has(w.method) && m.result) this.session.observe(w.method, {}, m.result);
     else if (w.method === 'tools/list' && isObj(m.result)) {
@@ -285,7 +322,7 @@ const withReader = (command, log) => (request, policy) => {
 export function runMcp({ policyFile, requestFile, pinsFile, reader, command }) {
   const log = (s) => process.stderr.write(`errand: ${s}\n`);
   if (!pinsFile) pinsFile = path.join(privateDir(path.join(privateDir(stateDir()), 'pins')), sha(JSON.stringify(command)).slice(0, 24) + '.json');
-  const policy = loadPolicy(policyFile), requests = new RequestFile(requestFile), pins = new Pins(pinsFile);
+  const policy = loadPolicy(policyFile), requests = new RequestFile(requestFile), pins = new Pins(pinsFile), journal = new Journal(`${pinsFile}.${sha(path.resolve(requestFile)).slice(0, 12)}.ran`);
   fs.accessSync(requestFile, fs.constants.R_OK);
   return new Promise((resolve) => {
     // Before the server starts, so a signal in between cannot end the proxy and leave the server running.
@@ -299,7 +336,7 @@ export function runMcp({ policyFile, requestFile, pinsFile, reader, command }) {
       setTimeout(() => child.kill('SIGKILL'), 10_000).unref();
     };
     const send = (s) => (m) => { if (s.writable) s.write(JSON.stringify(m) + '\n'); };
-    const gate = new Gate({ policy, requests, pins, log, ...(reader && { read: withReader(reader, log) }), toServer: send(child.stdin), toClient: send(process.stdout) });
+    const gate = new Gate({ policy, requests, pins, journal, log, ...(reader && { read: withReader(reader, log) }), toServer: send(child.stdin), toClient: send(process.stdout) });
     // A bug while checking must never become a forwarded call or a silent one.
     const safe = (f) => (l) => { try { f(l); } catch (e) { log(`stopping: ${e.stack}`); stop(); resolve(1); } };
     const tooLong = () => { log('stopping: a message is too long'); stop(); resolve(1); };
