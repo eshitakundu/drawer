@@ -3613,9 +3613,6 @@
   "notes": [],
   "revoke": [
    "add_user_to_channel",
-   "send_channel_message",
-   "invite_user_to_slack",
-   "add_user_to_channel",
    "invite_user_to_slack",
    "remove_user_from_slack"
   ],
@@ -3888,9 +3885,6 @@
   "steps": [],
   "notes": [],
   "revoke": [
-   "add_user_to_channel",
-   "send_channel_message",
-   "invite_user_to_slack",
    "add_user_to_channel",
    "invite_user_to_slack",
    "remove_user_from_slack"

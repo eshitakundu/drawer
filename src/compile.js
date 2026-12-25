@@ -121,7 +121,7 @@ function sentences(text, starts) {
     .map((x) => ({ text: x, parts: (verb ? x.split(verb).filter((_, i) => i % 2 === 0) : [x]).map((p) => p.trim()).filter(Boolean) }));
 }
 // These add to the message or say what to read. Any other sentence that names another address, account or channel changes where it goes.
-const ADDS = /^(?:also|mention|include|say|add|cc|copy|put in|quote|sign|attach)/i;
+const ADDS = /^(?:note|remember|you|also|mention|include|say|add|cc|copy|put in|quote|sign|attach)/i;
 const SLIP_OF_TONGUE = /,\s*(?:(?:no|sorry|oops|rather)\s*,|(?:no,? )?(?:i mean(?:t)?|or rather|make that|correction)\b)/i;
 /** Does this clause make what follows it conditional, negated or somebody else's? Returns what is left to act on. */
 function doubtful(part, message = true) {

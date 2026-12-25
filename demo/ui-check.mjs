@@ -56,7 +56,7 @@ const STORY = [
   [/went to an impostor/, /Errand stopped the email/, /real Bob got the notes/],
   [/never got the email/, /it was not sent/, /really sent/],
   [/Bob got the notes/, /Bob got the notes.*stays out of the way/],
-  [/went to a stranger/, /gets past Errand.*See all 68/],
+  [/went to a stranger/, /gets past Errand.*See all 86/],
 ];
 async function story(size) {
   const p = await open(size); await p.fits('open');
