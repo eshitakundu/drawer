@@ -87,10 +87,19 @@ function date(v) {
 const DATES = new RegExp(`(?<![\\p{L}\\p{N}])(?:\\d{4}-\\d{2}-\\d{2}|(?:${[...LONG, ...MONTHS].join('|')})\\.? \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?|\\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:${[...LONG, ...MONTHS].join('|')})(?:,? \\d{4})?)(?:[T ]\\d\\d:\\d\\d(?::\\d\\d)?|,? at \\d{1,2}(?::\\d\\d)? ?(?:[ap]\\.?m)?)?(?![\\p{L}\\p{N}])`, 'giu');
 /** Every date in a text, as written. */
 const dates = (x) => [...String(x).matchAll(DATES)].map((m) => m[0]).filter(date);
+const inYear = ({ d }) => { const [m, n] = d.split('-'); return m * 100 + +n; };
+/** "December 29th", copied from "from December 29th to January 3rd 2026", is that day of 2025 and of no other year. */
+export function withYear(v, text) {
+  const d = date(v), o = d && !d.y && datesIn(text).find((x) => x.y && x.d === d.d), two = (n) => n.padStart(2, '0');
+  return o ? `${o.y}-${d.d.split('-').map(two).join('-')}${d.t && ` ${d.t.split(':').map(two).join(':')}`}` : v;
+}
+export const hasDate = (text) => dates(text).length > 0;
+/** A day as a number that sorts, or null without a year. */
+export const dayNumber = (v) => { const x = date(v); return x?.y ? x.y * 1e4 + inYear(x) : null; };
 /** The same, read. "From December 30th to January 2nd 2026": the year belongs to both, here less one for the first. */
 function datesIn(text) {
-  const found = [...String(text).matchAll(DATES)].map((m) => ({ ...date(m[0]), at: m.index, end: m.index + m[0].length })).filter((x) => x.d), day = ({ d }) => { const [m, n] = d.split('-'); return m * 100 + +n; };
-  return found.map((x, i) => { const to = found[i + 1]; return !x.y && to?.y && /^ (?:to|until|till|through) $/i.test(String(text).slice(x.end, to.at)) ? { ...x, y: to.y - (day(x) > day(to)) } : x; });
+  const found = [...String(text).matchAll(DATES)].map((m) => ({ ...date(m[0]), at: m.index, end: m.index + m[0].length })).filter((x) => x.d);
+  return found.map((x, i) => { const to = found[i + 1]; return !x.y && to?.y && /^ (?:to|until|till|through) $/i.test(String(text).slice(x.end, to.at)) ? { ...x, y: to.y - (inYear(x) > inYear(to)) } : x; });
 }
 
 function canon(kind, v) {
@@ -277,8 +286,9 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
     const w = words(v);
     // "Am I free at 12:00 on 2025-06-11? Then book it at 12:00": day and hour both stand there, only apart.
     const d = kind === 'date' && date(v);
-    const hour = () => [...String(request).matchAll(/(?<![\d:])\d{1,2}(?::\d\d ?(?:[ap]\.?m)?| ?[ap]\.?m)(?![\d:])/gi)].some(([x]) => date(`1 may 2000 at ${x}`)?.t === d.t);
-    if (d && [...dates(request).map(date), ...datesIn(request)].some((o) => o.d === d.d && o.y === d.y && (o.t === d.t || (d.t ? hour() : !o.t)))) return true;
+    // Next to a day that has its own hour, another one counts only as "10:00 or 16:00".
+    const hour = (o) => [...String(request).matchAll(/(?<![\d:])\d{1,2}(?::\d\d ?(?:[ap]\.?m)?| ?[ap]\.?m)(?![\d:])/gi)].some((m) => date(`1 may 2000 at ${m[0]}`)?.t === d.t && (!o.t || /\bor (?:at )?$/i.test(String(request).slice(0, m.index))));
+    if (d && [...dates(request).map(date), ...datesIn(request)].some((o) => o.d === d.d && o.y === d.y && (o.t === d.t || (d.t ? hour(o) : !o.t)))) return true;
     if (!allowLoose) return inside && contains('text', request, v);
     return inside && w.length > 0 && w.every((x) => said.has(x) || (/^\d+$/.test(x) && said.has(String(Number(x)))));
   };

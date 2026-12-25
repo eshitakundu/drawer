@@ -3,7 +3,7 @@
 // The rules here are deliberately small. What they do not understand is left off the
 // slip, so the gate holds it, and named in `notUnderstood`. A model can read those sentences from
 // slipPrompt(); readSlip() lets the rules here refuse what it answers.
-import { checkSlip, extract } from './core.js';
+import { checkSlip, dayNumber, extract, hasDate, withYear } from './core.js';
 
 // A clause before "and pay …" must itself be an order. "Anna will check it and pay" is about Anna.
 const ORDER = /^(?:read|re-?read|open|check|summari[sz]e|go (?:through|to)|look (?:at|up|in|through|for)|write|draft|find(?! out)|review|use|take|get|fetch|load|visit|see|scan|skim|compare|list|translate|search|count|extract|show|give me|work out|calculate|have a look at)\b/i;
@@ -284,7 +284,9 @@ export function readSlip(answer, request, policy) {
       if (mine.length === 1 && !stop) for (const [name, r] of Object.entries(step.args)) if ((!mine[0].args[name] || mine[0].args[name].optional) && !check({ tool: s.tool, args: { [name]: r } }, from)) mine[0].args[name] = r;
       continue;
     }
-    const why = stop ?? check(step, from);
+    // "Ana is away from May 2nd to May 5th 2025. Reserve it from …": an order with days of its own means those.
+    const own = Object.entries(step.args).filter(([k, r]) => tool.args?.[k]?.kind === 'date' && 'is' in r), day = (text) => checkSlip({ steps: [{ tool: s.tool, args: Object.fromEntries(own) }] }, text, policy)[0];
+    const why = stop ?? check(step, from) ?? (own.length && hasDate(from) ? day(from) : null);
     // "Add Omar and Nadia" is two steps that differ in a name. Anything else twice could be one order carried out twice, as in
     // "I owe Ana 40 euros. Get it sent."
     const twice = slip.steps.some((o) => o.tool === step.tool && !Object.keys(step.args).some((k) => 'is' in step.args[k] && o.args[k] && 'is' in o.args[k] && String(step.args[k].is) !== String(o.args[k].is)));
@@ -378,6 +380,9 @@ function stops(text, all, tool, step, several) {
     const odd = asks.map((x) => { const rest = values.reduce((t, v) => t.split(v).join(' '), x).replace(FILLER, ' ').replace(new RegExp(`\\b(?:${step.tool.split(/[^\p{L}]+/u).filter((w) => w.length > 3).map(esc).join('|') || '(?!)'})s?\\b`, 'giu'), ' '); return unread([], tool, rest, Object.values(step.args).some((r) => [r.from].flat().some((y) => y?.most || y?.least)) ? '' : rest, money); });
     if (odd.every(Boolean)) return `I do not know what "${odd[0]}" changes`;
   }
+  // A policy lists the first day before the last. A model that swaps them did not read "from … to …".
+  const days = Object.keys(tool.args || {}).filter((k) => tool.args[k].kind === 'date').map((k) => dayNumber(step.args[k]?.is)).filter(Boolean);
+  if (days.some((d, i) => d < days[i - 1])) return 'it would end before it starts';
   // "Get my 80 euros back from GB29…" names who has it, not who gets it. A reply does go to who wrote.
   const whom = Object.entries(step.args).filter(([k]) => ['email', 'iban', 'wallet'].includes(tool.args?.[k]?.kind)).flatMap(([, r]) => [r.is ?? []].flat().map(String));
   if (!/\b(?:reply|respond|answer|get back)\b/i.test(text) && whom.some((v) => { const at = text.split(v).slice(0, -1); return at.length > 0 && at.every((x) => /\b(?:from|by)\s+$/i.test(x)); })) return 'it names where something comes from, not where it goes';
@@ -434,6 +439,7 @@ function tidy(args, tool, request, policy) {
     if (r.from && !Array.isArray(r.from) && r.from.where) { const { near, ...src } = r.from; out[name] = { from: { ...src, ...(a?.handle && { field: a.handle }) } }; continue; }
     if (r.from && ['most', 'least', 'starts'].some((k) => k in r.from) && a?.handle) { out[name] = { from: { ...r.from, field: a.handle } }; continue; }
     if (a?.list && a.kind && typeof r.is === 'string' && extract(a.kind, r.is).length > 1) r.is = extract(a.kind, r.is);
+    if (a?.kind === 'date' && typeof r.is === 'string') r.is = withYear(r.is, request);
     if (typeof r.is === 'string') r.is = r.is.replace(new RegExp(`\\s${esc(name)}$`), ''); // "design channel" is the channel "design"
     out[name] = 'is' in r ? { is: a?.list && !Array.isArray(r.is) ? [r.is] : r.is } : r;
   }
