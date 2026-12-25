@@ -101,7 +101,9 @@ void main(){vec2 e=vE;float x=e.x,z=max(0.,1.-x*x);e.y-=.10*x;
  ir*=mix(1.25,.42,smoothstep(.10,.80,u))*(1.-.92*smoothstep(.74,1.,u));ir+=vec3(.85,.92,1.)*exp(-pow((u-.20+.06*(f-.5))*9.,2.))*.30*(.4+f);
  ir*=.45+.95*smoothstep(-.5,.45,dot(normalize(c0+1e-5),vec2(.35,-.94))*u);
  ir*=smoothstep(P-ar,P+ar+.012,r+.012*(f-.5));
- ir=mix(ir,vec3(.62,.012,.010)*pow(dot(ir,vec3(.42)),1.7),uRim);
+ // the red behind the eye already shows at the edge of the iris, and closes in on the pupil as you go through
+ float sp=u+.35*(f-.5)+.95*uRim;
+ ir=mix(mix(ir,vec3(1.75,.045,.040)*pow(dot(ir,vec3(.36)),1.25),smoothstep(.18,.62,sp)),vec3(.62,.012,.010)*pow(dot(ir,vec3(.42)),1.7),uRim);
  vec3 wh=vec3(.030,.032,.038)*(1.-.75*smoothstep(.45,1.05,abs(x)));vec3 c=mix(ir,wh,smoothstep(R-.02-ar,R+.025+ar,r));
  c*=smoothstep(-.02,.30,up-e.y)*.86+.14;c*=smoothstep(-.01,.12,e.y-dn)*.6+.4;
  // the ring, seen in the eye
@@ -163,19 +165,19 @@ let W=0,H=0,pr=min(devicePixelRatio,1.5),target=0,s=0;
 const N=3,ps=V(0,0,0),lk=V(0,0,0),pu=V(0,0,0),dir=V(0,-1,-.102).normalize(),home=V(.12,0,1.60),FT=tan(15*PI/180),LG=Math.log;
 const scr=()=>{target=Math.round(N*min(1,max(0,scrollY/(root.scrollHeight-innerHeight))))};
 // one scroll, one scene; the change then plays by itself
-const go=dt=>{const d=target-s;k=dt*max(.62,abs(d)*1.9-1.2);s=still||abs(d)<=k?target:s+Math.sign(d)*k;if(again&&s===N)loop()};
-let lap=false,again=false;const loop=()=>{again=false;s=0;lap=true;scrollTo({top:innerHeight,behavior:'instant'})};let quiet=0,until=0,push=0,glide=0;addEventListener('wheel',e=>{if(e.ctrlKey||root.classList.contains('nogl'))return;e.preventDefault();const n=performance.now(),d=e.deltaY*(e.deltaMode?30:1);if(n-quiet>140){push=0;glide=0}
+const go=dt=>{const d=target-s;k=dt*max(.62,abs(d)*1.9-1.2);s=still||abs(d)<=k?target:s+Math.sign(d)*k};
+let quiet=0,until=0,push=0,glide=0;addEventListener('wheel',e=>{if(e.ctrlKey||root.classList.contains('nogl'))return;e.preventDefault();const n=performance.now(),d=e.deltaY*(e.deltaMode?30:1);if(n-quiet>140){push=0;glide=0}
  // a trackpad keeps gliding after the fingers lift; fading deltas are not a new push
- const fading=glide&&(abs(d)<glide||abs(d)<20);quiet=n;if(glide)glide=abs(d);if(n<until||fading)return;push+=d;if(abs(push)<24)return;glide=abs(d);const on=push>0&&target===N,i=min(N,max(0,target+Math.sign(push)));push=0;until=n+950;if(on){if(s===N)loop();else again=true;return}again=false;if(i!==target)scrollTo({top:i*innerHeight,behavior:'instant'})},{passive:false});
+ const fading=glide&&(abs(d)<glide||abs(d)<20);quiet=n;if(glide)glide=abs(d);if(n<until||fading||(target-s)*Math.sign(d)>.12)return;push+=d;if(abs(push)<24)return;glide=abs(d);const i=min(N,max(0,target+Math.sign(push)));push=0;until=n+950;if(i!==target)scrollTo({top:i*innerHeight,behavior:'instant'})},{passive:false});
 function size(){W=innerWidth;H=innerHeight;if(!soft){R.setPixelRatio(pr);R.setSize(W,H,false)}scr()}
 addEventListener('scroll',scr,{passive:true});addEventListener('resize',size);size();s=target;
 if(!still&&matchMedia('(pointer:fine)').matches)addEventListener('pointermove',e=>{eye.tx=e.clientX/W-.5;eye.ty=e.clientY/H-.5},{passive:true});
 let intro=0,t=0,last=0,slow=0,avg=.016,was=0,capped=false;const top=pr,res=v=>{pr=v;R.setPixelRatio(pr);R.setSize(W,H,false)};
-function words(io){if(s>.62||!target)lap=false;for(let i=0;i<text.length;i++){const d=!lap?s-i:i===N?s:i?s-i:9,{e,l}=text[i],on=abs(d)<.62;if(e.on!==on){e.on=on;e.style.visibility=on?'visible':'hidden'}if(!on)continue;
- for(let j=0;j<l.length;j++){const n=l.length>1?j/(l.length-1):0,a=d<0?ss((-d-.10)/.36+(n*.14-.10)*(d<-.10)):ss((d-.12)/.34-n*.10*(d>.12)),u=max(i==0&&d<0||i==N&&d>0&&!lap?0:a,i==0?1-ss(io*2.2-.9-n*.25):0),y=l[j].style,o=(1-u).toFixed(3);
+function words(io){for(let i=0;i<text.length;i++){const d=s-i,{e,l}=text[i],on=abs(d)<.62;if(e.on!==on){e.on=on;e.style.visibility=on?'visible':'hidden'}if(!on)continue;
+ for(let j=0;j<l.length;j++){const n=l.length>1?j/(l.length-1):0,a=d<0?ss((-d-.10)/.36+(n*.14-.10)*(d<-.10)):ss((d-.12)/.34-n*.10*(d>.12)),u=max(i==0&&d<0?0:a,i==0?1-ss(io*2.2-.9-n*.25):0),y=l[j].style,o=(1-u).toFixed(3);
   if(l[j].o===o)continue;l[j].o=o;y.transform=still||!u?'none':`translate3d(0,${((d<0||io<1?1:-1)*u*30).toFixed(1)}px,0)`;y.opacity=o}}
  bar.style.transform=`scaleX(${(s/N).toFixed(4)})`;cue.style.opacity=(max(0,1-s*5)*ss(io*2.2-1.2)).toFixed(2)}
-// ---- one circle all the way: the ring behind the hound, the edge of its pupil, the gate inside, the ring again. The end is the start.
+// ---- one circle all the way: the ring behind the hound, the edge of its pupil, the gate inside, the ring again. The end is a full stop: the demo button stays put.
 const PR=.20*EW,RC=V(.12,1.5,1.72),K=1.5/2.02,aim=V(0,0,0),inside=(k,few=0)=>{back.visible=!few;strU.uFew.value=few;icam.updateMatrixWorld();const b=back.material.uniforms,m=icam.matrixWorld.elements;b.ro.value.copy(icam.position);b.cR.value.set(m[0],m[1],m[2]);b.cU.value.set(m[4],m[5],m[6]);b.cF.value.set(-m[8],-m[9],-m[10]);b.uK.value=strU.uK.value=k};
 function draw(io,tt,dt){
  const asp=W/H,narrow=min(1,max(0,(1.25-asp)/.75)),wide=1-narrow,out=s>2,q=ss((s-2.02)/.96),mid=ss((s-.10)/.8)*(1-q),sx=-.17*wide*mid,sy=.092*(1-mid)*wide+narrow*.15,Zi=6.2*(1+narrow*.75),d0=10.6*(1+narrow*.90),d2=PR*Zi/1.5;G.uT.value=tt;

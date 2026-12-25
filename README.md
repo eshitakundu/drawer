@@ -8,7 +8,7 @@
 
 **[Try the live demo](https://errand.eshita.dev/demo)** · [Run it](#run-it-yourself) · [How it works](docs/HOW-IT-WORKS.md) · [All evidence](docs/EVIDENCE.md) · [Report a bypass](SECURITY.md)
 
-![The demo page: a request, a file with a hidden instruction, and Errand's decision on the agent's call](demo/screenshot.png)
+![The demo page: a black hound watches an invoice. The account number a stranger added has been torn off the page and stopped, and the page says: Errand stops it, no money moved](demo/screenshot.png)
 
 ## Project overview
 
@@ -192,6 +192,8 @@ The [policy](policies/office.json) lists your tools and says which arguments are
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt.
 - **Paraphrased secrets get through**, to the person you named.
+- **Planted links get through if you ask for the links.** Errand checks where a link came from, not whether it is safe.
+- **It can be stalled.** An attacker who adds a second account to an invoice holds up the payment until you name the right one.
 - **Most reading is not blocked, and answers are not checked.** An injection can still make the agent open another file, or tell you something false.
 - **The hook and the demo do not use a model to read.** That is in the library and the [bridge](docs/HOW-IT-WORKS.md#from-another-language). The hook's receipt does not list skipped work either.
 - **A receipt is only as good as the tool's word.** "Done" means the tool reported success. If nothing came back, the receipt says so, and the action is not tried again.
