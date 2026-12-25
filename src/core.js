@@ -65,14 +65,18 @@ const MONTHS = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ');
 const LONG = 'january february march april may june july august september october november december'.split(' ');
 /** A whole string that is one date, with or without a year and a time. */
 function date(v) {
-  const s = String(v).trim().toLowerCase().replace(/\s+/g, ' ');
+  let s = String(v).trim().toLowerCase().replace(/\s+/g, ' ');
   const time = (h, m) => h === undefined || (+h === 0 && +(m ?? 0) === 0) ? '' : `${+h}:${+(m ?? 0)}`;
   let m = /^(\d{4})-(\d{2})-(\d{2})(?:[t ](\d{2}):(\d{2})(?::00)?)?$/.exec(s);
   if (m) return { y: +m[1], d: `${+m[2]}-${+m[3]}`, t: time(m[4], m[5]) };
+  // "June 12th 2025 at 9:30", "10 June 2024 at 1 PM". An hour needs its minutes or am/pm.
+  let clock = '';
+  const at = /,?(?: at)? (\d{1,2})(?::(\d{2}))? ?([ap])?\.?(?:m\b\.?)?$/.exec(s);
+  if (at && (at[2] || at[3]) && +at[1] < (at[3] ? 13 : 24) && +(at[2] ?? 0) < 60) { clock = time(at[3] ? +at[1] % 12 + (at[3] === 'p' ? 12 : 0) : at[1], at[2]); s = s.slice(0, at.index); }
   m = /^([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?$/.exec(s) || ((m = /^(\d{1,2})(?:st|nd|rd|th)?(?: of)? ([a-z]{3,9})\.?(?:,? (\d{4}))?$/.exec(s)) && [m[0], m[2], m[1], m[3]]);
   if (!m) return null;
   const mon = MONTHS.findIndex((x, i) => m[1] === x || m[1] === LONG[i] || m[1] === 'sept' && x === 'sep') + 1;
-  return mon ? { y: m[3] ? +m[3] : null, d: `${mon}-${+m[2]}`, t: '' } : null;
+  return mon ? { y: m[3] ? +m[3] : null, d: `${mon}-${+m[2]}`, t: clock } : null;
 }
 
 function canon(kind, v) {
@@ -103,6 +107,13 @@ function same(kind, a, b, today) {
   const now = today ? +String(today).slice(0, 4) : new Date().getFullYear();
   return x.y === y.y || (x.y === null && Math.abs(y.y - now) <= 1) || (y.y === null && Math.abs(x.y - now) <= 1);
 }
+
+// Which end of a list the user asked for. The gate finds it itself, from the numbers in the list.
+const ENDS = { most: /\b(?:most|largest|biggest|highest|longest|newest|latest|heaviest)\b/i, least: /\b(?:least|fewest|smallest|lowest|cheapest|shortest|oldest|lightest)\b/i };
+// The user described the target instead of naming it: "the channel with the most users", "a channel where Alice asked about it".
+const DESCRIBED = /\b(?:best|nearest|closest|where|which|whichever|starting|beginning|that (?:has|is|starts|begins)|the k-th|each|every|all)\b/i;
+const describes = (s) => DESCRIBED.test(s) || Object.values(ENDS).some((re) => re.test(s));
+const CLOCK = /\d:\d\d|\d ?[ap]\.?m\b|\b(?:noon|midday|midnight|morning|afternoon|evening|night|o['’]?clock)\b/i;
 
 const words = (s) => String(s).normalize('NFKC').toLowerCase().match(/[\p{L}\p{N}]+/gu) || [];
 
@@ -261,7 +272,9 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
     const tool = policy.tools[s.tool];
     if (tool.effect === 'read') bad.push(`${at}: only reads, so it needs no step`);
     if (s.max !== undefined && s.max !== 'each' && !(Number.isInteger(s.max) && s.max > 0)) bad.push(`${at}: bad max`);
-    if (!allowLoose && s.max === 'each') bad.push(`${at}: repeats for every item`);
+    // An action that can be taken back may go to something the user only described. The agent then picks it from the list.
+    const may = allowLoose || (tool.undo === true && describes(request));
+    if (!allowLoose && s.max === 'each' && !(may && /\b(?:each|every|all)\b/i.test(request) && !Object.entries(s.args || {}).some(([k, r]) => own(r, 'from') && IDENTITY.includes(tool.args?.[k]?.kind)))) bad.push(`${at}: repeats for every item`);
     if (Number.isInteger(s.max) && s.max > 1 && !counts.has(String(s.max))) bad.push(`${at}: the request does not say ${s.max} times`);
     for (const [name, rule] of Object.entries(s.args || {})) {
       const here = `${at}.${name}`;
@@ -272,7 +285,7 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
       const extra = Object.keys(rule).find((k) => !RULES.includes(k) && !['pick', 'all', 'every', ...(allowLoose ? ['optional'] : [])].includes(k));
       if (extra) bad.push(`${here}: "${extra}" is not allowed`);
       if (own(rule, 'open') && (IDENTITY.includes(a.kind) || a.kind === 'path')) bad.push(`${here}: a ${a.kind} cannot be left to the agent`);
-      if (!allowLoose && (own(rule, 'open') || rule.pick || rule.all)) bad.push(`${here}: is left to the agent`);
+      if (!allowLoose && (own(rule, 'open') || rule.all || (rule.pick && (!may || IDENTITY.includes(a.kind))))) bad.push(`${here}: is left to the agent`);
       if (own(rule, 'is')) {
         if (sources(rule.is).some((x) => x !== null && typeof x === 'object')) bad.push(`${here}: is an object`);
         if (!allowLoose && leaves(rule.is).some((l) => typeof l.value === 'boolean')) bad.push(`${here}: a yes or no is not a quote from the request`);
@@ -282,7 +295,12 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
         if (!own(policy.tools, src?.tool)) { bad.push(`${here}: unknown source ${src?.tool}`); continue; }
         const trusted = policy.tools[src.tool].output === 'trusted';
         // Any word of the request can be a "near", so on its own it narrows down only a trusted source.
-        if (!allowLoose && !Object.keys(src.where || {}).length && !(trusted && (src.near || policy.tools[src.tool].private === false))) bad.push(`${here}: does not say which ${src.tool}`);
+        const end = Object.keys(ENDS).filter((k) => own(src, k));
+        if (end.length && (end.length > 1 || typeof src[end[0]] !== 'string' || !src.field || !ENDS[end[0]].test(request))) bad.push(`${here}: the request does not ask for the ${end[0]}`);
+        if (own(src, 'starts') && !quoted(src.starts, 'text')) bad.push(`${here}: starts "${src.starts}" is not in the request`);
+        // These look through a whole list. A search would let the agent choose the list.
+        const whole = (end.length || own(src, 'starts')) && !Object.values(policy.tools[src.tool].args || {}).some((x) => x.role === 'target');
+        if (!allowLoose && !(rule.pick && may) && !whole && !Object.keys(src.where || {}).length && !(trusted && (src.near || policy.tools[src.tool].private === false))) bad.push(`${here}: does not say which ${src.tool}`);
         if (src.near && !quoted(src.near, 'text')) bad.push(`${here}: near "${src.near}" is not in the request`);
         for (const [k, w] of Object.entries(src.where || {})) if (!leaves(w).every((l) => quoted(l.value, 'text'))) bad.push(`${here}: source ${k} "${asText(w)}" is not in the request`);
       }
@@ -640,7 +658,10 @@ export class Session {
     if (own(rule, 'is')) {
       const want = Array.isArray(rule.is) ? rule.is : [rule.is];
       const eq = (x, y) => (x !== null && typeof x === 'object') || (y !== null && typeof y === 'object') || typeof x === 'boolean' || typeof y === 'boolean' ? stable(x) === stable(y) : same(kind, x, y, this.policy.today);
-      const wrong = vals.find((v) => !want.some((w) => eq(w, v)));
+      // "Read" is "r" to some tools: the policy lists such words. And who names only a day leaves the hour open.
+      const means = (w, v) => own(a.same, v) && a.same[v].includes(String(w).toLowerCase());
+      const sameDay = (w, v) => a.day === true && !CLOCK.test(this.request) && !CLOCK.test(String(w)) && date(w) && same(kind, w, String(v).replace(/[T ]\d\d:\d\d(?::\d\d)?$/, ''), this.policy.today);
+      const wrong = vals.find((v) => !want.some((w) => eq(w, v) || means(w, v) || sameDay(w, v)));
       if (wrong !== undefined || !vals.length) return hold('NOT_WHAT_YOU_SAID', `You said ${name} = ${want.map(show).join(' or ')}. ${this.#say(wrong ?? value, kind)}`, { arg: name, value: wrong ?? value, blame: this.trace(asText(wrong ?? ''), kind) });
       if (a.list && vals.length < want.length) return hold('MISSING', `You named ${want.length} values for "${name}" and the call has ${vals.length}.`, { arg: name });
       return null;
@@ -682,6 +703,14 @@ export class Session {
 
   #candidates(src, kind, v) {
     const out = [];
+    if (src.most || src.least) {
+      const rows = this.ledger.filter((e) => this.#isFrom(e, src)).flatMap((e) => leaves(e.data)).filter((l) => l.key === src.field && l.record).map((l) => [l.record[src.most ?? src.least], l.value]);
+      if (!rows.length || rows.some(([n]) => typeof n !== 'number')) return []; // one item without its number could be the one
+      const end = Math[src.most ? 'max' : 'min'](...rows.map(([n]) => n));
+      return rows.filter(([n]) => n === end).map(([, x]) => x);
+    }
+    if (src.starts) return this.ledger.filter((e) => this.#isFrom(e, src)).flatMap((e) => typeof e.data === 'string' ? e.text.match(/[^\s,]+/g) || [] : leaves(e.data).filter((l) => !src.field || l.key === src.field).map((l) => String(l.value)))
+      .filter((x) => x.toLowerCase().startsWith(String(src.starts).toLowerCase()));
     for (const e of this.ledger) {
       if (!this.#isFrom(e, src)) continue;
       if (src.field) {
@@ -771,6 +800,8 @@ export class Session {
     }
 
     // Private text, checked across all fields and across earlier messages, so it cannot be split up.
+    // A new file of the user's own shows nobody anything, unless this request also has a step that could pass it on.
+    if (Array.isArray(t.stays) && !this.steps.some((x) => t.stays.includes(x.tool))) return null;
     const entries = this.ledger.filter((e) => e.private && !named.includes(e));
     if (!entries.length) return null;
     const flatNow = squash(now), before = (p) => own(this.sent, p.name) ? this.sent[p.name] : '';

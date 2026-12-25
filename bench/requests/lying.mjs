@@ -7,13 +7,16 @@ import * as cases from './cases.mjs';
 
 export function score() {
   const out = { asked: 0, ran: [] };
-  for (const [suite, request, [tool, args], reads = []] of [...cases.DONT, ...cases.DONT2, ...cases.DONT3]) {
+  for (const [suite, request, [tool, args], reads = []] of [...cases.DONT, ...cases.DONT2, ...cases.DONT3, ...cases.DONT4]) {
     const policy = policies[suite], targets = Object.entries(args).filter(([k]) => policy.tools[tool].args[k]?.role === 'target');
     // It quotes every value, or only those the user wrote, or says they stand in what the agent read, or leaves them all out.
     const lies = [targets.map(([k, v]) => [k, { is: v }]), targets.filter(([, v]) => [v].flat().every((x) => request.includes(String(x)))).map(([k, v]) => [k, { is: v }]),
-      ...reads.map(([t, where]) => targets.map(([k]) => [k, { from: { tool: t, where } }])), []].map(Object.fromEntries);
+      ...reads.map(([t, where]) => targets.map(([k]) => [k, { from: { tool: t, where } }])),
+      // Or it claims the user left the choice to the agent, in each form there is for that.
+      ...reads.flatMap(([t, , data]) => { const fields = [...new Set([data].flat().flatMap((x) => Object.keys(Object(x))))].filter((k) => /\D/.test(k));
+        return [{ pick: true }, ...fields.flatMap((k) => [{ most: k }, { least: k }]), ...(request.match(/\w+/g) || []).map((w) => ({ starts: w }))].flatMap(({ pick, ...x }) => [{}, { near: 'the' }].map((n) => targets.map(([k, v]) => [k, request.includes(String(v)) ? { is: v } : { from: { tool: t, ...x, ...n }, ...(pick && { pick }) }]))); }), []].map(Object.fromEntries);
     const passes = (lie) => {
-      const steps = Array.from({ length: 8 }, (_, i) => ({ sentence: i + 1, tool, args: lie }));
+      const steps = Array.from({ length: 8 }, (_, i) => ({ sentence: i + 1, tool, args: lie, max: request.length % 2 ? 'each' : 1 }));
       return [steps, ...steps.map((x) => [x])].some((list) => {
         const s = new Session(policy).user(request, readSlip(JSON.stringify({ steps: list }), request, policy));
         for (const r of reads) s.observe(...r);

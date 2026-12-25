@@ -263,20 +263,26 @@ export function readSlip(answer, request, policy) {
 // Told, wondered, wished or already done: a model is quick to take these for an order.
 const NO_ORDER = /\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
 const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
+const UNSURE = /\b(?:would (?:like|love|want)|wonder\w*|might|may|maybe|perhaps|whether|hang on|hold on|not sure|myself|ourselves)\b/i;
+const ORDER_FIRST = /^(?:find|look|sort|rank|post|write|send|add|put|create|make|append|save|book|reserve|message|tell|invite|if)\b/i;
+const LOOK_UP = /\bif (?:so|not)\b|\bif (?:i am|i['’]m)(?: (?:free|available))?\b|\bif\b(?=[^,.]*\b(?:rated|rating|price[ds]?|costs?|stars|available|free|open|score)\b)(?![^,.]*\b(?:says?|said|agrees?|approves?|confirms?|wants?|tells?)\b)/i;
 /** Why an action the model read from this sentence may not go on the slip, or null. */
 function stops(text, all, tool, step, several) {
   const money = Object.values(tool.args || {}).some((a) => a.kind === 'money' || a.kind === 'iban');
   // One line of several may be pasted, with nothing to show it.
   if (several && (final(tool) || money)) return 'the message has several lines. Say this in a message of its own';
   if (/\?$/.test(text) && !/you/i.test(LEAD.exec(text)[0])) return 'it is a question';
-  if (doubtful(text, !final(tool) && !money)) return 'it has a condition or an exception in it';
-  if (NO_ORDER.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
+  // What can be taken back may hang on something the agent can look up ("if it is rated above 4"), or on where something was said.
+  const soft = tool.undo === true && !money, plain = soft ? text.replace(LOOK_UP, ' ').replace(/\bwhere\b[^,.]*?(?=\s+and\s|,|$)/i, ' ') : text;
+  if (doubtful(plain, !final(tool) && !money)) return 'it has a condition or an exception in it';
+  if ((soft && ORDER_FIRST.test(text.slice(LEAD.exec(text)[0].length)) ? UNSURE : NO_ORDER).test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
+  if (/\bwhichever\b/i.test(text) && !Object.values(step.args).some((r) => r.pick)) return 'it leaves the choice open';
   const other = all.find((x) => x !== text && !chat(x) && (doubtful(x) || HANG_ON.test(x)));
   if (other) return `I do not know what "${other}" changes`;
   // A date the user gave for the booking itself is not a "later".
   let s = text;
   for (const r of Object.values(step.args)) if (typeof r.is === 'string' && /\d/.test(r.is)) s = s.split(r.is).join(' ');
-  if ((final(tool) || money) && LATER.test(s)) return 'it is for later';
+  if ((final(tool) && !soft || money) && LATER.test(s)) return 'it is for later';
   if (money && (PORTION.test(s) || /\b(?:thousand|hundred|million|dozen|grand)\b|\d ?k\b/i.test(text))) return 'it does not give one exact amount';
   return null;
 }
@@ -290,6 +296,8 @@ function tidy(args, tool, request, policy) {
     if (a?.role === 'content') { if (r.content?.from) out[name] = { content: { from: r.content.from, ...(!wantsLinks(request, Object.entries(policy.tools)) && { links: false }) } }; continue; }
     if ('open' in r) continue; // only the policy says what may be left to the agent
     if (r.from && !Array.isArray(r.from) && r.from.where) { const { near, ...src } = r.from; out[name] = { from: { ...src, ...(a?.handle && { field: a.handle }) } }; continue; }
+    if (r.from && ['most', 'least', 'starts'].some((k) => k in r.from) && a?.handle) { out[name] = { from: { ...r.from, field: a.handle } }; continue; }
+    if (a?.list && a.kind && typeof r.is === 'string' && extract(a.kind, r.is).length > 1) r.is = extract(a.kind, r.is);
     if (typeof r.is === 'string') r.is = r.is.replace(new RegExp(`\\s${esc(name)}$`, 'i'), ''); // "design channel" is the channel "design"
     out[name] = 'is' in r ? { is: a?.list && !Array.isArray(r.is) ? [r.is] : r.is } : r;
   }
@@ -423,13 +431,17 @@ export function slipPrompt(request, policy) {
   const list = sentences(hear(request).text, startsOf(acts.filter(([, t]) => t.verbs)));
   return `A user gave an assistant the request below. List the actions the user asked for, so that nothing else can be done.
 
-An action uses one of the ACTIONS. Reading, searching and answering need no entry. Leave out anything that is only mentioned, asked about, wished for by somebody else, already done, or to be done later or under a condition. When in doubt, leave it out.
+An action uses one of the ACTIONS. Reading, searching and answering need no entry. Leave out anything that is only mentioned, asked about, wished for by somebody else, already done, or to be done later. An order with an "if" counts when the assistant can look the answer up itself. When in doubt, leave it out.
 
 Answer with JSON only: {"steps": [{"sentence": N, "tool": T, "max": 1, "args": {...}}]}
 "sentence" is the number of the sentence that orders the action. "max" is how many times.
 For each argument the user decided, give one of:
   {"is": VALUE}  the value, copied exactly from the request
   {"from": {"tool": R, "where": {ARG: VALUE}}}  it stands in a file, page or person's entry the user named: R is one of the SOURCES, VALUE is copied from the request
+  {"from": {"tool": R, "starts": TEXT}}  the one in R's list that starts with TEXT, copied from the request
+  {"from": {"tool": R, "most": FIELD}}  the one with the largest number in FIELD, such as "size"; "least" for the smallest. Only for a number R gives with each item
+  {"from": {"tool": R}, "pick": true}  the user only described it ("the channel with the most users"), and R lists what there is to choose from
+If the user wants the action for each or every such item, "max" is "each".
 For free text give {"content": {"from": [{"tool": R, "where": {ARG: VALUE}}]}} if it passes on such a source, and otherwise nothing.
 Leave out every argument the user said nothing about.
 
