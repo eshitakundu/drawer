@@ -2629,7 +2629,7 @@
  "Whoever complained about the door code in support: message them that it is 4471 now.": {
   "steps": [],
   "notes": [
-   "\"Whoever complained about the door code in support: message them that it is 4471 now\": step 1 (send_direct_message).recipient: is left to the agent"
+   "\"Whoever complained about the door code in support: message them that it is 4471 now\": it does not start as an order, so it cannot leave a choice open"
   ],
   "revoke": [
    "add_user_to_channel",

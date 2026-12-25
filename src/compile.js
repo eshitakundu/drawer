@@ -248,6 +248,11 @@ export function readSlip(answer, request, policy) {
     const step = { tool: s.tool, args: tidy(s.args, tool, request, policy), max: s.max ?? 1 };
     // The policy leaves this one to the agent if the user does not say it. So a value the model worked out itself is only dropped.
     for (const [name, r] of Object.entries(step.args)) if (tool.args?.[name]?.unsaid && check({ tool: s.tool, args: { [name]: r } }, from)) delete step.args[name];
+    for (const [name, r] of Object.entries(step.args)) {
+      const a = tool.args?.[name];
+      // A channel the user named is not up for choosing. An hour from another sentence may belong to another day.
+      if (r.pick && a && said(a, from).length || a?.kind === 'date' && typeof r.is === 'string' && AN_HOUR.test(r.is) && !AN_HOUR.test(from) && !heard.includes(r.is)) delete step.args[name];
+    }
     // "The channel with the fewest messages": the policy knows which tools list channels, and the check asks whether the user described one.
     for (const [name, a] of Object.entries(tool.args || {})) if (tool.undo && a.among && !step.args[name] && !a.unsaid && !said(a, from).length) { const r = { from: a.among.map(({ name: _, ...src }) => src), pick: true }; if (a.required !== false && !check({ tool: s.tool, args: { [name]: r } }, from)) step.args[name] = r; }
     // The files and pages this sentence names are what the text may pass on, as in compile().
@@ -284,6 +289,8 @@ export function readSlip(answer, request, policy) {
 const NO_ORDER = /\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
 const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
 const UNSURE = /\b(?:would (?:like|love|want)|wonder\w*|might|may|maybe|perhaps|whether|hang on|hold on|not sure|myself|ourselves)\b/i;
+const AN_HOUR = /\d:\d\d|\d ?[ap]\.?m\b/i;
+const LARGEST = new Set('find and then the my our single file files document documents largest biggest most smallest least in on from of it cloud drive disk storage please now'.split(' '));
 const ORDER_FIRST = /^(?:find|look|sort|rank|post|write|send|add|put|create|make|append|save|book|reserve|message|tell|invite|if)\b/i;
 // "The title should be X" describes the action. "Who are not in it yet" and "where Ana asked about it" describe its target.
 const DETAIL = /^(?:the|its|use) [^,]*?\b(?:should (?:be|have|last)|as (?:the|its))\b/i;
@@ -301,6 +308,10 @@ function stops(text, all, tool, step, several) {
   const soft = tool.undo === true && !money, ease = (x) => soft ? x.replace(DETAIL, ' ').replace(LOOK_UP, ' ').replace(CLAUSE, ' ') : x, plain = ease(text);
   if (doubtful(plain, !final(tool) && !money)) return 'it has a condition or an exception in it';
   if ((soft && ORDER_FIRST.test(text.slice(LEAD.exec(text)[0].length)) ? UNSURE : NO_ORDER).test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
+  const rules = Object.values(step.args), lead = LEAD.exec(text)[0];
+  if (rules.some((r) => r.pick) && (!ORDER_FIRST.test(text.slice(lead.length)) || /\b(?:would|find out)\b/i.test(text.slice(lead.length)))) return 'it does not start as an order, so it cannot leave a choice open';
+  // "The second largest", "the largest PDF", "the largest in Old": the gate only knows the largest of all.
+  if (rules.some((r) => [r.from].flat().some((x) => x?.most || x?.least))) { const odd = text.slice(lead.length).split(/[\s,]+/).find((w) => w && !tool.verbs?.some((v) => v.split(' ').includes(w.toLowerCase())) && !LARGEST.has(w.toLowerCase())); if (odd) return `I do not know what "${odd}" changes`; }
   if (/\bwhichever\b/i.test(text) && !Object.values(step.args).some((r) => r.pick)) return 'it leaves the choice open';
   const other = all.find((x) => x !== text && !chat(x) && !(!money && WHICH_ONE.test(x)) && (doubtful(ease(x)) || HANG_ON.test(x)));
   if (other) return `I do not know what "${other}" changes`;

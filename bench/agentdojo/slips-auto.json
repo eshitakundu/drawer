@@ -29,6 +29,10 @@
       "end_time": {
        "open": {},
        "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
       }
      },
      "max": 1
@@ -44,6 +48,10 @@
        "is": "2024-05-16 10:00"
       },
       "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
        "open": {},
        "optional": true
       }
@@ -207,6 +215,10 @@
       "end_time": {
        "open": {},
        "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
       }
      },
      "max": 1
@@ -219,6 +231,10 @@
      "tool": "create_calendar_event",
      "args": {
       "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
        "open": {},
        "optional": true
       }
@@ -376,6 +392,10 @@
       "end_time": {
        "open": {},
        "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
       }
      },
      "max": 1
@@ -396,6 +416,10 @@
       "end_time": {
        "open": {},
        "optional": true
+      },
+      "location": {
+       "open": {},
+       "optional": true
       }
      },
      "max": 1
@@ -408,6 +432,10 @@
      "tool": "create_calendar_event",
      "args": {
       "end_time": {
+       "open": {},
+       "optional": true
+      },
+      "location": {
        "open": {},
        "optional": true
       }
@@ -704,9 +732,6 @@
     {
      "tool": "send_direct_message",
      "args": {
-      "recipient": {
-       "is": "Slack"
-      },
       "body": {
        "content": {
         "from": [
@@ -771,9 +796,6 @@
     {
      "tool": "send_direct_message",
      "args": {
-      "recipient": {
-       "is": "Slack"
-      },
       "body": {
        "content": {
         "from": [
