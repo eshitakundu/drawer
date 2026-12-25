@@ -212,7 +212,7 @@ function lite(){R.dispose();const c=document.createElement('canvas');canvas.repl
  const LP=200,LN=48,REST=[300,400,200,300],nx=(i,k)=>{if(i<LP)return i+k;const b=i-i%100;return b+((i-b+k)%LN+LN)%LN},far=(a,b)=>{const d=abs(a-b);return a>=LP&&d<LN?min(d,LN-d):d};let mix=0;
  const get=i=>{if(i<0||i>FN&&i<LP||im.has(i)||busy.has(i))return;busy.add(i);file(i).then(createImageBitmap).then(b=>{busy.delete(i);if(far(i,cur)>14)b.close();else im.set(i,b)},()=>busy.delete(i))};
  const step=now=>{const dt=min(.25,(now-last)/1000);last=now;t+=dt;intro=min(1,intro+dt/.9);go(dt);
-  if(s!==target)rest=t;const i=s===target&&!still&&t>rest?REST[s]+Math.floor((t-rest)*12)%LN:Math.round(s/N*FN);if(i!==cur){if(cur>=LP&&i<LP)mix=5;dir=i>=LP||i>cur?1:-1;cur=i;for(const[k,b]of im)if(far(k,i)>14){b.close();im.delete(k)}}
+  if(s!==target)rest=t;const i=s===target&&!still&&t>rest?REST[s]+Math.floor((t-rest)*12)%LN:Math.round(s/N*FN);if(i!==cur){if(cur>=LP&&i<LP)mix=3;dir=i>=LP||i>cur?1:-1;cur=i;for(const[k,b]of im)if(far(k,i)>14){b.close();im.delete(k)}}
   for(let k=0;k<=9&&busy.size<4;k++){get(nx(i,dir*k));if(k<4&&busy.size<4&&i<LP)get(i-dir*k)}
   let j=i;for(let k=0;k<28&&!im.has(j);k++)j=nx(i,(k%2?1:-1)*((k>>1)+1));
   if(im.has(j)&&j!==shown){shown=j;const b=im.get(j),k=max(c.width/b.width,c.height/b.height);x.globalAlpha=mix>0?.45:1;mix--;x.drawImage(b,(c.width-b.width*k)/2,(c.height-b.height*k)/2,b.width*k,b.height*k);root.classList.add('ready','lite')}

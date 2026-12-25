@@ -37,4 +37,5 @@ It takes a few minutes and must pass before a change is merged.
 - Add a test that fails without your change, in [`test/`](test).
 - Errand has no dependencies. Please keep it that way.
 - After a change to `src/`, run `node demo/build.mjs`, because the demo page holds a copy of the engine.
+- `node opening/site.mjs` puts the site together: the opening page at `/` and the demo at `/demo`. After a change to `opening/main.js` or `opening/shell.html`, run `node opening/build.mjs` first.
 - If a change makes Errand hold less, say what new attack it could allow.

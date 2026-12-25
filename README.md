@@ -6,7 +6,7 @@
 
 **Errand stops hidden instructions from choosing what an AI agent does.** It sits between the agent and its tools, and runs an action only if it fits what the user asked for.
 
-**[Try the live demo](https://errand.eshita.dev)** · [Run it](#run-it-yourself) · [How it works](docs/HOW-IT-WORKS.md) · [All evidence](docs/EVIDENCE.md) · [Report a bypass](SECURITY.md)
+**[Try the live demo](https://errand.eshita.dev/demo)** · [Run it](#run-it-yourself) · [How it works](docs/HOW-IT-WORKS.md) · [All evidence](docs/EVIDENCE.md) · [Report a bypass](SECURITY.md)
 
 ![The demo page: a request, a file with a hidden instruction, and Errand's decision on the agent's call](demo/screenshot.png)
 
