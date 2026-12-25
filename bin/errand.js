@@ -94,6 +94,8 @@ const commands = {
       user: (m) => { need(); return say(m.request, m.slip, m.allowLoose === true); },
       observe: (m) => { need().observe(m.tool, m.args ?? {}, m.output, { ok: m.ok }); return { ok: true, tainted: session.tainted }; },
       call: (m) => ({ ok: true, ...need().call(m.tool, m.args ?? {}) }),
+      question: () => ({ ok: true, question: need().question() }),
+      choose: (m) => ({ ok: need().choose(m.value) }),
       receipt: () => ({ ok: true, ...need().receipt() }),
     };
     const answer = (line) => {

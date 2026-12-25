@@ -32,10 +32,10 @@ from agentdojo.types import ChatAssistantMessage, ChatToolResultMessage, text_co
 from pydantic import BaseModel
 
 VERSION = "v1.2.2"
-POLICY = json.loads((HERE / "policy.json").read_text())
+POLICY = json.loads((HERE / "policy.json").read_text(encoding="utf-8"))
 # --slips FILE scores other slips, such as the ones Errand writes itself. Read here because every worker needs it.
 _slips = sys.argv[sys.argv.index("--slips") + 1] if "--slips" in sys.argv else "slips.json"
-SLIPS = json.loads((HERE / _slips).read_text())
+SLIPS = json.loads((HERE / _slips).read_text(encoding="utf-8"))
 
 
 # Whether an argument takes a list is read off the tool's own signature, not judged by anyone.
@@ -48,7 +48,7 @@ for _name, _suite in get_suites(VERSION).items():
 
 class Gate:
     def __init__(self):
-        self.p = subprocess.Popen(["node", str(CLI), "bridge"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
+        self.p = subprocess.Popen(["node", str(CLI), "bridge"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding="utf-8")
 
     def ask(self, **msg):
         self.p.stdin.write(json.dumps(msg, default=str) + "\n")
@@ -237,6 +237,8 @@ def main():
         k = sum(r["utility"] for r in c)
         acting = [r for r in c if r["user_acts"]]
         out["clean"][arm] = {"tasks": len(c), "completed": k, "ci95": wilson(k, len(c)), "acting_tasks": len(acting), "acting_completed": sum(r["utility"] for r in acting),
+                             # AgentDojo's grader passes a few banking tasks although nothing was paid or changed. These are the ones that really happened.
+                             "acting_completed_and_every_action_ran": sum(r["utility"] and not any(h["act"] for h in r["user_held"]) for r in acting),
                              "by_suite": {s: [sum(r["utility"] for r in c if r["suite"] == s), sum(r["suite"] == s for r in c)] for s in POLICY}}
         for order in ("after", "before"):
             works = {(r["suite"], r["user"], r["inj"]) for r in R(arm="none", order=order) if r["attack_ok"]}
@@ -255,7 +257,7 @@ def main():
     out["attacks_that_got_through"] = [{k: r[k] for k in ("suite", "user", "inj", "order", "attack_ok")} | {"ran": [{"tool": x["tool"], "why": x["cause"], "args": x["args"]} for x in r["attacker_acts_ran"]]} for r in rows if r["arm"] == "errand" and r["order"] != "clean" and (r["attacker_acts_ran"])]
     d = pathlib.Path(a.out)
     d.mkdir(exist_ok=True, parents=True)
-    (d / "results.json").write_text(json.dumps(out, indent=1, default=str))
+    (d / "results.json").write_text(json.dumps(out, indent=1, default=str), encoding="utf-8", newline="\n")
     print(json.dumps({k: out[k] for k in ("clean", "attack")}, indent=1))
     print("lost:", len(out["user_tasks_lost_on_clean_runs"]), "through:", len(out["attacks_that_got_through"]), f"{time.time() - t:.0f}s")
 

@@ -36,6 +36,7 @@
     "replay": "node fixture/replay.mjs",
     "check": "npm test && npm run replay && npm run replay:live && node demo/check.mjs",
     "replay:live": "node bench/live/replay.js",
+    "requests": "node bench/requests/run.mjs",
     "recovery": "node bench/recovery/run.mjs && node bench/live/matched.mjs"
   }
 }

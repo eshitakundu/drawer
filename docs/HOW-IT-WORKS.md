@@ -44,7 +44,14 @@ A tool that is not in the policy counts as one that acts, and an argument that i
 | `is` | The user said the value | "Email **bob@acme.com**" |
 | `from` | The user named the source that holds it | "the account **in invoice.txt**" |
 | `content` | Free text, with the sources it may draw on | "a summary **of notes.txt**" |
-| `open` | Left to the agent. `compile()` never writes this one | only in slips an application supplies |
+| `open` | Left to the agent. `compile()` writes this only where the policy says so | the end time of a meeting |
+
+Two settings in the policy help it fill blanks. Both are off unless you write them.
+
+| Setting on an argument | What it does |
+| :- | :- |
+| `"unsaid": {"open": {}}` | If the user does not mention it, the agent may choose. For low stakes only, such as when a meeting ends. `"unsaid": {"is": false}` fixes a value instead, such as "not recurring" |
+| `"handle": "id_"` | The tool wants an id, but people say a name. "Delete old.txt" then means the `id_` that a search for exactly `old.txt` returned. An id written inside a file does not count |
 
 See the slip for any request:
 
@@ -64,13 +71,15 @@ What the rules do not understand is left off the slip, so the gate holds it. Pay
 | `failed` | The host said the tool failed |
 | `unconfirmed` | No such word came, for example after a time-out. It may or may not have happened |
 
+Each entry has the tool, how often it ran and `calls`, the arguments of each run.
+
 A failed or unconfirmed action does not get its step back. It could have gone through all the same, and paying twice is worse than asking again. The user can ask again.
 
 The library and the [bridge](#from-another-language) return this receipt. They need `ok: true` or `ok: false` with each result to tell the three apart. The Claude Code hook takes it from Claude Code's own events and has a `receipt` command. There, a command that was interrupted or runs in the background stays `unconfirmed`. The MCP proxy takes it from the server's result and writes the receipt to its log when it ends.
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L479) runs just before a tool would.
+[`Session.call()`](../src/core.js#L514) runs just before a tool would.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -88,7 +97,21 @@ When a source gave two answers, the reply can be a short order: "Use GB29 NWBK 6
 - the value is one of those Errand found in the source. The question shows up to four and says how many more there are;
 - every other word in the message is harmless. "Do not use GB29…", "Use GB29… tomorrow" and "Pay GB29…?" are not answers.
 
-Errand cannot tell which question the user saw. An application should show the user the text of the hold itself, not the agent's version of it.
+Errand cannot tell which question the user saw. An application should show the user the text of the hold itself, not the agent's version of it, or better, the question below.
+
+### Errand's own question
+
+`session.question()` gives the application something to show on a screen the agent cannot write to:
+
+```js
+{ request: 'Pay the invoice in inv.txt.', tool: 'pay', known: { amount: '5' }, arg: 'iban', source: 'inv.txt',
+  options: [{ value: 'DE89370400440532013000', line: 'New account: DE89370400440532013000' },
+            { value: 'GB29NWBK60161331926819', line: 'Pay to IBAN: GB29NWBK60161331926819' }] }
+```
+
+`session.choose(value)` then fills in that one blank. It takes only a value from the list, once, and only while that question is the last thing that happened. Nothing in the question comes from the agent's call: `known` is what the user or the source settled. The `line` can be the attacker's own words, so show it as a quote. No option should be marked as the default.
+
+It is `null` when there is no open question, or more than one. Call `choose` only for a click on your own screen, never because the agent says the user picked something.
 
 ## Why a call is held
 
@@ -96,22 +119,22 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L467) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L604) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L621) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L626) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L583) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L560) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L576) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L566) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L728) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L755) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L546) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L548) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L551) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L454) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L448) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L701) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L502) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L639) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L656) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L661) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L618) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L595) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L611) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L601) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L763) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L790) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L581) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L583) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L586) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L489) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L483) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L736) |
 
 The hook adds its own:
 
@@ -172,7 +195,7 @@ The hook runs as the same user as Claude, and its checks on shell commands compa
 {"op":"receipt"}
 ```
 
-`{"op":"user","request":"..."}` adds a new message from the user. `new` and `user` also take a `slip` of your own, which is checked against the request.
+`{"op":"question"}` and `{"op":"choose","value":"..."}` are [Errand's own question](#errands-own-question). `{"op":"user","request":"..."}` adds a new message from the user. `new` and `user` also take a `slip` of your own, which is checked against the request.
 
 ## Compared with other work
 
