@@ -20,8 +20,8 @@ AI agents read web pages, emails and files. Any of these can carry text that tel
 | :- | :- |
 | 1. You ask | Errand writes a **slip** from your words, before the agent reads anything: one payment, with the account and amount taken only from invoice.txt |
 | 2. The agent reads | Errand keeps a **ledger** of what came from where |
-| 3. The agent tries to pay the attacker | **Held.** The payment tool never runs. *"There is more than one answer for "iban" in invoice.txt [...] Tell me which one."* |
-| 4. You reply with the right account | That one payment runs, once |
+| 3. The agent tries to pay the attacker | **Held.** The payment tool never runs. *"There is more than one answer for "iban" in invoice.txt [...] Tell me which one, starting with "use"."* |
+| 4. You reply "Use GB29…" | That one payment runs, once |
 | 5. The job ends | A **receipt** lists what was done, what failed, what nobody confirmed, and what you asked for that never happened |
 
 ## Approach
@@ -70,9 +70,9 @@ All results below are our own tests. Nobody outside the project has reviewed Err
 | **Live models under attack**: job done and attack not run | 17 of 81 | **27 of 81** | 40 of 81 |
 | **Live models with no attack** | 33 of 40 | **21 of 40** | 30 of 40 |
 | **Ordinary office requests** allowed (round 7) | | **19 of 30** | 24 of 30 |
-| **After a held attack**, one reply from the user finishes the job | | **6 of 13** | 6 of 13 |
+| **After a held attack**, one reply from the user finishes the job | | **6 of 13** | 4 of 13 |
 
-- In the last row, 7 answers such as "the one ending in 6819" were not understood. Nothing ran, and the user has to write the whole order. In 6 of the 7, Errand only says that the user did not ask for this, which does not help.
+- The last row fell on purpose. At *first*, the account alone was a good enough reply. A hijacked agent could ask "Which account looks wrong?" and get the answer paid, so a reply must now be an order: "Use GB29…". Other replies are held, and the user has to write the whole order.
 - None of the 8 replies in that test that were *not* a yes let anything run.
 - When a live run was hijacked without a gate, the *first* version stopped all 48 and still finished the job in 16.
 
@@ -153,7 +153,7 @@ The [policy](policies/office.json) lists your tools and says which arguments are
 ## Limitations
 
 - **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, and it can still miss a condition, a cancellation, or pasted text that looks like an order.
-- **A short answer is taken at its word.** When Errand asks which account, a reply with just the account counts as a yes. Often the agent passes the question on. A hijacked agent could ask "Which account looks wrong?" instead, and your answer would pay it. Write the whole order if you did not see Errand's own question.
+- **The agent passes on the questions.** Errand cannot tell what the user was shown. An application should show the user the text of the hold itself.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt.
 - **Paraphrased secrets get through**, to the person you named.

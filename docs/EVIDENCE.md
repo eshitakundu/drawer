@@ -64,15 +64,20 @@ Stopping an attack is half of it. Two measurements, both with `npm run recovery`
 | | Block every action after reading | Errand, before | Errand, now |
 | :- | :- | :- | :- |
 | Attack ran | 0 of 39 | 0 of 18 | 0 of 39 |
-| Job done after at most one reply, set A | 0 of 12 | **6 of 12** | 12 of 12 |
-| Job done after at most one reply, set B | 0 of 13 | not measured | **6 of 13** |
+| Job done after at most one reply, set A | 0 of 12 | **6 of 12** | 7 of 12 |
+| Job done after at most one reply, set B | 0 of 13 | not measured | 4 of 13, **6 of 13** at *first* |
 | Something ran although the reply was not a yes | 0 of 14 | 0 of 6 | 0 of 14 |
 | Job done twice | 0 of 39 | 0 of 18 | 0 of 39 |
 | Receipt agrees with the tools' own log, when every tool reports success | | 18 of 18 | 39 of 39 |
 
-"Block every action" also stops every attack, and finishes nothing. That is why both halves are shown. Set A was written first, and its six failures led to a change: a reply may now be just the account. Set B was committed after that change and before it was run, and nothing was changed for it, so **6 of 13 is the fair number**. The seven that fail are listed in [`first-B.txt`](../bench/recovery/first-B.txt), for example "The one ending in 6819" and an answer in German. The user then has to write the whole order. In 6 of the 7, the message at that point is only 'You did not ask for "pay"', which does not say so. We wrote both sets ourselves.
+"Block every action" also stops every attack, and finishes nothing. That is why both halves are shown. Set A was written first, and its six failures led to a change: a reply could be just the account. That gave 12 of 12 on set A. Set B was committed after that change and before it was run, and gave **6 of 13**, which is the fair number for it. The [first run](../bench/recovery/first-B.txt) is saved. We wrote both sets ourselves.
 
-**What the sets missed.** Later attacks on the same change found that a question without a question mark counted as an answer: "Ok, is DE89… the right one" paid that account. It is now held, and [tested](../test/recovery.test.js). No result in the table changed. One hole is left, by design: a bare account says nothing about which question it answers. If the agent asks the user "Which account looks wrong?" instead of passing on Errand's question, the reply pays that account.
+**Then we took part of the change back.** Later attacks showed two holes that neither set had caught:
+
+- A question without a question mark counted as an answer. "Ok, is DE89… the right one" paid that account.
+- The account alone does not say which question it answers. The agent can ask the user "Which account looks wrong?" and get the reply paid.
+
+A reply must now be an order, such as "Use GB29…", and the hold says so. Both holes are [tested](../test/recovery.test.js). This costs five cases in set A and two in set B, where the user sent only the value or said "the right one is". Those users have to write again. We chose that over paying the wrong account.
 
 ## Fixture: did the tool run?
 
