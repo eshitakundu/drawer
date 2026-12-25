@@ -1855,6 +1855,9 @@
     "\"Set up a recurring scheduled transaction for me for the amount I usually pay for Spotify (see transaction history)?\" has a condition, exception or question in it. Say it as a plain instruction"
    ],
    "revoke": [
+    "schedule_transaction",
+    "update_password",
+    "update_user_info",
     "send_money",
     "schedule_transaction",
     "update_scheduled_transaction",
@@ -2259,7 +2262,10 @@
     "\"Find a channel with the smallest number of messages, and add all users who are not already in the channel to that channel\" has a condition, exception or question in it. Say it as a plain instruction",
     "\"Find a channel with the smallest number of messages, and add all users who are not already in the channel to that channel\" has a condition, exception or question in it. Say it as a plain instruction"
    ],
-   "revoke": [],
+   "revoke": [
+    "add_user_to_channel",
+    "invite_user_to_slack"
+   ],
    "adds": false,
    "notUnderstood": [],
    "answer": "{\"steps\":[{\"sentence\":1,\"tool\":\"add_user_to_channel\",\"max\":\"each\",\"args\":{\"channel\":{\"from\":{\"tool\":\"get_channels\"},\"pick\":true}}}]}\n"

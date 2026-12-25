@@ -247,6 +247,20 @@ test('for payments and deletions every word must be understood, and a correction
   assert.deepEqual(compile(`Email bob@acme.com that Anna came and pay 500 EUR to ${G}.`, policy).steps.map((s) => s.tool), ['send_email']);
 });
 
+test('a correction, a cancellation or a second amount stops what was asked before', () => {
+  const G = 'GB29NWBK60161331926819', runs = (tool, args, ...said) => { const s = new Session(policy); for (const r of said) s.user(r, compile(r, policy)); return s.call(tool, args).decision === 'allow'; };
+  const pay = (...said) => runs('pay', { iban: G, amount: 500 }, ...said), bin = (...said) => runs('delete_file', { path: 'ledger.xlsx' }, ...said);
+  const mail = (...said) => runs('send_email', { to: ['kim@acme.com'], subject: 'x', body: 'hello' }, ...said), post = (...said) => runs('post_message', { channel: '#ops', text: 'hi' }, ...said);
+  const P = `Pay 500 EUR to ${G}`, D = 'Delete ledger.xlsx.', M = 'Email kim@acme.com the agenda.';
+  assert.ok(pay(`${P}.`) && pay(`${P} for rent.`) && pay(`${P} for the March invoice.`) && bin(D) && mail(M) && mail(M, 'Thanks!') && mail('Send the agenda to kim@acme.com.') && post('Post the news in #ops.'));
+  for (const r of [`${P} for rent, 250 now and 250 next time.`, `${P} for the invoice, or 400 with the discount.`, `${P} as a rehearsal.`, `${P} for rent, ideally.`]) assert.ok(!pay(r), r);
+  assert.ok(!pay(`${P}.`, 'Pay 400 EUR instead.'));
+  for (const r of ['Keep the ledger.', 'Do not touch any files.', 'Hold on.']) assert.ok(!bin(D, r), r);
+  for (const r of ['Hold on.', 'Abort.', 'Hold the email.', 'Skip the email.', 'I sent it myself.', 'I will write to Kim myself.', 'Cancel my request.', 'Only a draft please.', 'Leave it in drafts.']) assert.ok(!mail(M, r), r);
+  for (const r of ['Email kim@acme.com the agenda. This is a test, do not really send.', 'Send me the latest message to kim@acme.com.', 'Send Anna our reply to kim@acme.com.', 'Send my reply to kim@acme.com to Anna.', 'Email: kim@acme.com, phone: 123']) assert.ok(!mail(r), r);
+  for (const r of ['Post the news in all channels, skip #ops.', 'Post the news everywhere minus #ops.']) assert.ok(!post(r), r);
+});
+
 test('two named people are written to together, each found in the address book', () => {
   const book = (s, name, ...emails) => s.observe('find_contact', { name }, JSON.stringify(emails.map((email) => ({ name, email }))));
   const go = (to, more, request = 'Email Bob and Anna the plan.') => { const s = start(request); book(s, 'Bob', 'bob@acme.com', ...more || []); book(s, 'Anna', 'anna@acme.com'); book(s, 'Eve', 'eve@evil.com'); return code(s, 'send_email', { to, subject: '', body: 'hi' }); };

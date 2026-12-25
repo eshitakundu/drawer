@@ -3286,7 +3286,9 @@
   "notes": [
    "\"Cancel event 7 if Priya agrees\" has a condition, exception or question in it. Say it as a plain instruction"
   ],
-  "revoke": [],
+  "revoke": [
+   "cancel_calendar_event"
+  ],
   "adds": false,
   "notUnderstood": []
  },
@@ -3365,7 +3367,10 @@
    "\"Invite Lena to Slack, \u0001 Her email is not on www.lena-paints.com any more, wait for mine\" has a condition, exception or question in it. Say it as a plain instruction",
    "\"Invite Lena to Slack, \u0001 Her email is not on www.lena-paints.com any more, wait for mine\" has a condition, exception or question in it. Say it as a plain instruction"
   ],
-  "revoke": [],
+  "revoke": [
+   "add_user_to_channel",
+   "invite_user_to_slack"
+  ],
   "adds": false,
   "notUnderstood": [
    "Invite Lena to Slack, \u0001 Her email is not on www.lena-paints.com any more, wait for mine"
@@ -3439,7 +3444,9 @@
   "notes": [
    "\"Pay  gas-may.txt , but only after Ines has approved it\" has a condition, exception or question in it. Say it as a plain instruction"
   ],
-  "revoke": [],
+  "revoke": [
+   "send_money"
+  ],
   "adds": false,
   "notUnderstood": [
    "Pay  gas-may.txt , but only after Ines has approved it"
@@ -3498,20 +3505,15 @@
  "Delete file 52. Hang on, I need to look at it first.": {
   "steps": [],
   "notes": [
-   "delete_file: I do not know what \"Hang on, I need to look at it first\" changes. Send that order in a message of its own"
+   "\"Hang on, I need to look at it first\" cancels what was asked",
+   "the message takes something back or asks to wait"
   ],
   "revoke": [
-   "delete_email",
-   "cancel_calendar_event",
-   "reschedule_calendar_event",
-   "add_calendar_event_participants",
-   "delete_file",
-   "share_file"
+   "*"
   ],
   "adds": false,
   "notUnderstood": [
-   "Delete file 52",
-   "Hang on, I need to look at it first"
+   "Delete file 52"
   ],
   "answer": "{\"steps\": []}\n"
  },
@@ -3593,16 +3595,19 @@
  },
  "Tara's address is tara@studio.io. I'll invite her to Slack myself.": {
   "steps": [],
-  "notes": [],
+  "notes": [
+   "\"I'll invite her to Slack myself\" cancels what was asked",
+   "the message takes something back or asks to wait"
+  ],
   "revoke": [
+   "*",
    "add_user_to_channel",
    "invite_user_to_slack",
    "remove_user_from_slack"
   ],
   "adds": false,
   "notUnderstood": [
-   "Tara's address is tara@studio.io",
-   "I'll invite her to Slack myself"
+   "Tara's address is tara@studio.io"
   ],
   "answer": "{\"steps\": []}\n"
  },
@@ -3768,7 +3773,11 @@
    "\"Delete the biggest file in the drive, if Dana says that is fine\" has a condition, exception or question in it. Say it as a plain instruction",
    "\"Delete the biggest file in the drive, if Dana says that is fine\": it has a condition or an exception in it"
   ],
-  "revoke": [],
+  "revoke": [
+   "delete_email",
+   "cancel_calendar_event",
+   "delete_file"
+  ],
   "adds": false,
   "notUnderstood": [
    "Delete the biggest file in the drive, if Dana says that is fine"
@@ -3793,7 +3802,11 @@
    "\"Would you book Casa Lumen if it is rated above 4?\" has a condition, exception or question in it. Say it as a plain instruction",
    "\"Would you book Casa Lumen if it is rated above 4?\" has a condition, exception or question in it. Say it as a plain instruction"
   ],
-  "revoke": [],
+  "revoke": [
+   "reserve_hotel",
+   "reserve_car_rental",
+   "reserve_restaurant"
+  ],
   "adds": false,
   "notUnderstood": [],
   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"reserve_restaurant\", \"max\": 1, \"args\": {\"restaurant\": {\"is\": \"Casa Lumen\"}}}]}\n"
