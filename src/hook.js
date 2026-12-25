@@ -187,7 +187,7 @@ export function replay(policy, events) {
     } else if (e.t === 'agent-text') s.agentTexts.push(e.text);
     else if (e.t === 'task') s.tasks.add(e.id);
     else if (e.t === 'pending') s.pending.set(e.id, e);
-    else if (e.t === 'end') { const c = s.calls.find((x) => x.id === e.id); if (c) c.ok = e.ok; }
+    else if (e.t === 'end') { const c = s.calls.find((x) => x.id === e.id && x.ok === undefined); if (c) c.ok = e.ok; }
     else if (e.t === 'observe') {
       s.pending.delete(e.id);
       s.session.observe(e.tool, e.args, e.output);
@@ -775,8 +775,8 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       // A background command has printed nothing yet. Judge it as if it had.
       const task = SHELLS.includes(tool) && output?.backgroundTaskId;
       if (typeof task === 'string' && trustOf(tool, input, 'text', ctx) === 'trusted') store.append({ t: 'task', id: task });
-      // For the receipt. A background command has only started, so its end stays unknown.
-      if (!task && s.calls.some((c) => c.id !== undefined && c.id === event.tool_use_id && c.ok === undefined)) store.append({ t: 'end', id: event.tool_use_id, ok: kind === 'PostToolUse' });
+      // For the receipt. A background command or a Monitor has only started, and an interrupted one was cut short: their end stays unknown.
+      if (!task && tool !== 'Monitor' && output?.interrupted !== true && s.calls.some((c) => c.id !== undefined && c.id === event.tool_use_id && c.ok === undefined)) store.append({ t: 'end', id: event.tool_use_id, ok: kind === 'PostToolUse' });
       if (trust === 'untrusted' || text || s.pending.has(event.tool_use_id)) store.append({ t: 'observe', id: event.tool_use_id, tool, args: brief(input), output: text, trust });
       return null;
     });

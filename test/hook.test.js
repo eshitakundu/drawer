@@ -426,6 +426,20 @@ test('the receipt lists an action as done only once Claude Code reported it', ()
   assert.deepEqual([part('done'), part('failed'), part('unconfirmed')], [['make a'], ['make b'], ['make c']]);
 });
 
+test('the receipt does not call a command done that was cut short, only started, or shares an id with one that worked', () => {
+  const w = world(); w.user('Build it.');
+  const receipt = () => { const r = JSON.parse(spawnSync(process.execPath, [BIN, 'receipt', w.id, '--json'], { env: w.env, encoding: 'utf8', timeout: 20_000 }).stdout); return ['done', 'failed', 'unconfirmed'].map((k) => r[k].map((c) => c.args.command)); };
+  const same = { tool_use_id: 'same' }, input = (command) => ({ command, description: 'd' });
+  for (const c of ['make a', 'make b']) assert.equal(w.pre('Bash', input(c), same), 'pass');
+  assert.equal(w.pre('Bash', input('make c')), 'pass');
+  w.post('Bash', input('make c'), { stdout: '', stderr: '', interrupted: true });
+  assert.equal(w.pre('Monitor', input('make d')), 'pass');
+  w.post('Monitor', input('make d'), { taskId: 'm1' });
+  w.post('Bash', input('make a'), undefined, { ...same, hook_event_name: 'PostToolUseFailure', error: 'exit code 2' });
+  w.post('Bash', input('make b'), { stdout: '', stderr: '' }, same);
+  assert.deepEqual(receipt(), [['make b'], ['make a'], ['make c', 'make d']]);
+});
+
 // The shapes below were copied from Claude Code 2.1.357.
 const notice = (id, result = '') => `<task-notification>\n<task-id>${id}</task-id>\n<tool-use-id>t</tool-use-id>\n<status>completed</status>\n<summary>Agent "x" finished</summary>\n${result && `<result>${result}</result>\n`}</task-notification>`;
 

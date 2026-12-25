@@ -236,7 +236,9 @@ export class Gate {
     // A JSON-RPC error can be a time-out half way, so it does not say whether the action happened.
     if (m.error) return this.session.observe(tool, args, String(m.error.message ?? '') + '\n' + (m.error.data === undefined ? '' : stable(m.error.data)));
     const r = m.result ?? {};
-    this.session.settle(tool, args, r.isError !== true);
+    // Done only on a proper result. An empty answer, or one that says "still working", settles nothing.
+    const answered = (r.isError === undefined || r.isError === false) && (Array.isArray(r.content) || r.structuredContent !== undefined);
+    this.session.settle(tool, args, r.isError === true ? false : answered || undefined);
     if (r.structuredContent !== undefined) this.session.observe(tool, args, r.structuredContent);
     const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'text', text: c?.text ?? '' })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
     // A server may say one thing in the text and another in the structure. Keep both, so a
