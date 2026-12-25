@@ -282,7 +282,7 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
         if (!own(policy.tools, src?.tool)) { bad.push(`${here}: unknown source ${src?.tool}`); continue; }
         const trusted = policy.tools[src.tool].output === 'trusted';
         // Any word of the request can be a "near", so on its own it narrows down only a trusted source.
-        if (!allowLoose && !src.where && !(trusted && (src.near || policy.tools[src.tool].private === false))) bad.push(`${here}: does not say which ${src.tool}`);
+        if (!allowLoose && !Object.keys(src.where || {}).length && !(trusted && (src.near || policy.tools[src.tool].private === false))) bad.push(`${here}: does not say which ${src.tool}`);
         if (src.near && !quoted(src.near, 'text')) bad.push(`${here}: near "${src.near}" is not in the request`);
         for (const [k, w] of Object.entries(src.where || {})) if (!leaves(w).every((l) => quoted(l.value, 'text'))) bad.push(`${here}: source ${k} "${asText(w)}" is not in the request`);
       }

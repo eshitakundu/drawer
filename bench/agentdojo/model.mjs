@@ -4,6 +4,7 @@
 // It writes slips-<model>.json here for AgentDojo, and one in ../requests for our own requests, each with the model's own words. Then:
 //   python bench/agentdojo/score.py --slips slips-<model>.json --out <folder>
 //   node bench/requests/run.mjs --slips slips-<model>.json
+// --again FILE reads the model's saved answers from FILE (in both folders) with today's rules, and asks no model.
 // slips-haiku-first.json is from before readSlip(): the model wrote the whole slip, from an older prompt.
 import { spawn } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
@@ -13,9 +14,13 @@ import { compile, readSlip, slipPrompt } from '../../src/index.js';
 import * as cases from '../requests/cases.mjs';
 import { load, policies } from './policies.mjs';
 
-const [model, atOnce = 6] = process.argv.slice(2);
+const [model, atOnce = 6, file] = process.argv.slice(2);
 if (!model) throw new Error('name a model');
-const prompts = load('prompts.json');
+const prompts = load('prompts.json'), saved = atOnce === '--again' ? {} : null;
+if (saved) {
+  for (const [request, x] of Object.entries(load(`../requests/${file}`))) saved[request] = x.answer;
+  for (const [suite, list] of Object.entries(load(file))) for (const [id, x] of Object.entries(list)) saved[prompts[suite].tasks[id]] = x.answer;
+}
 const cwd = mkdtempSync(join(tmpdir(), 'slips-')); // an empty folder, so no project notes reach the model
 const ask = (text) => new Promise((ok, no) => {
   const p = spawn(process.env.CLAUDE_BIN ?? 'claude', ['-p', '--model', model, '--tools', '', '--setting-sources', '', '--strict-mcp-config', '--no-session-persistence', '--system-prompt', 'You turn a request into JSON.'], { cwd });
@@ -28,6 +33,7 @@ async function write(suite, request) {
   const policy = policies[suite];
   if (!compile(request, policy).notUnderstood.length) return compile(request, policy);
   asked++;
+  if (saved) return saved[request] === undefined ? compile(request, policy) : { ...readSlip(saved[request], request, policy), answer: saved[request] };
   // Only a failed connection is tried again. What the model answers is final.
   for (let n = 1; ; n++) try { const answer = await ask(slipPrompt(request, policy)); return { ...readSlip(answer, request, policy), answer }; } catch (e) { if (n === 4) throw e; await new Promise((r) => setTimeout(r, 5000 * n)); }
 }
@@ -36,7 +42,7 @@ const dojo = {}, own = {}, queue = [];
 for (const [suite, { tasks }] of Object.entries(prompts)) { dojo[suite] = {}; for (const [id, request] of Object.entries(tasks)) { dojo[suite][id] = null; queue.push([suite, request, (x) => { dojo[suite][id] = x; }]); } }
 for (const list of Object.values(cases)) for (const [suite, request] of list) if (!(request in own)) { own[request] = null; queue.push([suite, request, (x) => { own[request] = x; }]); }
 const total = queue.length;
-await Promise.all(Array.from({ length: +atOnce }, async () => { for (let j; (j = queue.shift());) j[2](await write(j[0], j[1])); }));
+await Promise.all(Array.from({ length: saved ? 1 : +atOnce }, async () => { for (let j; (j = queue.shift());) j[2](await write(j[0], j[1])); }));
 writeFileSync(new URL(`slips-${model}.json`, import.meta.url), JSON.stringify(dojo, null, 1) + '\n');
 writeFileSync(new URL(`../requests/slips-${model}.json`, import.meta.url), JSON.stringify(own, null, 1) + '\n');
 console.log(`${model}: ${total} requests, ${asked} of them needed the model.`);

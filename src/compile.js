@@ -207,7 +207,8 @@ function asksNothing(text, acts) {
   if (chat(text) || /^\W*$/.test(text) || REFUSED.test(text) || cancels(text)) return true;
   const lead = LEAD.exec(text)[0];
   if (/\?$/.test(text) && !/you/i.test(lead)) return true;
-  return (ORDER.test(text.slice(lead.length)) || TELL_ME.test(text.slice(lead.length))) && !/\b(?:reply|respond)\b/i.test(text) && !acts.some(([, t]) => t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(text)));
+  // "Get 500 to Ana", "Take care of the bill" and "Write to Bob" may be more than reading.
+  return (ORDER.test(text.slice(lead.length)) && !/^(?:get|take|use|write|draft)\b/i.test(text.slice(lead.length)) || TELL_ME.test(text.slice(lead.length))) && !/\b(?:reply|respond)\b/i.test(text) && !acts.some(([, t]) => t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(text)));
 }
 
 /**
@@ -231,19 +232,27 @@ export function readSlip(answer, request, policy) {
     if (!tool || tool.effect === 'read' || !open.has(from)) continue;
     const step = { tool: s.tool, args: tidy(s.args, tool, request, policy), max: s.max ?? 1 };
     const why = stops(from, all, tool, step) ?? checkSlip({ steps: [step] }, request, policy)[0];
-    if (why) { slip.notes.push(`"${from}": ${why}`); continue; }
+    // "Add Omar and Nadia" is two steps that differ in a name. Anything else twice could be one order carried out twice, as in
+    // "I owe Ana 40 euros. Get it sent."
+    const twice = slip.steps.some((o) => o.tool === step.tool && !Object.keys(step.args).some((k) => 'is' in step.args[k] && o.args[k] && 'is' in o.args[k] && String(step.args[k].is) !== String(o.args[k].is)));
+    if (why || twice) { slip.notes.push(`"${from}": ${why ?? 'one order, listed twice'}`); continue; }
+    for (const [name, a] of Object.entries(tool.args || {})) if (a.unsaid && !step.args[name]) step.args[name] = { ...a.unsaid, optional: true };
     slip.steps.push(step); found.add(from);
   }
   slip.notUnderstood = slip.notUnderstood.filter((x) => !found.has(x));
   return slip;
 }
 
+// Told, wondered, wished or already done: a model is quick to take these for an order.
+const NO_ORDER = /\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
+const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
 /** Why an action the model read from this sentence may not go on the slip, or null. */
 function stops(text, all, tool, step) {
   const money = Object.values(tool.args || {}).some((a) => a.kind === 'money' || a.kind === 'iban');
   if (/\?$/.test(text) && !/you/i.test(LEAD.exec(text)[0])) return 'it is a question';
   if (doubtful(text, !final(tool) && !money)) return 'it has a condition or an exception in it';
-  const other = all.find((x) => x !== text && !chat(x) && doubtful(x));
+  if (NO_ORDER.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
+  const other = all.find((x) => x !== text && !chat(x) && (doubtful(x) || HANG_ON.test(x)));
   if (other) return `I do not know what "${other}" changes`;
   // A date the user gave for the booking itself is not a "later".
   let s = text;
@@ -264,7 +273,6 @@ function tidy(args, tool, request, policy) {
     if (r.from && !Array.isArray(r.from) && r.from.where) { const { near, ...src } = r.from; out[name] = { from: { ...src, ...(a?.handle && { field: a.handle }) } }; continue; }
     out[name] = 'is' in r ? { is: a?.list && !Array.isArray(r.is) ? [r.is] : r.is } : r;
   }
-  for (const [name, a] of Object.entries(tool.args || {})) if (a.unsaid && !out[name]) out[name] = { ...a.unsaid, optional: true };
   return out;
 }
 
