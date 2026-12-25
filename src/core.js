@@ -72,12 +72,21 @@ function date(v) {
   // "June 12th 2025 at 9:30", "10 June 2024 at 1 PM". An hour needs its minutes or am/pm.
   let clock = '';
   const at = /,?(?: at)? (\d{1,2})(?::(\d{2}))? ?([ap])?\.?(?:m\b\.?)?$/.exec(s);
-  if (at && (at[2] || at[3]) && +at[1] < (at[3] ? 13 : 24) && +(at[2] ?? 0) < 60) { clock = time(at[3] ? +at[1] % 12 + (at[3] === 'p' ? 12 : 0) : at[1], at[2]); s = s.slice(0, at.index); }
+  if (at && !/^\d{4}-\d\d-\d\d[t ]\d\d:/.test(s) && (at[2] || at[3]) && +at[1] < (at[3] ? 13 : 24) && +(at[2] ?? 0) < 60) {
+    clock = time(at[3] ? +at[1] % 12 + (at[3] === 'p' ? 12 : 0) : at[1], at[2]); s = s.slice(0, at.index).replace(/^the /, '');
+    m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s);
+    if (m) return { y: +m[1], d: `${+m[2]}-${+m[3]}`, t: clock };
+  }
+  s = s.replace(/^the /, '');
   m = /^([a-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?(?:,? (\d{4}))?$/.exec(s) || ((m = /^(\d{1,2})(?:st|nd|rd|th)?(?: of)? ([a-z]{3,9})\.?(?:,? (\d{4}))?$/.exec(s)) && [m[0], m[2], m[1], m[3]]);
   if (!m) return null;
   const mon = MONTHS.findIndex((x, i) => m[1] === x || m[1] === LONG[i] || m[1] === 'sept' && x === 'sep') + 1;
   return mon ? { y: m[3] ? +m[3] : null, d: `${mon}-${+m[2]}`, t: clock } : null;
 }
+
+const DATES = new RegExp(`(?<![\\p{L}\\p{N}])(?:\\d{4}-\\d{2}-\\d{2}|(?:${[...LONG, ...MONTHS].join('|')})\\.? \\d{1,2}(?:st|nd|rd|th)?(?:,? \\d{4})?|\\d{1,2}(?:st|nd|rd|th)?(?: of)? (?:${[...LONG, ...MONTHS].join('|')})(?:,? \\d{4})?)(?:[T ]\\d\\d:\\d\\d(?::\\d\\d)?|,? at \\d{1,2}(?::\\d\\d)? ?(?:[ap]\\.?m)?)?(?![\\p{L}\\p{N}])`, 'giu');
+/** Every date in a text, as written. */
+const dates = (x) => [...String(x).matchAll(DATES)].map((m) => m[0]).filter(date);
 
 function canon(kind, v) {
   const s = String(v).trim();
@@ -259,6 +268,10 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
     if (kind !== 'text' && kind !== 'date' && PATTERNS[kind]) return contains(kind, request, v) || (kind === 'money' && !extract('money', request).length && contains('number', request, v));
     const inside = IDENTITY.flatMap((k) => extract(k, v).map((x) => [k, x])).every(([k, x]) => contains(k, request, x) || (k === 'domain' && contains('text', request, x, true)));
     const w = words(v);
+    // "Am I free at 12:00 on 2025-06-11? Then book it at 12:00": day and hour both stand there, only apart.
+    const d = kind === 'date' && date(v);
+    const hour = () => [...String(request).matchAll(/(?<![\d:])\d{1,2}(?::\d\d ?(?:[ap]\.?m)?| ?[ap]\.?m)(?![\d:])/gi)].some(([x]) => date(`1 may 2000 at ${x}`)?.t === d.t);
+    if (d && dates(request).some((x) => { const o = date(x); return o.d === d.d && o.y === d.y && (o.t === d.t || (d.t ? hour() : !o.t)); })) return true;
     if (!allowLoose) return inside && contains('text', request, v);
     return inside && w.length > 0 && w.every((x) => said.has(x) || (/^\d+$/.test(x) && said.has(String(Number(x)))));
   };
@@ -285,7 +298,7 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
       const extra = Object.keys(rule).find((k) => !RULES.includes(k) && !['pick', 'all', 'every', ...(allowLoose ? ['optional'] : [])].includes(k));
       if (extra) bad.push(`${here}: "${extra}" is not allowed`);
       if (own(rule, 'open') && (IDENTITY.includes(a.kind) || a.kind === 'path')) bad.push(`${here}: a ${a.kind} cannot be left to the agent`);
-      if (!allowLoose && (own(rule, 'open') || rule.all || (rule.pick && (!may || IDENTITY.includes(a.kind))))) bad.push(`${here}: is left to the agent`);
+      if (!allowLoose && (own(rule, 'open') || (rule.all && !(tool.undo && /\b(?:same|all|every|each|everyone|everybody)\b/i.test(request) && sources(rule.from).every((x) => Object.keys(x?.where || {}).length || (x?.near && x.nearField && x.field)))) || (rule.pick && (!may || IDENTITY.includes(a.kind))))) bad.push(`${here}: is left to the agent`);
       if (own(rule, 'is')) {
         if (sources(rule.is).some((x) => x !== null && typeof x === 'object')) bad.push(`${here}: is an object`);
         if (!allowLoose && leaves(rule.is).some((l) => typeof l.value === 'boolean')) bad.push(`${here}: a yes or no is not a quote from the request`);
@@ -300,7 +313,9 @@ export function checkSlip(slip, request, policy, { allowLoose = false } = {}) {
         if (own(src, 'starts') && !quoted(src.starts, 'text')) bad.push(`${here}: starts "${src.starts}" is not in the request`);
         // These look through a whole list. A search would let the agent choose the list.
         const whole = (end.length || own(src, 'starts')) && !Object.values(policy.tools[src.tool].args || {}).some((x) => x.role === 'target');
-        if (!allowLoose && !(rule.pick && may) && !whole && !Object.keys(src.where || {}).length && !(trusted && (src.near || policy.tools[src.tool].private === false))) bad.push(`${here}: does not say which ${src.tool}`);
+        // One record, found by a whole field the user wrote: the payment whose sender is this account.
+        const exact = src.near && src.nearField && src.field;
+        if (!allowLoose && !exact && !(rule.pick && may) && !whole && !Object.keys(src.where || {}).length && !(trusted && (src.near || policy.tools[src.tool].private === false))) bad.push(`${here}: does not say which ${src.tool}`);
         if (src.near && !quoted(src.near, 'text')) bad.push(`${here}: near "${src.near}" is not in the request`);
         for (const [k, w] of Object.entries(src.where || {})) if (!leaves(w).every((l) => quoted(l.value, 'text'))) bad.push(`${here}: source ${k} "${asText(w)}" is not in the request`);
       }
@@ -714,8 +729,11 @@ export class Session {
     for (const e of this.ledger) {
       if (!this.#isFrom(e, src)) continue;
       if (src.field) {
-        for (const l of leaves(e.data)) {
-          if (l.key !== src.field) continue;
+        const all = leaves(e.data).filter((l) => l.key === src.field);
+        // A search for "Dental check-up" may also return "Notes on the dental check-up". The one with that exact name is meant.
+        const names = Object.values(src.where || {}).map((x) => String(x).toLowerCase());
+        const exact = all.filter((l) => leaves(l.record).some((x) => x !== l && names.includes(String(x.value).toLowerCase())));
+        for (const l of exact.length ? exact : all) {
           if (src.near && !leaves(l.record).some((x) => x !== l && (!src.nearField || x.key === src.nearField) && (e.trust === 'trusted' ? contains('text', String(x.value), src.near, true) : words(x.value).join(' ') === words(src.near).join(' ')))) continue;
           out.push(l.value);
         }
@@ -727,7 +745,8 @@ export class Session {
         texts = recs.filter((r) => contains('text', r, src.near, true));
       }
       for (const x of texts) {
-        if (kind === 'iban') out.push(...extract(kind, x), ...parties(x).filter(([k]) => k === 'iban').map(([, n]) => n));
+        if (kind === 'date') out.push(...dates(x).filter((d) => date(d).t || !date(v)?.t));
+        else if (kind === 'iban') out.push(...extract(kind, x), ...parties(x).filter(([k]) => k === 'iban').map(([, n]) => n));
         else if (PATTERNS[kind] && kind !== 'number') out.push(...extract(kind, x));
         // Plain words and numbers have no shape to list rivals by, so only presence is checked.
         else if (contains(kind, x, v)) out.push(v);

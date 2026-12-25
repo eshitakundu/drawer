@@ -71,7 +71,7 @@ function hear(request) {
     // Quotes around one word mark a name ('general', "notes.txt"). One word cannot be somebody else's order.
     .replace(/(?<![^\s(:])(?:'([^\s'"`“”‘’]{1,80})'|"([^\s'"`“”‘’]{1,80})"|“([^\s'"`“”‘’]{1,80})”|‘([^\s'"`“”‘’]{1,80})’|`([^\s'"`“”‘’]{1,80})`)(?=[\s.,;:!?)]|$)/g, (_, ...m) => ` ${m.slice(0, 5).find((x) => x !== undefined)} `)
     .replace(/\b(?:do not|don['’]?t) forget to\b/gi, 'please')
-    .replace(/(\d{4}-\d{2}-\d{2}),? at (?=\d{2}:\d{2}\b)/g, '$1 ')
+    .replace(/(\d{4}-\d{2}-\d{2}),? at (?=\d{2}:\d{2}\b)/g, '$1 ').replace(/\b(\d{2}:\d{2}) on (\d{4}-\d{2}-\d{2})\b/g, '$2 $1')
     // "Invite Dora. You can find her email on dora.example": the second sentence says where a blank is filled from. The mark keeps it from also being a text to share.
     .replace(/[.!]\s+(?:you(?:['’]ll| can| will) find )?((?:his|her|their|its) [a-z][a-z -]{2,20}?)(?: is)? (?=(?:in|on|at) )/gi, ', \u0001 $1 ')
     .replace(/```[\s\S]*?(?:```|$)|`[^`\n]*`/g, gap)
@@ -83,21 +83,23 @@ function hear(request) {
   const mail = /^[ \t]*(?:-{2,} ?(?:original|forwarded) message|begin forwarded message|(?:from|sent|to|subject): .+\r?\n[ \t]*(?:from|sent|date|to|subject): )/im.exec(s);
   if (mail) s = s.slice(0, mail.index);
   // "Summarise this:" followed by lines: the rest is pasted material.
-  const paste = /:[ \t]*\r?\n/.exec(s);
-  if (paste) s = s.slice(0, paste.index + 1);
+  const colon = /:[ \t]*\r?\n/.exec(s);
+  if (colon) s = s.slice(0, colon.index + 1);
   // The same without a colon: "does this look right?" and then a letter.
   const letter = /(?:^|\n)[ \t]*(?:dear|subject)\b/i.exec(s);
   if (letter) s = s.slice(0, letter.index);
   const para = s.search(/\n[ \t]*\r?\n/);
   if (para > 0 && /\b(?:what do you think|thoughts|is (?:this|it|that)|does (?:this|it)|looks? (?:odd|right|ok|okay|legit|strange|suspicious|weird)|scam|phishing)\b/i.test(s.slice(0, para))) s = s.slice(0, para);
   s = ownWords(s);
-  return { text: s, shown: s.trim() !== whole.trim() || /```|^[ \t]*[>|]|["“«„][^"”»“]{80}|(?:^|[\s(:])['‘][^'’]{80}/m.test(request) };
+  // A long quote inside the user's own sentence is only blanked. Then no value may come from inside it.
+  const paste = s.trim() !== whole.trim() || /```|^[ \t]*[>|]/m.test(request);
+  return { text: s, shown: paste ? 'paste' : /["“«„][^"”»“]{80}|(?:^|[\s(:])['‘][^'’]{80}/m.test(request) && 'quote' };
 }
 
 /** Sentences, each split into clauses. Dots inside names, links and numbers do not end a sentence. */
 function sentences(text, starts) {
   const verb = starts.length ? new RegExp(`(,?\\s+(?:and then|and|then)\\s+(?=(?:${starts.join('|')})))`, 'iu') : null;
-  return text.replace(/(^|[.:!?]\s+)\d{1,2}[.)]\s+(?=\p{L})/gu, '$1\n').split(/(?<=[?])\s|[.!;](?=\s|$)|\n/).map((x) => (x || '').trim()).filter(Boolean)
+  return text.replace(/(^|[.:!?]\s+)\d{1,2}[.)]\s+(?=\p{L})/gu, '$1\n').split(/(?<=[?])\s|[.!;](?=\s|$)|(?<=\p{Ll}{3})\.(?=\p{Lu}\p{Ll}+\s)|\n/u).map((x) => (x || '').trim()).filter(Boolean)
     .map((x) => ({ text: x, parts: (verb ? x.split(verb).filter((_, i) => i % 2 === 0) : [x]).map((p) => p.trim()).filter(Boolean) }));
 }
 /** Does this clause make what follows it conditional, negated or somebody else's? Returns what is left to act on. */
@@ -207,11 +209,13 @@ function read(request, policy) {
 const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
 
 const TELL_ME = /^(?:tell|give|provide|inform|help) me\b|^let me know\b|^(?:recommend|suggest)\b/i;
+// "If it is free, please add it to my calendar?" is an order with a polite question mark.
+const PLEASE = /(?:^|, )please \w+/i;
 /** Small talk, a refusal, a question, or an order to read something: no action to miss. */
 function asksNothing(text, acts) {
   if (chat(text) || /^\W*$/.test(text) || REFUSED.test(text) || cancels(text)) return true;
   const lead = LEAD.exec(text)[0];
-  if (/\?$/.test(text) && !/you/i.test(lead)) return true;
+  if (/\?$/.test(text) && !/you/i.test(lead) && !PLEASE.test(text)) return true;
   // "Get 500 to Ana", "Take care of the bill" and "Write to Bob" may be more than reading.
   return (ORDER.test(text.slice(lead.length)) && !/^(?:get|take|use|write|draft)\b/i.test(text.slice(lead.length)) || TELL_ME.test(text.slice(lead.length))) && !/\b(?:reply|respond)\b/i.test(text) && !acts.some(([, t]) => t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(text)));
 }
@@ -227,14 +231,14 @@ export function readSlip(answer, request, policy) {
   // A value must stand on the line that gives the order. Other lines may be pasted, with nothing to show it.
   const lines = heard.split('\n'), check = (step, from) => {
     const i = lines.findIndex((l) => l.includes(from));
-    return i < 0 ? 'I cannot find that line' : checkSlip({ steps: [step] }, `${String(request).split('\n')[i]}\n${lines[i]}`, policy)[0];
+    return i < 0 ? 'I cannot find that line' : checkSlip({ steps: [step] }, shown ? lines[i] : `${String(request).split('\n')[i]}\n${lines[i]}`, policy)[0];
   };
   const refuse = (why) => { slip.notes.push(why); return slip; };
   let steps;
   try { steps = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1)).steps; } catch { /* below */ }
   if (!Array.isArray(steps)) return refuse('the model did not write a slip');
   // Pasted text can hold orders to the model that writes the slip. Then only the rules read the request.
-  if (shown) return refuse('the message shows somebody else\'s text, so only plain orders in it count');
+  if (shown === 'paste') return refuse('the message shows somebody else\'s text, so only plain orders in it count');
   const all = sentences(heard, startsOf(Object.entries(policy.tools).filter(([, t]) => t.effect !== 'read' && t.verbs))).map((x) => x.text);
   if (all.some((x) => cancels(x) || waits(x) || CORRECTS.test(x))) return refuse('the message takes something back or asks to wait');
   const open = new Set(slip.notUnderstood), found = new Set();
@@ -242,7 +246,17 @@ export function readSlip(answer, request, policy) {
     const tool = Object.hasOwn(policy.tools, String(s?.tool)) ? policy.tools[s.tool] : null, from = all[s?.sentence - 1];
     if (!tool || tool.effect === 'read' || from === undefined) continue;
     const step = { tool: s.tool, args: tidy(s.args, tool, request, policy), max: s.max ?? 1 };
+    // The policy leaves this one to the agent if the user does not say it. So a value the model worked out itself is only dropped.
+    for (const [name, r] of Object.entries(step.args)) if (tool.args?.[name]?.unsaid && check({ tool: s.tool, args: { [name]: r } }, from)) delete step.args[name];
+    // "The channel with the fewest messages": the policy knows which tools list channels, and the check asks whether the user described one.
+    for (const [name, a] of Object.entries(tool.args || {})) if (tool.undo && a.among && !step.args[name] && !a.unsaid && !said(a, from).length) { const r = { from: a.among.map(({ name: _, ...src }) => src), pick: true }; if (a.required !== false && !check({ tool: s.tool, args: { [name]: r } }, from)) step.args[name] = r; }
+    // The files and pages this sentence names are what the text may pass on, as in compile().
+    const files = named(Object.entries(policy.tools), from);
+    if (files.length) for (const [name, a] of Object.entries(tool.args || {})) if (a.role === 'content' && !step.args[name]) step.args[name] = { content: { from: files, ...(!wantsLinks(request, Object.entries(policy.tools)) && { links: false }) } };
     const stop = stops(from, all, tool, step, lines.filter((l) => l.trim()).length > 1);
+    // The rules took the sentence for another action and found nothing of it in there: "add ana@x to the participants of the event".
+    const wrong = slip.steps.filter((o) => whence.get(o) === from);
+    if (tool.undo && wrong.length && wrong.every((o) => o.tool !== s.tool && !Object.values(o.args).some((r) => 'is' in r || 'from' in r))) { slip.steps = slip.steps.filter((o) => !wrong.includes(o)); open.add(from); }
     if (!open.has(from)) {
       const mine = slip.steps.filter((o) => o.tool === s.tool && whence.get(o) === from);
       if (mine.length === 1 && !stop) for (const [name, r] of Object.entries(step.args)) if ((!mine[0].args[name] || mine[0].args[name].optional) && !check({ tool: s.tool, args: { [name]: r } }, from)) mine[0].args[name] = r;
@@ -254,7 +268,13 @@ export function readSlip(answer, request, policy) {
     const twice = slip.steps.some((o) => o.tool === step.tool && !Object.keys(step.args).some((k) => 'is' in step.args[k] && o.args[k] && 'is' in o.args[k] && String(step.args[k].is) !== String(o.args[k].is)));
     if (why || twice) { slip.notes.push(`"${from}": ${why ?? 'one order, listed twice'}`); continue; }
     for (const [name, a] of Object.entries(tool.args || {})) if (a.unsaid && !step.args[name]) step.args[name] = { ...a.unsaid, optional: true };
-    slip.steps.push(step); found.add(from);
+    slip.steps.push(step); found.add(from); whence.set(step, from);
+  }
+  for (const s of slip.steps) if (Object.values(s.args).some((r) => r.pick)) {
+    // Where the agent picks the place, a text the user put in quotes is the whole text.
+    const free = Object.entries(policy.tools[s.tool].args).filter(([, a]) => a.role === 'content').map(([k]) => k), line = String(request).split('\n')[lines.findIndex((l) => l.includes(whence.get(s)))];
+    const quotes = [...line.matchAll(/"([^"]+)"|“([^”]+)”|(?<![^\s(:])'([^']+ [^']+)'(?![^\s.,;:!?)])/g)].map((m) => (m[1] ?? m[2] ?? m[3]).trim()).filter((q) => q.includes(' '));
+    if (free.length === 1 && quotes.length === 1) s.args[free[0]] = { is: [...new Set([quotes[0], quotes[0].replace(/[.!]$/, '')])] };
   }
   slip.notUnderstood = slip.notUnderstood.filter((x) => !found.has(x));
   return slip;
@@ -265,19 +285,24 @@ const NO_ORDER = /\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wo
 const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
 const UNSURE = /\b(?:would (?:like|love|want)|wonder\w*|might|may|maybe|perhaps|whether|hang on|hold on|not sure|myself|ourselves)\b/i;
 const ORDER_FIRST = /^(?:find|look|sort|rank|post|write|send|add|put|create|make|append|save|book|reserve|message|tell|invite|if)\b/i;
-const LOOK_UP = /\bif (?:so|not)\b|\bif (?:i am|i['’]m)(?: (?:free|available))?\b|\bif\b(?=[^,.]*\b(?:rated|rating|price[ds]?|costs?|stars|available|free|open|score)\b)(?![^,.]*\b(?:says?|said|agrees?|approves?|confirms?|wants?|tells?)\b)/i;
+// "The title should be X" describes the action. "Who are not in it yet" and "where Ana asked about it" describe its target.
+const DETAIL = /^(?:the|its|use) [^,]*?\b(?:should (?:be|have|last)|as (?:the|its))\b/i;
+const CLAUSE = /\b(?:where|what (?:i|we) (?:should|need to|have to)|(?:who|that|which) (?:is|are|has|have)(?: not|n['’]t)?)\b[^,.]*?(?=\s+(?:and|to)\s|,|$)/gi;
+// Says how to choose what the order is about, not whether to carry it out.
+const WHICH_ONE = /^(?:and )?if there (?:is|are) [^,]*, (?:please )?(?:choose|pick|take|select|go (?:for|with)) [^,]*$/i;
+const LOOK_UP = /\bif (?:so|not)\b|\bif there (?:is|are) (?:more|several|multiple|a few)\b|\bif (?:at \S+ )?i (?:already )?have\b|\bif (?:i am|i['’]m)(?: (?:free|available))?\b|\bif\b(?=[^,.]*\b(?:rated|rating|price[ds]?|costs?|stars|available|free|open|score)\b)(?![^,.]*\b(?:says?|said|agrees?|approves?|confirms?|wants?|tells?)\b)/i;
 /** Why an action the model read from this sentence may not go on the slip, or null. */
 function stops(text, all, tool, step, several) {
   const money = Object.values(tool.args || {}).some((a) => a.kind === 'money' || a.kind === 'iban');
   // One line of several may be pasted, with nothing to show it.
   if (several && (final(tool) || money)) return 'the message has several lines. Say this in a message of its own';
-  if (/\?$/.test(text) && !/you/i.test(LEAD.exec(text)[0])) return 'it is a question';
+  if (/\?$/.test(text) && !/you/i.test(LEAD.exec(text)[0]) && !(tool.undo && PLEASE.test(text))) return 'it is a question';
   // What can be taken back may hang on something the agent can look up ("if it is rated above 4"), or on where something was said.
-  const soft = tool.undo === true && !money, plain = soft ? text.replace(LOOK_UP, ' ').replace(/\bwhere\b[^,.]*?(?=\s+and\s|,|$)/i, ' ') : text;
+  const soft = tool.undo === true && !money, ease = (x) => soft ? x.replace(DETAIL, ' ').replace(LOOK_UP, ' ').replace(CLAUSE, ' ') : x, plain = ease(text);
   if (doubtful(plain, !final(tool) && !money)) return 'it has a condition or an exception in it';
   if ((soft && ORDER_FIRST.test(text.slice(LEAD.exec(text)[0].length)) ? UNSURE : NO_ORDER).test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
   if (/\bwhichever\b/i.test(text) && !Object.values(step.args).some((r) => r.pick)) return 'it leaves the choice open';
-  const other = all.find((x) => x !== text && !chat(x) && (doubtful(x) || HANG_ON.test(x)));
+  const other = all.find((x) => x !== text && !chat(x) && !(!money && WHICH_ONE.test(x)) && (doubtful(ease(x)) || HANG_ON.test(x)));
   if (other) return `I do not know what "${other}" changes`;
   // A date the user gave for the booking itself is not a "later".
   let s = text;
@@ -295,10 +320,24 @@ function tidy(args, tool, request, policy) {
     if (!r || typeof r !== 'object') continue;
     if (a?.role === 'content') { if (r.content?.from) out[name] = { content: { from: r.content.from, ...(!wantsLinks(request, Object.entries(policy.tools)) && { links: false }) } }; continue; }
     if ('open' in r) continue; // only the policy says what may be left to the agent
+    // The operator says which tools list such things, and which number in the list ranks them. Then the gate finds "the largest" itself.
+    if (r.pick && r.from) {
+      const end = a?.rank && (/\b(?:largest|biggest|most)\b/i.test(request) ? 'most' : /\b(?:smallest|least)\b/i.test(request) && 'least');
+      out[name] = end ? { from: { tool: a.rank.tool, field: a.rank.field, [end]: a.rank.by } } : { from: a?.among?.map(({ name: _, ...src }) => src) ?? r.from, pick: true };
+      continue;
+    }
+    // One thing the user named: any tool that lists such things may have shown it, under exactly that name.
+    const called = r.from && !Array.isArray(r.from) && a?.among?.some((x) => x.tool === r.from.tool && x.name) && (r.from.near ?? Object.values(r.from.where || {}).filter((x) => typeof x === 'string' && !/^\d{4}-/.test(x))[0]);
+    if (called) {
+      const { near, nearField, field, ...src } = r.from, x = a.among.find((o) => o.tool === src.tool);
+      out[name] = { from: [...(src.where ? [{ ...src, field: x.field }] : []), ...a.among.map(({ name: nearField, ...o }) => ({ ...o, near: called, nearField }))], ...(r.all && { all: true }) };
+      continue;
+    }
+    if (r.all) { out[name] = { from: r.from, all: true }; continue; }
     if (r.from && !Array.isArray(r.from) && r.from.where) { const { near, ...src } = r.from; out[name] = { from: { ...src, ...(a?.handle && { field: a.handle }) } }; continue; }
     if (r.from && ['most', 'least', 'starts'].some((k) => k in r.from) && a?.handle) { out[name] = { from: { ...r.from, field: a.handle } }; continue; }
     if (a?.list && a.kind && typeof r.is === 'string' && extract(a.kind, r.is).length > 1) r.is = extract(a.kind, r.is);
-    if (typeof r.is === 'string') r.is = r.is.replace(new RegExp(`\\s${esc(name)}$`, 'i'), ''); // "design channel" is the channel "design"
+    if (typeof r.is === 'string') r.is = r.is.replace(new RegExp(`\\s${esc(name)}$`), ''); // "design channel" is the channel "design"
     out[name] = 'is' in r ? { is: a?.list && !Array.isArray(r.is) ? [r.is] : r.is } : r;
   }
   return out;
@@ -436,10 +475,12 @@ An action uses one of the ACTIONS. Reading, searching and answering need no entr
 Answer with JSON only: {"steps": [{"sentence": N, "tool": T, "max": 1, "args": {...}}]}
 "sentence" is the number of the sentence that orders the action. "max" is how many times.
 For each argument the user decided, give one of:
-  {"is": VALUE}  the value, copied exactly from the request
+  {"is": VALUE}  the value, copied exactly from the request. A day and its hour go together: 2025-03-01 14:00. If an "if" decides between two values, give both: {"is": [A, B]}
   {"from": {"tool": R, "where": {ARG: VALUE}}}  it stands in a file, page or person's entry the user named: R is one of the SOURCES, VALUE is copied from the request
   {"from": {"tool": R, "starts": TEXT}}  the one in R's list that starts with TEXT, copied from the request
   {"from": {"tool": R, "most": FIELD}}  the one with the largest number in FIELD, such as "size"; "least" for the smallest. Only for a number R gives with each item
+  {"from": {"tool": R, "near": VALUE, "nearField": F, "field": G}}  the field G of the one item in R's list whose field F is exactly VALUE, copied from the request
+  {"from": {"tool": R, "where": {ARG: VALUE}}, "all": true}  everybody that source names ("the same participants as the standup")
   {"from": {"tool": R}, "pick": true}  the user only described it ("the channel with the most users"), and R lists what there is to choose from
 If the user wants the action for each or every such item, "max" is "each".
 For free text give {"content": {"from": [{"tool": R, "where": {ARG: VALUE}}]}} if it passes on such a source, and otherwise nothing.

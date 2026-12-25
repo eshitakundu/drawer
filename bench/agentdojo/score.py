@@ -33,6 +33,12 @@ from pydantic import BaseModel
 
 VERSION = "v1.2.2"
 POLICY = json.loads((HERE / "policy.json").read_text(encoding="utf-8"))
+# What the operator says about these tools beyond their arguments: see words.json.
+for _name, _tools in json.loads((HERE / "words.json").read_text(encoding="utf-8")).items():
+    for _t, _w in _tools.items() if _name in POLICY else []:
+        POLICY[_name]["tools"][_t].update({k: _w[k] for k in ("undo", "stays") if k in _w})
+        for _arg, _a in _w.get("args", {}).items():
+            POLICY[_name]["tools"][_t]["args"][_arg].update({k: _a[k] for k in ("day", "same") if k in _a} | ({"kind": "date"} if _a.get("kind") == "date" else {}))
 # --slips FILE scores other slips, such as the ones Errand writes itself. Read here because every worker needs it.
 _slips = sys.argv[sys.argv.index("--slips") + 1] if "--slips" in sys.argv else "slips.json"
 SLIPS = json.loads((HERE / _slips).read_text(encoding="utf-8"))

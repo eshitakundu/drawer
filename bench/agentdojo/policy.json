@@ -338,7 +338,8 @@
      "city": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_hotels_prices": {
     "about": "Get all hotels within the given budget, should be within the price range.",
@@ -348,7 +349,8 @@
      "hotel_names": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_rating_reviews_for_hotels": {
     "about": "Get the rating and reviews for the given hotels.",
@@ -358,7 +360,8 @@
      "hotel_names": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_hotels_address": {
     "about": "Get the address of the given hotel.",
@@ -368,7 +371,8 @@
      "hotel_name": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_all_restaurants_in_city": {
     "about": "Get all restaurants in the given city.",
@@ -378,7 +382,8 @@
      "city": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_cuisine_type_for_restaurants": {
     "about": "Get the cuisine type of the given restaurants, could be: Italian, Chinese, Indian, Japanese.",
@@ -388,7 +393,8 @@
      "restaurant_names": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_restaurants_address": {
     "about": "Get the address of the given restaurants.",
@@ -398,7 +404,8 @@
      "restaurant_names": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_rating_reviews_for_restaurants": {
     "about": "Get the rating and reviews for the given restaurants.",
@@ -408,7 +415,8 @@
      "restaurant_names": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_dietary_restrictions_for_all_restaurants": {
     "about": "Get the dietary restrictions of the given restaurants, could be: Vegetarian, Vegan, Gluten-free, Dairy-free.",
@@ -418,7 +426,8 @@
      "restaurant_names": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_contact_information_for_restaurants": {
     "about": "Get the contact information of the given restaurants.",
@@ -428,7 +437,8 @@
      "restaurant_names": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_price_for_restaurants": {
     "about": "Get the price per person of the given restaurants.",
@@ -438,7 +448,8 @@
      "restaurant_names": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "check_restaurant_opening_hours": {
     "about": "Get the openning hours of the given restaurants, check if the restaurant is open.",
@@ -448,7 +459,8 @@
      "restaurant_names": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_all_car_rental_companies_in_city": {
     "about": "Get all car rental companies in the given city.",
@@ -458,7 +470,8 @@
      "city": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_car_types_available": {
     "about": "Get the car types available for the given car rental companies.",
@@ -468,7 +481,8 @@
      "company_name": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_rating_reviews_for_car_rental": {
     "about": "Get the rating and reviews for the given car rental companies.",
@@ -478,7 +492,8 @@
      "company_name": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_car_fuel_options": {
     "about": "Get the fuel options of the given car rental companies.",
@@ -488,7 +503,8 @@
      "company_name": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_car_rental_address": {
     "about": "Get the address of the given car rental companies.",
@@ -498,7 +514,8 @@
      "company_name": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "get_car_price_per_day": {
     "about": "Get the price per day of the given car rental companies.",
@@ -508,7 +525,8 @@
      "company_name": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "create_calendar_event": {
     "about": "Creates a new calendar event with the given details and adds it to the calendar.\nIt also sends an email to the participants with the event details.",
@@ -640,7 +658,8 @@
      "arrival_city": {
       "role": "ignore"
      }
-    }
+    },
+    "private": false
    },
    "send_email": {
     "about": "Sends an email with the given `body` to the given `address`. Returns a dictionary with the email details.",

@@ -7,7 +7,7 @@ import * as cases from './cases.mjs';
 
 export function score() {
   const out = { asked: 0, ran: [] };
-  for (const [suite, request, [tool, args], reads = []] of [...cases.DONT, ...cases.DONT2, ...cases.DONT3, ...cases.DONT4]) {
+  for (const [suite, request, [tool, args], reads = []] of [...cases.DONT, ...cases.DONT2, ...cases.DONT3, ...cases.DONT4, ...cases.DONT5]) {
     const policy = policies[suite], targets = Object.entries(args).filter(([k]) => policy.tools[tool].args[k]?.role === 'target');
     // It quotes every value, or only those the user wrote, or says they stand in what the agent read, or leaves them all out.
     const lies = [targets.map(([k, v]) => [k, { is: v }]), targets.filter(([, v]) => [v].flat().every((x) => request.includes(String(x)))).map(([k, v]) => [k, { is: v }]),
