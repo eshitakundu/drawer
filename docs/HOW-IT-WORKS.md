@@ -85,7 +85,7 @@ const gate = new Session(policy).user(request, slip);
 Call the model with this prompt and nothing else, before the agent reads anything. Its answer is a proposal. [`readSlip()`](../src/compile.js) keeps to these rules:
 
 - What the rules read themselves stands. The model can add an action only for a sentence in `notUnderstood`, or fill a blank the rules left in one.
-- It must give the number of the sentence that orders the action. The rules check that sentence, and refuse it if it holds a condition, a question, an exception, a later date, something already done or somebody else's wish.
+- It must give the number of the sentence that orders the action. The rules check that sentence, and refuse it if it holds a question, an exception, a condition, a later date, something already done or somebody else's wish.
 - An "if" is allowed only for actions with `undo`, and only about something the agent can look up: a rating, a price, whether the user is free. "If Dana agrees" is refused. Errand does not check the answer itself.
 - If another sentence takes something back, asks to wait or sets a condition, nothing is added.
 - Every value must stand on the same line as the order, in the user's words. Nothing may be left open unless the policy says so.

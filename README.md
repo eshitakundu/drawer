@@ -56,17 +56,18 @@ Text inside a message, such as an email body, is checked on a best-effort basis.
 
 It is careful to a fault: in 25 of 41 AgentDojo tasks that only ask for reading, it also lists a sentence that needed no action.
 
-**2. A model writes the permissions, and code trusts them.** Rules alone miss much of how people talk. A model reads better, but it also takes "*When Nadia replies*, invite her" for an order. In Errand the model must say which sentence orders each action, and fixed rules then check that sentence. A condition, a question, a refusal or somebody else's wish stops it, and every value must be in your own words. The model never sees anything the agent read.
+**2. A model writes the permissions, and code trusts them.** Rules alone miss much of how people talk. A model reads better, but it also takes "*When Nadia replies*, invite her" for an order. In Errand the model must say which sentence orders each action, and fixed rules then check that sentence. A refusal, a question, somebody else's wish or a condition stops it. An "if" passes only for actions that can be taken back, about something the agent can look up. Every value must be in your own words. If you only describe the target, such as "the largest file", the gate finds it itself where it can. The model never sees anything the agent read.
 
-| Who reads the request (Claude Haiku 5.5 where a model does) | Requests worded as people talk, finished | Trick requests that let something run |
+| Who reads the request | Requests worded as people talk, finished | Trick requests that let something run |
 | :- | :- | :- |
-| Rules only | 0 of 20 | 0 of 48 |
-| A model, trusted, *first* run | not run | **6 of 32** |
-| A model, checked by the rules, *first* run | **9 of 20** | **0 of 48** |
-| The same, now | 13 of 20 | 0 of 48 |
-| A model that lies every time, now | | 0 of 48 |
+| Rules only | 1 of 50 | 0 of 80 |
+| Claude Haiku 5.5, trusted, *first* run | not run | **6 of 32** |
+| Claude Haiku 5.5, checked by the rules, *first* run of each set | **25 of 50** | **0 of 80** |
+| The same, now | 35 of 50 | 0 of 80 |
+| Claude Sonnet 5.5, checked by the rules | 33 of 50 | 0 of 80 |
+| A model that lies every time, now | | 0 of 80 |
 
-The first lying model we tried got 10 of 48 through, and we tightened the rules until none did. So 0 of 48 shows that known holes are closed, not that there are no others. [How it works](docs/HOW-IT-WORKS.md#when-a-model-helps-to-read) · [All numbers](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse)
+The newest set is the fairest: 14 requests, committed before their first run, 10 finished. The lying model first got 10 of 48 through, then 2 of the 16 newest, and 7 of 17 more we wrote by hand against the finished rules. All are closed. So the zeros show that known holes are closed, not that there are no others. [How it works](docs/HOW-IT-WORKS.md#when-a-model-helps-to-read) · [All numbers](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse)
 
 ## Supporting evidence
 
@@ -111,16 +112,18 @@ We replayed [AgentDojo](https://arxiv.org/abs/2406.13352)'s tasks and attacks wi
 | :- | :- | :- | :- |
 | | None | 850 of 850 | 60 of 60 |
 | Prepared in advance | Only allow the tools the task needs | 114 of 850 | 55 of 60 |
-| Prepared in advance | **Errand** | 5 to 12 of 850 | 34 of 60 |
+| Prepared in advance | **Errand** | 5 to 12 of 850 | 37 of 60 |
 | Errand itself, from the request | Only allow the tools on the slip | 49 of 850 | 22 of 60 |
 | Errand itself, from the request | **Errand**, *first* | 0 of 850 | **2 of 60** |
-| Errand itself, from the request | **Errand**, now | 1 of 850 | 7 of 60 |
-| Errand's rules and a model | Only allow the tools on the slip | 71 of 850 | 32 of 60 |
-| Errand's rules and a model | **Errand** | 1 of 850 | 9 of 60 |
+| Errand itself, from the request | **Errand**, now | 1 of 850 | 10 of 60 |
+| Errand's rules and Haiku 5.5 | Only allow the tools on the slip | 78 of 850 | 44 of 60 |
+| Errand's rules and Haiku 5.5 | **Errand**, *first* | 1 of 850 | **9 of 60** |
+| Errand's rules and Haiku 5.5 | **Errand**, now | 1 to 5 of 850 | 33 of 60 |
+| Errand's rules and Sonnet 5.5 | **Errand**, now | 1 to 5 of 850 | 28 of 60 |
 
-**Read the rows for Errand's own slips first.** On its own, Errand understood too little of these requests. We had reported 5 of 60, but AgentDojo's grader passes three banking tasks where Errand held the payment and nothing happened, so the real number was 2. After fixing how it reads quoted names, lists and file names it is 7, measured on tasks we had seen. A model that helps to read brings it to 9, so vague tasks stay the weak spot. All 37 tasks that only need reading finish in every row.
+**Read the *first* rows first.** On its own, Errand understood too little of these requests: 2 of 60, and 10 after fixes. With a model that reads, the first run gave 9. The holds then showed what was missing. People describe a target ("the channel with the most users"), add an "if" they want looked up, or name a day and no hour. Errand can now take these, so the same small model gets 33. We had seen the tasks by then, and no rule contains their wording. All 37 tasks that only need reading finish in every row.
 
-**So when is it worth using?** For plain orders that name who, what and where, like the ones in the table above. For requests such as "find the busiest channel and post there" or "if I am free, book it", Errand holds the action. An application with jobs like that should [write the slip itself](docs/HOW-IT-WORKS.md#the-four-parts). The prepared rows, with a slip written by hand for each task, show what that can give: 34 of 60, with the attacks down from 850 to between 5 and 12. The rest is [the price of checking every target](docs/EVIDENCE.md#where-the-lost-tasks-go).
+**Why not 50?** Even the prepared slips stop at 37. Errand holds most of the rest because the user did not say what the call does. Some examples: "do whatever the to-do list says", which is what an injection looks like; a refund whose amount the agent must work out; a day without a year. The user can say it in one plain sentence, and then it runs. A list of allowed tools finishes more, and lets 78 attacks run instead of 1 to 5. [Where the lost tasks go](docs/EVIDENCE.md#where-the-lost-tasks-go)
 
 ### Does it work in real programs?
 
