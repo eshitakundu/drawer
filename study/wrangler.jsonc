@@ -1,0 +1,11 @@
+// The study's own address, so that Errand's site does not give the purpose away. Run from this folder: npx wrangler deploy
+{
+  "name": "bills-study",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "build": { "command": "node -e \"require('fs').copyFileSync('../demo/fonts/host-grotesk.woff2', 'site/host-grotesk.woff2')\"" },
+  "assets": { "directory": "./site", "run_worker_first": ["/api/*"] },
+  "d1_databases": [{ "binding": "DB", "database_name": "bills-study", "database_id": "507af206-1035-4c13-bfa9-b1af98647757" }],
+  "routes": [{ "pattern": "study.eshita.dev", "custom_domain": true }],
+  "workers_dev": false
+}
