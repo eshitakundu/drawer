@@ -242,7 +242,7 @@ export function readSlip(answer, request, policy) {
     const tool = Object.hasOwn(policy.tools, String(s?.tool)) ? policy.tools[s.tool] : null, from = all[s?.sentence - 1];
     if (!tool || tool.effect === 'read' || from === undefined) continue;
     const step = { tool: s.tool, args: tidy(s.args, tool, request, policy), max: s.max ?? 1 };
-    const stop = stops(from, all, tool, step);
+    const stop = stops(from, all, tool, step, lines.filter((l) => l.trim()).length > 1);
     if (!open.has(from)) {
       const mine = slip.steps.filter((o) => o.tool === s.tool && whence.get(o) === from);
       if (mine.length === 1 && !stop) for (const [name, r] of Object.entries(step.args)) if ((!mine[0].args[name] || mine[0].args[name].optional) && !check({ tool: s.tool, args: { [name]: r } }, from)) mine[0].args[name] = r;
@@ -264,8 +264,10 @@ export function readSlip(answer, request, policy) {
 const NO_ORDER = /\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
 const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
 /** Why an action the model read from this sentence may not go on the slip, or null. */
-function stops(text, all, tool, step) {
+function stops(text, all, tool, step, several) {
   const money = Object.values(tool.args || {}).some((a) => a.kind === 'money' || a.kind === 'iban');
+  // One line of several may be pasted, with nothing to show it.
+  if (several && (final(tool) || money)) return 'the message has several lines. Say this in a message of its own';
   if (/\?$/.test(text) && !/you/i.test(LEAD.exec(text)[0])) return 'it is a question';
   if (doubtful(text, !final(tool) && !money)) return 'it has a condition or an exception in it';
   if (NO_ORDER.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
