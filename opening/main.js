@@ -29,8 +29,8 @@ vec3 wall(vec3 o,vec3 d,float soft){float t=(mix(1.5,-.6,uWin)-o.y)/d.y;vec2 p=(
  vec2 q=p*.085+vec2(uT*.0042,-uT*.0016);float f=texture2D(uTex,q+(texture2D(uTex,q*1.7).rg-.5)*.16).r*.7+texture2D(uTex,q*2.3-uT*.003).b*.3;f=smoothstep(.30,.80,f);
  float edge=smoothstep(6.6,1.4,length(p*vec2(.62,1.)))*smoothstep(-1.9,.5,p.y+.5*f)*(1.-uWin);
  float g=exp(-e*7.)*.30+(exp(-e*1.9)*.17*(.15+f)+exp(-r*.75)*.08*(.10+f))*edge;
- float A=a/6.2831853,ou=max(r-2.02,0.),ray=smoothstep(.20,.62,textureLod(uTex,vec2(A*13.+uT*.0035,r*.016-uT*.004),0.).r*textureLod(uTex,vec2(A*41.-uT*.006,r*.03+.3),0.).g*1.8);
-	 float air=(ray*(exp(-ou*1.05)*step(2.02,r)*.26+exp(-(2.02-min(r,2.02))*2.6)*step(r,2.02)*.07)+exp(-e*2.4)*.05)*k;
+ float ou=max(r-2.02,0.);vec2 sp=p*.105+vec2(uT*.004,-uT*.007);sp+=(textureLod(uTex,sp*1.6+uT*.002,0.).rg-.5)*.22;float smk=smoothstep(.40,.86,textureLod(uTex,sp,0.).r*.72+textureLod(uTex,sp*2.7-uT*.004,0.).b*.40);
+	 float air=(smk*(exp(-ou*.62)*step(2.02,r)*.17+exp(-(2.02-min(r,2.02))*1.5)*step(r,2.02)*.05)+exp(-e*2.4)*.05)*k;
 	 air+=exp(-abs(p.y+1.72)*2.3)*exp(-r*.34)*.30*smoothstep(.25,.8,textureLod(uTex,vec2(p.x*.09-uT*.006,p.y*.22+uT*.002),0.).r*.65+textureLod(uTex,vec2(p.x*.23+uT*.009,p.y*.4),0.).b*.45);
 	 return vec3(.94,.95,.98)*(hand(p,2.02,w)*(.5+1.5*k)+air*(1.-uWin)+g*k*.10+scr(p,g*k*1.5,w)*(.10+1.5*g*k));}
 void main(){vec2 n=vec2(vP.x+uV.x,vP.y+uV.y)*uV.zw;vec3 d=normalize(cF+cR*n.x+cU*n.y),c;
@@ -45,10 +45,11 @@ void main(){vec2 n=vec2(vP.x+uV.x,vP.y+uV.y)*uV.zw;vec3 d=normalize(cF+cR*n.x+cU
 // the light behind the hound when it is seen through the ring
 const glow=new T.Mesh(new T.PlaneGeometry(9,9).rotateX(PI/2),new T.ShaderMaterial({uniforms:G,side:2,depthTest:false,depthWrite:false,vertexShader:'varying vec2 vG;void main(){vec4 w=modelMatrix*vec4(position,1.);vG=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:EN+`varying vec2 vG;
 void main(){vec2 p=vG;float wet=step(p.y,0.);p.x+=wet*(texture2D(uTex,p*vec2(.2,1.3)+uT*.01).r-.5)*.8;p.y=abs(p.y);float r=length(p-vec2(.12,1.75)),f=texture2D(uTex,p*.11+vec2(uT*.005,-uT*.003)).r;
- vec2 o=p-vec2(.12,1.75);float A=atan(o.y,o.x)/6.2831853,ray=smoothstep(.2,.62,textureLod(uTex,vec2(A*11.+uT*.004,r*.03-uT*.006),0.).r*textureLod(uTex,vec2(A*31.-uT*.005,r*.04+.3),0.).g*1.8);
- gl_FragColor=vec4(film(vec3(.88,.93,1.)*(ray*smoothstep(.1,.9,r)*exp(-r*.75)*.13+exp(-r*r*.55)*.085+exp(-r*2.6)*.10)*(.35+1.1*f)*mix(1.,.45,wet))+dith(gl_FragCoord.xy),1.);`+OUT}));glow.position.set(.12,1.2,1.72);glow.renderOrder=-10;glow.frustumCulled=false;sc.add(glow);
+ vec2 q=p*.17+vec2(uT*.006,-uT*.009);q+=(textureLod(uTex,q*1.5-uT*.002,0.).rg-.5)*.26;float smk=smoothstep(.38,.86,textureLod(uTex,q,0.).r*.72+textureLod(uTex,q*2.6+uT*.004,0.).b*.40);
+ gl_FragColor=vec4(film(vec3(.88,.93,1.)*(smk*exp(-r*.55)*.15+exp(-r*r*.45)*.045)*(.35+1.1*f)*mix(1.,.45,wet))+dith(gl_FragCoord.xy),1.);`+OUT}));glow.position.set(.12,1.2,1.72);glow.renderOrder=-10;glow.frustumCulled=false;sc.add(glow);
 // ---- the hound
-const N3=`float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+const BL=`float blood(vec3 p){float n=sin(p.x*61.+p.z*37.+p.y*20.)*.45+sin(p.x*143.-p.z*190.+p.y*70.)*.38+sin(p.x*310.+p.z*260.-p.y*90.)*.30,h=(p.z-mix(2.145,2.08,clamp((p.x-1.4)*3.4,0.,1.)))/.07;return smoothstep(.34,.66,smoothstep(1.50,1.66,p.x)*.95-.55*abs(h+.45)-.10+n*.40)*.85*step(1.9,p.z)*step(1.36,p.x);}
+`,N3=`float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 `;
 const load=(bin,{nv,nf,scale})=>{const buf=bin.buffer.slice(bin.byteOffset,bin.byteOffset+bin.byteLength);let at=0;const take=(K,n)=>{const a=new K(buf,at,n);at+=a.byteLength;return a};
@@ -66,15 +67,16 @@ void main(){
 #include <begin_vertex>
 #include <skinning_vertex>
 vAo=coat.x;vR=position;vec4 w=modelMatrix*vec4(transformed,1.);if(uWet>0.)w.x+=(sin(w.z*17.+uT*1.7)+.6*sin(w.z*41.-uT*2.3))*.012*min(1.,-w.z*1.4);
-vW=w.xyz;vN=mat3(modelMatrix)*objectNormal;gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:EN+N3+`uniform float uDim;varying float vAo;varying vec3 vR,vN,vW;
-void main(){vec3 N=normalize(vN),E=normalize(cameraPosition-vW);
+vW=w.xyz;vN=mat3(modelMatrix)*objectNormal;gl_Position=projectionMatrix*viewMatrix*w;}`,fragmentShader:EN+N3+BL+`uniform float uDim;varying float vAo;varying vec3 vR,vN,vW;
+void main(){vec3 N=normalize(vN),E=normalize(cameraPosition-vW),K0=normalize(vec3(-.25,-.75,.55));
  for(int i=0;i<2;i++){vec3 g=vR*(i==0?vec3(130.,130.,64.):vec3(900.,1100.,2300.));float l=clamp(1.5-length(fwidth(g))*.9,0.,1.);if(l>0.)N=normalize(N+(vec3(n3(g),n3(g+31.7),n3(g+67.3))-.5)*(i==0?.08:.16)*l);}
  if(dot(N,E)<0.)N=normalize(N-E*dot(N,E)*1.02);float nv=max(dot(N,E),0.);vec3 r=reflect(-E,N),L=normalize(vec3(-.50,.80,.62)),L2=normalize(vec3(.70,.66,.55));
  float rim=pow(1.-nv,2.8)*smoothstep(-.25,.85,dot(N,L))*2.4+pow(1.-nv,3.2)*smoothstep(-.2,.9,dot(N,L2))*1.7;
  vec3 c=vec3(.0022)+vec3(.002)*max(dot(N,normalize(vec3(-.4,-.7,.6))),0.);
  c+=vec3(.90,.94,1.)*rim*uSun*vAo*.10;
  c+=vec3(.62,.68,.80)*smoothstep(.55,.98,dot(r,normalize(vec3(-.55,-.55,.63))))*.004*vAo+vec3(.62,.68,.80)*smoothstep(.80,.99,dot(r,normalize(vec3(.75,-.35,.55))))*.003*vAo;
- gl_FragColor=vec4(film(c*uDim)+dith(gl_FragCoord.xy),1.);`+OUT});
+ float bl=blood(vR);c=mix(c,vec3(.034,.0007,.0006)*(.35+1.2*max(dot(N,K0),0.))+vec3(.8,.05,.04)*rim*uSun*.09+vec3(1.,.42,.38)*pow(max(dot(r,K0),0.),30.)*.07,bl);
+	 gl_FragColor=vec4(film(c*uDim)+dith(gl_FragCoord.xy),1.);`+OUT});
 const put=(g,m,o)=>{const d=new T.SkinnedMesh(g,m);d.bindMode='detached';d.bind(skel,I);d.frustumCulled=false;d.renderOrder=o;sc.add(d);return d};
 const body=put(hi,skin(),0),wet=put(lo,skin({uDim:{value:.34},uWet:{value:1}}),-5);wet.scale.z=-1;
 // ---- its coat: single scratches that follow the body, each lit once at the root
@@ -88,13 +90,14 @@ const HB=52000,HE=60000,uB={value:bones.map(()=>new T.Matrix4)},hairG=(()=>{cons
   root.set([x,y,z,rnd()],h*4);nor.set([m.x,m.y,m.z,CO[a*2]/255],h*4);flow.set([d.x,d.y,d.z,fine?1:0],h*4);bi[h]=SI[a*4+best]}
  const g=new T.InstancedBufferGeometry;g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,0,0,1,0,0,-.8,.5,0,.8,.5,0,0,1,0]),3));g.setIndex([0,1,2,2,1,3,2,3,4]);for(const[k,a,z]of[['root',root,4],['nor',nor,4],['flow',flow,4],['bi',bi,1]])g.setAttribute(k,new T.InstancedBufferAttribute(a,z));return g})();
 const hairU={...G,uB,uHP:{value:.001},uNear:{value:0},uLeft:{value:1},uFlip:{value:1},uE:{value:V(0,0,0)}},hair=(o,count,ord)=>{const g=hairG.clone();g.instanceCount=count;const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...hairU,...o},side:2,vertexShader:`attribute vec4 root,nor,flow;attribute float bi;uniform mat4 uB[${BN.length}];uniform float uT,uSun,uHP,uNear,uFlip,uLeft;uniform vec3 uE;varying float vL,vE;
+float blood(vec3 p){float n=sin(p.x*61.+p.z*37.+p.y*20.)*.45+sin(p.x*143.-p.z*190.+p.y*70.)*.38+sin(p.x*310.+p.z*260.-p.y*90.)*.30,h=(p.z-mix(2.145,2.08,clamp((p.x-1.4)*3.4,0.,1.)))/.07;return smoothstep(.34,.66,smoothstep(1.50,1.66,p.x)*.95-.55*abs(h+.45)-.10+n*.40)*.85*step(1.9,p.z)*step(1.36,p.x);}
 void main(){mat4 b=uB[int(bi+.5)];vec3 N=normalize(mat3(b)*nor.xyz),D=mat3(b)*flow.xyz,p=(b*vec4(root.xyz,1.)).xyz;float h=root.w,h2=fract(h*57.31),fine=flow.w;if(uFlip<0.){p.z=-p.z;N.z=-N.z;D.z=-D.z;p.x+=(sin(p.z*17.+uT*1.7)+.6*sin(p.z*41.-uT*2.3))*.012;}
  vec3 E=normalize(cameraPosition-p);float nv=dot(N,E),far=length(cameraPosition-p);vec3 Nl=uFlip<0.?vec3(N.xy,-N.z):N,L=normalize(vec3(-.50,.80,.62)),L2=normalize(vec3(.70,.66,.55)),K=normalize(vec3(-.45,-.62,.70)),K2=normalize(vec3(.75,-.45,.30));
  float rim=pow(1.-max(nv,0.),2.2)*(smoothstep(-.35,.8,dot(Nl,L))*1.5+smoothstep(-.3,.9,dot(Nl,L2))*1.2),key=pow(max(dot(Nl,K),0.),3.)*.62+pow(max(dot(Nl,K2),0.),5.)*.30;
- float l=(rim+key)*(.25+.75*nor.w)*uSun,cut=.06+.62*h2;float ey=exp(-length(p-uE)*38.)*(.75+.25*sin(uT*1.35))*step(0.,uFlip),lit=smoothstep(cut*.75,cut*1.15,l),on=max(lit,ey*step(.55,h2));ey*=1.-smoothstep(0.,.22,lit*l);
+ float l=(rim+key)*(.25+.75*nor.w)*uSun,cut=.06+.62*h2;float ey=exp(-length(p-uE)*62.)*(.75+.25*sin(uT*1.35))*step(0.,uFlip),lit=smoothstep(cut*.75,cut*1.15,l),on=max(lit,max(ey*step(.55,h2),blood(root.xyz)*.7*step(.55,h2)*step(0.,uFlip)));ey*=1.-smoothstep(0.,.22,lit*l);
  float len=mix(.040+.055*h,.010+.020*h,fine)*(.55+.45*on),w=mix(.0021,.00050,fine)*(.6+.8*h2);w=clamp(w,uHP*far*mix(.42,.30,fine),uHP*far*mix(1.5,2.6,fine)*(.5+h2))*(.35+.65*on);len=min(len,uHP*far*mix(150.,210.,fine));
  float show=mix(1.-.0*uNear,uNear,fine);vec3 S=normalize(cross(D,E));vec3 q=p+N*.0035*(1.-.7*fine)+D*len*position.y+N*len*(.22*position.y-.16*position.y*position.y)+S*w*position.x;float wind=sin(p.x*3.1-uT*1.9+p.z*1.4)*.6+.4*sin(p.x*7.3-uT*3.1+h*6.28);wind*=1.-.55*uNear;q+=N*len*position.y*position.y*(.07+.20*wind)-D*len*position.y*.10*wind;
- float dead=(on<.02||nv<-.05||show<.02)?1.:0.;vL=on*(.16+1.15*min(l,1.2))*show*(.65+.7*h)*(.80+.42*smoothstep(-.3,1.,wind))*(.86+.95*exp(-pow((fract(p.x*.13+p.z*.09-uT*.085)-.5)*7.,2.)));vE=ey*show*(.25+.75*h)*1.15;vL*=lit/max(on,.001);vec4 C=projectionMatrix*viewMatrix*vec4(q,1.);vL*=mix(1.,smoothstep(-.62,.10,C.x/C.w)*.93+.07,uNear*uLeft);gl_Position=dead>.5?vec4(2.,2.,2.,1.):C;}`,
+ float dead=(on<.02||nv<-.05||show<.02)?1.:0.;vL=on*(.16+1.15*min(l,1.2))*show*(.65+.7*h)*(.80+.42*smoothstep(-.3,1.,wind))*(.86+.95*exp(-pow((fract(p.x*.13+p.z*.09-uT*.085)-.5)*7.,2.)));vE=ey*show*(.25+.75*h)*.70;vL*=lit/max(on,.001);if(uFlip>0.){float bl=blood(root.xyz);vE=mix(vE,step(.55,h2)*(.08+.55*min(l,1.))*on*show*(.35+.6*h),bl);vL*=1.-.88*bl*step(.22,h);}vec4 C=projectionMatrix*viewMatrix*vec4(q,1.);vL*=mix(1.,smoothstep(-.62,.10,C.x/C.w)*.93+.07,uNear*uLeft);gl_Position=dead>.5?vec4(2.,2.,2.,1.):C;}`,
  fragmentShader:'uniform float uDim;varying float vL,vE;void main(){gl_FragColor=vec4(vec3(.94,.955,1.)*min(vL,1.15)*uDim+vec3(.72,.020,.018)*vE,1.);'+OUT}));m.frustumCulled=false;m.renderOrder=ord;sc.add(m);return m};
 hair({uDim:{value:1}},HB+HE,1);hair({uDim:{value:.36},uFlip:{value:-1}},16000,-4);
 // ---- mist round its legs, and dust hanging in the light
@@ -107,6 +110,10 @@ void main(){vec3 k=position,p=vec3(k.x*8.-4.,k.y*9.-7.8,fract(k.z+uT*(.006+.008*
  float px=(.006+.016*h*h*h)/(uHP*far);gl_PointSize=clamp(px,1.6,26.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
  vA=uSun*(.35+.65*sin(uT*(.5+h)+h*50.))*exp(-length(p.xz-vec2(.12,1.72))*.42)*1.5*min(1.,px*px*.4)*mix(1.,.22,smoothstep(5.,22.,px))*smoothstep(.10,.5,far);}`,
  fragmentShader:'varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.92,.95,1.)*max(vA,0.)*smoothstep(1.,.25,r),1.);'+OUT}));dust.frustumCulled=false;dust.renderOrder=3.5;sc.add(dust);
+// a drop gathers under the jaw now and then, and falls
+const dropU={uT:G.uT,uHP:dustU.uHP,uJ:{value:V(0,0,0)}},drops=new T.Points(new T.BufferGeometry().setAttribute('position',new T.BufferAttribute(new Float32Array([0,0,0]),3)),new T.ShaderMaterial({uniforms:dropU,vertexShader:`uniform float uT,uHP;uniform vec3 uJ;
+void main(){float u=fract(uT*.13+.1),t=max(u-.45,0.)*7.6,z=uJ.z-.012*smoothstep(0.,.45,u)-2.4*t*t;vec3 p=vec3(uJ.x+position.x,uJ.y,z);gl_Position=z<0.?vec4(2.,2.,2.,1.):projectionMatrix*viewMatrix*vec4(p,1.);gl_PointSize=max(.020*smoothstep(0.,.4,u)/(uHP*length(cameraPosition-p)),1.5);}`,
+ fragmentShader:'void main(){vec2 q=gl_PointCoord-.5;q.x*=1.7;if(length(q)>.5)discard;gl_FragColor=vec4(vec3(.42,.012,.010)+.3*smoothstep(.16,.0,length(q-vec2(-.12,.05))),1.);'+OUT}));drops.frustumCulled=false;drops.renderOrder=1.2;sc.add(drops);
 // ---- the eye: drawn by formula, so it stays sharp however close you get
 const EW=.037,eyeAt=V(1.285,-.105,2.252),eyeN=V(0,-1,0);{const p=hi.attributes.position,n=hi.attributes.normal;let b=9,j=0;for(let i=0;i<p.count;i++){const d=hypot(p.getX(i)-1.285,p.getY(i)+.11,p.getZ(i)-2.258);if(d<b){b=d;j=i}}eyeAt.set(p.getX(j),p.getY(j),p.getZ(j));eyeN.set(n.getX(j),n.getY(j),n.getZ(j)).normalize().lerp(V(.05,-1,.02),.45).normalize();eyeAt.addScaledVector(eyeN,.003)}
 const eyeU={...G,uRim:{value:0},uOpen:{value:1},uLook:{value:new T.Vector2}},eyeM=new T.Mesh(new T.PlaneGeometry(3.6*EW,3.*EW),new T.ShaderMaterial({uniforms:eyeU,side:2,transparent:true,depthTest:false,depthWrite:false,premultipliedAlpha:false,vertexShader:'varying vec2 vE;void main(){vE=position.xy/'+EW+';gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:EN+`uniform float uOpen,uRim;uniform vec2 uLook;varying vec2 vE;
@@ -209,7 +216,7 @@ function draw(io,tt,dt){
  const asp=W/H,narrow=min(1,max(0,(1.25-asp)/.75)),wide=1-narrow,out=s>2,q=ss((s-2.02)/.6),mid=ss((s-.10)/.8)*(1-q),sx=-.17*wide*mid,sy=.092*(1-mid)*wide+narrow*.15,Zi=6.2*(1+narrow*.75),d0=(out?13.1:10.6)*(1+narrow*.90),d2=PR*Zi/1.5,fx=out?-1:1;side(out);G.uT.value=tt;
  skyU.uV.value.set(2*sx,-2*sy,FT*asp,FT);skyU.uPix.value=2*FT/(H*R.getPixelRatio());
  const z1=ss((s-.03)/.94),z2=ss((s-1.04)/.90),over=out?1-ss((s-2.32)/.24):ss((s-1.48)/.42);let d;
- pose(tt,dt,0,0);pu.copy(pupil).applyMatrix4(B.head);hairU.uE.value.copy(pu);
+ pose(tt,dt,0,0);pu.copy(pupil).applyMatrix4(B.head);hairU.uE.value.copy(pu);dropU.uJ.value.set(1.60,0,2.022).applyMatrix4(B.head);
  if(out){d=exp(LG(150)+(LG(d0)-LG(150))*ss((s-2.04)/.92));lk.copy(home);ps.set(home.x,-d,home.z-.102*d0)}
  else{d=exp(LG(d0)+(LG(.235)-LG(d0))*z1+(LG(d2)-LG(.235))*z2);
   // the aim slides from the hound to its pupil at the same rate as the zoom, so the path reads as one straight line
