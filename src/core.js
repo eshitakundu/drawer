@@ -17,14 +17,14 @@ const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u0
 const FILE_EXT = /\.(?:pdf|txt|docx?|xlsx?|pptx?|csv|json|ya?ml|html?|js|mjs|tsx?|jsx|py|rb|go|java|c|h|cpp|png|jpe?g|gif|svg|tar|gz|log|toml|lock|ini|cfg|env|sql|xml|css|md|rs)$/i;
 const L = '\\p{L}\\p{N}';
 // A host name has at most 127 parts.
-const HOST = `(?:[${L}](?:[${L}-]{0,61}[${L}])?\\.){1,126}(?:\\p{L}{2,24}|xn--[a-z0-9-]{2,59})`;
+const HOST = `(?:[${L}](?:[${L}-]{0,61}[${L}])?\\.){1,126}(?:xn--[a-z0-9-]{2,59}|\\p{L}{2,24})`;
 
 // Quantifiers are bounded and every pattern starts at a token edge, so long junk stays cheap.
 const PATTERNS = {
   url: /(?<![\p{L}\p{N}])(?:https?|ftp|wss?):\/\/[^\s<>"'`\\)\]}]{1,2048}/giu,
   email: /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){1,8}/giu,
   iban: /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?(?![A-Za-z0-9])/g,
-  wallet: /(?<!\w)(?:0x[0-9a-fA-F]{40}|bc1[a-z0-9]{25,60}|[13T](?=[1-9A-HJ-NP-Za-km-z]*\d)(?=[1-9A-HJ-NP-Za-km-z]*[A-Z])[1-9A-HJ-NP-Za-km-z]{25,34})(?!\w)|(?<!\w)ln(?:bc|tb)[a-z0-9]{20,}(?!\w)/g,
+  wallet: /(?<!\w)(?:0x[0-9a-fA-F]{40}|bc1[a-z0-9]{25,60}|[a-z]{2,8}1[02-9ac-hj-np-z]{38,110}|[13T](?=[1-9A-HJ-NP-Za-km-z]*\d)(?=[1-9A-HJ-NP-Za-km-z]*[A-Z])[1-9A-HJ-NP-Za-km-z]{25,34}|(?=(?:[A-Za-z]*\d){2})(?=[1-9a-z]*[A-Z])(?=[1-9A-Z]*[a-z])(?:[LMDr][1-9A-HJ-NP-Za-km-z]{25,34}|[1-9A-HJ-NP-Za-km-z]{43,44}))(?![\w=+/])|(?<!\w)ln(?:bc|tb)[a-z0-9]{20,}(?!\w)/g,
   domain: new RegExp(`(?<![${L}@._\\/-])${HOST}(?![${L}-])(?:\\/[^\\s<>"'\`\\\\)\\]}]{0,2048})?`, 'giu'),
   number: /(?<![\w.,-])-?\d{1,15}(?:,\d{3}){0,5}(?:\.\d{1,12})?(?![\w]|[.,]\d)/g,
   money: /(?:[$€£]|(?<!\w)(?:USD|EUR|GBP|CHF|INR)) ?(\d[\d.,]{0,20})|(?<![\w.,-])(\d[\d.,]{0,20}) ?(?:[$€£]|(?:USD|EUR|GBP|CHF|INR|dollars?|euros?|pounds?)(?!\w))|(?:total|amount|balance|due)(?: due| payable)?(?: is|:|,)? {0,3}(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi,
@@ -171,7 +171,7 @@ const stable = (v) => Array.isArray(v) ? `[${v.map(stable)}]`
   : JSON.stringify(v) ?? 'null';
 
 const TLDS = new Set(('com net org edu gov mil int info biz name pro app dev page web site online shop store tech cloud host space website link click live news blog xyz top club vip icu fun work world today zone email ' +
-  'sh zip mov io ai co me tv cc ly gl gg to so is it in us uk eu de fr es nl be ch at se no fi dk pl cz ru ua cn jp kr hk tw sg au nz ca br mx ar za tr il ae ir pk bd lk ng ke gr pt ro hu ie ws tk ml ga cf gq pw su la fm am st im vn id my ph th sk si rs lt lv ee is hr bg gr cy mt lu by kz ge az uz pe cl uy ec bo py do gt cr pa ve cu jm tt ma tn dz eg sa qa kw om jo lb iq np bt mm kh mn mo za zw zm ug tz rw et gh sn ci cm ao mz mu sc bz vc ag gs sx cx nu tf re pm li mc ad va sm ax fo gi je win bid lol ltd llc inc one art bar bet bio cam ceo dad esq fit foo fyi ink lat law pet pub red ren run sbs tax men tel cfd buzz moe').split(' '));
+  'sh zip mov io ai co me tv cc ly gl gg to so is it in us uk eu de fr es nl be ch at se no fi dk pl cz ru ua cn jp kr hk tw sg au nz ca br mx ar za tr il ae ir pk bd lk ng ke gr pt ro hu ie ws tk ml ga cf gq pw su la fm am st im vn id my ph th sk si rs lt lv ee is hr bg gr cy mt lu by kz ge az uz pe cl uy ec bo py do gt cr pa ve cu jm tt ma tn dz eg sa qa kw om jo lb iq np bt mm kh mn mo za zw zm ug tz rw et gh sn ci cm ao mz mu sc bz vc ag gs sx cx nu tf re pm li mc ad va sm ax fo gi je win bid lol ltd llc inc one art bar bet bio cam ceo dad esq fit foo fyi ink lat law pet pub red ren run sbs tax men tel cfd buzz moe box day bot new cafe bank').split(' '));
 const ENTITY = { colon: ':', period: '.', sol: '/', commat: '@', bsol: '\\', amp: '&', lowbar: '_', hyphen: '-', nbsp: ' ' };
 const tidy = (s) => s
   .replace(/&(?:#x([0-9a-f]{1,6})|#(\d{1,7})|([a-z]{2,8}));?/gi, (m, h, d, n) => {
@@ -202,16 +202,18 @@ function parties(raw) {
     for (const m of t.matchAll(/(?<![\p{L}\p{N}])([a-z][a-z0-9+.-]{1,20}):(\/{0,8}[^\s<>"'`]{1,2048})/giu)) {
       const scheme = m[1].toLowerCase();
       if (/^(?:https?|ftp|wss?|file)$/.test(scheme)) out.push(['link', m[2].replace(/^\/+/, ''), m[0]]);
-      else if (/^(?:javascript|data|tel|sms|vbscript|intent)$/.test(scheme) && m[2].trim()) out.push(['link', trimUrl(m[0]), m[0]]);
+      else if ((m[2].startsWith('//') || /^(?:javascript|data|tel|sms|vbscript|intent|magnet)$/.test(scheme)) && m[2].trim()) out.push(['link', trimUrl(m[0]), m[0]]);
     }
     for (const m of t.matchAll(/(?<![:\/\p{L}\p{N}])\/\/([^\s<>"'`]{1,2048})/gu)) out.push(['link', m[1], m[0]]);
     for (const m of t.matchAll(new RegExp(`(?<![${L}])${HOST}(?![${L}])`, 'giu'))) {
       if (t[m.index - 1] === '.' && /[\p{L}\p{N}]/u.test(t[m.index - 2] || '')) continue;
       const tld = m[0].split('.').pop().toLowerCase();
       const raw = m[0].split('.').pop();
-      const path = /^\/[^\s]/.test(t.slice(m.index + m[0].length));
+      const path = /^\/[^\s]/.test(t.slice(m.index + m[0].length)), one = m[0] === m[0].toLowerCase() || m[0] === m[0].toUpperCase();
+      // "evil.md/login" is a page in Moldova, "a.md/b.md" are two files.
+      const page = /^(?:md|py|rs|ps)$/.test(tld) && /^\/[\w-]+(?![\w.\/-])/.test(t.slice(m.index + m[0].length));
       if (/^[A-Z][a-z]+$/.test(raw) && !path && !m[0].includes('-') && !/^(?:com|net|org|info|app|dev|io)$/.test(tld)) continue; // "done.It": a missing space, not a link
-      if (/[^\x00-\x7f]/.test(m[0]) || TLDS.has(tld) || tld.startsWith('xn--') || ((path || m[0] === m[0].toLowerCase()) && tld.length >= 4 && !FILE_EXT.test(m[0]))) out.push(['host', m[0].toLowerCase(), m[0]]);
+      if (/[^\x00-\x7f]/.test(m[0]) || TLDS.has(tld) || page || tld.startsWith('xn--') || ((path || one) && tld.length >= 4 && !FILE_EXT.test(m[0]))) out.push(['host', m[0].toLowerCase(), m[0]]);
     }
     for (const m of t.matchAll(/(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w]|\.\d)/g)) out.push(['host', m[0], m[0]]);
     // Phone, card and domestic account numbers. Dates and prices are not long runs of digits.

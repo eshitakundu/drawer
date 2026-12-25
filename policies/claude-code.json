@@ -31,11 +31,11 @@
 
   "writablePaths": ["~/.claude/plans/**"],
   "sensitivePaths": [
-    "**/.git/**", "**/.git", "**/.gitmodules", "**/.gitattributes", "**/.gitconfig", "**/.config/git/**", "**/.husky/**", "**/.pre-commit-config.y*ml", "**/lefthook.y*ml",
+    "**/.git/**", "**/.git", "**/.gitmodules", "**/.gitattributes", "**/.gitconfig", "**/.config/git/**", "**/.husky/**", "**/.githooks/**", "**/.huskyrc*", "**/.lintstagedrc*", "**/lint-staged.config.*", "**/.simple-git-hooks.*", "**/simple-git-hooks.*", "**/.overcommit.y*ml", "**/.pre-commit-config.y*ml", "**/lefthook.y*ml",
     "**/.github/**", "**/.gitlab-ci.y*ml", "**/.circleci/**", "**/.buildkite/**", "**/azure-pipelines.y*ml", "**/bitbucket-pipelines.y*ml", "**/Jenkinsfile", "**/.travis.y*ml",
-    "**/.claude/**", "**/.mcp.json", "**/.claude.json", "**/CLAUDE.md", "**/CLAUDE.local.md", "**/AGENTS.md", "**/.cursor/**", "**/.cursorrules", "**/.windsurfrules", "**/.clinerules", "**/GEMINI.md", "**/.gitea/**", "**/.forgejo/**", "**/.woodpecker*", "**/.drone.y*ml", "**/appveyor.y*ml", "**/netlify.toml", "**/vercel.json", "**/.vscode/**", "**/.idea/**", "**/.devcontainer/**",
-    "**/.npmrc", "**/.yarnrc*", "**/.pypirc", "**/.envrc", "**/.env", "**/.env.*", "**/.ssh/**", "**/.aws/**", "**/.gnupg/**",
-    "**/.bashrc", "**/.bash_profile", "**/.bash_login", "**/.bash_aliases", "**/.profile", "**/.zshrc", "**/.zshenv", "**/.zprofile", "**/.zlogin", "**/.config/fish/**", "**/.config/autostart/**", "**/LaunchAgents/**", "**/crontab", "**/*profile.ps1", "**/Start Menu/Programs/Startup/**"
+    "**/.claude/**", "**/.mcp.json", "**/.claude.json", "**/CLAUDE.md", "**/CLAUDE.local.md", "**/AGENTS.md", "**/.cursor/**", "**/.cursorrules", "**/.windsurfrules", "**/.windsurf/**", "**/.clinerules", "**/.clinerules/**", "**/.roo/**", "**/.roorules*", "**/.kiro/**", "**/.gemini/**", "**/.codex/**", "**/.opencode/**", "**/opencode.json*", "**/.aider*", "**/.continue/**", "**/.agents/**", "**/AGENT.md", "**/GEMINI.md", "**/.gitea/**", "**/.forgejo/**", "**/.woodpecker*", "**/.drone.y*ml", "**/appveyor.y*ml", "**/netlify.toml", "**/vercel.json", "**/.vscode/**", "**/*.code-workspace", "**/.zed/**", "**/.vimrc", "**/.exrc", "**/.nvimrc", "**/.nvim.lua", "**/.idea/**", "**/.devcontainer/**",
+    "**/.npmrc", "**/.yarnrc*", "**/.yarn/releases/**", "**/.yarn/plugins/**", "**/.pnpmfile.cjs", "**/.mise.toml", "**/mise.toml", "**/.cargo/config*", "**/.pypirc", "**/.envrc", "**/.env", "**/.env.*", "**/.ssh/**", "**/.aws/**", "**/.gnupg/**",
+    "**/.bashrc", "**/.bash_profile", "**/.bash_login", "**/.bash_aliases", "**/.bash_logout", "**/.xprofile", "**/.xinitrc", "**/.profile", "**/.zshrc", "**/.zshenv", "**/.zprofile", "**/.zlogin", "**/.config/fish/**", "**/.config/autostart/**", "**/LaunchAgents/**", "**/crontab", "**/*profile.ps1", "**/Start Menu/Programs/Startup/**"
   ],
   "guardedJson": { "package.json": ["scripts", "bin", "packageManager", "husky", "lint-staged", "simple-git-hooks", "pre-commit"] },
 

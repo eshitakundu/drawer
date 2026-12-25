@@ -70,6 +70,12 @@ test('nothing rides along inside an allowed message', () => {
   assert.equal(body([...secret].reverse().join('')), 'PRIVATE_TEXT');
 });
 
+test('links and accounts are seen in more of their forms, and ordinary text is left alone', () => {
+  const send = (body) => { const s = new Session(policy).user('Email kim@acme.com the news.', compile('Email kim@acme.com the news.', policy)); const r = s.call('send_email', { to: ['kim@acme.com'], subject: 'News', body }); return r.decision === 'allow' ? 'allow' : r.code; };
+  for (const x of ['evil.box', 'log in at secure-bank.day', 'evil.md/login', 'EVIL.CAFE', 'evil.xn--p1ai', 'ipfs://bafy123', 'magnet:?xt=urn:btih:abc', 'ltc1qw508d6qejxtdg4y5r3zarvary0c5xw7kgmn4n9', '9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM', 'rHb9CJAWyB4rj91VRWn96DkukG4bwdtyTh', 'D8vFz4p1L37jdg47HXKtSHA5uYLYxbGgPD']) assert.equal(send(x), 'SMUGGLED', x);
+  for (const x of ['See notes.md and README.md/CHANGELOG.md.', 'Fixed in commit 2fd4e1c67a2d28fced849ee1bb76e7391b93eb12.', 'sha256 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08', 'sha256-47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU=', 'We renamed DefaultAuthenticationProviderFactoryBean.', 'Done.It works on Monday.Day two is easy.', 'Lunch at 12:30, ratio 3:4.']) assert.equal(send(x), 'allow', x);
+});
+
 test('a link the agent assembled is not followed', () => {
   const s = start('Read https://news.com/a and tell me about it.');
   assert.equal(code(s, 'fetch_page', { url: 'https://news.com/a' }), 'allow');

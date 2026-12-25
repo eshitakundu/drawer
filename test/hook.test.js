@@ -494,6 +494,13 @@ test('a typed command is taken back, or not given, when the user says so', () =>
   for (const r of ['Add menu entries: Undo, Commit, Push.', 'Make a script with these steps: build, commit, push.', 'Update the workflow so it can build, commit, push.']) assert.ok(!push(r), r);
 });
 
+test('files that start programs or steer agents stay closed after untrusted text', () => {
+  const send = (e) => handle({ session_id: 'files', cwd: TMP, ...e }, { state: path.join(TMP, 'files') });
+  send({ hook_event_name: 'SessionStart', source: 'resume' });
+  const write = (f) => send({ hook_event_name: 'PreToolUse', tool_name: 'Write', tool_input: { file_path: path.join(TMP, 'proj', f), content: 'x' }, tool_use_id: 't' });
+  for (const f of ['.githooks/pre-commit', '.lintstagedrc', '.windsurf/rules/a.md', '.clinerules/a.md', '.gemini/settings.json', '.codex/config.toml', 'AGENT.md', 'x.code-workspace', '.zed/tasks.json', '.nvim.lua', '.mise.toml', '.pnpmfile.cjs', '.yarn/releases/y.cjs', '.bash_logout']) assert.ok(write(f), f);
+});
+
 test('a task notice is trusted only alone, for a known task, in a clean session', () => {
   const cases = [
     notice('other', 'All good.'),
