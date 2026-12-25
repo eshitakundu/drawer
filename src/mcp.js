@@ -280,8 +280,10 @@ export function runMcp({ policyFile, requestFile, pinsFile, command }) {
   if (!pinsFile) pinsFile = path.join(privateDir(path.join(privateDir(stateDir()), 'pins')), sha(JSON.stringify(command)).slice(0, 24) + '.json');
   const policy = loadPolicy(policyFile), requests = new RequestFile(requestFile), pins = new Pins(pinsFile);
   fs.accessSync(requestFile, fs.constants.R_OK);
-  const child = start(command);
   return new Promise((resolve) => {
+    // Before the server starts, so a signal in between cannot end the proxy and leave the server running.
+    for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(s));
+    const child = start(command);
     const stop = (signal) => {
       if (process.platform === 'win32') spawnSync('taskkill', ['/pid', String(child.pid), '/t', '/f']); else child.kill(signal);
       // A wrapper such as npx can end and leave the real server holding our pipes, so do not wait for them for ever.
@@ -299,7 +301,6 @@ export function runMcp({ policyFile, requestFile, pinsFile, command }) {
     child.stdin.on('error', () => {});
     process.stdout.on('error', () => stop());
     process.stdin.on('end', () => { child.stdin.end(); setTimeout(stop, 5000).unref(); });
-    for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(s));
     child.on('error', (e) => { log(`cannot start ${command[0]}: ${e.message}`); resolve(127); });
     child.on('close', (code) => {
       const r = gate.session.receipt(), list = (k, title) => r[k].length && log(`${title}: ${r[k].map((x) => x.tool).join(', ')}`);

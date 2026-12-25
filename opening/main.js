@@ -4,7 +4,9 @@ const {PI,sin,cos,min,max,abs,exp,tan,atan2,hypot}=Math,TAU=2*PI;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches,live=location.hash.includes('live');
 const canvas=document.querySelector('canvas'),root=document.documentElement;
 let R;try{R=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance'})}catch{root.classList.add('nogl');throw new Error('WebGL is off')}
-const soft=!live&&(location.hash.includes('lite')||!document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:true}));
+// some software renderers do not own up to being slow, so ask for the name as well
+const gl0=R.getContext(),drawnBy=gl0.getParameter(gl0.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL??gl0.RENDERER);
+const soft=!live&&(location.hash.includes('lite')||/swiftshader|llvmpipe|basic render/i.test(drawnBy)||!document.createElement('canvas').getContext('webgl2',{failIfMajorPerformanceCaveat:true}));
 const sc=new T.Scene,cam=new T.PerspectiveCamera(30,1,.1,80);cam.up.set(0,0,1);
 const V=(x,y,z)=>new T.Vector3(x,y,z),ss=x=>{x=min(1,max(0,x));return x*x*x*(x*(6*x-15)+10)};
 // one small smoke texture, made once, feeds the haze, the water and the iris
@@ -211,7 +213,7 @@ function lite(){R.dispose();const c=document.createElement('canvas');canvas.repl
  (async()=>{for(let i=0;i<=FN;i++)await file(i).catch(()=>{});for(const b of[300,400,200])for(let i=b;i<b+48;i++)await file(i).catch(()=>{})})();
  const LP=200,LN=48,REST=[300,400,200,300],nx=(i,k)=>{if(i<LP)return i+k;const b=i-i%100;return b+((i-b+k)%LN+LN)%LN},far=(a,b)=>{const d=abs(a-b);return a>=LP&&d<LN?min(d,LN-d):d};let mix=0;
  const get=i=>{if(i<0||i>FN&&i<LP||im.has(i)||busy.has(i))return;busy.add(i);file(i).then(createImageBitmap).then(b=>{busy.delete(i);if(far(i,cur)>14)b.close();else im.set(i,b)},()=>busy.delete(i))};
- const step=now=>{const dt=min(.25,(now-last)/1000);last=now;t+=dt;intro=min(1,intro+dt/.9);go(dt);
+ const step=now=>{const dt=max(0,min(.25,(now-last)/1000));last=now;t+=dt;intro=min(1,intro+dt/.9);go(dt);
   if(s!==target)rest=t;const i=s===target&&!still&&t>rest?REST[s]+Math.floor((t-rest)*12)%LN:Math.round(s/N*FN);if(i!==cur){if(cur>=LP&&i<LP)mix=3;dir=i>=LP||i>cur?1:-1;cur=i;for(const[k,b]of im)if(far(k,i)>14){b.close();im.delete(k)}}
   for(let k=0;k<=9&&busy.size<4;k++){get(nx(i,dir*k));if(k<4&&busy.size<4&&i<LP)get(i-dir*k)}
   let j=i;for(let k=0;k<28&&!im.has(j);k++)j=nx(i,(k%2?1:-1)*((k>>1)+1));
