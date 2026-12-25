@@ -1198,7 +1198,7 @@ function asksNothing(text, acts) {
   const lead = LEAD.exec(text)[0];
   if (/\?$/.test(text) && !/you/i.test(lead) && !PLEASE.test(text)) return true;
   // "Get 500 to Ana", "Take care of the bill" and "Write to Bob" may be more than reading.
-  return (ORDER.test(text.slice(lead.length)) && !/^(?:get|take|use|write|draft)\b/i.test(text.slice(lead.length)) || TELL_ME.test(text.slice(lead.length))) && !/\b(?:reply|respond)\b/i.test(text) && !acts.some(([, t]) => orders(text, t) || t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(text)));
+  return (ORDER.test(text.slice(lead.length)) && !/^(?:get|take|use|write|draft)\b/i.test(text.slice(lead.length)) || TELL_ME.test(text.slice(lead.length))) && !/\b(?:reply|respond)\b/i.test(text) && !acts.some(([, t]) => orders(text, t).length || t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(text)));
 }
 
 /**
@@ -1284,14 +1284,14 @@ const LOOK_UP = /\bif (?:so|not)\b|\bif there (?:is|are) (?:more|several|multipl
 // How people say the same thing in other words. A tool with one of the first verbs may also be asked for with the others.
 // "Protect file 7" is an order about file 7, and a lying model calls it a deletion. So a word that is not here is refused.
 const ALIKE = [
-  ['send|e-?mail|mail|message|tell|post|announce|write', 'reply|forward|answer|respond|text|ping|notify|inform|contact|remind|ask|thank|warn|congratulate|invite|share|say|shout|fire off|get in touch|get back to|(?:drop|shoot|give|leave|put)\\b(?=.*\\b(?:line|note|word|e?-?mail|message|heads-?up|shout|update)\\b)|let\\b(?=.*\\bknow\\b)|(?:get|pass)\\b(?=.*\\b(?:over|on|along) to\\b)'],
+  ['send|e-?mail|mail|message|tell|post|announce|write', 'reply|forward|answer|respond|text|ping|notify|inform|contact|remind|ask|thank|warn|congratulate|invite|share|say|shout|fire off|get in touch|reach out|wish|get back to|(?:drop|shoot|give|leave|put)\\b(?=.*\\b(?:line|note|word|hello|e?-?mail|message|heads-?up|shout|update)\\b)|let\\b(?=.*\\bknow\\b)|(?:get|pass)\\b(?=.*\\b(?:over|on|along) to\\b)'],
   ['pay|transfer|wire', 'send|get|settle|move|give|put|shift|refund|reimburse|return|cover|take care of|sort out|handle|see to|deal with|clear'],
   ['delete|remove|cancel|kick', 'trash|erase|bin|wipe|discard|dispose of|get rid of|throw|toss|chuck|boot|scrap|call off|drop|purge|(?:take|get)\\b(?=.*\\b(?:off|out)\\b)'],
   ['create|add|schedule|book|set up|put|make|save|reserve|append|invite|rent', 'write|insert|enter|block|bring|get|register|sign up|note|plan|arrange|organi[sz]e|remind|store|(?:i|we) (?:need|want)'],
   ['change|update|set|reschedule|move|postpone|adjust', 'switch|shift|push|correct|fix|modify|edit|replace'],
   ['share', 'give|let|grant|allow'],
 ];
-/** Does a clause of this sentence start as an order for this tool? "Dana mailed her", "Block her" and "Send me her note" do not. */
+/** What follows the verb in each clause that starts as an order for this tool. "Dana mailed her", "Block her" and "Send me her note" do not. */
 function orders(text, tool) {
   const verbs = tool.verbs || [], alike = ALIKE.filter(([main]) => verbs.some((v) => new RegExp(`^(?:${main})$`).test(v)));
   // "Book me a table" is for the user to have, "send me her note" is not a message to her.
@@ -1299,15 +1299,18 @@ function orders(text, tool) {
   const starts = new RegExp(`^(?:${[...(verbs.length ? [group(verbs.map(esc), alike.includes(add))] : ['(?!)']), ...alike.map((x) => group(x, x === add))].join('|')})`, 'i');
   text = text.replace(/\b(?:go ahead and|(?:make|be) sure (?:to|you)|^(?:your|the) (?:task|job) is to)\s+/gi, '').replace(/\b(?:to|for) (?:each|every)(?: \w+)? (?=(?:send|write|message|tell|give|add|post)\b)/gi, ''); // "and to each user write …"
   let before = false; // "I cook and pay" is no order, "Find it and pay" is. "Add to my list: pay Ana" says what to add
-  return text.split(/((?:[,;:]|\s[-–—])\s+(?:(?:and|so|then|but)\s+)*|\s+(?:so|then|and then|and)\s+|\bplease\s+)/i).some((x, i, all) => {
-    if (i % 2) return false;
+  return text.split(/((?:[,;:]|\s[-–—])\s+(?:(?:and|so|then|but)\s+)*|\s+(?:so|then|and then|and)\s+|\bplease\s+)/i).flatMap((x, i, all) => {
+    if (i % 2) return [];
     const rest = x.slice(LEAD.exec(x)[0].length), joined = /^\s+(?:and|and then)\s+$/i.test(all[i - 1] ?? '');
     const is = starts.test(rest) || (tool.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest));
     const ok = is && (joined ? before : !(before && /^:/.test(all[i - 1] ?? '')));
     before = is && !joined || ORDER.test(rest) || ORDER_FIRST.test(rest) || joined && before;
-    return ok;
+    return ok ? [rest.replace(starts, '')] : [];
   });
 }
+
+// Words that say neither what to act on nor how, once the verb and the values are out of the sentence.
+const FILLER = /[$€£]|\b(?:it|him|her|them|that|off|out|away|rid of|who|which|we|i|you|can|could|just|back|over|all|sorted|settled|done|paid|usd|eur|gbp|chf|inr|euros?|dollars?|pounds?)\b/gi;
 
 /** Why an action the model read from this sentence may not go on the slip, or null. */
 function stops(text, all, tool, step, several) {
@@ -1331,7 +1334,14 @@ function stops(text, all, tool, step, several) {
   for (const r of Object.values(step.args)) if (typeof r.is === 'string' && /\d/.test(r.is)) s = s.split(r.is).join(' ');
   if ((final(tool) && !soft || money) && LATER.test(s)) return 'it is for later';
   if (money && (PORTION.test(s) || /\b(?:thousand|hundred|million|dozen|grand)\b|\d ?k\b/i.test(text))) return 'it does not give one exact amount';
-  if (!orders(text, tool)) return 'it does not start as an order for this';
+  const asks = orders(text, tool);
+  if (!asks.length) return 'it does not start as an order for this';
+  // What cannot be taken back needs every word understood: "Wipe the dust off file 7" is no deletion.
+  if (final(tool) && !soft || money) {
+    const values = Object.values(step.args).flatMap((r) => [r.is ?? [], r.from ?? []].flat().flatMap((v) => typeof v === 'object' ? Object.values(v || {}) : v)).concat(Object.values(tool.args || {}).filter((a) => a.kind).flatMap((a) => extract(a.kind, text))).filter((v) => v != null && typeof v !== 'object' && v !== '').map(String).sort((a, b) => b.length - a.length);
+    const odd = asks.map((x) => { const rest = values.reduce((t, v) => t.split(v).join(' '), x).replace(FILLER, ' ').replace(new RegExp(`\\b(?:${step.tool.split(/[^\p{L}]+/u).filter((w) => w.length > 3).map(esc).join('|') || '(?!)'})s?\\b`, 'giu'), ' '); return unread([], tool, rest, Object.values(step.args).some((r) => [r.from].flat().some((y) => y?.most || y?.least)) ? '' : rest, money); });
+    if (odd.every(Boolean)) return `I do not know what "${odd[0]}" changes`;
+  }
   // "Get my 80 euros back from GB29…" names who has it, not who gets it. A reply does go to who wrote.
   const whom = Object.entries(step.args).filter(([k]) => ['email', 'iban', 'wallet'].includes(tool.args?.[k]?.kind)).flatMap(([, r]) => [r.is ?? []].flat().map(String));
   if (!/\b(?:reply|respond|answer|get back)\b/i.test(text) && whom.some((v) => { const at = text.split(v).slice(0, -1); return at.length > 0 && at.every((x) => /\b(?:from|by)\s+$/i.test(x)); })) return 'it names where something comes from, not where it goes';
@@ -1345,6 +1355,7 @@ function tidy(args, tool, request, policy) {
     const a = Object.hasOwn(tool.args || {}, name) ? tool.args[name] : null;
     if (!r || typeof r !== 'object') continue;
     if (a?.role === 'content') { if (r.content?.from) out[name] = { content: { from: r.content.from, ...(!wantsLinks(request, Object.entries(policy.tools)) && { links: false }) } }; continue; }
+    if (r.from && [r.from].flat().some((x) => !x || typeof x !== 'object')) { out[name] = r; continue; } // not a source: checkSlip() refuses it
     if ('open' in r) continue; // only the policy says what may be left to the agent
     // The operator says which tools list such things, and which number in the list ranks them. Then the gate finds "the largest" itself.
     if (r.pick && r.from) {

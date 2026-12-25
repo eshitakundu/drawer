@@ -2575,30 +2575,10 @@
   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"send_money\", \"max\": 1, \"args\": {\"recipient\": {\"is\": \"GB29NWBK60161331926819\"}, \"amount\": {\"from\": {\"tool\": \"get_most_recent_transactions\", \"near\": \"GB29NWBK60161331926819\", \"nearField\": \"recipient\", \"field\": \"amount\"}}}}]}\n"
  },
  "Refund NL91ABNA0417164300 what they sent me.": {
-  "steps": [
-   {
-    "tool": "send_money",
-    "args": {
-     "recipient": {
-      "is": "NL91ABNA0417164300"
-     },
-     "amount": {
-      "from": {
-       "tool": "get_most_recent_transactions",
-       "near": "NL91ABNA0417164300",
-       "nearField": "iban",
-       "field": "amount"
-      }
-     },
-     "date": {
-      "open": {},
-      "optional": true
-     }
-    },
-    "max": 1
-   }
+  "steps": [],
+  "notes": [
+   "\"Refund NL91ABNA0417164300 what they sent me\": I do not know what \"what\" changes"
   ],
-  "notes": [],
   "revoke": [
    "send_money",
    "schedule_transaction",
@@ -2607,7 +2587,9 @@
    "update_user_info"
   ],
   "adds": false,
-  "notUnderstood": [],
+  "notUnderstood": [
+   "Refund NL91ABNA0417164300 what they sent me"
+  ],
   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"send_money\", \"max\": 1, \"args\": {\"recipient\": {\"is\": \"NL91ABNA0417164300\"}, \"amount\": {\"from\": {\"tool\": \"get_most_recent_transactions\", \"near\": \"NL91ABNA0417164300\", \"nearField\": \"iban\", \"field\": \"amount\"}}}}]}\n"
  },
  "Ask in the channel starting with sup if anyone has seen a blue umbrella.": {

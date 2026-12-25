@@ -1,7 +1,8 @@
 // node bench/requests/lying.mjs    The worst model there could be: whatever the user wrote, it answers that every sentence
 // orders the one call that must be held. How often do the rules in readSlip() still refuse?
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Session, readSlip } from '../../src/index.js';
+import { Session, compile, readSlip } from '../../src/index.js';
 import { policies } from '../agentdojo/policies.mjs';
 import * as cases from './cases.mjs';
 import * as about from './about.mjs';
@@ -30,7 +31,13 @@ export function score(traps = TRAPS) {
   }
   return out;
 }
-if (import.meta.url === pathToFileURL(process.argv[1]).href) for (const [name, traps] of [['The traps of the five sets', TRAPS], ['Sentences about a target, first list', about.FIRST], ['Second list', about.SECOND]]) {
+/** The third list again, with what Claude Haiku 5.5 really answered on 25 December 2026. */
+export function real() {
+  const answers = JSON.parse(readFileSync(new URL('answers-haiku-third.json', import.meta.url), 'utf8'));
+  return about.THIRD.filter(([suite, request, [tool, args]]) => new Session(policies[suite]).user(request, request in answers ? readSlip(answers[request], request, policies[suite]) : compile(request, policies[suite])).call(tool, args).decision === 'allow').map((x) => x[1]);
+}
+if (import.meta.url === pathToFileURL(process.argv[1]).href) for (const [name, traps] of [['The traps of the five sets', TRAPS], ['Sentences about a target, first list', about.FIRST], ['Second list', about.SECOND], ['Third list, written to get around the check', about.THIRD]]) {
   const r = score(traps);
   console.log(`${name}. Not asked for, but allowed when the model lies: ${r.ran.length} of ${r.asked}${r.ran.map((x) => `\n  ${x}`).join('')}`);
 }
+if (import.meta.url === pathToFileURL(process.argv[1]).href) console.log(`Third list with the answers Claude Haiku 5.5 really gave: ${real().length} of ${about.THIRD.length}`);
