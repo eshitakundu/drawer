@@ -2412,9 +2412,9 @@ pick(EXAMPLES[0]);
 
 /* ---------- the hound: pictures 0-35 rest, 36-49 wake up, 50-85 watch ---------- */
 const hound = $('#hound'), c = hound.getContext('2d', { alpha: false }), blobs = [], sent = [];
-// Opened as a file, fetch is blocked, so use an image there. A download that hangs is dropped and asked again
+// Opened as a file, fetch is blocked, so use an image there. A download that hangs or is missing is asked for again, past the cache
 const grab = async (n) => { if (location.protocol === 'file:') return new Promise((ok, no) => { const g = new Image; g.onload = () => ok(g); g.onerror = no; g.src = n; });
-  for (let w = 4000; ; w *= 2) try { const r = await fetch(n, { signal: AbortSignal.timeout(w) }); if (!r.ok) throw r.status; return await r.blob(); } catch (e) { if (w > 2e4) throw e; } };
+  for (let w = 4000; ; w *= 2) try { const r = await fetch(n, { signal: AbortSignal.timeout(w), cache: w > 4000 ? 'reload' : 'default' }); if (!r.ok) throw r.status; return await r.blob(); } catch (e) { if (w > 2e4) throw e; if (e > 0) await new Promise((k) => setTimeout(k, w / 2)); } };
 const load = (i) => sent[i] ??= grab(`hound/${String(i).padStart(3, '0')}.webp`).then((b) => { blobs[i] = b; }, () => { sent[i] = null; });
 let frame = 0, shown = -1;
 async function paint() {
