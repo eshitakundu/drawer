@@ -23,20 +23,30 @@ float scr(vec2 p,float g,float w){float a=atan(p.y,p.x)/6.2831853,r=length(p),o=
 float dith(vec2 p){return (fract(52.9829189*fract(dot(p,vec2(.06711056,.00583715))))-.5)/300.;}
 `,FULL='varying vec2 vP;void main(){vP=position.xy;gl_Position=vec4(position.xy,1.,1.);}',OUT='\n#include <colorspace_fragment>\n}';
 // ---- the ring of light, its haze and the black water: rays in one flat pass
-const skyU={...G,ro:{value:V(0,0,0)},cF:{value:V(0,0,0)},cR:{value:V(0,0,0)},cU:{value:V(0,0,0)},uV:{value:new T.Vector4},uPix:{value:.001}};
-const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:skyU,depthTest:false,depthWrite:false,vertexShader:FULL,fragmentShader:EN+`uniform vec3 ro,cF,cR,cU;uniform vec4 uV;uniform float uPix;varying vec2 vP;
-vec3 wall(vec3 o,vec3 d,float soft){float t=(1.5-o.y)/d.y;vec2 p=(o+d*t).xz-vec2(.12,1.72);float r=length(p),e=abs(r-2.02),a=atan(p.y,p.x),k=.62+.38*sin(a-1.9),w=t*uPix+soft*.03;
+const skyU={...G,ro:{value:V(0,0,0)},cF:{value:V(0,0,0)},cR:{value:V(0,0,0)},cU:{value:V(0,0,0)},uV:{value:new T.Vector4},uPix:{value:.001},uWin:{value:0}};
+const sky=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:skyU,premultipliedAlpha:true,depthTest:false,depthWrite:false,vertexShader:FULL,fragmentShader:EN+`uniform vec3 ro,cF,cR,cU;uniform vec4 uV;uniform float uPix,uWin;varying vec2 vP;
+vec3 wall(vec3 o,vec3 d,float soft){float t=(mix(1.5,-.6,uWin)-o.y)/d.y;vec2 p=(o+d*t).xz-vec2(.12,1.72);float r=length(p),e=abs(r-2.02),a=atan(p.y,p.x),k=.62+.38*sin(a-1.9),w=t*uPix+soft*.03;
  vec2 q=p*.085+vec2(uT*.0042,-uT*.0016);float f=texture2D(uTex,q+(texture2D(uTex,q*1.7).rg-.5)*.16).r*.7+texture2D(uTex,q*2.3-uT*.003).b*.3;f=smoothstep(.30,.80,f);
- float edge=smoothstep(6.6,1.4,length(p*vec2(.62,1.)))*smoothstep(-1.9,.5,p.y+.5*f);
+ float edge=smoothstep(6.6,1.4,length(p*vec2(.62,1.)))*smoothstep(-1.9,.5,p.y+.5*f)*(1.-uWin);
  float g=exp(-e*7.)*.30+(exp(-e*1.9)*.17*(.15+f)+exp(-r*.75)*.08*(.10+f))*edge;
- return vec3(.94,.95,.98)*(hand(p,2.02,w)*(.5+1.5*k)+g*k*.10+scr(p,g*k*1.5,w)*(.10+1.5*g*k));}
+ float A=a/6.2831853,ou=max(r-2.02,0.),ray=smoothstep(.20,.62,textureLod(uTex,vec2(A*13.+uT*.0035,r*.016-uT*.004),0.).r*textureLod(uTex,vec2(A*41.-uT*.006,r*.03+.3),0.).g*1.8);
+	 float air=(ray*(exp(-ou*1.05)*step(2.02,r)*.26+exp(-(2.02-min(r,2.02))*2.6)*step(r,2.02)*.07)+exp(-e*2.4)*.05)*k;
+	 air+=exp(-abs(p.y+1.72)*2.3)*exp(-r*.34)*.30*smoothstep(.25,.8,textureLod(uTex,vec2(p.x*.09-uT*.006,p.y*.22+uT*.002),0.).r*.65+textureLod(uTex,vec2(p.x*.23+uT*.009,p.y*.4),0.).b*.45);
+	 return vec3(.94,.95,.98)*(hand(p,2.02,w)*(.5+1.5*k)+air*(1.-uWin)+g*k*.10+scr(p,g*k*1.5,w)*(.10+1.5*g*k));}
 void main(){vec2 n=vec2(vP.x+uV.x,vP.y+uV.y)*uV.zw;vec3 d=normalize(cF+cR*n.x+cU*n.y),c;
- float tf=d.z<0.?-ro.z/d.z:1e6,tw=(1.5-ro.y)/d.y;
+ float tf=d.z<0.?-ro.z/d.z:1e6,tw=(1.5-ro.y)/d.y,al=1.;
+	 // as a window it lies over the hound: clear inside the ring, black outside
+	 if(uWin>.5){float t=(-.6-ro.y)/d.y,e=length((ro+d*t).xz-vec2(.12,1.72))-2.02;al=smoothstep(-t*uPix,t*uPix,e);c=wall(ro,d,0.);}else
  if(tf<tw){vec2 h=(ro+d*tf).xy;float far=length(h-ro.xy);vec2 w=vec2(texture2D(uTex,h*vec2(.16,.30)+uT*.008).r,texture2D(uTex,h*vec2(.31,.62)-uT*.010).g)-.5;
   vec3 m=normalize(vec3(d.x+w.x*.055,d.y,-d.z+w.y*.050));vec3 b=vec3(0.);for(int i=-1;i<=1;i++)b+=wall(vec3(ro.xy,-ro.z),normalize(m+vec3(0.,0.,float(i)*.006)),1.);
   c=b/3.*mix(.15,.36,smoothstep(.35,.65,texture2D(uTex,h*.11).b))*smoothstep(30.,7.,far);}
  else c=wall(ro,d,0.);
- gl_FragColor=vec4(film(c*uSun)+dith(gl_FragCoord.xy),1.);`+OUT}));sky.frustumCulled=false;sky.renderOrder=-10;sc.add(sky);
+ gl_FragColor=vec4(film(c*uSun)+dith(gl_FragCoord.xy),al);`+OUT}));sky.frustumCulled=false;sky.renderOrder=-10;sc.add(sky);
+// the light behind the hound when it is seen through the ring
+const glow=new T.Mesh(new T.PlaneGeometry(9,9).rotateX(PI/2),new T.ShaderMaterial({uniforms:G,side:2,depthTest:false,depthWrite:false,vertexShader:'varying vec2 vG;void main(){vec4 w=modelMatrix*vec4(position,1.);vG=w.xz;gl_Position=projectionMatrix*viewMatrix*w;}',fragmentShader:EN+`varying vec2 vG;
+void main(){vec2 p=vG;float wet=step(p.y,0.);p.x+=wet*(texture2D(uTex,p*vec2(.2,1.3)+uT*.01).r-.5)*.8;p.y=abs(p.y);float r=length(p-vec2(.12,1.75)),f=texture2D(uTex,p*.11+vec2(uT*.005,-uT*.003)).r;
+ vec2 o=p-vec2(.12,1.75);float A=atan(o.y,o.x)/6.2831853,ray=smoothstep(.2,.62,textureLod(uTex,vec2(A*11.+uT*.004,r*.03-uT*.006),0.).r*textureLod(uTex,vec2(A*31.-uT*.005,r*.04+.3),0.).g*1.8);
+ gl_FragColor=vec4(film(vec3(.88,.93,1.)*(ray*smoothstep(.1,.9,r)*exp(-r*.75)*.13+exp(-r*r*.55)*.085+exp(-r*2.6)*.10)*(.35+1.1*f)*mix(1.,.45,wet))+dith(gl_FragCoord.xy),1.);`+OUT}));glow.position.set(.12,1.2,1.72);glow.renderOrder=-10;glow.frustumCulled=false;sc.add(glow);
 // ---- the hound
 const N3=`float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
@@ -66,7 +76,7 @@ void main(){vec3 N=normalize(vN),E=normalize(cameraPosition-vW);
  c+=vec3(.62,.68,.80)*smoothstep(.55,.98,dot(r,normalize(vec3(-.55,-.55,.63))))*.004*vAo+vec3(.62,.68,.80)*smoothstep(.80,.99,dot(r,normalize(vec3(.75,-.35,.55))))*.003*vAo;
  gl_FragColor=vec4(film(c*uDim)+dith(gl_FragCoord.xy),1.);`+OUT});
 const put=(g,m,o)=>{const d=new T.SkinnedMesh(g,m);d.bindMode='detached';d.bind(skel,I);d.frustumCulled=false;d.renderOrder=o;sc.add(d);return d};
-put(hi,skin(),0);put(lo,skin({uDim:{value:.34},uWet:{value:1}}),-5).scale.z=-1;
+const body=put(hi,skin(),0),wet=put(lo,skin({uDim:{value:.34},uWet:{value:1}}),-5);wet.scale.z=-1;
 // ---- its coat: single scratches that follow the body, each lit once at the root
 const AX={body:[-1,0,-.12],neck:[-.62,0,-.78],head:[-1,0,.30],earl:[-.15,.12,1],earr:[-.15,-.12,1],t0:[-.7,0,-.7],t1:[-.4,0,-1],t2:[-.4,0,-1]};for(const l of['fl','fr','bl','br']){const f=l[0]=='f';AX[l+'u']=f?[-.25,0,-1]:[.35,0,-1];AX[l+'l']=f?[.12,0,-1]:[-.72,0,-.7];AX[l+'p']=f?[.15,0,-1]:[.12,0,-1]}
 const HB=52000,HE=60000,uB={value:bones.map(()=>new T.Matrix4)},hairG=(()=>{const P=hi.attributes.position.array,M=hi.attributes.normal.array,I_=hi.index.array,SI=hi.attributes.skinIndex.array,SW=hi.attributes.skinWeight.array,CO=hi.attributes.coat.array,nf=I_.length/3;
@@ -77,19 +87,29 @@ const HB=52000,HE=60000,uB={value:bones.map(()=>new T.Matrix4)},hairG=(()=>{cons
   const wob=.55*sin(x*7+z*5)+.35*sin(z*13-x*9+y*8);d.x+=.22*wob;d.z+=.18*cos(x*8-z*6);d.addScaledVector(m,-d.dot(m)).normalize();const j=(rnd()-.5)*.45,e=V(0,0,0).crossVectors(m,d);d.addScaledVector(e,j).normalize();
   root.set([x,y,z,rnd()],h*4);nor.set([m.x,m.y,m.z,CO[a*2]/255],h*4);flow.set([d.x,d.y,d.z,fine?1:0],h*4);bi[h]=SI[a*4+best]}
  const g=new T.InstancedBufferGeometry;g.setAttribute('position',new T.BufferAttribute(new Float32Array([-1,0,0,1,0,0,-.8,.5,0,.8,.5,0,0,1,0]),3));g.setIndex([0,1,2,2,1,3,2,3,4]);for(const[k,a,z]of[['root',root,4],['nor',nor,4],['flow',flow,4],['bi',bi,1]])g.setAttribute(k,new T.InstancedBufferAttribute(a,z));return g})();
-const hairU={...G,uB,uHP:{value:.001},uNear:{value:0},uLeft:{value:1},uFlip:{value:1}},hair=(o,count,ord)=>{const g=hairG.clone();g.instanceCount=count;const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...hairU,...o},side:2,vertexShader:`attribute vec4 root,nor,flow;attribute float bi;uniform mat4 uB[${BN.length}];uniform float uT,uSun,uHP,uNear,uFlip,uLeft;varying float vL;
+const hairU={...G,uB,uHP:{value:.001},uNear:{value:0},uLeft:{value:1},uFlip:{value:1},uE:{value:V(0,0,0)}},hair=(o,count,ord)=>{const g=hairG.clone();g.instanceCount=count;const m=new T.Mesh(g,new T.ShaderMaterial({uniforms:{...hairU,...o},side:2,vertexShader:`attribute vec4 root,nor,flow;attribute float bi;uniform mat4 uB[${BN.length}];uniform float uT,uSun,uHP,uNear,uFlip,uLeft;uniform vec3 uE;varying float vL,vE;
 void main(){mat4 b=uB[int(bi+.5)];vec3 N=normalize(mat3(b)*nor.xyz),D=mat3(b)*flow.xyz,p=(b*vec4(root.xyz,1.)).xyz;float h=root.w,h2=fract(h*57.31),fine=flow.w;if(uFlip<0.){p.z=-p.z;N.z=-N.z;D.z=-D.z;p.x+=(sin(p.z*17.+uT*1.7)+.6*sin(p.z*41.-uT*2.3))*.012;}
  vec3 E=normalize(cameraPosition-p);float nv=dot(N,E),far=length(cameraPosition-p);vec3 Nl=uFlip<0.?vec3(N.xy,-N.z):N,L=normalize(vec3(-.50,.80,.62)),L2=normalize(vec3(.70,.66,.55)),K=normalize(vec3(-.45,-.62,.70)),K2=normalize(vec3(.75,-.45,.30));
  float rim=pow(1.-max(nv,0.),2.2)*(smoothstep(-.35,.8,dot(Nl,L))*1.5+smoothstep(-.3,.9,dot(Nl,L2))*1.2),key=pow(max(dot(Nl,K),0.),3.)*.62+pow(max(dot(Nl,K2),0.),5.)*.30;
- float l=(rim+key)*(.25+.75*nor.w)*uSun,cut=.06+.62*h2;float on=smoothstep(cut*.75,cut*1.15,l);
+ float l=(rim+key)*(.25+.75*nor.w)*uSun,cut=.06+.62*h2;float ey=exp(-length(p-uE)*38.)*(.75+.25*sin(uT*1.35))*step(0.,uFlip),lit=smoothstep(cut*.75,cut*1.15,l),on=max(lit,ey*step(.55,h2));ey*=1.-smoothstep(0.,.22,lit*l);
  float len=mix(.040+.055*h,.010+.020*h,fine)*(.55+.45*on),w=mix(.0021,.00050,fine)*(.6+.8*h2);w=clamp(w,uHP*far*mix(.42,.30,fine),uHP*far*mix(1.5,2.6,fine)*(.5+h2))*(.35+.65*on);len=min(len,uHP*far*mix(150.,210.,fine));
  float show=mix(1.-.0*uNear,uNear,fine);vec3 S=normalize(cross(D,E));vec3 q=p+N*.0035*(1.-.7*fine)+D*len*position.y+N*len*(.22*position.y-.16*position.y*position.y)+S*w*position.x;float wind=sin(p.x*3.1-uT*1.9+p.z*1.4)*.6+.4*sin(p.x*7.3-uT*3.1+h*6.28);wind*=1.-.55*uNear;q+=N*len*position.y*position.y*(.07+.20*wind)-D*len*position.y*.10*wind;
- float dead=(on<.02||nv<-.05||show<.02)?1.:0.;vL=on*(.16+1.15*min(l,1.2))*show*(.65+.7*h)*(.80+.42*smoothstep(-.3,1.,wind));vec4 C=projectionMatrix*viewMatrix*vec4(q,1.);vL*=mix(1.,smoothstep(-.62,.10,C.x/C.w)*.93+.07,uNear*uLeft);gl_Position=dead>.5?vec4(2.,2.,2.,1.):C;}`,
- fragmentShader:'uniform float uDim;varying float vL;void main(){gl_FragColor=vec4(vec3(.94,.955,1.)*min(vL,1.15)*uDim,1.);'+OUT}));m.frustumCulled=false;m.renderOrder=ord;sc.add(m);return m};
+ float dead=(on<.02||nv<-.05||show<.02)?1.:0.;vL=on*(.16+1.15*min(l,1.2))*show*(.65+.7*h)*(.80+.42*smoothstep(-.3,1.,wind))*(.86+.95*exp(-pow((fract(p.x*.13+p.z*.09-uT*.085)-.5)*7.,2.)));vE=ey*show*(.25+.75*h)*1.15;vL*=lit/max(on,.001);vec4 C=projectionMatrix*viewMatrix*vec4(q,1.);vL*=mix(1.,smoothstep(-.62,.10,C.x/C.w)*.93+.07,uNear*uLeft);gl_Position=dead>.5?vec4(2.,2.,2.,1.):C;}`,
+ fragmentShader:'uniform float uDim;varying float vL,vE;void main(){gl_FragColor=vec4(vec3(.94,.955,1.)*min(vL,1.15)*uDim+vec3(.72,.020,.018)*vE,1.);'+OUT}));m.frustumCulled=false;m.renderOrder=ord;sc.add(m);return m};
 hair({uDim:{value:1}},HB+HE,1);hair({uDim:{value:.36},uFlip:{value:-1}},16000,-4);
+// ---- mist round its legs, and dust hanging in the light
+const mist=new T.Mesh(new T.PlaneGeometry(9,1.5).rotateX(PI/2),new T.ShaderMaterial({uniforms:G,side:2,transparent:true,depthTest:false,depthWrite:false,blending:T.AdditiveBlending,vertexShader:'varying vec2 vG;void main(){vG=position.xz;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:EN+`varying vec2 vG;
+void main(){vec2 p=vG;float f=textureLod(uTex,vec2(p.x*.10+uT*.011,p.y*.24-uT*.003),0.).r*.6+textureLod(uTex,vec2(p.x*.27-uT*.008,p.y*.5+uT*.004),0.).b*.5;
+ float o=smoothstep(.38,.85,f)*exp(-pow((p.y+.38)*3.4,2.))*exp(-p.x*p.x*.30)*.19;gl_FragColor=vec4(vec3(.86,.92,1.)*o*uSun+dith(gl_FragCoord.xy)*step(.002,o),1.);`+OUT}));mist.position.set(.12,-.5,.42);mist.renderOrder=2;sc.add(mist);
+const ND=520,dustG=new T.BufferGeometry,dustU={...G,uHP:{value:.001}};{const a=new Float32Array(ND*3),h=(i,j)=>{const x=sin(i*71.3+j*19.7)*43758.5453;return x-Math.floor(x)};for(let i=0;i<ND;i++)a.set([h(i,1),h(i,2),h(i,3)],i*3);dustG.setAttribute('position',new T.BufferAttribute(a,3))}
+const dust=new T.Points(dustG,new T.ShaderMaterial({uniforms:dustU,transparent:true,depthWrite:false,blending:T.AdditiveBlending,vertexShader:`uniform float uT,uHP,uSun;varying float vA;
+void main(){vec3 k=position,p=vec3(k.x*8.-4.,k.y*9.-7.8,fract(k.z+uT*(.006+.008*k.x))*4.2);p.x+=.25*sin(uT*.21+k.z*40.);p.y+=.2*sin(uT*.17+k.x*50.);float far=length(cameraPosition-p),h=fract(k.x*91.7+k.y*37.1);
+ float px=(.006+.016*h*h*h)/(uHP*far);gl_PointSize=clamp(px,1.6,26.);gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);
+ vA=uSun*(.35+.65*sin(uT*(.5+h)+h*50.))*exp(-length(p.xz-vec2(.12,1.72))*.42)*1.5*min(1.,px*px*.4)*mix(1.,.22,smoothstep(5.,22.,px))*smoothstep(.10,.5,far);}`,
+ fragmentShader:'varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;gl_FragColor=vec4(vec3(.92,.95,1.)*max(vA,0.)*smoothstep(1.,.25,r),1.);'+OUT}));dust.frustumCulled=false;dust.renderOrder=3.5;sc.add(dust);
 // ---- the eye: drawn by formula, so it stays sharp however close you get
 const EW=.037,eyeAt=V(1.285,-.105,2.252),eyeN=V(0,-1,0);{const p=hi.attributes.position,n=hi.attributes.normal;let b=9,j=0;for(let i=0;i<p.count;i++){const d=hypot(p.getX(i)-1.285,p.getY(i)+.11,p.getZ(i)-2.258);if(d<b){b=d;j=i}}eyeAt.set(p.getX(j),p.getY(j),p.getZ(j));eyeN.set(n.getX(j),n.getY(j),n.getZ(j)).normalize().lerp(V(.05,-1,.02),.45).normalize();eyeAt.addScaledVector(eyeN,.003)}
-const eyeU={...G,uRim:{value:0},uOpen:{value:1},uLook:{value:new T.Vector2}},eyeM=new T.Mesh(new T.PlaneGeometry(3.6*EW,3.*EW),new T.ShaderMaterial({uniforms:eyeU,transparent:true,depthTest:false,depthWrite:false,premultipliedAlpha:false,vertexShader:'varying vec2 vE;void main(){vE=position.xy/'+EW+';gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:EN+`uniform float uOpen,uRim;uniform vec2 uLook;varying vec2 vE;
+const eyeU={...G,uRim:{value:0},uOpen:{value:1},uLook:{value:new T.Vector2}},eyeM=new T.Mesh(new T.PlaneGeometry(3.6*EW,3.*EW),new T.ShaderMaterial({uniforms:eyeU,side:2,transparent:true,depthTest:false,depthWrite:false,premultipliedAlpha:false,vertexShader:'varying vec2 vE;void main(){vE=position.xy/'+EW+';gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',fragmentShader:EN+`uniform float uOpen,uRim;uniform vec2 uLook;varying vec2 vE;
 float fib(float a,float r){return textureLod(uTex,vec2(a*3.,r*.16),0.).r*.40+textureLod(uTex,vec2(a*9.,r*.22+.3),0.).g*.34+textureLod(uTex,vec2(a*23.,r*.30+.7),0.).b*.34;}
 void main(){vec2 e=vE;float x=e.x,z=max(0.,1.-x*x);e.y-=.10*x;
  float up=.56*pow(z,.62)*uOpen*(1.+.10*x),dn=-.36*pow(z,.85),ax=max(fwidth(e.y),.0008);
@@ -120,11 +140,14 @@ const eyeRest=(()=>{const z=eyeN.clone(),x=V(1,0,-.18).addScaledVector(z,-V(1,0,
 // ---- inside: your request goes through the ring, everything else breaks on it
 const inn=new T.Scene,icam=new T.PerspectiveCamera(30,1,.02,200);
 const back=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({uniforms:{...G,uV:skyU.uV,ro:{value:V(0,0,6)},cF:{value:V(0,0,0)},cR:{value:V(0,0,0)},cU:{value:V(0,0,0)},uK:{value:1},uPix:skyU.uPix},transparent:true,depthTest:false,depthWrite:false,vertexShader:FULL,fragmentShader:EN+`uniform vec4 uV;uniform vec3 ro,cF,cR,cU;uniform float uK,uPix;varying vec2 vP;
-void main(){vec2 n=vec2(vP.x+uV.x,vP.y+uV.y)*uV.zw;vec3 d=normalize(cF+cR*n.x+cU*n.y);float t=-ro.z/d.z;vec2 p=(ro+d*t).xy;float r=length(p),e=abs(r-1.5),a=atan(p.y,p.x),k=.62+.38*sin(a-1.9),w=t*uPix;
+void main(){vec2 n=vec2(vP.x+uV.x,vP.y+uV.y)*uV.zw;vec3 d=normalize(cF+cR*n.x+cU*n.y);float t=-ro.z/d.z,on=step(0.,t);t=max(t,0.);vec2 p=(ro+d*t).xy;float r=length(p),e=abs(r-1.5),a=atan(p.y,p.x),k=.62+.38*sin(a-1.9),w=t*uPix;
  vec2 q=p*.12+vec2(uT*.005,-uT*.003);float f=smoothstep(.3,.8,texture2D(uTex,q+(texture2D(uTex,q*1.9).rg-.5)*.2).r);
- vec3 c=vec3(.93,.95,1.)*(hand(p,1.5,w)*(.6+1.6*k)+(exp(-e*7.)*.03*k+scr(p*1.35,(exp(-e*5.)*.42+exp(-e*1.6)*.16)*k,w)*(.10+.8*exp(-e*3.)*k))*smoothstep(1.35,1.5,r));
- c+=vec3(1.,.07,.04)*(exp(-max(r-1.5,0.)*1.5)*step(1.5,r)*.10*(.10+1.3*f));
- float s=length(d.xy/d.z);c+=vec3(.9,.95,1.)*(exp(-s*60.)*1.1+exp(-s*20.)*.07);
+ vec3 c=on*vec3(.93,.95,1.)*(hand(p,1.5,w)*(.6+1.6*k)+(exp(-e*7.)*.03*k+scr(p*1.35,(exp(-e*5.)*.42+exp(-e*1.6)*.16)*k,w)*(.10+.8*exp(-e*3.)*k))*smoothstep(1.35,1.5,r));
+ c+=on*vec3(1.,.07,.04)*(exp(-max(r-1.5,0.)*1.5)*step(1.5,r)*.10*(.10+1.3*f));
+ float s=length(d.xy/d.z),w0=uPix*.16,S=log(s+.004),in1=on*smoothstep(1.52,1.40,r)+1.-on,A=atan(d.y,d.x)/6.2831853+.5,tu=0.;
+	 for(int i=0;i<3;i++){float j=float(i),N=97.+j*74.,id=floor(A*N),f=abs(fract(A*N)-.5),h=fract(sin(id*12.9898+j*78.2)*43758.5453),l=textureLod(uTex,vec2(id*.137+j*.31,S*(.20+.12*h)+ro.z*(.05+.03*h)-uT*(.02+.03*h)+h),0.).g,th=.19*smoothstep(.50,.74,l),aa=.05+w0*N/max(s,.01);tu+=smoothstep(th+aa,max(th-aa,0.),f)*smoothstep(0.,.07,th)*(.35+.65*h);}
+	 c+=vec3(.86,.92,1.)*in1*tu*.8*smoothstep(.02,.13,s)*exp(-s*3.);
+	 c+=vec3(.9,.95,1.)*(exp(-s*60.)*1.1+exp(-s*20.)*.07);
  gl_FragColor=vec4(film(c)+dith(gl_FragCoord.xy),uK);`+OUT}));back.frustumCulled=false;back.renderOrder=-5;inn.add(back);
 const NR=5200,NW=260,sg=new T.InstancedBufferGeometry;sg.setAttribute('position',new T.BufferAttribute(new Float32Array([0,-1,0,0,1,0,1,-1,0,1,1,0]),3));sg.setIndex([0,2,1,1,2,3]);sg.instanceCount=NR+NW;
 {const a=new Float32Array((NR+NW)*4),b=new Float32Array(NR+NW),h=(i,j)=>{const x=sin(i*91.7+j*37.3)*43758.5453;return x-Math.floor(x)};for(let i=0;i<NR+NW;i++){for(let j=0;j<4;j++)a[i*4+j]=h(i,j+1);b[i]=i<NW?1:0}sg.setAttribute('k',new T.InstancedBufferAttribute(a,4));sg.setAttribute('mine',new T.InstancedBufferAttribute(b,1))}
@@ -165,7 +188,7 @@ let W=0,H=0,pr=min(devicePixelRatio,1.5),target=0,s=0;
 const N=3,ps=V(0,0,0),lk=V(0,0,0),pu=V(0,0,0),dir=V(0,-1,-.102).normalize(),home=V(.12,0,1.60),FT=tan(15*PI/180),LG=Math.log;
 const scr=()=>{target=Math.round(N*min(1,max(0,scrollY/(root.scrollHeight-innerHeight))))};
 // one scroll, one scene; the change then plays by itself
-const go=dt=>{const d=target-s;k=dt*max(.62,abs(d)*1.9-1.2);s=still||abs(d)<=k?target:s+Math.sign(d)*k};
+const go=dt=>{const d=target-s;k=dt*max(s+target>4?.45:.62,abs(d)*1.9-1.2);s=still||abs(d)<=k?target:s+Math.sign(d)*k};
 let quiet=0,until=0,push=0,glide=0;addEventListener('wheel',e=>{if(e.ctrlKey||root.classList.contains('nogl'))return;e.preventDefault();const n=performance.now(),d=e.deltaY*(e.deltaMode?30:1);if(n-quiet>140){push=0;glide=0}
  // a trackpad keeps gliding after the fingers lift; fading deltas are not a new push
  const fading=glide&&(abs(d)<glide||abs(d)<20);quiet=n;if(glide)glide=abs(d);if(n<until||fading||(target-s)*Math.sign(d)>.12)return;push+=d;if(abs(push)<24)return;glide=abs(d);const i=min(N,max(0,target+Math.sign(push)));push=0;until=n+950;if(i!==target)scrollTo({top:i*innerHeight,behavior:'instant'})},{passive:false});
@@ -177,25 +200,28 @@ function words(io){for(let i=0;i<text.length;i++){const d=s-i,{e,l}=text[i],on=a
  for(let j=0;j<l.length;j++){const n=l.length>1?j/(l.length-1):0,a=d<0?ss((-d-.10)/.36+(n*.14-.10)*(d<-.10)):ss((d-.12)/.34-n*.10*(d>.12)),u=i==0&&d<0?0:a,y=l[j].style,o=(1-u).toFixed(3);
   if(l[j].o===o)continue;l[j].o=o;y.transform=still||!u?'none':`translate3d(0,${((d<0||io<1?1:-1)*u*30).toFixed(1)}px,0)`;y.opacity=o}}
  bar.style.transform=`scaleX(${(s/N).toFixed(4)})`;cue.style.opacity=(max(0,1-s*5)*ss(io*2.2-1.2)).toFixed(2)}
-// ---- one circle all the way: the ring behind the hound, the edge of its pupil, the gate inside, the ring again. The end is a full stop: the demo button stays put.
-const PR=.20*EW,RC=V(.12,1.5,1.72),K=1.5/2.02,aim=V(0,0,0),inside=(k,few=0)=>{back.visible=!few;strU.uFew.value=few;icam.updateMatrixWorld();const b=back.material.uniforms,m=icam.matrixWorld.elements;b.ro.value.copy(icam.position);b.cR.value.set(m[0],m[1],m[2]);b.cU.value.set(m[4],m[5],m[6]);b.cF.value.set(-m[8],-m[9],-m[10]);b.uK.value=strU.uK.value=k};
+// ---- one circle all the way: the ring behind the hound, the edge of its pupil, the gate inside. The last scroll goes on through the gate, and the light at the far end
+// opens into the ring again, now a window with the hound in it, seen from its other side. The end is a full stop: the demo button stays put.
+// The hound is the same on both sides, so its left side is its right side mirrored. The view turns over at s=2, while only the inside shows.
+const side=out=>{skyU.uWin.value=out?1:0;sky.material.transparent=glow.visible=out;/* drawn after the hound, so what the fur hides costs nothing */sky.material.depthTest=!out;sky.renderOrder=out?4:1.5;body.material.side=wet.material.side=out?T.BackSide:T.FrontSide};
+const PR=.20*EW,RC=V(.12,1.5,1.72),K=1.5/2.02,inside=(k,few=0)=>{back.visible=!few;strU.uFew.value=few;icam.updateMatrixWorld();const b=back.material.uniforms,m=icam.matrixWorld.elements;b.ro.value.copy(icam.position);b.cR.value.set(m[0],m[1],m[2]);b.cU.value.set(m[4],m[5],m[6]);b.cF.value.set(-m[8],-m[9],-m[10]);b.uK.value=strU.uK.value=k};
 function draw(io,tt,dt){
- const asp=W/H,narrow=min(1,max(0,(1.25-asp)/.75)),wide=1-narrow,out=s>2,q=ss((s-2.02)/.96),mid=ss((s-.10)/.8)*(1-q),sx=-.17*wide*mid,sy=.092*(1-mid)*wide+narrow*.15,Zi=6.2*(1+narrow*.75),d0=10.6*(1+narrow*.90),d2=PR*Zi/1.5;G.uT.value=tt;
+ const asp=W/H,narrow=min(1,max(0,(1.25-asp)/.75)),wide=1-narrow,out=s>2,q=ss((s-2.02)/.6),mid=ss((s-.10)/.8)*(1-q),sx=-.17*wide*mid,sy=.092*(1-mid)*wide+narrow*.15,Zi=6.2*(1+narrow*.75),d0=(out?13.1:10.6)*(1+narrow*.90),d2=PR*Zi/1.5,fx=out?-1:1;side(out);G.uT.value=tt;
  skyU.uV.value.set(2*sx,-2*sy,FT*asp,FT);skyU.uPix.value=2*FT/(H*R.getPixelRatio());
- const z1=ss((s-.03)/.94),z2=ss((s-1.04)/.90),over=out?1-ss((s-2.14)/.52):ss((s-1.48)/.42);let d;
- pose(tt,dt,0,0);pu.copy(pupil).applyMatrix4(B.head);
- if(out){d=exp(LG(Zi/K)*(1-q)+LG(d0)*q);lk.copy(RC).lerp(home,q);aim.set(0,-1,-.102*q).normalize();ps.copy(aim).multiplyScalar(d).add(lk)}
+ const z1=ss((s-.03)/.94),z2=ss((s-1.04)/.90),over=out?1-ss((s-2.32)/.24):ss((s-1.48)/.42);let d;
+ pose(tt,dt,0,0);pu.copy(pupil).applyMatrix4(B.head);hairU.uE.value.copy(pu);
+ if(out){d=exp(LG(150)+(LG(d0)-LG(150))*ss((s-2.04)/.92));lk.copy(home);ps.set(home.x,-d,home.z-.102*d0)}
  else{d=exp(LG(d0)+(LG(.235)-LG(d0))*z1+(LG(d2)-LG(.235))*z2);
   // the aim slides from the hound to its pupil at the same rate as the zoom, so the path reads as one straight line
   lk.copy(home).sub(pu).multiplyScalar(max(0,(d-.235)/(d0-.235))).add(pu);ps.copy(dir).multiplyScalar(d*(1+.05*(1-ss(io)))).add(lk)}
  if(over<1){eyeM.matrix.multiplyMatrices(B.head,eyeRest);eyeM.matrixWorldNeedsUpdate=true;
-  cam.near=min(.1,d*.25);cam.position.copy(ps);cam.lookAt(lk);cam.aspect=asp;cam.setViewOffset(W,H,sx*W,sy*H,W,H);cam.updateMatrixWorld();
-  bones.forEach((b,i)=>uB.value[i].copy(b.matrix));hairU.uHP.value=skyU.uPix.value;hairU.uLeft.value=wide;hairU.uNear.value=1-min(1,max(0,(d-.6)/1.6));
-  skyU.ro.value.copy(ps);const m=cam.matrixWorld.elements;skyU.cR.value.set(m[0],m[1],m[2]);skyU.cU.value.set(m[4],m[5],m[6]);skyU.cF.value.set(-m[8],-m[9],-m[10]);
+  cam.near=out?d*.25:min(.1,d*.25);cam.far=out?d*4:80;cam.position.copy(ps);cam.lookAt(lk);cam.aspect=asp;cam.setViewOffset(W,H,sx*W,sy*H,W,H);cam.projectionMatrix.elements[0]*=fx;cam.updateMatrixWorld();
+  bones.forEach((b,i)=>uB.value[i].copy(b.matrix));hairU.uHP.value=dustU.uHP.value=skyU.uPix.value;hairU.uLeft.value=wide;hairU.uNear.value=1-min(1,max(0,(d-.6)/1.6));
+  skyU.ro.value.copy(ps);const m=cam.matrixWorld.elements;skyU.cR.value.set(m[0]*fx,m[1]*fx,m[2]*fx);skyU.cU.value.set(m[4],m[5],m[6]);skyU.cF.value.set(-m[8],-m[9],-m[10]);
   G.uSun.value=.02+.98*ss(io*1.3);const bl=exp(-(((tt*.27+.35)%1-.5)**2)*5200);eyeU.uOpen.value=1-.92*bl*(z2>0?0:1);eyeU.uRim.value=out?0:ss((s-1.05)/.55);eyeU.uLook.value.set((eye.x*.10+.085*glance(tt*.8))*(1-z2),(-eye.y*.07+.035*glance(tt*.8+90.))*(1-z2));
   R.render(sc,cam)}
- const few=out?ss((s-2.7)/.25):1-ss((s-.02)/.3);if(over>0||few>0){icam.aspect=asp;icam.setViewOffset(W,H,sx*W,sy*H,W,H);
-  if(out||few>0){icam.position.set((ps.x-RC.x)*K,(ps.z-RC.z)*K,(RC.y-ps.y)*K);icam.lookAt((lk.x-RC.x)*K,(lk.z-RC.z)*K,(RC.y-lk.y)*K)}else{icam.position.set(0,0,d*1.5/PR);icam.lookAt(0,0,0)}
+ const few=1-ss((s-.02)/.3);if(over>0||few>0){icam.aspect=asp;icam.setViewOffset(W,H,sx*W,sy*H,W,H);
+  if(few>0){icam.position.set((ps.x-RC.x)*K,(ps.z-RC.z)*K,(RC.y-ps.y)*K);icam.lookAt((lk.x-RC.x)*K,(lk.z-RC.z)*K,(RC.y-lk.y)*K)}else{const z=out?Zi-(Zi+8)*ss((s-2)/.7):d*1.5/PR;icam.position.set(0,0,z);icam.lookAt(0,0,z-1)}
   if(over>0)inside(over);else inside(few*ss(io*2-1),.075);strU.uAsp.value=asp;strU.uLeft.value=wide*(1-q);strU.uPx.value=1/(H*min(1.5,R.getPixelRatio()));R.autoClear=over===1;R.render(inn,icam);R.autoClear=true}}
 function frame(now){
  const raw=min(.1,(now-last)/1000||.016),dt=min(.034,raw);last=now;t+=dt;
@@ -207,26 +233,26 @@ function frame(now){
 window.__errand={get s(){return s},get pr(){return pr},draw,set(v,tt=4,ph=2.1){R.setAnimationLoop(null);s=target=v;intro=1;t=tt;phase=ph;last=performance.now();draw(1,tt,0);words(1)}};
 // No graphics chip? Play the same film from frames drawn in advance.
 // shortcut: frames are 16:9, so a phone without a GPU sees them cropped; add a portrait set if that matters.
-const FN=108;
+const FN=132,FR=s=>s<2?s*36:72+(s-2)*60;
 function lite(){R.dispose();const c=document.createElement('canvas');canvas.replaceWith(c);const x=c.getContext('2d',{alpha:false}),im=new Map,busy=new Set;let cur=-1,shown=-1,dir=1,rest=0;
  // drawn at the screen's own size: letting the browser stretch a smaller canvas halves the frame rate without a graphics chip
  const fit=()=>{c.width=min(1920,Math.round(innerWidth*devicePixelRatio));c.height=Math.round(c.width*innerHeight/innerWidth);for(const b of im.values())b.close();im.clear();shown=-1};addEventListener('resize',fit);fit();
- const LP=200,LN=48,REST=[300,400,200,300],nx=(i,k)=>{if(i<LP)return i+k;const b=i-i%100;return b+((i-b+k)%LN+LN)%LN},far=(a,b)=>{const d=abs(a-b);return a>=LP&&d<LN?min(d,LN-d):d};let mix=0,held=0;
+ const LP=200,LN=48,REST=[300,400,200,500],nx=(i,k)=>{if(i<LP)return i+k;const b=i-i%100;return b+((i-b+k)%LN+LN)%LN},far=(a,b)=>{const d=abs(a-b);return a>=LP&&d<LN?min(d,LN-d):d};let mix=0,held=0;
  // One request in forty can hang for half a minute on an ordinary connection, so a stuck one is dropped and asked again. Opened as a local file, fetch is blocked, so use an image there
  const have=new Map,grab=async n=>{if(location.protocol==='file:')return new Promise((ok,no)=>{const g=new Image;g.onload=()=>ok(g);g.onerror=no;g.src=n});
   for(let w=4000;;w*=2)try{const r=await fetch(n,{signal:AbortSignal.timeout(w)});if(!r.ok)throw r.status;return await r.blob()}catch(e){if(w>2e4)throw e}};
  // a rough version of the whole story first, so every scene has its picture; then the first scene's loop, then the rest. What the scroll is passing through goes first
- const run=(a,b,d)=>{const o=[];for(let i=a;i<b;i+=d)o.push(i);return o},todo=[...new Set([0,36,72,108,...run(0,FN+1,12),...run(0,FN+1,4),...run(0,FN+1,2),...run(300,348,1),...run(0,FN+1,1),...run(400,448,1),...run(200,248,1)])];
- const next=()=>{const a=s/N*FN,b=target/N*FN,p=a===b?0:todo.findIndex(i=>i>=min(a,b)-2&&i<=max(a,b)+2);return todo.splice(max(0,p),1)[0]};
+ const run=(a,b,d)=>{const o=[];for(let i=a;i<b;i+=d)o.push(i);return o},todo=[...new Set([0,36,72,FN,...run(0,FN+1,12),...run(0,FN+1,4),...run(0,FN+1,2),...run(300,348,1),...run(0,FN+1,1),...run(400,448,1),...run(200,248,1),...run(500,548,1)])];
+ const next=()=>{const a=FR(s),b=FR(target),p=a===b?0:todo.findIndex(i=>i>=min(a,b)-2&&i<=max(a,b)+2);return todo.splice(max(0,p),1)[0]};
  for(let n=0;n<10;n++)(async()=>{while(todo.length){const i=next();await grab(`frames/${String(i).padStart(3,'0')}.webp`).then(b=>have.set(i,b),()=>{})}})();
  const whole=b=>{for(let i=0;i<LN;i++)if(!have.has(b+i))return false;return true},near=i=>{for(const k of im.keys())if(k<LP&&abs(k-i)<=6)return true;return false};
  const cropped=b=>{const k=min(1280/c.width,720/c.height),w=c.width*k,h=c.height*k;return createImageBitmap(b,(1280-w)/2,(720-h)/2,w,h,{resizeWidth:c.width,resizeHeight:c.height,resizeQuality:'low'})};
  const get=i=>{if(!have.has(i)||im.has(i)||busy.has(i))return;busy.add(i);cropped(have.get(i)).then(b=>{busy.delete(i);if(far(i,cur)>14||b.width!==c.width)b.close();else im.set(i,b)},()=>busy.delete(i))};
- window.__errand.lite=()=>({cur,shown,have:have.size,moving:s!==target});
+ window.__errand.lite=()=>({at:FR(s),cur,shown,have:have.size,moving:s!==target});
  // the words wait for their picture, but never longer than 2.5 s
- const step=now=>{const dt=max(0,min(.25,(now-last)/1000)),at=Math.round(s/N*FN);last=now;t+=dt;intro=min(1,intro+dt/.9);
+ const step=now=>{const dt=max(0,min(.25,(now-last)/1000)),at=Math.round(FR(s));last=now;t+=dt;intro=min(1,intro+dt/.9);
   if(s===target||still||near(at)){held=0;go(dt)}else if((held+=dt)>2.5)go(dt);
-  if(s!==target||!whole(REST[s]))rest=t;const i=s===target&&!still&&t>rest?REST[s]+Math.floor((t-rest)*12)%LN:Math.round(s/N*FN);if(i!==cur){if(cur>=LP&&i<LP)mix=3;dir=i>=LP?1:Math.sign(target-s)||1;cur=i;for(const[k,b]of im)if(far(k,i)>14){b.close();im.delete(k)}}
+  if(s!==target||!whole(REST[s]))rest=t;const i=s===target&&!still&&t>rest?REST[s]+Math.floor((t-rest)*12)%LN:at;if(i!==cur){if(cur>=LP&&i<LP)mix=3;dir=i>=LP?1:Math.sign(target-s)||1;cur=i;for(const[k,b]of im)if(far(k,i)>14){b.close();im.delete(k)}}
   for(let k=0;k<=9&&busy.size<4;k++){get(nx(i,dir*k));if(k<4&&busy.size<4&&i<LP)get(i-dir*k)}
   let j=i;for(let k=0;k<28&&!im.has(j);k++)j=nx(i,(k%2?1:-1)*((k>>1)+1));
   if(im.has(j)&&j!==shown){shown=j;x.globalAlpha=mix>0?.45:1;mix--;x.drawImage(im.get(j),0,0);root.classList.add('ready','lite')}

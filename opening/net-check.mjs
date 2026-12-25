@@ -30,7 +30,7 @@ for (let scene = 1; scene <= 3; scene++) {
   await landing.waitForTimeout(400);
   const seen = landing.evaluate(async (scene) => {
     const t0 = performance.now(); let gap = 0, end = 0, freeze = 0, last = t0;
-    while (!end && performance.now() - t0 < 6000) { await new Promise(requestAnimationFrame); const l = __errand.lite(); if (l.moving && l.shown < 200) gap = Math.max(gap, Math.abs(__errand.s * 36 - l.shown)); if (Math.abs(__errand.s - scene) < 0.001) end = performance.now(); }
+    while (!end && performance.now() - t0 < 6000) { await new Promise(requestAnimationFrame); const l = __errand.lite(); if (l.moving && l.shown < 200) gap = Math.max(gap, Math.abs(l.at - l.shown)); if (Math.abs(__errand.s - scene) < 0.001) end = performance.now(); }
     for (const x of drawn.filter((x) => x > t0 && x < end).concat(end)) { freeze = Math.max(freeze, x - last); last = x; }
     return { took: Math.round(end - t0), pictures: drawn.filter((x) => x > t0 && x < end).length, freeze: Math.round(freeze), gap: Math.round(gap) };
   }, scene);
