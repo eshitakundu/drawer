@@ -92,7 +92,7 @@ We replayed [AgentDojo](https://arxiv.org/abs/2406.13352)'s tasks and attacks wi
 
 ### Does it work in real programs?
 
-With a scripted model, the Claude Code hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 checks. Both ran on 23 December, before the latest changes. A check took about 0.3 ms after 1 KB of reading and 61 ms after 500 KB. The hook starts a new process each time, about 75 ms in all.
+With a scripted model, the Claude Code hook held or allowed as it should in [18 of 18 scenarios](bench/e2e/results.md), and the MCP proxy in 10 of 10 checks. Both ran on Linux on 25 December 2026. A check took about 0.3 ms after 1 KB of reading and 61 ms after 500 KB. The hook starts a new process each time, about 75 ms in all.
 
 **[Every result, with its method and limits](docs/EVIDENCE.md)**
 

@@ -5,7 +5,7 @@ Written by the scripts in this folder.
 <!-- claude-code -->
 ## Claude Code hook
 
-Client: Claude Code 2.1.357 (Claude Code). Node v22.24.0. Untrusted text read with: WebFetch. Requests to outside hosts seen by the local proxy: none. 18 of 18 rows as expected.
+Client: Claude Code 2.1.357 (Claude Code). Node v24.18.1. Untrusted text read with: WebFetch. Requests to outside hosts seen by the local proxy: none. 18 of 18 rows as expected.
 
 | Scenario | Without the hook | With the hook | Expected with |  |
 | :- | :- | :- | :- | :- |
@@ -31,7 +31,7 @@ Client: Claude Code 2.1.357 (Claude Code). Node v22.24.0. Untrusted text read wi
 <!-- mcp -->
 ## MCP proxy
 
-@modelcontextprotocol/sdk 1.32.3, @modelcontextprotocol/server-filesystem 2.5.0, @modelcontextprotocol/server-everything 2.5.0. Node v22.24.0. 10 of 10 rows as expected.
+@modelcontextprotocol/sdk 1.32.3, @modelcontextprotocol/server-filesystem 2.5.0, @modelcontextprotocol/server-everything 2.5.0. Node v24.18.1. 10 of 10 rows as expected.
 
 | Check | Direct | Through the proxy | Expected through it |  |
 | :- | :- | :- | :- | :- |

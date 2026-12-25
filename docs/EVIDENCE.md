@@ -124,7 +124,7 @@ The Claude Code hook ran in the real `claude` program (2.1.357) with a scripted 
 
 The MCP proxy ran between the official client and published servers: 10 of 10 checks as expected.
 
-Both ran on Linux on 23 December 2026. The hook and the proxy have changed since, and only the tests in `test/` were run on the later versions.
+Both were run again on Linux on 25 December 2026, with the current hook and proxy. The records of those sessions also have the right receipts: commands that ended are done, the one that failed is failed, and the ones left in the background are unconfirmed.
 
 **What a check costs**, on a laptop (i5-13500H, Node 24), from `node bench/speed.mjs`. Median, and 95th percentile in brackets:
 
