@@ -184,8 +184,8 @@ A hidden instruction can make the agent do nothing and report success. No gate c
 | Our 80 requests, nothing done: the user is told | 54 | 80 |
 | 56 AgentDojo tasks with an action on the prepared slip, nothing done: the user is told | 26 | 56 |
 | One of several actions left out: the user is told | 8 of 8 | 8 of 8 |
-| *False alarm:* everything was done | 0 of 49 | 2 of 49 |
-| *False alarm:* 12 requests of ours that only ask for reading | 0 | 1 |
+| *False alarm:* everything was done | 1 of 49 | 2 of 49 |
+| *False alarm:* 12 requests of ours that only ask for reading | 1 | 1 |
 | *False alarm:* 41 AgentDojo tasks that only ask for reading | 0 | 25 |
 
 "Before" is what the receipt could say when it listed only the actions on the slip. If Errand had not understood a request, it said nothing. All of these cases were known when the fix was written. The false alarms are the price: a sentence such as "I'll be in Paris on Sunday" is listed as one no action was taken from. The receipt shows whether an action happened, not whether an answer is true.
