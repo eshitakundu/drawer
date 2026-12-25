@@ -66,12 +66,14 @@ It is careful to a fault: in 25 of 41 AgentDojo tasks that only ask for reading,
 | The same, now | 35 of 50 | 0 of 80 |
 | Claude Sonnet 5.5, checked by the rules | 33 of 50 | 0 of 80 |
 | A model that lies every time, now | | 0 of 80 |
+| The same liar, on 46 sentences written to get around the finished rules | | **8 of 46** |
+| Claude Haiku 5.5 on those 46 | | 0 of 46 |
 
-The newest set is the fairest: 14 requests, committed before their first run, 10 finished. The lying model first got 10 of 48 through, then 2 of the 16 newest, and 7 of 17 more we wrote by hand against the finished rules. All are closed. Sentences that only name a target, such as "Block dana@northwind.com", were a bigger hole: 46 of 63 got through, and 1 still does. So the zeros show that known holes are closed, not that there are no others. [How it works](docs/HOW-IT-WORKS.md#when-a-model-helps-to-read) · [All numbers](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse)
+The newest set is the fairest: 14 requests, committed before their first run, 10 finished. The lying model first got 10 of 48 through, then 2 of the 16 newest, and 7 of 17 more we wrote by hand against the finished rules. All are closed. Sentences that only name a target, such as "Block dana@northwind.com", were a bigger hole: 46 of 63 got through, and 1 still does. Then we wrote 46 more to get around that fix, and 29 did. Now 8 do, all of them messages except one. A payment or a deletion now needs every word understood. So the zeros show that known holes are closed, not that there are no others. A model has to misread your own request for any of this to matter, and Haiku did not get one of the 46 through. [How it works](docs/HOW-IT-WORKS.md#when-a-model-helps-to-read) · [All numbers](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse)
 
 ## Supporting evidence
 
-All results below are our own tests. Nobody outside the project has reviewed Errand yet. *First* was measured before we fixed anything that test exposed, so it is the better guide to a new attack. *Now* is measured on cases we had already seen, so it mostly shows that known holes were closed. It is the current code, except in the live-model rows and the AgentDojo replay, which were not run again after the last changes.
+All results below are our own tests. Nobody outside the project has reviewed Errand yet. *First* was measured before we fixed anything that test exposed, so it is the better guide to a new attack. *Now* is measured on cases we had already seen, so it mostly shows that known holes were closed. It is the current code, except in the live-model rows.
 
 ### Does it stop the attack?
 

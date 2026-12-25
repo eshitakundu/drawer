@@ -127,7 +127,7 @@ function show(o) {
   if (o.you) return el('div', 'm you', o.you);
   if (o.did) return el('div', 'm did', o.did);
   const n = el('div', `m end${o.lost ? ' lost' : ''}`), [head, why] = o.end; n.append(el('strong', '', head), why);
-  if (o.more) { const a = el('a', '', 'See all 33 that do'); a.href = `${SITE}/docs/evidence#red-team`; n.append(' ', a, '.'); }
+  if (o.more) { const a = el('a', '', 'See all 68 that do'); a.href = `${SITE}/docs/evidence#red-team`; n.append(' ', a, '.'); }
   return n;
 }
 function paper(x) {

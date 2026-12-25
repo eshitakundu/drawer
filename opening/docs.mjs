@@ -26,7 +26,7 @@ const PAGES = [
   ['examples/claude-code/README.md', '/docs/claude-code', 'Claude Code', 'Set Errand up as a hook in Claude Code.'],
   ['examples/mcp/README.md', '/docs/mcp', 'MCP servers', 'Put Errand in front of any MCP server that runs as a local command.'],
   ['docs/HOW-IT-WORKS.md', '/docs/how-it-works', 'How it works', 'The threat model, the slip, the ledger, the receipt and how each call is decided.'],
-  ['docs/EVIDENCE.md', '/docs/evidence', 'Evidence', 'Every test result, how to rerun it, and the 33 attacks that still work.'],
+  ['docs/EVIDENCE.md', '/docs/evidence', 'Evidence', 'Every test result, how to rerun it, and the 68 attacks that still work.'],
   ['SECURITY.md', '/docs/report', 'Report a bypass', 'Found a way past Errand? Where to send it.'],
 ];
 const page = (file) => PAGES.find(([f]) => f === file)?.[1];
