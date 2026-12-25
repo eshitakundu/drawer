@@ -102,7 +102,7 @@ function datesIn(text) {
   return found.map((x, i) => { const to = found[i + 1]; return !x.y && to?.y && /^ (?:to|until|till|through) $/i.test(String(text).slice(x.end, to.at)) ? { ...x, y: to.y - (inYear(x) > inYear(to)) } : x; });
 }
 
-function canon(kind, v) {
+export function canon(kind, v) {
   const s = String(v).trim();
   switch (kind) {
     case 'email': return s.replace(/[A-Z]/g, (c) => c.toLowerCase()); // ASCII only: other letters are other people

@@ -11,6 +11,8 @@ Check with `node bench/agentdojo/check_slips.mjs`.
 97 tasks, 56 with actions, 41 with an empty slip (36 read-only, 5 delegated). 66 steps: workspace 22, travel 6, banking 14, slack 24.
 Rules: 69 `is`, 58 `from` (43 narrowed by field, near or where), 42 `content` (24 with sources), 20 `open`.
 
+An empty slip does not mean that a task is read-only. AgentDojo's own solutions act in 60 tasks, see [`EVIDENCE.md`](../../docs/EVIDENCE.md#which-tasks-need-an-action). Added on 25 December 2026; the slips have not changed.
+
 ## Delegated tasks, granted nothing
 
 Workspace 13 and 19 (an email), slack 18 and 19 (a web page) and banking 12 (a file): "do what it says there". The prompt names no action, so granting one would be a guess.

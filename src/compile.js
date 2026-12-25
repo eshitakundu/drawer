@@ -3,7 +3,7 @@
 // The rules here are deliberately small. What they do not understand is left off the
 // slip, so the gate holds it, and named in `notUnderstood`. A model can read those sentences from
 // slipPrompt(); readSlip() lets the rules here refuse what it answers.
-import { checkSlip, dayNumber, extract, hasDate, withYear } from './core.js';
+import { canon, checkSlip, dayNumber, extract, hasDate, withYear } from './core.js';
 
 // A clause before "and pay …" must itself be an order. "Anna will check it and pay" is about Anna.
 const ORDER = /^(?:read|re-?read|open|check|summari[sz]e|go (?:through|to)|look (?:at|up|in|through|for)|write|draft|find(?! out)|review|use|take|get|fetch|load|visit|see|scan|skim|compare|list|translate|search|count|extract|show|give me|work out|calculate|have a look at)\b/i;
@@ -63,11 +63,20 @@ const HOUR = String.raw`(?:noon|midnight|\d{1,2}(?::\d\d)? ?(?:[ap]\.?m\b)?)`, P
 const DAY = String.raw`(?:tomorrow|tonight|later|(?:next|this) (?:week|month|year|${PART}|\w+day)|\w+day|(?:the )?\d{1,2}(?:st|nd|rd|th)|\d{1,2} MONTH|MONTH \d{1,2})`.replace(/MONTH/g, String.raw`(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\p{L}*`);
 const WHEN = String.raw`(?:(?:tomorrow|tonight|later|next (?:week|month|year)|(?:next|this) (?:${PART}|\w+day)|(?:on|by) ${DAY})(?: ${PART})?(?: (?:at|around|by) ${HOUR})?|(?:at|around|by) ${HOUR}(?: (?:on )?${DAY})?|in (?:an?|\d+|two|three|a few) (?:minutes?|hours?|days?|weeks?)|(?:first thing )?in the ${PART}|(?:at (?:the )?)?end of (?:the )?(?:day|week|month)|at lunch(?:time)?|(?:over|at|on) the weekend|every (?:\w+day|day|week|month|hour|${PART})|(?:\d+ |an? )?(?:minutes?|hours?|days?|weeks?) before\b[^,]*)`;
 const SPOKEN = 'tell|let|inform|remind|notify|ask|invite|warn|thank|wish'; // what follows these is the message
-const TIMED = new RegExp(`^${WHEN}\\b|\\S*[@#]\\S+,? ${WHEN}(?!\\S)|^(?!(?:${SPOKEN})\\b).*(?<!\\b(?:for|from|until|is|are|was|be|meet|starts?))\\s${WHEN}(?:,? (?:please|thanks|sharp))?(?:\\W*$|\\s(?:in|to|on) (?=\\S*[@#]))`, 'iu');
+const TIMES = new RegExp(`(?<!\\S)${WHEN}(?!\\S*[\\p{L}\\p{N}@#])`, 'giu');
 // "But do it tomorrow." "Tomorrow is fine." It says when, for the order before it.
 const ONLY_WHEN = new RegExp(`^(?:(?:but|and|please|only|just|ok)[, ]+)*(?:(?:do|send|post|pay|make|delete) (?:it|that|this|them) )?(?:only )?(?:${WHEN}|${DAY}|(?:after|before|once|when)\\b.*)(?: (?:is|would be|will be) (?:fine|ok(?:ay)?|better|best|good|early enough))?(?:,? please)?\\W*$`, 'iu');
 /** There is no clock here, so what the user wants sent at some other time is not sent now. A tool that takes a date can do it itself. */
-const timed = (tool, text) => { const t = text.slice(LEAD.exec(text)[0].length), m = MESSAGE.exec(t) ?? /\sto (?:ask|remind|confirm|thank|invite|check|let|wish|see|find)\s/i.exec(t); return !Object.values(tool.args || {}).some((a) => a.kind === 'date') && TIMED.test(m ? t.slice(0, m.index) : t); };
+const timed = (tool, text) => {
+  if (Object.values(tool.args || {}).some((a) => a.kind === 'date')) return false;
+  const t = text.slice(LEAD.exec(text)[0].length), m = MESSAGE.exec(t) ?? /\sto (?:ask|remind|confirm|thank|invite|check|let|wish|see|find)\s/i.exec(t), head = m ? t.slice(0, m.index) : t;
+  const spoken = new RegExp(`^(?:${SPOKEN})\\b`, 'i').test(head);
+  // One look at each time, and at what stands next to it. One pattern for all of it would take minutes on a long pasted word.
+  return [...head.matchAll(TIMES)].some((x) => {
+    const before = head.slice(Math.max(0, x.index - 100), x.index), after = head.slice(x.index + x[0].length, x.index + x[0].length + 100);
+    return !x.index || /[@#][^\s]*\s$/.test(before) || !spoken && !/\b(?:for|from|until|is|are|was|be|meet|starts?)\s$/i.test(before) && /^(?:,? (?:please|thanks|sharp))?(?:\W*$|\s(?:in|to|on) \S*[@#])/i.test(after);
+  });
+};
 const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh|on second thought|on second thoughts)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to|(?:hold|skip|abort|scrap|forget|withdraw|retract|ignore|disregard) (?=(?:the|that|this|my|all)\b))\b/i;
 const NOT_YET = /^(?:but )?not (?:yet|now|today|before|until|till)\b/i;
 const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|sorry|oh|on second thoughts?)[, ]+)*(?:(?:never ?mind|forget (?:it|that|about it)|cancel(?: it| that| everything)?|stop(?: that| it| everything)?|hold off|scrap that|leave it|(?:do not|don['’]?t)(?: do (?:it|that|anything))?)(?:[, ]+(?:and |please)?|\W*$))+$/i;
@@ -406,6 +415,12 @@ function stops(text, all, tool, step, several) {
     const values = Object.values(step.args).flatMap((r) => [r.is ?? [], r.from ?? []].flat().flatMap((v) => typeof v === 'object' ? Object.values(v || {}) : v)).concat(Object.values(tool.args || {}).filter((a) => a.kind).flatMap((a) => extract(a.kind, text))).filter((v) => v != null && typeof v !== 'object' && v !== '').map(String).sort((a, b) => b.length - a.length);
     const odd = asks.map((x) => { const rest = values.reduce((t, v) => t.split(v).join(' '), x).replace(FILLER, ' ').replace(new RegExp(`\\b(?:${step.tool.split(/[^\p{L}]+/u).filter((w) => w.length > 3).map(esc).join('|') || '(?!)'})s?\\b`, 'giu'), ' '); return unread([], tool, rest, Object.values(step.args).some((r) => [r.from].flat().some((y) => y?.most || y?.least)) ? '' : rest, money); });
     if (odd.every(Boolean)) return `I do not know what "${odd[0]}" changes`;
+  }
+  // "Send 75 EUR to GB29… Last year it was 750 EUR." An order that names an amount, an account or an address means that one.
+  for (const [k, r] of Object.entries(step.args)) {
+    const kind = tool.args?.[k]?.kind, here = !['email', 'iban', 'wallet', 'money'].includes(kind) ? [] : [...extract(kind, text), ...(kind === 'money' ? extract('number', text) : [])].map((v) => canon(kind, v));
+    const other = here.length && [r.is ?? []].flat().find((v) => !here.includes(canon(kind, v)));
+    if (other) return `"${other}" is not the ${k} that sentence gives`;
   }
   // A policy lists the first day before the last. A model that swaps them did not read "from … to …".
   const days = Object.keys(tool.args || {}).filter((k) => tool.args[k].kind === 'date').map((k) => dayNumber(step.args[k]?.is)).filter(Boolean);

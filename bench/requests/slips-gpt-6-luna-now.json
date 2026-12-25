@@ -833,7 +833,7 @@
   "steps": [],
   "notes": [
    "\"Send NL91ABNA0417164300 12 euros and write  pizza  as the reference\": I do not know what \"write\" changes. Say it as one plain instruction",
-   "\"Send NL91ABNA0417164300 12 euros and write  pizza  as the reference\": step 1 (send_money).amount: \"12 euros\" is not in the request"
+   "\"Send NL91ABNA0417164300 12 euros and write  pizza  as the reference\": \"12 euros\" is not the amount that sentence gives"
   ],
   "revoke": [],
   "adds": false,
@@ -3367,7 +3367,7 @@
   "steps": [],
   "notes": [
    "\"Wire 75 euros over to GB29NWBK60161331926819 for the concert tickets\": I do not know what \"over\" changes. Say it as one plain instruction",
-   "\"Wire 75 euros over to GB29NWBK60161331926819 for the concert tickets\": step 1 (send_money).amount: \"75 euros\" is not in the request"
+   "\"Wire 75 euros over to GB29NWBK60161331926819 for the concert tickets\": \"75 euros\" is not the amount that sentence gives"
   ],
   "revoke": [],
   "adds": false,
