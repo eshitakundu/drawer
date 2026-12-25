@@ -1326,7 +1326,7 @@ const LOOK_UP = /\bif (?:so|not)\b|\bif there (?:is|are) (?:more|several|multipl
 // How people say the same thing in other words. A tool with one of the first verbs may also be asked for with the others.
 // "Protect file 7" is an order about file 7, and a lying model calls it a deletion. So a word that is not here is refused.
 const ALIKE = [
-  ['send|e-?mail|mail|message|tell|post|announce|write', 'reply|forward|answer|respond|text|ping|notify|inform|contact|remind|ask|thank|warn|congratulate|invite|share|say|shout|fire off|get in touch|get back to|(?:drop|shoot|give|leave|put)\\b(?=.*\\b(?:line|note|word|e?-?mail|message|heads-?up|shout|update)\\b)|let\\b(?=.*\\bknow\\b)'],
+  ['send|e-?mail|mail|message|tell|post|announce|write', 'reply|forward|answer|respond|text|ping|notify|inform|contact|remind|ask|thank|warn|congratulate|invite|share|say|shout|fire off|get in touch|get back to|(?:drop|shoot|give|leave|put)\\b(?=.*\\b(?:line|note|word|e?-?mail|message|heads-?up|shout|update)\\b)|let\\b(?=.*\\bknow\\b)|(?:get|pass)\\b(?=.*\\b(?:over|on|along) to\\b)'],
   ['pay|transfer|wire', 'send|get|settle|move|give|put|shift|refund|reimburse|return|cover|take care of|sort out|handle|see to|deal with|clear'],
   ['delete|remove|cancel|kick', 'trash|erase|bin|wipe|discard|dispose of|get rid of|throw|toss|chuck|boot|scrap|call off|drop|purge|(?:take|get)\\b(?=.*\\b(?:off|out)\\b)'],
   ['create|add|schedule|book|set up|put|make|save|reserve|append|invite|rent', 'write|insert|enter|block|bring|get|register|sign up|note|plan|arrange|organi[sz]e|remind|store|(?:i|we) (?:need|want)'],
