@@ -56,6 +56,30 @@ What to know:
 - Errand recognises a call by an id that Claude Code sends along and does not document. It was tried with version 2.1.358. If a later version stops sending it, every call is held.
 - The hook, the proxy and Claude run as the same user. A program that Claude starts could change the records. This is not tamper-proof.
 
+## See what is left
+
+```sh
+node bin/errand.js left
+```
+
+```
+You asked: Pay the invoice in invoice.txt. Then email bob@acme.example that the posters are paid.
+
+LEFT TO DO
+  Send an email: to bob@acme.example (Errand held 2 tries)
+  Tell Claude to go on, or "do not ..." to drop it.
+
+Done
+  Pay a bank account: iban DE95701694660048392017; amount 120.5
+```
+
+It reads Errand's own record and not what the agent says, so it also works after you closed the agent. It shows the session or request file that was used last. For another one, add its session id or path. It only shows: it never finishes or repeats anything.
+
+- **Done** means that the server said so. Errand does not check with your bank or your mail provider.
+- It knows the servers behind the proxy, and not what Claude does with its own tools. For those there is `errand receipt`.
+- It shows what Errand understood as an order. Words it took no order from are listed, so read those too.
+- With `--reader`, a message that came after the last call is read without the model, and may look different here.
+
 ## Ask the user for a value
 
 If a file names the wrong address, an agent that follows the file is wrong too. For a value that matters, Errand can ask the user for the one they have, and run the call only if it is the same.

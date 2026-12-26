@@ -1015,7 +1015,7 @@ function hold(code, reason, more = {}) {
   return { decision: 'hold', code, reason, ...more };
 }
 
-return { KINDS, extract, withYear, hasDate, dayNumber, canon, ibanOk, checkSlip, loose, Session };
+return { KINDS, extract, withYear, hasDate, dayNumber, canon, ibanOk, checkSlip, loose, Session, showSource };
 })();
 const engine_compile = (() => {
 // Turn the user's words into a slip. Sees the request and the policy, never tool output.

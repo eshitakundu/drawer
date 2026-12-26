@@ -287,6 +287,8 @@ export class Journal {
   }
 }
 
+export const policyId = (policy) => sha(stable(policy));
+
 /** Remembers what each tool looked like when it was first listed. */
 export class Pins {
   constructor(file) {
@@ -699,7 +701,7 @@ export function runMcp({ policyFile, requestFile, claudeSession, state = stateDi
   if (requestFile) fs.accessSync(requestFile, fs.constants.R_OK);
   // In the folder no agent may write to. By the real path, so that every proxy on this request finds the same one.
   const name = claudeSession ? path.basename(requests.store.file) : sha(fs.realpathSync.native(requestFile)).slice(0, 24);
-  const journal = new Journal(path.join(pinsDir(), `${name}.ran`), sha(stable(policy)), requestFile && `${pinsFile}.${sha(path.resolve(requestFile)).slice(0, 12)}.ran`);
+  const journal = new Journal(path.join(pinsDir(), `${name}.ran`), policyId(policy), requestFile && `${pinsFile}.${sha(path.resolve(requestFile)).slice(0, 12)}.ran`);
   return new Promise((resolve) => {
     // Before the server starts, so a signal in between cannot end the proxy and leave the server running.
     for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(s));
@@ -713,6 +715,12 @@ export function runMcp({ policyFile, requestFile, claudeSession, state = stateDi
     };
     const send = (s) => (m) => { if (s.writable) s.write(JSON.stringify(m) + '\n'); };
     const gate = new Gate({ policy, requests, pins, journal, log, ...(window && { window: (q, answer, failed) => (window === true ? askInWindow : window)(q, safe(answer), safe(failed)) }), ...(reader && { read: withReader(reader, log) }), toServer: send(child.stdin), toClient: send(process.stdout) });
+    // For `errand left`. A server that was refused for its other policy does not change it.
+    const how = journal.file.replace(/\.ran$/, '.how'), ran = fs.existsSync(journal.file);
+    if (!ran || journal.head) {
+      const born = !ran && fs.existsSync(how) ? JSON.parse(fs.readFileSync(how, 'utf8')).born : requests.born;
+      fs.writeFileSync(how, JSON.stringify({ policy: path.resolve(policyFile), ...(claudeSession ? { session: claudeSession, born } : { request: path.resolve(requestFile) }) }), { mode: 0o600 });
+    }
     // A bug while checking must never become a forwarded call or a silent one.
     const safe = (f) => (l) => { try { return f(l); } catch (e) { log(`stopping: ${e.stack}`); stop(); resolve(1); } };
     const tooLong = () => { log('stopping: a message is too long'); stop(); resolve(1); };

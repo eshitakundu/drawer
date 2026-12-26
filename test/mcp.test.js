@@ -542,7 +542,7 @@ test('from an older version: what ran stays done, a new line works, and the reco
     p.stdout.on('data', (d) => { out += d; if (/"id":2/.test(out)) p.stdin.end(); else p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: args[0], arguments: args[1] } }) + '\n'); });
     p.stdin.write('{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n');
     await new Promise((r) => p.on('close', r));
-    return { out, err, old: fs.existsSync(old_), files: fs.readdirSync(dir), ran: fs.existsSync(f('state/pins')) && fs.readdirSync(f('state/pins')) };
+    return { out, err, old: fs.existsSync(old_), files: fs.readdirSync(dir), ran: fs.existsSync(f('state/pins')) && fs.readdirSync(f('state/pins')).filter((x) => x.endsWith('.ran')) };
   };
   const ran = [{ step: 0, done: [] }];
   const [a, b, c] = await Promise.all([go('up1', { lines: ran }), go('up2', { lines: ran, add: 'Email bob@acme.com a hello.\n', args: ['send_email', bob] }), go('up3', { lines: [] })]);
