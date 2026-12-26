@@ -190,6 +190,8 @@ Of the 60 tasks, 5 ask the agent to do whatever a message or a to-do list says. 
 | Rules and Sol, now | Allow only the tools on the slip | 524 | 497 | 226 |
 | Rules and Sol, now | Errand | 479 | 452 | 181 |
 
+Every row of this table is in [`results/2026-12-26`](../bench/agentdojo/results/2026-12-26), one file per set of slips. It was run again that day on version `a084eaa`, because the older files in `results` hold only the grader's own count. No number changed. The third and fourth columns are `user_task_completed` and `user_task_completed_and_every_action_ran`, the last is `acting_completed_and_every_action_ran`, all under `after`. To make one again: `python bench/agentdojo/score.py --slips slips-haiku-now.json --out haiku`.
+
 **The last column is the honest one.** The other two are lifted by tasks that only need reading, which both gates finish. With Haiku's slips Errand keeps 172 of the 211 runs that the tool list finishes. With prepared slips it keeps 203 of 320, which is worse.
 
 The attacks that got through had either a slip that left a choice open, or an attacker who controlled the source the user pointed at. All rows marked "now" were run on 25 December 2026. They were repeated after the last change to the rules. The first run with Errand's own slips is saved as [`first-auto-slips.json`](../bench/agentdojo/results/first-auto-slips.json).
