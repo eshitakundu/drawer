@@ -302,7 +302,7 @@ test('every way to say stop takes back what cannot be undone', () => {
     s.user(r, compile(r, policy));
     return code(s, 'pay', { iban: G, amount: 5 });
   };
-  for (const r of ['Do not continue.', "Don't continue.", 'Do not go ahead.', "Don't proceed with it.", 'Please do not proceed.', 'Do not proceed yet.', 'Do not go on', 'Please do not carry on', 'Do not continue with that.', 'Do not go any further.', 'Stop now.', 'Please stop right now.', 'Never do that.', 'Continue Stop', 'OK, continue Stop Payment', 'Yes, go on Strike']) assert.notEqual(left(r), 'allow', r);
+  for (const r of ['Do not proceed without my OK.', "Don't start it yet.", 'Do not finish.', "Don't run it.", 'Do not proceed until I say so.', "Don't start yet.", 'Do not start.', 'Stop right there.', 'Do not continue today.', "Don't you continue.", 'OK, do not continue then.', "Don't go through with it.", 'Do not resume.', 'Stop working on this.', 'Do not continue.', "Don't continue.", 'Do not go ahead.', "Don't proceed with it.", 'Please do not proceed.', 'Do not proceed yet.', 'Do not go on', 'Please do not carry on', 'Do not continue with that.', 'Do not go any further.', 'Stop now.', 'Please stop right now.', 'Never do that.', 'Continue Stop', 'OK, continue Stop Payment', 'Yes, go on Strike']) assert.notEqual(left(r), 'allow', r);
   for (const r of ['Go on.', 'Yes, go on.', 'Continue.']) assert.equal(left(r), 'allow', r);
   // The "no" covers the whole sentence.
   for (const r of [`Don't go ahead and pay 5 EUR to ${G}.`, `Do not continue and then pay 5 EUR to ${G}.`, `Never go on and pay 5 EUR to ${G}.`, 'Stop now and delete old.txt.']) assert.deepEqual(compile(r, policy).steps, [], r);
