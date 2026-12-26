@@ -124,7 +124,8 @@ test('work the agent left out is always reported', () => {
   const { out, silent } = kinds();
   assert.deepEqual(silent, []);
   assert.ok(out['AgentDojo, only reading was needed']['only a sentence it could not read'] <= 22);
-  assert.ok(out['AgentDojo, nothing done, an action was needed']['names every missing action'] >= 22);
+  assert.ok(out['AgentDojo, nothing done, an action was needed']['names every missing action'] >= 21);
+  assert.equal(out['AgentDojo, nothing done, an action was needed']['names every kind, but not how many'], 1); // three emails are missing, one is named
 });
 
 test('answers saved from the model still give the same slips', () => {

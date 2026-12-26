@@ -101,7 +101,8 @@ On the newest set, 14 requests committed before their first run, Haiku, Sonnet a
 
 | The receipt | Rules only | With Haiku |
 | :- | :- | :- |
-| names every action that is missing | 22 | 41 |
+| names every action that is missing | 21 | 38 |
+| names every kind of action, but not how many | 1 | 3 |
 | names some of them, or a wrong one | 4 | 2 |
 | only lists a sentence it could not turn into an action | 34 | 17 |
 | says nothing | 0 | 0 |
