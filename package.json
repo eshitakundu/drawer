@@ -1,5 +1,5 @@
 {
-  "name": "errand",
+  "name": "errand-guard",
   "version": "0.1.0",
   "description": "An agent can only run the errand you sent it on. A tool-call gate that stops untrusted text from choosing what an AI agent does.",
   "type": "module",
@@ -28,6 +28,18 @@
   "bin": {
     "errand": "bin/errand.js"
   },
+  "files": [
+    "bin",
+    "src",
+    "policies",
+    "examples/claude-code",
+    "examples/mcp",
+    "examples/mailbox.mjs",
+    "examples/window.mjs",
+    "demo/fonts",
+    "docs/HOW-IT-WORKS.md",
+    "SECURITY.md"
+  ],
   "exports": {
     ".": "./src/index.js"
   },
