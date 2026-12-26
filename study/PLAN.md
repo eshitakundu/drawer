@@ -36,4 +36,4 @@ The bill, the records and the reminder to use the records are the same in both. 
 
 ## Changes
 
-None.
+**26 December 2026: one extra check.** The versions are given out in pairs, one of each, but the main test shuffles everyone. So the script now also prints a second test, which swaps the versions only inside a pair and uses only pairs where both people counted. The main result, its test and the stopping rule stay as they were. If the two tests disagree, we say so. This was decided without looking at any answers.

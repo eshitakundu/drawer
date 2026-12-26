@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { valid, versionOf } from '../study/format.mjs';
-import { compare, read, summary } from '../study/results.mjs';
+import { compare, read, summary, withinPairs } from '../study/results.mjs';
 
 const IDS = ['h1', 'h2', 'f1', 'h3', 'f2', 'h4', 'h5', 'f3', 'h6', 'h7'];
 const numbers = (s) => Array.from({ length: 200 }, (_, i) => i + 1).filter((p) => versionOf(p) === s);
@@ -41,4 +41,10 @@ test('a clear difference is found, none is made up, and the pilot line is kept',
 
 test('the shuffle test agrees with counting every shuffle by hand', () => {
   assert(Math.abs(compare([1, 1, 1], [0, 0, 0]).p - 0.1) < 0.01); // 2 of the 20 ways to split are this far apart
+});
+
+test('the extra check swaps versions only inside a pair, and leaves out a pair that is not whole', () => {
+  assert(Math.abs(withinPairs([1, 1, 1]).p - 0.25) < 0.01); // 2 of the 8 ways to swap are this far apart
+  const all = [person('approve', 0, 3), person('approve', 1, 3), person('approve', 2, 3), person('supply', 0, 0), person('supply', 1, 0)];
+  assert.deepEqual([summary(read(all)).extra.pairs, summary(read(all)).extra.diff], [2, 1]);
 });
