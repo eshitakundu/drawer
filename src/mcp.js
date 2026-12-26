@@ -83,7 +83,7 @@ export class RequestFile {
 
 const USE = 'claudecode/toolUseId';
 /** Is this Claude Code's name for the tool: mcp__<server>__<tool>? It writes an underscore for a character it does not allow. */
-const names = (full, tool) => { const end = `__${tool.replace(/[^\w-]/g, '_')}`; return full.startsWith('mcp__') && full.length > 5 + end.length && full.endsWith(end); };
+export const names = (full, tool) => { const end = `__${tool.replace(/[^\w-]/g, '_')}`; return full.startsWith('mcp__') && full.length > 5 + end.length && full.endsWith(end); };
 
 /**
  * What the user typed in one Claude Code session, as the hook wrote it down. The hook has already left out pasted text and
@@ -191,12 +191,13 @@ export class Journal {
     }
     if (last && !taken && requests.resume(last)) {
       const { session } = gate;
-      let odd = false;
+      let odd = false, moved = false;
       for (const e of old) {
         const step = session.steps[e.step];
-        if (e.text) session.user(e.text, e.slip);
+        // A step that was closed before it ran: if that message was only an answer, the numbers after it are wrong.
+        if (e.text) { session.user(e.text, e.slip); moved = session.steps.some((s) => s.closed && !s.used); }
         else {
-          if (!step || step.closed) odd = true;
+          if (!step || step.closed || moved) odd = true;
           if (step) { step.used++; step.done.push(...e.done ?? []); }
         }
       }
@@ -693,6 +694,14 @@ const withReader = (command, log) => (request, policy) => {
   try { return readSlip(execSync(command, { input: prompt, encoding: 'utf8', timeout: 60_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }), request, policy); } catch (e) { log(`the reader gave no answer (${e.code ?? `exit ${e.status}`}), so only the rules read the request`); return compile(request, policy); }
 };
 
+/** For `errand left`: whose record this is, and the policy it was made with, because that file can change or go. */
+export function introduce(journal, policy, { id, born, file }) {
+  const how = `${journal.file.slice(0, -4)}-${journal.policy.slice(0, 12)}.how`, half = `${how}.${process.pid}`;
+  try { if (!fs.existsSync(journal.file)) ({ born } = JSON.parse(fs.readFileSync(how, 'utf8'))); } catch {} // the first start counts
+  fs.writeFileSync(half, JSON.stringify({ policy, ...(id ? { session: id, born } : { request: path.resolve(file) }) }), { mode: 0o600 });
+  fs.renameSync(half, how);
+}
+
 /** Run the proxy on this process's stdin and stdout. Resolves with the exit code. */
 export function runMcp({ policyFile, requestFile, claudeSession, state = stateDir(), pinsFile, reader, window, command }) {
   const log = (s) => process.stderr.write(`errand: ${s}\n`), pinsDir = () => privateDir(path.join(privateDir(state), 'pins'));
@@ -715,12 +724,7 @@ export function runMcp({ policyFile, requestFile, claudeSession, state = stateDi
     };
     const send = (s) => (m) => { if (s.writable) s.write(JSON.stringify(m) + '\n'); };
     const gate = new Gate({ policy, requests, pins, journal, log, ...(window && { window: (q, answer, failed) => (window === true ? askInWindow : window)(q, safe(answer), safe(failed)) }), ...(reader && { read: withReader(reader, log) }), toServer: send(child.stdin), toClient: send(process.stdout) });
-    // For `errand left`. A server that was refused for its other policy does not change it.
-    const how = journal.file.replace(/\.ran$/, '.how'), ran = fs.existsSync(journal.file);
-    if (!ran || journal.head) {
-      const born = !ran && fs.existsSync(how) ? JSON.parse(fs.readFileSync(how, 'utf8')).born : requests.born;
-      fs.writeFileSync(how, JSON.stringify({ policy: path.resolve(policyFile), ...(claudeSession ? { session: claudeSession, born } : { request: path.resolve(requestFile) }) }), { mode: 0o600 });
-    }
+    try { introduce(journal, policy, requests); } catch (e) { log(`"errand left" will not show this: ${e.message}`); }
     // A bug while checking must never become a forwarded call or a silent one.
     const safe = (f) => (l) => { try { return f(l); } catch (e) { log(`stopping: ${e.stack}`); stop(); resolve(1); } };
     const tooLong = () => { log('stopping: a message is too long'); stop(); resolve(1); };

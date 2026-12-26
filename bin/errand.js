@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import { Session, checkSlip, compile, readSlip, slipPrompt } from '../src/index.js';
 import { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook, stateDir } from '../src/hook.js';
 import { install, status, uninstall } from '../src/install.js';
-import { left } from '../src/left.js';
+import { left, leftWindow } from '../src/left.js';
 import { lines, runMcp } from '../src/mcp.js';
 
 const USAGE = `errand install   [--dry-run]                            add Errand to Claude Code, for this user
@@ -12,7 +12,7 @@ errand uninstall [--dry-run]
 errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
 errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--window] -- <server command...>
 errand compile "<request>" --policy p.json             show the slip a request becomes
-errand left    [session id | request file] [--state dir] what is left of what you asked for (servers behind the proxy)
+errand left    [session id | request file] [--window] [--state dir] what is left of what you asked for (servers behind the proxy)
 errand receipt <session id> [--policy p.json] [--state dir] [--json]
 errand bridge                                          JSON lines on stdin and stdout
 `;
@@ -36,25 +36,29 @@ const print = (s) => process.stdout.write(s);
 const simple = (f, flags = []) => async (argv) => { const o = options(argv, [], flags); if (o._.length) throw new Error(`unexpected "${o._[0]}"`); return f({ dryRun: o['dry-run'] }); };
 
 // This goes to a terminal and quotes untrusted text: no control characters.
-const plain = (v) => String(v).replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '?').slice(0, 300);
+const plain = (v, max = 300) => String(v).replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '?').replace(new RegExp(`^(.{${max}}).+`, 'su'), '$1…');
 
 const commands = {
   async left(argv) {
-    const o = options(argv, ['--state'], ['--json']);
+    const o = options(argv, ['--state'], ['--json', '--window']);
     if (o._.length > 1) throw new Error('left takes one session id or request file');
-    const r = left({ state: o.state ?? stateDir(), want: o._[0] });
+    const about = { state: o.state ?? stateDir(), want: o._[0] };
+    if (o.window) { await leftWindow(about); return 0; }
+    const r = left(about);
     if (o.json) { print(JSON.stringify(r, null, 2) + '\n'); return 0; }
-    const of = (s) => r.items.filter((x) => x.state === s), part = (title, list, more) => list.length && print(`${title}\n${list.map((x) => `  ${plain(x.what ?? x)}\n`).join('')}${more ? `  ${more}\n` : ''}\n`);
-    print(`You asked: ${plain(r.asked.at(-1) ?? 'nothing yet')}${r.asked.length > 1 ? ` (and ${r.asked.length - 1} earlier)` : ''}\n\n`);
-    part('LEFT TO DO', of('open').map((x) => x.what + (x.held ? ` (Errand held ${x.held === 1 ? 'one try' : `${x.held} tries`})` : '')), 'Tell Claude to go on, or "do not ..." to drop it.');
+    const of = (s) => r.items.filter((x) => x.state === s).map((x) => `${x.title}${x.details.length ? `: ${x.details.map((d) => d.join(' ')).join('; ')}` : ''}${x.held ? ` (Errand held ${x.held === 1 ? 'one try' : `${x.held} tries`})` : ''}`), part = (title, list, more) => list.length && print(`${title}\n${list.map((x) => `  ${plain(x, 5000)}\n`).join('')}${more ? `  ${more}\n` : ''}\n`);
+    print(`${r.from}\nYou asked: ${plain(r.asked.at(-1) ?? 'nothing yet')}${r.asked.length > 1 ? ` (and ${r.asked.length - 1} earlier)` : ''}\n\n`);
+    part('LEFT TO DO', of('open'), 'Ask Claude for it again, or say "do not ..." to drop it.');
     part('FAILED', of('failed'), 'Ask again if you still want it.');
-    part('SENT, BUT NO ANSWER CAME', of('unknown'), 'It may have happened. Check before you ask again.');
+    part('NO ANSWER ON RECORD', of('unknown'), 'It may have happened. Check before you ask again.');
     part('FROM BEFORE THE SERVER STARTED', of('old'), 'Errand cannot tell if this was done. Ask again if not.');
     part('ERRAND TOOK NO ORDER FROM', r.ignored, 'If you meant an action, say it again in a message of its own.');
     part('Done', of('done'));
+    part('Failed, and you asked for one like it again later', of('again'));
     part('No longer open: taken back or replaced', of('closed'));
     if (r.problem) print(`${plain(r.problem)}\n`);
-    else if (!r.items.some((x) => ['open', 'failed', 'unknown', 'old'].includes(x.state)) && !r.ignored.length) print(r.items.length ? 'Nothing is left.\n' : 'You asked for no action.\n');
+    else if (!r.items.some((x) => ['open', 'failed', 'unknown', 'old'].includes(x.state)) && !r.ignored.length) print(of('again').length ? 'Nothing else is open. Check what failed.\n' : r.items.length ? 'Nothing is left.\n' : 'You asked for no action.\n');
+    for (const x of r.skipped) print(`Not shown: ${plain(x)}\n`);
     return 0;
   },
   install: simple(install, ['--dry-run']),

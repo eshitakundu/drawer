@@ -434,7 +434,7 @@ export class Session {
     }
     if (ends.has('*')) this.notUnderstood = [];
     this.notUnderstood.push(...slip?.notUnderstood || []);
-    for (const s of fresh) this.steps.push({ ...structuredClone(s), used: 0, done: [] });
+    for (const s of fresh) this.steps.push({ ...structuredClone(s), used: 0, done: [], since: this.log.length });
     return this;
   }
 

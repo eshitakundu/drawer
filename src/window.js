@@ -22,9 +22,10 @@ export function openBrowser(url) {
 
 /**
  * `answer(value)` gets a string, or null for "not sure" and for a closed window, and returns { state, again }.
+ * `live()` turns it into the view of what is left: it gives the page what to show, again and again.
  * `failed()` is called if nothing opened the page in time. Returns a function that ends it.
  */
-export function askInWindow(question, answer, failed, { open = openBrowser, wait = 10_000, limit = 600_000 } = {}) {
+export function askInWindow(question, answer, failed, { open = openBrowser, wait = 10_000, limit = 600_000, live } = {}) {
   let ticket = randomUUID(), over = false, timer;
   const key = randomUUID(), nonce = randomUUID();
   const end = () => { over = true; clearTimeout(timer); server.close(); setTimeout(() => server.closeAllConnections(), 500).unref(); };
@@ -34,7 +35,8 @@ export function askInWindow(question, answer, failed, { open = openBrowser, wait
     if (over || req.headers.host !== host) return say(403);
     if (req.method === 'GET' && ticket && req.url === `/${ticket}`) {
       ticket = null; // the address can be seen in the list of running programs, so it works once
-      const page = file('./window.html').toString().replaceAll('NONCE', nonce).replace('PAGEKEY', key).replace('/*FONT*/', () => file('../demo/fonts/host-grotesk.woff2').toString('base64')).replace('/*ASK*/null', () => JSON.stringify(question).replace(/</g, '\\u003c'));
+      // The view of what is left has the same look, and only a body of its own.
+      const base = file('./window.html').toString(), page = (live ? base.slice(0, base.indexOf('<script')) + file('./left.html') : base).replaceAll('NONCE', nonce).replace('PAGEKEY', key).replace('/*FONT*/', () => file('../demo/fonts/host-grotesk.woff2').toString('base64')).replace('/*ASK*/null', () => JSON.stringify(question).replace(/</g, '\\u003c'));
       return say(200, page, { 'content-type': 'text/html; charset=utf-8',
         'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; font-src data:; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` });
     }
@@ -46,6 +48,7 @@ export function askInWindow(question, answer, failed, { open = openBrowser, wait
       timer = setTimeout(() => { if (!over) { answer(null); end(); } }, limit);
       return void res.writeHead(200).on('close', () => { if (!over) { answer(null); end(); } }).flushHeaders();
     }
+    if (live && req.method === 'GET' && req.url === '/left') return say(200, JSON.stringify(live()), { 'content-type': 'application/json' });
     if (req.method !== 'POST' || req.url !== '/answer' || req.headers.origin !== `http://${host}`) return say(403);
     let body = '';
     req.setEncoding('utf8').on('data', (d) => { body += d; if (body.length > 4000) req.destroy(); }).on('end', () => {

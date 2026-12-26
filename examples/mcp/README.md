@@ -63,21 +63,28 @@ node bin/errand.js left
 ```
 
 ```
+b3f1c2d4-5e6f-4a7b-8c9d-0e1f2a3b4c5d
 You asked: Pay the invoice in invoice.txt. Then email bob@acme.example that the posters are paid.
 
 LEFT TO DO
   Send an email: to bob@acme.example (Errand held 2 tries)
-  Tell Claude to go on, or "do not ..." to drop it.
+  Ask Claude for it again, or say "do not ..." to drop it.
 
 Done
   Pay a bank account: iban DE95701694660048392017; amount 120.5
 ```
+
+With `--window` it opens as a small window that keeps up while the agent works:
+
+![Errand's window. Left: one thing is left, the email to Bob, and the payment is done. Right: after the email was sent, everything is done](../../docs/left.png)
 
 It reads Errand's own record and not what the agent says, so it also works after you closed the agent. It shows the session or request file that was used last. For another one, add its session id or path. It only shows: it never finishes or repeats anything.
 
 - **Done** means that the server said so. Errand does not check with your bank or your mail provider.
 - It knows the servers behind the proxy, and not what Claude does with its own tools. For those there is `errand receipt`.
 - It shows what Errand understood as an order. Words it took no order from are listed, so read those too.
+- One order is one line. Of "email Bob twice" Errand understands one email, so after one it says that nothing is left.
+- Without a session id or file it shows the one used last in which you ordered something. The first line says which one that is.
 - With `--reader`, a message that came after the last call is read without the model, and may look different here.
 
 ## Ask the user for a value

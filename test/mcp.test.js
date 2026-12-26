@@ -577,7 +577,9 @@ test('the import from an older version opens nothing when the step numbers canno
   const said = ['Pay 5 EUR to the account in inv.txt.', `Yes, please pay ${IBAN}.`, `Also pay 7 EUR to ${other}.`, 'Email bob@acme.com a hello.'];
   // Answered, paid as step 0. Then a restart read the answer as an order, so the next payment was written down as step 2.
   const lines = [msg(said[0]), msg(said[1]), { step: 0, done: [] }, msg(said[2]), { step: 2, done: [] }, msg(said[3])];
-  for (const [name, old] of [['shifted', lines], ['beyond', [...lines, { step: 9, done: [] }]], ['no list of what was done', lines.map((l) => l.step === 0 ? { step: 0 } : l)]]) {
+  for (const [name, old] of [['shifted', lines], ['beyond', [...lines, { step: 9, done: [] }]], ['no list of what was done', lines.map((l) => l.step === 0 ? { step: 0 } : l)],
+    // The email ran before the payment, and the answer had taken its number.
+    ['the later order first', [msg(said[0]), msg(said[1]), msg(said[3]), { step: 1, done: [] }]]]) {
     fs.rmSync(f('ran'), { force: true });
     fs.writeFileSync(f('request'), said.join('\n') + '\n', { mode: 0o600 });
     Object.assign(old.at(-1).text ? old.at(-1) : old.at(-2), { seen: said.join('\n') + '\n', time: fs.statSync(f('request')).mtimeMs });

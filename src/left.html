@@ -1,0 +1,27 @@
+<style nonce="NONCE">
+.item{display:grid!important;grid-template-columns:24px 1fr;gap:0 12px}.item svg{width:22px;height:22px;margin-top:2px}.item b{font-weight:600;font-size:18px;line-height:1.35}.item p{grid-column:2;font-size:16px;overflow-wrap:anywhere;color:#33363d}.item em{grid-column:2;font-style:normal;font-size:15px;font-weight:600;margin-top:2px}.item.off b,.item.off p{color:#53575f}.item.off b{font-weight:500}.item.alert em{color:#b0000e}
+.sr{position:absolute;clip-path:inset(50%)}
+.said{margin-top:14px}.said q{color:#f3f4f7;quotes:"“" "”"}
+</style>
+<script nonce="NONCE">
+// Only shows. It has no way to allow, send or repeat anything.
+const HEAD={'x-errand':'PAGEKEY'},$=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,x=>`&#${x.charCodeAt()};`),n=(k,one,many)=>`${k===1?'One':k} ${k===1?one:many}`;
+const icon=(d,w)=>`<svg viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`,TICK='M2.5 6.5L5 9L9.5 3.5',ROUND='M6 1.4a4.6 4.6 0 1 0 0 9.2a4.6 4.6 0 1 0 0-9.2',BANG='M6 2.2V6.8M6 9.6V9.7';
+const SAY={open:x=>`Not done yet.${x.held?` Errand held ${n(x.held,'try','tries').toLowerCase()}.`:''}`,failed:()=>'It failed. Ask again if you still want it.',unknown:()=>'No answer on record. It may have happened, so check before you ask again.',again:()=>'It failed. You asked for one like this again later.',old:()=>'From before Errand was started. Check if it was done.',done:()=>'',closed:()=>'Taken back or replaced.'};
+const value=([k,v])=>/^iban$/i.test(k)?`IBAN ${v.replace(/\s/g,'').replace(/^([A-Z]{2}\d{2}[A-Z0-9]+)$/,x=>x.replace(/(.{4})(?=.)/g,'$1 '))}`:`${k[0].toUpperCase()+k.slice(1)} ${v}`;
+const row=x=>`<div class="item ${{done:'off',closed:'off',again:'off',failed:'alert',unknown:'alert'}[x.state]??''}">${icon({done:TICK,open:ROUND,closed:'M3 6H9',again:'M3 6H9'}[x.state]??BANG,x.state==='open'?1.2:1.8)}<b>${esc(x.title)}${x.state==='done'?' <span class="sr">done</span>':''}</b>${x.details.map(d=>`<p>${esc(value(d))}</p>`).join('')}${SAY[x.state](x)&&`<em>${esc(SAY[x.state](x))}</em>`}</div>`;
+let last;
+function show(d){
+ const s=JSON.stringify(d);if(s===last)return;const first=!last;last=s;
+ const of=(...k)=>k.flatMap(q=>d.items.filter(x=>x.state===q)),todo=of('open','failed','unknown','old'),done=of('done').reverse(),again=of('again'),all=todo.length+done.length,odd=d.ignored.length,good=!todo.length&&!again.length&&!odd&&!d.problem&&done.length;
+ $('.on').style.setProperty('stroke-dashoffset',all?1-done.length/all:1);$('#t').innerHTML=icon(TICK,2.2);$('#w').className=good?'w done':'w';
+ const head=d.problem?'Errand cannot read everything':todo.length?`${n(todo.length,'thing is','things are')} left`:odd?'Please read this':again.length?'Check what failed':done.length?'Everything is done':'Nothing to do yet';
+ document.title=`${head} · Errand`;
+ $('#b').innerHTML=`<div><div class="head"><h1 tabindex="-1">${head}</h1>${d.asked.length?`<p>You asked: “${esc(d.asked.at(-1))}”</p>`:'<p>Type what you want in Claude.</p>'}</div>${d.problem?`<p class="note err said">${esc(d.problem)}</p>`:''}${odd?`<p class="note said">Errand took no order from ${d.ignored.map(x=>`<q>${esc(x)}</q>`).join(', ')}. If you meant an action, say it again in a message of its own.</p>`:''}${d.skipped?.length?`<p class="note said">Not shown: ${esc(d.skipped.join(' '))}</p>`:''}${d.items.length?`<div class="paper">${[...todo,...done.slice(0,5),...again,...of('closed').slice(-3)].map(row).join('')}${done.length>5?`<small>and ${done.length-5} more done</small>`:''}</div>`:''}${of('open').length?'<p class="note">Ask Claude for it again. To drop it, say “do not” and what.</p>':''}<div class="row"><button class="go" id="x">Close</button></div></div>`;
+ if(first)for(const e of $('#b>div').children)e.classList.add('in');
+ $('#x').onclick=()=>{window.close();$('.row').innerHTML='<p class="note">You can close this window.</p>'};
+}
+show(/*ASK*/null);
+fetch('/open',{headers:HEAD}).catch(()=>{});
+const timer=setInterval(()=>fetch('/left',{headers:HEAD}).then(r=>r.ok?r.json():Promise.reject()).then(show).catch(()=>{clearInterval(timer);show({...JSON.parse(last),problem:'This window no longer keeps up. Open it again to see how things are now.'})}),1500);
+</script></html>
