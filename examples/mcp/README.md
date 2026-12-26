@@ -83,7 +83,7 @@ It reads Errand's own record and not what the agent says, so it also works after
 - **Done** means that the server said so. Errand does not check with your bank or your mail provider.
 - It knows the servers behind the proxy, and not what Claude does with its own tools. For those there is `errand receipt`.
 - It shows what Errand understood as an order. Words it took no order from are listed, so read those too.
-- One order is one line. Of "email Bob twice" Errand understands one email, so after one it says that nothing is left.
+- "Email Bob twice" is two lines. "Send Bob and Anna two reminders" is one, because it is not clear who gets how many.
 - Without a session id or file it shows the one used last in which you ordered something. The first line says which one that is.
 - With `--reader`, a message that came after the last call is read without the model, and may look different here.
 

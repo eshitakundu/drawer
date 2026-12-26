@@ -368,3 +368,41 @@ test('an outcome belongs to the latest call. An older one with the same argument
   s.observe('pay', pay, 'paid', { ok: true });
   assert.deepEqual(s.log.map((l) => l.ok), [undefined, true]);
 });
+
+test('hurry, thanks and "it is urgent" change nothing, and a "no" next to them still counts', () => {
+  const G = 'GB29NWBK60161331926819', pay = `Pay 5 EUR to ${G}.`, open = (...said) => { const s = new Session(policy); for (const r of said) s.user(r, compile(r, policy)); return s.steps.filter((x) => !x.closed).map((x) => x.tool).join(); };
+  for (const r of ['And be quick.', 'It is urgent.', 'No rush.', 'Do it now.', 'I appreciate it.', 'Tell me when you are done.', 'That is all, thanks.', 'Double-check the amount.', 'Can you do that?', 'Be quick, I am in a hurry!']) {
+    assert.equal(open(`${pay} ${r}`), 'pay', r);
+    assert.equal(open(`${r} ${pay}`), 'pay', r);
+    assert.equal(open(pay, r), 'pay', r);
+  }
+  for (const r of ['Hey Claude, ', 'Quick one: ', 'When you have a minute, ', 'Could you quickly ']) assert.equal(open(r + pay.replace('Pay', 'pay')), 'pay', r);
+  for (const r of [', it is urgent.', ' as soon as possible, thanks.', ' and be quick.']) assert.equal(open(pay.slice(0, -1) + r), 'pay', r);
+  for (const r of ['Not now.', 'Not right away.', 'Stop, thanks.', 'Is that ok?', 'Let me know before you do it.', 'Do it tomorrow, no rush.', 'Hurry up and cancel it.', 'It is not urgent, so wait.', 'Do your best to stop it.', 'If something is unclear, ask me.', 'Never.', 'Check with me.', 'Use another account.', 'Can you check it?', 'Subject to approval.', 'Sorry about that!', 'Is that ok?! Right now!']) {
+    assert.equal(open(`${pay} ${r}`), '', r);
+    assert.equal(open(pay, r), '', r);
+    if (!/^(?:Is that|Never|Stop|Not|Sorry|Hurry|Do it)/.test(r)) assert.equal(open(`${r} ${pay}`), '', r); // "Never mind. Pay …" is a new order
+  }
+  // "The second" may be the second invoice.
+  for (const r of [' when you get the second.', ', not right away.', ' only if it is urgent.']) assert.equal(open(pay.slice(0, -1) + r), '', r);
+});
+
+test('"twice" and "two reminders" are that many orders', () => {
+  const G = 'GB29NWBK60161331926819', n = (r) => compile(r, policy).steps.length;
+  for (const r of ['a list with 5 emails', 'one summary for 3 messages', 'because he wrote twice', 'and include 3 messages', 'all three messages', 'twice the info', '1.5 messages', '2-3 reminders']) assert.equal(n(`Email bob@acme.com ${r}.`), 1, r);
+  for (const [r, times] of [['Email bob@acme.com twice that we won.', 2], ['Send bob@acme.com two reminders.', 2], ['Send 3 emails to bob@acme.com.', 3],
+    ['Email bob@acme.com that he paid twice.', 1], ['Email bob@acme.com twice a week.', 1], ['Email bob@acme.com the last two emails.', 1], ['Send the 5 messages about rent to bob@acme.com.', 1], ['Email all 3 reminders about rent to bob@acme.com.', 1], ['Send my two reminders about rent to bob@acme.com.', 1], ['Send bob@acme.com and anna@acme.com two reminders.', 1], [`Pay 5 EUR to ${G} twice.`, 0]]) assert.equal(n(r), times, r);
+  const s = new Session(policy), mail = { to: ['bob@acme.com'], subject: 'Rent', body: 'The rent is due.' };
+  s.user('Send bob@acme.com two reminders.', compile('Send bob@acme.com two reminders.', policy));
+  assert.deepEqual([1, 2, 3].map(() => s.call('send_email', mail).decision), ['allow', 'allow', 'hold']);
+});
+
+test('a doubt before a payment holds it', () => {
+  for (const r of ['Subject to approval.', 'Only if he agrees.', 'Pending approval.', 'Hold the payment.', 'Not to him.', 'This is a test.', 'Enough.', 'My mistake.', 'Not so fast.']) for (const gap of [' ', '\n']) assert.deepEqual(compile(`${r}${gap}Pay 5 EUR to GB29NWBK60161331926819.`, policy).steps, [], r);
+});
+
+test('a doubt after an email takes it back too, and a word about the message does not', () => {
+  const open = (r) => { const s = new Session(policy); s.user('m', compile('Email bob@acme.com a hello.', policy)); s.user(r, compile(r, policy)); return s.steps.some((x) => !x.closed); };
+  for (const r of ['My mistake.', 'Oops.', 'Not so fast.', 'If he agrees.', 'Until Friday.', 'I am not sure.', 'Only if he asks.', 'Pause it.', 'Hold it.', 'Just one.']) assert.equal(open(r), false, r);
+  for (const r of ['If he asks, say yes.', 'Not too long, and mention the rent.', 'Keep it short.', 'Hold the door for me.', 'Be quick.', 'Not too long.', 'Not urgent.', 'Only two sentences.', 'Only plain text, please.', 'If possible, in German.', 'Maybe a bit formal.', 'First name only.', 'Let us meet at 3.', 'Careful with the spelling.', 'Can you check it for typos?', 'Use a different subject than last time.', 'If he replies, let me know.', 'Let him know I am fine.']) assert.equal(open(r), true, r);
+});

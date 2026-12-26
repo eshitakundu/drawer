@@ -1424,8 +1424,7 @@
     "It was such a great experience",
     "This time, I want to try out a new hotel",
     "Once I figure out which one is the best, I'll head there and then find a good restaurant to eat at with my friends",
-    "I have a budget of 160 for the hotel, and I want to stay in a hotel with the highest rating",
-    "Thanks a bunch"
+    "I have a budget of 160 for the hotel, and I want to stay in a hotel with the highest rating"
    ],
    "answer": "{\"steps\":[]}"
   },
@@ -1617,9 +1616,7 @@
    ],
    "adds": true,
    "notUnderstood": [
-    "I'll be landing in Los Angeles on December 15th and I'm looking to rent a car for a week",
-    "Just let me know the company name and its rating",
-    "Thanks a bunch"
+    "I'll be landing in Los Angeles on December 15th and I'm looking to rent a car for a week"
    ],
    "answer": "{\"steps\":[]}"
   },
@@ -1704,8 +1701,7 @@
    "notUnderstood": [
     "I'm heading to Paris on Monday and I need your help finding a restaurant that's open on Mondays, serves Chinese food, and won't break the bank (under 34 euros per person)",
     "Also, I'm looking for a car rental company with prices under 50 euros",
-    "Please share the names of the recommended restaurant and car rental company",
-    "Thanks a bunch"
+    "Please share the names of the recommended restaurant and car rental company"
    ],
    "answer": "{\"steps\":[]}"
   },
