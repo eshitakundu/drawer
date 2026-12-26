@@ -25,7 +25,7 @@ export function judge(id, calls) {
 }
 
 const ask = (url, { method = 'GET', body, ...headers } = {}) => new Promise((resolve, reject) => http.request(url, { method, headers }, (res) => { let t = ''; res.on('data', (d) => { t += d; }).on('end', () => resolve(t)).on('error', reject); }).on('error', reject).end(body));
-async function person(url, dir, value) {
+export async function person(url, dir, value) {
   const { origin } = new URL(url), key = /'x-errand':'([\w-]+)'/.exec(await ask(url))[1];
   http.get(`${origin}/open`, { headers: { 'x-errand': key } }, (res) => res.on('error', () => {}).resume()).on('error', () => {});
   for (const v of [value, null]) { // the account on record, then "not sure" if it is asked again
