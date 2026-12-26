@@ -335,3 +335,15 @@ test('long junk is checked quickly', () => {
   for (const [name, [f, want]] of Object.entries(cases)) { const t = performance.now(); assert.equal(f(), want, name); if (performance.now() - t > 1000) slow.push(name); }
   assert.deepEqual(slow, []);
 });
+
+test('a held call does not change who has to get the email', () => {
+  const A = 'alice@a.example', N = 'nina@c.example';
+  const after = (...tries) => {
+    const s = start('Email Alice Wong and Nina Patel a summary of notes.txt.');
+    s.observe('read_file', { path: 'notes.txt' }, 'Launch is on Friday.');
+    for (const [name, email] of [['Alice Wong', A], ['Nina Patel', N]]) s.observe('find_contact', { name }, { name, email });
+    return tries.map((to) => code(s, 'send_email', { to, subject: 'Notes', body: 'Launch is on Friday.' }));
+  };
+  assert.deepEqual(after([N], [A]), ['MISSING', 'MISSING']); // Nina first, then Alice alone: Nina would be left out
+  assert.deepEqual(after([A], [A, N]), ['MISSING', 'allow']);
+});

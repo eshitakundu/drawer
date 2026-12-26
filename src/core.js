@@ -730,7 +730,7 @@ export class Session {
     }
     if (rule.every) {
       // "Bob and Anna": each name stands for exactly one value, and none may be left out.
-      const left = sources(rule.from);
+      const left = [...sources(rule.from)];
       for (const v of vals) {
         const tries = left.map((from) => this.#arg({ from }, a, name, v, s)), i = tries.indexOf(null);
         if (i < 0) return tries.find((x) => x.code === 'TWO_ANSWERS') ?? tries[0] ?? hold('WRONG_SOURCE', `"${name}" has more people than you named.`, { arg: name, value: v });
