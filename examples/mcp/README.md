@@ -48,7 +48,7 @@ If a file names the wrong address, an agent that follows the file is wrong too. 
 **What happens then**
 
 - The window opens on this computer only, and its address works once. The value it asks for is never in it, and the agent is not told what was typed.
-- The right value lets the call run. A pasted "Maya Hart <maya@hartlaw.example>" counts as the address in it.
+- The right value lets the call run. A pasted `Maya Hart <maya@hartlaw.example>` counts as the address in it.
 - An amount has to be a bare number, and is compared without its currency.
 - Questions come one at a time. A second call that needs one is held, and the agent is told to try it again afterwards.
 - Another value stops the call. The user can correct a mistake, with three tries in all. "I'm not sure" and a closed window are a no. The agent cannot ask again until the user writes something new.

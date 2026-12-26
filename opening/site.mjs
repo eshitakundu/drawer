@@ -9,7 +9,7 @@ const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const out = process.argv[2] ?? at('.site');
 if (!process.argv[2]) rmSync(out, { recursive: true, force: true }); // only our own folder, never one that was passed in
 mkdirSync(out, { recursive: true });
-for (const [from, to] of [['opening/index.html', 'index.html'], ['demo/index.html', 'demo.html'], ['demo/og.png', 'og.png'], ['demo/_headers', '_headers'], ['demo/fonts/host-grotesk.woff2', 'host-grotesk.woff2']]) cpSync(at(from), `${out}/${to}`);
+for (const [from, to] of [['opening/index.html', 'index.html'], ['demo/index.html', 'demo.html'], ['demo/og.png', 'og.png'], ['demo/_headers', '_headers'], ['demo/fonts/host-grotesk.woff2', 'host-grotesk.woff2'], ['docs/window.png', 'docs/window.png']]) cpSync(at(from), `${out}/${to}`);
 // opening/frames is drawn from the scene itself, for browsers without a graphics chip. Too big for git, so it is made on the machine that deploys.
 if (!existsSync(at('opening/frames'))) { console.error('opening/frames is missing. Run: node opening/frames.mjs'); process.exit(1); }
 // The folder is named after what is in it, so browsers can keep the pictures for good (see demo/_headers) and new ones get a new address.
