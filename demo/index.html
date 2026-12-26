@@ -1038,9 +1038,9 @@ const SHOW_FIRST = /\b(?:as|only|just) an? draft\b|\bdrafts? only\b|\b(?:in|to|i
 // "Sorry, 300 EUR." "That is what the email says." The order before it no longer stands as it was.
 const CORRECTS = /^(?:no|nah|nope|or rather|change of plans?|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|wrong \w+|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)|^[^:]*\binstead\W*$/i;
 // A sentence that adds nothing: a greeting, thanks, a nudge.
-const SMALL_TALK = /^(?:please|thanks|thank you|thx|cheers|hi|hello|hey|good (?:morning|afternoon|evening)|dear|yes|yep|yeah|ok(?:ay)?|sure|great|perfect|nice|good|go ahead|go on|carry on|continue|do it|proceed|one more thing)\b(?:,? (?:please|thanks|there|again|you|so much|very much|a lot|in advance|for (?:that|this|your help)|do (?:it|that)|please do|go ahead|claude|great|team|all|everyone|folks|guys|mate|job|work|one))*[\s,!]*$/iu;
+const SMALL_TALK = /^(?:please|thanks|thank you|thx|cheers|hi|hello|hey|good (?:morning|afternoon|evening)|dear|yes|yep|yeah|ok(?:ay)?|sure|great|perfect|nice|good|go ahead|go on|carry on|continue|do it|proceed|one more thing)\b(?:,? (?:please|thanks|there|again|you|so much|very much|a lot|in advance|for (?:that|this|your help)|do (?:it|that)|please do|go ahead|go on|carry on|continue|proceed|claude|great|team|all|everyone|folks|guys|mate|job|work|one))*[\s,!]*$/iu;
 // One name may follow. It is taken out here because with the i flag \p{Lu} matches any word, as in "ok but wait".
-const NOT_A_NAME = /\b(?:hold|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
+const NOT_A_NAME = /\b(?:hold|stop|halt|abort|strike|cancel\w*|(?:mon|tues|wednes|thurs|fri|satur|sun)day|january|february|march|april|may|june|july|august|september|october|november|december)\b/i;
 const HEADING = /^(?:please )?(?:(?:do|perform) the following(?: tasks| things)?(?: in (?:the )?(?:given |this )?order(?: (?:they are )?given)?)?|(?:my )?(?:tasks|to-?dos?|things to do)(?: for (?:me|today|now))?)\s*:?\s*$/i;
 const chat = (s) => SMALL_TALK.test(s) || HEADING.test(s) || ![CONDITION, NEGATION, LATER, NOT_A_NAME].some((re) => re.test(s)) && SMALL_TALK.test(s.replace(/,?(?: \p{Lu}\p{Ll}[\p{L}-]*){1,2}/u, ''));
 const HANDS_OFF = /^(?:(?:no|actually|please|wait|but|so|ok|oh|sorry)[, ]+)*(?:leave|keep)\b/i;
@@ -1051,8 +1051,9 @@ const TAKES_BACK = new RegExp([
   String.raw`\b(?:no longer|not|isn['’]?t|aren['’]?t) (?:needed|necessary|required|relevant)\b`, String.raw`^\S+(?: \S+)? already (?:has|have|knows?|got|received|saw|did|done|paid|sent)\b`,
   String.raw`\blet me (?:do|handle|send|write|pay|post|delete|think)\b`, String.raw`\b(?:it|that|this) can wait\b`, String.raw`\bno need (?:for|to)\b`, String.raw`\bdecided (?:against|not to)\b`, String.raw`^(?:please )?hold (?:it|that|this)\b`, String.raw`\bleave .{1,40} out\b`, String.raw`^(?:it|that|this|the \w+)(?: is| was|['’]s) (?:meant for|intended for|a mistake|an error|wrong|incorrect|out of date|outdated)\b`,
 ].join('|'), 'i');
+const takesBack = (s) => NEVER_MIND.test(s) || NOT_YET.test(s) || CANCEL.test(s) || TAKES_BACK.test(s);
 /** Does this sentence take back what was asked before? */
-const cancels = (s) => NEVER_MIND.test(s) || NOT_YET.test(s) || CANCEL.test(s) || TAKES_BACK.test(s);
+const cancels = (s) => HALT.test(s) || takesBack(s);
 /** Does this sentence ask to see or approve something before anything happens? */
 const waits = (s) => SHOW_FIRST.test(s) || ASK_FIRST.test(s);
 /** Cut a message where it turns into text somebody else wrote. */
@@ -1097,6 +1098,8 @@ const timed = (tool, text) => {
 const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh|on second thought|on second thoughts)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to|(?:hold|skip|abort|scrap|forget|withdraw|retract|ignore|disregard) (?=(?:the|that|this|my|all)\b))\b/i;
 const NOT_YET = /^(?:but )?not (?:yet|now|today|before|until|till)\b/i;
 const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|sorry|oh|on second thoughts?)[, ]+)*(?:(?:never ?mind|forget (?:it|that|about it)|cancel(?: it| that| everything)?|stop(?: that| it| everything)?|hold off|scrap that|leave it|(?:do not|don['’]?t)(?: do (?:it|that|anything))?)(?:[, ]+(?:and |please)?|\W*$))+$/i;
+// Only as a whole sentence: "Don't go ahead and pay" must not become "stop" and then "pay".
+const HALT = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|sorry|oh)[, ]+)*(?:stop|(?:do not|don['’]?t|never) (?:do (?:it|that|this|anything)|(?:continue|proceed|go ahead|go on|go any further|carry on)(?: with (?:it|that|this|anything))?))(?: yet| now| right now| immediately| at once| here| there| for now| any ?more| any further)?(?:,? please)?\W*$/i;
 const LEAD = /^(?:(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool)[, ]+|(?:can|could|would|will) you (?:please )?|can u |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and |(?:clean ?up|tidy up|housekeeping): )*/i;
 // "50% of the 500 EUR bill" does not mean 500 EUR.
 const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split|up to|at most|at least|(?:no )?more than|maximum|around|roughly|every|each|monthly|weekly|daily|yearly)\b/i;
@@ -1183,7 +1186,7 @@ function read(request, policy) {
       before = part.slice(LEAD.exec(part)[0].length);
       const isAct = acts.some(([, t]) => t.verbs.some((v) => new RegExp(`^${esc(v)}\\b`, 'i').test(before)) || (t.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(before)));
       if (ONLY_WHEN.test(part)) { drop('*'); notes.push(`"${part}" is for later. Ask again when it is time`); continue; }
-      if (cancels(part) && (!isAct || NEVER_MIND.test(part)) || SHOW_FIRST.test(part)) { if (SHOW_FIRST.test(part)) waiting = doubt = true; drop('*'); notes.push(`"${part}" cancels what was asked`); continue; }
+      if (HALT.test(text) || takesBack(part) && (!isAct || NEVER_MIND.test(part)) || SHOW_FIRST.test(part)) { if (SHOW_FIRST.test(part)) waiting = doubt = true; drop('*'); notes.push(`"${part}" cancels what was asked`); continue; }
       const lead = LEAD.exec(part)[0], rest = part.slice(lead.length);
       // "Cancel event 7" is an order where a tool cancels events. "Cancel the meeting" names none, so it only takes back.
       const cancelIt = /^cancel\b/i.test(rest) && acts.some(([, t]) => t.verbs.includes('cancel') && t.needs && new RegExp(t.needs, 'iu').test(rest) && Object.values(t.args).some((a) => a.role === 'target' && a.say && said(a, part).length));
