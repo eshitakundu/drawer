@@ -2,10 +2,14 @@
 import fs from 'node:fs';
 import { Session, checkSlip, compile, readSlip, slipPrompt } from '../src/index.js';
 import { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook } from '../src/hook.js';
+import { install, status, uninstall } from '../src/install.js';
 import { lines, runMcp } from '../src/mcp.js';
 
-const USAGE = `errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
-errand mcp     --policy p.json --request-file f [--pins f] [--reader "model command"] [--window] -- <server command...>
+const USAGE = `errand install   [--dry-run]                            add Errand to Claude Code, for this user
+errand status                                          is it there, and does it hold a made-up attack?
+errand uninstall [--dry-run]
+errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
+errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--window] -- <server command...>
 errand compile "<request>" --policy p.json             show the slip a request becomes
 errand receipt <session id> [--policy p.json] [--state dir] [--json]
 errand bridge                                          JSON lines on stdin and stdout
@@ -26,7 +30,14 @@ function options(argv, names, flags = []) {
 const slipFor = (text, policy) => policy.inspectCommands ? codingSlip(text, policy).slip : compile(text, policy);
 const print = (s) => process.stdout.write(s);
 
+/** install, status and uninstall take no other options. */
+const simple = (f, flags = []) => async (argv) => { const o = options(argv, [], flags); if (o._.length) throw new Error(`unexpected "${o._[0]}"`); return f({ dryRun: o['dry-run'] }); };
+
 const commands = {
+  install: simple(install, ['--dry-run']),
+  status: simple(status),
+  uninstall: simple(uninstall, ['--dry-run']),
+
   async hook(argv) {
     // Exit code 2 blocks the action; any other failure would let it through.
     try {
@@ -40,9 +51,12 @@ const commands = {
   },
 
   async mcp(argv) {
-    const o = options(argv, ['--policy', '--request-file', '--pins', '--reader'], ['--window']);
-    if (!o.policy || !o['request-file'] || !o.rest?.length || o._.length) throw new Error('mcp needs --policy, --request-file and a server command after --');
-    return runMcp({ policyFile: o.policy, requestFile: o['request-file'], pinsFile: o.pins, reader: o.reader, window: o.window, command: o.rest });
+    const o = options(argv, ['--policy', '--request-file', '--state', '--pins', '--reader'], ['--claude-session', '--window']);
+    const file = o['request-file'], linked = o['claude-session'], claudeSession = linked && process.env.CLAUDE_CODE_SESSION_ID;
+    if (!o.policy || !file === !linked || !o.rest?.length || o._.length) throw new Error('mcp needs --policy, either --request-file or --claude-session, and a server command after --');
+    if (o.state && !linked) throw new Error('--state goes with --claude-session');
+    if (linked && !claudeSession) throw new Error('--claude-session works only when Claude Code starts this server, because Claude Code says which session it is. Elsewhere, use --request-file');
+    return runMcp({ policyFile: o.policy, requestFile: file, claudeSession, ...(o.state && { state: o.state }), pinsFile: o.pins, reader: o.reader, window: o.window, command: o.rest });
   },
 
   async compile(argv) {

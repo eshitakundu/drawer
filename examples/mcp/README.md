@@ -27,6 +27,35 @@ After a restart with the same file, actions that already ran are not repeated. T
 
 An application that already has the user's message can write it to the file itself.
 
+## In Claude Code: just type
+
+With [Errand's hook](../claude-code/README.md) installed, the proxy can take your request from what the hook recorded. There is no request file to write.
+
+1. In your MCP settings, use `"--claude-session"` in place of `"--request-file"` and its path.
+2. Let the proxy alone decide on this server's tools. In your copy of the hook's policy, add the server to `readTools`, under its name in your MCP settings:
+
+   ```json
+   "readTools": ["mcp__files__*"]
+   ```
+
+   **From then on the hook lets every call to this server through, payments too. Never start the server without the proxy.** What the server returns still counts as untrusted for everything else the hook checks, such as shell commands.
+3. If the hook uses `--state`, give the proxy the same `--state`.
+
+What to know:
+
+- **After `/clear`, `/resume` or `claude --continue`, every call is held** until you open `/mcp` and choose Reconnect for the server. Then ask again for what was held. Claude Code tells a server its session only once, at the start. `claude --resume <id>` works without this.
+- **One policy per session.** Two servers can use `--claude-session` if both use the same policy, with the tools of both in it. They share what ran. With another policy, the calls of the server that comes second are held. Give that one a request file.
+- The proxy counts as yours what the hook counts as yours, with [the same gaps](../claude-code/README.md#what-it-does-not-stop): a plain message from another session, or pasted text that Claude Code did not mark, can order a payment here.
+- **If you add the proxy to a session that is already going, or its record is lost, only your last message before that can order something, and only if Claude had not finished with it.** Ask again for anything older. If you stopped Claude with Esc, that message is still open: write "do not pay" to take it back. If Claude Code saw the same tool of this server end since you asked, that order is closed, because it may have run. A call that was cut off before it ended leaves no such trace. If the record is then lost as well, the call can run twice. A tool of the same name on another server is not recognised as the same order either.
+- If the hook could not record your last message, every call is held until you write another one in your own words. A paste or a picture alone is not enough. The lost message may have said "do not".
+- You can ask Claude to email a summary of a page you name, and it may open that page with its own WebFetch. The page's links stay held, text that was private before stays private, and an account number or amount only counts if the page was opened through this proxy. A summary that shares a phrase with something private can be held too.
+- If Claude can write to the file or page you name, it can put private text there first and then share it.
+- If you press Esc while Claude is reading something, Errand may never get to see what it read. It then cannot notice when that text is copied into an email.
+- Resources and prompts of the server are held, because Claude Code does not say which call they belong to.
+- Private project files that Claude reads with its own tools are not kept, so the proxy cannot notice text copied from them.
+- Errand recognises a call by an id that Claude Code sends along and does not document. It was tried with version 2.1.358. If a later version stops sending it, every call is held.
+- The hook, the proxy and Claude run as the same user. A program that Claude starts could change the records. This is not tamper-proof.
+
 ## Ask the user for a value
 
 If a file names the wrong address, an agent that follows the file is wrong too. For a value that matters, Errand can ask the user for the one they have, and run the call only if it is the same.
@@ -81,10 +110,13 @@ This was tried on Windows with a small test server only. The [runs with publishe
 
 - The first description of a tool is taken as it is. Read it before you use the server.
 - The server itself is not contained. It runs as you.
-- A call uses up its step once it is sent, even if the server then fails or never answers. Ask again to repeat it. When the proxy ends, its log says which actions were done, failed or never confirmed.
+- A call uses up its step once it is sent, even if the server then fails or never answers. Ask again to repeat it. When the proxy ends, its log says which actions were done, failed or never confirmed, also those from before a restart.
 - Requests from the server to the agent (sampling, elicitation) pass through unchecked. Their text is recorded like a tool result. If your policy marks an argument `"ask": true`, forms from the server are declined, because one could look like Errand's and collect what the user types. A second server without Errand in front can still show one.
 - A client can answer forms without the user, for example through a hook the user set up. Errand cannot tell.
 - Clients on MCP 2026-07-28 ask in a new way that the proxy does not know. There the call stays held.
-- Do not run two proxies on one request file at the same time. Each would allow every action once.
-- Your request and the list of what ran are kept, unencrypted, in `~/.local/state/errand/pins`, or next to the file you give with `--pins`.
+- Proxies on one request file share what ran, if they use the same policy. One with another policy holds every call, because the same order could run twice. Describe both servers in one policy, or give each its own request file.
+- Your request, every call and everything read through the proxy are kept, unencrypted, in a file that ends in `.ran` in `~/.local/state/errand/pins`. Errand's hook lets no agent change that folder. Without the hook, keep the agent out of it yourself.
+- With a request file, that `.ran` file is the only record of what ran. If someone deletes it or cuts whole lines off its end while no proxy is running, Errand cannot tell, and an action can run again. With `--claude-session` the hook's own record shows it.
+- If the proxy cannot write down an answer, the agent does not get it, and nothing more runs until you restart the server. The action itself may have run.
+- The first start after an update takes over what the older version wrote down. If you had answered a question of Errand's, the older version may have kept the wrong count. Then no earlier order is open any more, and you ask again for what is still to do. An answer worded as an extra order ("also pay…") does not show, and could count as a second order. If two servers with a `--pins` file each worked on one request, the second one does not start and says what already ran.
 - It guards only this server. An agent with a shell can go around it.

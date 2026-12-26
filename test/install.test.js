@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { install, places, status, uninstall } from '../src/install.js';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand install ')); // with a space
@@ -110,4 +112,12 @@ test('line ends, a byte order mark, indentation and a link to the file are kept,
   assert(text.startsWith('\uFEFF{\r\n\t"model"') && !/[^\r]\n/.test(text));
   if (linked) assert(fs.lstatSync(settings).isSymbolicLink());
   assert.match(said(), /Before 2\.1\.295/);
+});
+
+test('the commands work from the command line, and refuse what they do not know', ({ settings, program }) => {
+  const errand = (...a) => spawnSync(process.execPath, [fileURLToPath(new URL('../bin/errand.js', import.meta.url)), ...a], { encoding: 'utf8' });
+  const dry = errand('install', '--dry-run');
+  assert.deepEqual([dry.status, /I would:/.test(dry.stdout), fs.existsSync(settings), fs.existsSync(program)], [0, true, false, false], dry.stderr);
+  assert.deepEqual([errand('status').status, errand('uninstall').status, errand('install', '--dryrun').status, errand('install', 'x').status], [1, 0, 1, 1]);
+  assert.equal(fs.existsSync(settings), false);
 });

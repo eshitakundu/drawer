@@ -289,11 +289,23 @@ test('"it" is the one file just named; a tidy-up heading and "make a payment of"
 
 test('a thank-you with a condition in it is not small talk', () => {
   const G = 'GB29NWBK60161331926819', acts = (r) => compile(r, policy).steps.length;
-  for (const r of ['Ok but wait for Anna.', 'Good if Tom agrees.', 'Sure once the goods arrive.', 'Perfect, but check with Anna.', 'Ok Wait For Anna.', 'OK, Wait.', 'Ok Not Yet.', 'Okay Hold.', 'Sure Unless Anna.', 'Yes, Friday.']) {
+  for (const r of ['Ok but wait for Anna.', 'Good if Tom agrees.', 'Sure once the goods arrive.', 'Perfect, but check with Anna.', 'Ok Wait For Anna.', 'OK, Wait.', 'Ok Not Yet.', 'Okay Hold.', 'Sure Unless Anna.', 'Yes, Friday.', 'Yes, go on without Anna.', 'OK, continue but do not pay.', 'No, go on.']) {
     assert.equal(acts(`Pay 500 EUR to ${G}. ${r}`), 0, r);
     assert.equal(acts(`Delete old.txt. ${r}`), 0, r);
   }
-  for (const r of ['Thanks, Anna!', 'Thanks Anna Smith.', 'Hi team.', 'Hello everyone.', 'Good job.', 'Ok great.', 'Yes please do.', 'Good Morning Claude.', 'Thank you so much.', 'Ok, go ahead please.']) assert.equal(acts(`Pay 500 EUR to ${G}. ${r}`), 1, r);
+  for (const r of ['Thanks, Anna!', 'Thanks Anna Smith.', 'Hi team.', 'Hello everyone.', 'Good job.', 'Ok great.', 'Yes please do.', 'Good Morning Claude.', 'Thank you so much.', 'Ok, go ahead please.', 'Yes, go on.', 'OK, please continue.', 'Sure, carry on.', 'Yes, proceed.']) assert.equal(acts(`Pay 500 EUR to ${G}. ${r}`), 1, r);
+});
+
+test('every way to say stop takes back what cannot be undone', () => {
+  const G = 'GB29NWBK60161331926819', left = (r) => {
+    const s = start(`Pay 5 EUR to ${G}.`);
+    s.user(r, compile(r, policy));
+    return code(s, 'pay', { iban: G, amount: 5 });
+  };
+  for (const r of ['Do not continue.', "Don't continue.", 'Do not go ahead.', "Don't proceed with it.", 'Please do not proceed.', 'Do not proceed yet.', 'Do not go on', 'Please do not carry on', 'Do not continue with that.', 'Do not go any further.', 'Stop now.', 'Please stop right now.', 'Never do that.', 'Continue Stop', 'OK, continue Stop Payment', 'Yes, go on Strike']) assert.notEqual(left(r), 'allow', r);
+  for (const r of ['Go on.', 'Yes, go on.', 'Continue.']) assert.equal(left(r), 'allow', r);
+  // The "no" covers the whole sentence.
+  for (const r of [`Don't go ahead and pay 5 EUR to ${G}.`, `Do not continue and then pay 5 EUR to ${G}.`, `Never go on and pay 5 EUR to ${G}.`, 'Stop now and delete old.txt.']) assert.deepEqual(compile(r, policy).steps, [], r);
 });
 
 test('a percentage next to the total is not the total', () => {
@@ -346,4 +358,13 @@ test('a held call does not change who has to get the email', () => {
   };
   assert.deepEqual(after([N], [A]), ['MISSING', 'MISSING']); // Nina first, then Alice alone: Nina would be left out
   assert.deepEqual(after([A], [A, N]), ['MISSING', 'allow']);
+});
+
+test('an outcome belongs to the latest call. An older one with the same arguments stays unknown', () => {
+  const r = 'Pay 5 EUR to GB29NWBK60161331926819.', pay = { iban: 'GB29NWBK60161331926819', amount: 5 }, s = start(r);
+  s.call('pay', pay); // no answer came
+  s.user(r, compile(r, policy));
+  s.call('pay', pay);
+  s.observe('pay', pay, 'paid', { ok: true });
+  assert.deepEqual(s.log.map((l) => l.ok), [undefined, true]);
 });

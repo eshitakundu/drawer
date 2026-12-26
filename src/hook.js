@@ -139,6 +139,26 @@ export class Store {
     this.file = path.join(this.dir, `${slug}-${createHash('sha256').update(sessionId).digest('hex').slice(0, 16)}.jsonl`);
   }
   exists() { return fs.existsSync(this.file); }
+  #marks() { const name = `${path.basename(this.file)}.missed`; return fs.readdirSync(this.dir).filter((f) => f.startsWith(name)); }
+  /** Is there a prompt that is not recorded? It may have said "do not", so everything is held until the user writes again. */
+  missed() { return this.#marks().length > 0; }
+  /**
+   * Record a prompt. Each has a mark of its own, there before the try, so it also stays if this process is killed.
+   * fn says if there were words of the user in it. Only those make up for a prompt that was lost earlier.
+   */
+  hear(fn) {
+    const before = this.#marks(), mark = `${path.basename(this.file)}.missed-${Date.now()}-${Math.random()}`, set = () => fs.writeFileSync(path.join(this.dir, mark), '', { mode: 0o600 });
+    set();
+    try {
+      return this.lock(() => { const { typed, out = null } = fn(); for (const m of [mark, ...typed ? before : []]) fs.rmSync(path.join(this.dir, m), { force: true }); return out; });
+    } catch (e) { set(); throw e; }
+  }
+  /** Calls a proxy did not send on. In one file for all sessions: after /clear the proxy does not know which session asked. */
+  unsent() {
+    try { return new Set(fs.readFileSync(path.join(this.dir, 'unsent'), 'utf8').split('\n').slice(0, -1)); } catch (e) { if (e.code === 'ENOENT') return new Set(); throw e; }
+  }
+  /** The proxy held this call, so the use the hook counted for it is given back. Only a proxy may say so, never the text of a result. */
+  notSent(id) { if (/^[\w-]{1,200}$/.test(id)) fs.appendFileSync(path.join(this.dir, 'unsent'), `\n${id}\n`, { mode: 0o600 }); }
   lock(fn) { return withLock(this.file + '.lock', fn); }
   read() {
     let fd;
@@ -146,12 +166,17 @@ export class Store {
     let text;
     try { text = fs.readFileSync(fd, 'utf8'); } finally { fs.closeSync(fd); }
     if (text && !text.endsWith('\n')) throw new Error('the session record is cut short');
-    return text.split('\n').filter(Boolean).map((l, i) => {
+    // The proxy reads again and again, so it parses only what is new.
+    const { was = '', events = [] } = this.known ?? {}, old = text.startsWith(was) ? events : [], unsent = this.unsent();
+    const all = [...old, ...text.slice(old.length && was.length).split('\n').filter(Boolean).map((l, n) => {
+      const i = old.length + n;
       let e;
       try { e = JSON.parse(l); } catch { /* below */ }
       if (!isObj(e) || !KINDS.has(e.t)) throw new Error(`the session record is damaged at line ${i + 1}`);
       return e;
-    });
+    })];
+    this.known = { was: text, events: all };
+    return all.map((e) => e.t === 'call' && e.id !== undefined && unsent.has(e.id) ? { t: 'call', at: e.at, tool: e.tool, args: e.args, decision: 'hold', code: 'NOT_SENT', reason: 'The proxy in front of this server held it.' } : e);
   }
   append(...events) {
     if (!events.length) return;
@@ -160,7 +185,7 @@ export class Store {
     try { fs.writeFileSync(fd, events.map((e) => JSON.stringify({ ...e, at: new Date().toISOString() }) + '\n').join('')); } finally { fs.closeSync(fd); }
   }
 }
-const KINDS = new Set(['start', 'user', 'machine', 'agent-text', 'pending', 'observe', 'batch', 'call', 'end', 'task']);
+const KINDS = new Set(['start', 'user', 'machine', 'agent-text', 'pending', 'observe', 'batch', 'call', 'end', 'task', 'mcp', 'over']);
 
 // What the user can ask for in plain words. The gate treats each as a tool of its own, so asking once allows it
 // once, and a commit message is checked like the text of an email.
@@ -734,10 +759,11 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
     case 'SessionStart': return store.lock(() => {
       // A fork or a resume we have no record of brings history we did not see.
       if (!store.exists()) store.append({ t: 'start', clean: event.source === 'startup' || event.source === 'clear', source: event.source, project: process.env.CLAUDE_PROJECT_DIR || event.cwd });
+      else if (event.source !== 'compact') store.append({ t: 'over', source: event.source }); // whatever ran before was cut off
       return null;
     });
 
-    case 'UserPromptSubmit': return store.lock(() => {
+    case 'UserPromptSubmit': return store.hear(() => {
       if (typeof event.prompt !== 'string') throw new Error('the event has no prompt');
       const s = replay(policy, store.read());
       const { text, pasted, machine } = readPrompt(event.prompt, s.agentTexts, event);
@@ -745,10 +771,10 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       if (machine) {
         if (!s.session.tainted && !s.pending.size && !pasted.length && ownReport(event.prompt.trim(), s.tasks)) {
           store.append({ t: 'machine', why: 'a task of this session ended' }, { t: 'observe', tool: '(task report)', args: {}, output: remember(event.prompt, 'trusted'), trust: 'trusted' });
-          return null;
+          return {};
         }
         store.append({ t: 'machine', why: machine }, seen('(automatic message)', {}, event.prompt));
-        return { systemMessage: `Errand did not take this message as your words: ${machine}. If you typed it, say it again in other words.` };
+        return { out: { systemMessage: `Errand did not take this message as your words: ${machine}. If you typed it, say it again in other words.` } };
       }
       const said = codingSlip(text, policy);
       for (const clause of said.refuses) said.never.push(...takenBack(clause, [...s.commands].filter((c) => !said.commands.includes(c))));
@@ -764,22 +790,26 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
         if (abs && pathTrust(abs, ctx) === 'untrusted') out.push(seen('(mentioned file)', { path: f }, readSome(abs)));
       }
       store.append(...out);
-      return null;
+      return { typed: !!text.replace(/\[(?:image|pasted text)\b[^\]\n]*\]/gi, '').trim() };
     });
 
     case 'PreToolUse': case 'PreSkillShellCommand': return store.lock(() => {
       const { tool_name: tool, tool_input: input } = event;
       if (typeof tool !== 'string' || !tool || !isObj(input)) throw new Error('the tool call is malformed');
+      if (store.missed()) return deny('Errand held this call. It has not recorded the last message of the user, or could not. Try once more. If this stays, the user has to say it again.');
       const s = replay(policy, store.read());
       const ctx = context(s);
       const d = decide(s, tool, input, ctx);
       const ok = d.decision === 'allow';
+      if (d.code === 'ALREADY_DONE' && s.calls.some((c) => c.step && c.tool === tool && c.ok !== true)) d.reason = 'You asked for this once, and a call for it was already let through. Errand cannot tell whether it ran.';
       const out = [];
       if (!ok || own(WRITERS, tool) || policy.tools[tool]?.effect !== 'read') {
         // Calls that use up a step are replayed, so they need their real arguments.
         out.push({ t: 'call', ...(ok && typeof event.tool_use_id === 'string' && { id: event.tool_use_id }), tool, args: ok && d.step !== undefined ? input : brief(input), decision: d.decision, code: d.code, reason: d.reason, ...(ok && d.step !== undefined && { step: true }), ...(ok && d.uses?.length && { uses: d.uses }), ...(ok && d.from && { from: d.from }), ...(ok && own(WRITERS, tool) && { edit: true }) });
       }
       if (ok && typeof event.tool_use_id === 'string' && kind === 'PreToolUse' && (trustOf(tool, input, undefined, ctx) === 'untrusted' || d.uses?.length && s.session.tainted)) out.push({ t: 'pending', id: event.tool_use_id, tool, args: brief(input) });
+      // A proxy checks that each call it gets is one this hook let through.
+      if (ok && typeof event.tool_use_id === 'string' && tool.startsWith('mcp__') && !out.length) out.push({ t: 'mcp', id: event.tool_use_id, tool });
       // Whatever the agent queues for later may come back through UserPromptSubmit.
       if (ok && typeof (input.prompt ?? input.message) === 'string' && tool !== 'WebFetch') out.push({ t: 'agent-text', text: input.prompt ?? input.message });
       store.append(...out);
@@ -815,6 +845,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
         texts.push(event.last_assistant_message);
         if (typeof event.agent_id === 'string' && event.agent_id) store.append({ t: 'task', id: event.agent_id });
       }
+      else store.append({ t: 'over' });
       store.append(...texts.filter((x) => typeof x === 'string' && x && !known.has(x)).map((text) => ({ t: 'agent-text', text })));
       return null;
     });

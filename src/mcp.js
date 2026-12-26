@@ -1,8 +1,9 @@
 // Errand as an MCP proxy: agent <-> errand <-> any stdio MCP server.
 //
-// The user's words come from a file the operator controls. No tool argument, tool result or
-// protocol message can add to them. If the agent has a tool that can write that file, the
-// gate is worth nothing: keep the file outside anything the agent can reach.
+// The user's words come from a file the operator controls, or from what the Claude Code hook
+// wrote down in the same session. No tool argument, tool result or protocol message can add
+// to them. If the agent has a tool that can write either, the gate is worth nothing: keep
+// them outside anything the agent can reach.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execSync, spawn, spawnSync } from 'node:child_process';
@@ -10,7 +11,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk } from './core.js';
 import { askInWindow } from './window.js';
-import { flatten, loadPolicy, parseStrict, privateDir, stateDir } from './hook.js';
+import { Store, flatten, loadPolicy, parseStrict, privateDir, stateDir, withLock } from './hook.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -71,27 +72,219 @@ export class RequestFile {
     this.first = false;
     return fresh.trim();
   }
+  /** Is this still the request an earlier run wrote about? Then go on from where it stopped. */
+  resume(last) {
+    const text = fs.readFileSync(this.file, 'utf8');
+    if (!text.startsWith(last.seen) || (text === last.seen && fs.statSync(this.file).mtimeMs !== last.time)) return false;
+    Object.assign(this, { seen: last.seen, first: false });
+    return true;
+  }
 }
 
+const USE = 'claudecode/toolUseId';
+/** Is this Claude Code's name for the tool: mcp__<server>__<tool>? It writes an underscore for a character it does not allow. */
+const names = (full, tool) => { const end = `__${tool.replace(/[^\w-]/g, '_')}`; return full.startsWith('mcp__') && full.length > 5 + end.length && full.endsWith(end); };
+
 /**
- * What was asked and what already ran, so a restart does not pay twice. The same request counts as new once the file is saved again.
- * shortcut: two proxies running at once on one request file do not see each other's calls; share a lock if people run them so.
+ * What the user typed in one Claude Code session, as the hook wrote it down. The hook has already left out pasted text and
+ * messages that Claude Code or the agent made. Which session: the one Claude Code names when it starts this proxy.
+ */
+export class SessionRequests {
+  constructor(id, state) {
+    // `at`: how much of the record is taken in. `mine`: the calls that were sent. `gone`: calls that ended,
+    // and the journal does not know them, with the number of steps there were. `older`: what earlier turns ordered, which does not count.
+    Object.assign(this, { id, store: new Store(id, state), at: 0, from: 0, seen: '', mine: [], gone: [], older: [] });
+    try { this.born = this.store.read().length; } catch { this.born = Infinity; } // next() says what is wrong
+  }
+  /** What is new in the record, in order. Throws if anything already taken in has changed. */
+  *next() {
+    const events = this.store.lock(() => {
+      if (this.store.missed()) throw new Error('the hook has not recorded the last message, or could not. Try once more; if this stays, the user has to say it again');
+      return this.store.read();
+    });
+    const said = (n) => events.slice(0, n).filter((e) => e.t === 'user' && e.text).map((e) => e.text).join('\n');
+    if (events.length < this.at || said(this.at) !== this.seen) throw new Error('the record of this session was changed; start a new session');
+    // Without a journal nobody knows what became of earlier orders. Only the last message before this proxy started may order,
+    // if its turn was not seen to end. Esc leaves no trace, so an order that was stopped that way is still open.
+    if (!this.at) for (const [i, e] of events.entries()) {
+      if (e.t === 'over' && (i < this.born || e.source)) this.from = i + 1;
+      else if (e.t === 'user' && e.text && i < this.born) this.from = i;
+    }
+    this.unsent = this.store.unsent();
+    this.calls = new Map(events.filter((e) => ['call', 'pending', 'mcp'].includes(e.t) && e.id !== undefined).map((e) => [e.id, e.tool]));
+    const open = new Map(), ours = (id) => this.mine.includes(id) || this.unsent.has(id);
+    for (const [i, e] of events.entries()) {
+      if (e.t === 'pending') open.set(e.id, e);
+      const lost = e.t === 'user' || e.t === 'machine' ? [...open.keys()] : e.t === 'batch' ? e.ids.filter((id) => open.has(id)) : [], gaps = lost.map((id) => open.get(id));
+      for (const id of e.t === 'observe' ? [e.id] : lost) open.delete(id);
+      if (i < this.at) continue;
+      this.at = i + 1;
+      // First, because hear() may have to come back for it.
+      if (e.t === 'user' && e.text) { this.seen += (this.seen && '\n') + e.text; yield { text: e.text, old: i < this.from }; }
+      // What the agent read without this proxy, such as a web page, must not be copied into an email unnoticed either.
+      for (const p of gaps) if (!ours(p.id)) yield { read: { ...p, output: '(this result was not recorded)' } };
+      if (e.id === undefined ? e.t === 'observe' && e.trust === 'untrusted' : !ours(e.id)) {
+        if (e.t === 'observe' && e.trust === 'untrusted') yield { read: e };
+        if ((e.t === 'observe' || e.t === 'end') && this.calls.has(e.id)) yield { ran: this.calls.get(e.id) };
+      }
+    }
+  }
+  resume() { return true; } // next() compares
+  /**
+   * The name of the session is given once, at the start, and goes stale: /clear and /resume move on to another one, and
+   * --continue can start the proxy under a name that is never used. So each call must be one the hook let through in this session,
+   * for this tool, and once. Claude Code sends the id of the call along. Its documentation does not say so; without it every call is held.
+   */
+  astray(meta, tool) {
+    const id = meta?.[USE], full = this.calls.get(id);
+    if (typeof id !== 'string') return 'The client did not say which Claude Code call this is, so Errand cannot tell whose request it belongs to.';
+    if (this.mine.includes(id) || this.unsent.has(id)) return 'Errand has already answered the call with this id.';
+    if (!full) return `Errand's hook has no record of this call in session ${this.id}, for which this server was started. Either the hook is not installed, or the conversation has changed since, as after /clear, /resume or --continue. The user can open /mcp and choose Reconnect for this server first.`;
+    return (tool === undefined ? full === 'ReadMcpResourceTool' : names(full, tool)) ? null : `Errand's hook let this call through for another tool, ${full}.`;
+  }
+}
+
+/** The end of a list or text that has grown, or undefined if it is not simply longer. */
+const grown = (was, now) => (typeof now === 'string' ? now.startsWith(was) : was.every((x, i) => x === now[i])) ? now.slice(was.length) : undefined;
+/**
+ * All the session knows, so that a restart does not pay twice, forget what was read or lose the receipt. Each line holds what
+ * one event changed, not the event: decided again later, a message could mean something else.
+ * The proxies on one request share it. Each takes in what the others wrote before it decides, and writes before it sends.
  */
 export class Journal {
-  constructor(file) { this.file = file; }
-  /** Bring back an earlier run of the same request file. */
-  replay(session, requests) {
-    let old = [];
-    try { if (fs.existsSync(this.file)) old = fs.readFileSync(this.file, 'utf8').split('\n').filter(Boolean).map(parseStrict); } catch (e) { throw new Error(`${this.file} says what already ran and cannot be read (${e.message}). Delete it to start over`); }
-    const last = old.findLast((e) => e.seen !== undefined), text = fs.readFileSync(requests.file, 'utf8'), time = fs.statSync(requests.file).mtimeMs;
-    if (!last || !text.startsWith(last.seen) || (text === last.seen && time !== last.time)) return fs.rmSync(this.file, { force: true });
-    for (const e of old) {
-      if (e.text) session.user(e.text, e.slip);
-      else if (e.step !== undefined && session.steps[e.step]) { session.steps[e.step].used++; session.steps[e.step].done.push(...e.done); }
-    }
-    Object.assign(requests, { seen: last.seen, first: false });
+  /**
+   * `policy`: a proxy with another one is refused. It may know the same order by another name, and the order would run twice.
+   * `before`: where an older version kept its own.
+   */
+  constructor(file, policy = '', before) { Object.assign(this, { file, policy, before, size: 0, was: undefined }); }
+
+  /** Go on from an earlier run, unless the user has saved a new request since. */
+  open(gate) {
+    withLock(`${this.file}.lock`, () => {
+      this.was = this.look(gate);
+      const old = this.fresh(true), imported = this.head && JSON.parse(this.head).imported, last = old.findLast((e) => e.seen !== undefined);
+      let other = false;
+      if (old.length && (!last || gate.requests.resume({ seen: old.map((e) => e.seen ?? '').join(''), time: last.time }))) {
+        // Refused if the policy is another one: every call says so, through fresh().
+        Object.assign(gate.requests, { seen: '', first: true }); // take() puts it together again
+        if (JSON.parse(this.head).policy === this.policy) this.take(gate, old);
+        else { other = true; Object.assign(this, { size: 0, head: undefined }); }
+      } else { fs.rmSync(this.file, { force: true }); Object.assign(this, { size: 0, head: undefined }); }
+      if (this.before && fs.existsSync(this.before)) this.upgrade(gate, other || this.size > 0, imported);
+    });
   }
-  add(entry) { fs.appendFileSync(this.file, JSON.stringify(entry) + '\n', { mode: 0o600 }); }
+
+  /**
+   * An older version wrote each message with its slip, and for each action the number of its step. Not that a message was the
+   * answer to a question. Read as an order it closes the step that ran, and after a restart it shifted the numbers. When that
+   * shows, nobody can say which order ran, so none of them is open any more and the user asks again.
+   */
+  upgrade(gate, taken, imported) {
+    const text = fs.readFileSync(this.before, 'utf8'), { requests } = gate;
+    let old;
+    try { old = text.split('\n').filter(Boolean).map(parseStrict); } catch (e) { throw new Error(`${this.before} says what already ran and cannot be read (${e.message}). Delete it to start over`); }
+    const last = old.findLast((e) => e.seen !== undefined), ran = old.filter((e) => e.step !== undefined);
+    // If `imported` is this very file, only deleting it was left to do.
+    if (ran.length && taken && imported !== sha(text) && fs.readFileSync(requests.file, 'utf8').startsWith(last?.seen)) {
+      const steps = old.flatMap((e) => e.text ? e.slip.steps : []);
+      throw new Error(`${this.before} is from an older version and says that this already ran: ${ran.map((e) => steps[e.step]?.tool ?? '?').join(', ')}. Another server on this request has started its own record since. Take what was done out of the request, then delete the file`);
+    }
+    if (last && !taken && requests.resume(last)) {
+      const { session } = gate;
+      let odd = false;
+      for (const e of old) {
+        const step = session.steps[e.step];
+        if (e.text) session.user(e.text, e.slip);
+        else {
+          if (!step || step.closed) odd = true;
+          if (step) { step.used++; step.done.push(...e.done ?? []); }
+        }
+      }
+      if (odd) {
+        requests.older = session.steps.filter((s) => !s.closed).map((s) => s.tool);
+        for (const s of session.steps) s.closed = true;
+      }
+      requests.time = last.time;
+      this.head = JSON.stringify({ errand: 2, id: randomUUID(), policy: this.policy, imported: sha(text) });
+      this.save(gate);
+    }
+    fs.rmSync(this.before, { force: true });
+  }
+
+  /** Run fn on the latest state. What it changed is on disk when this returns. */
+  keep(gate, fn) {
+    if (this.broken) throw new Error(this.broken);
+    return withLock(`${this.file}.lock`, () => {
+      this.take(gate, this.fresh());
+      try { return fn(); } finally {
+        try { this.save(gate); } catch (e) { throw new Error(this.broken = `${this.file} cannot be written (${e.message}); restart this server`); }
+      }
+    });
+  }
+
+  /** Lines that are new to us. */
+  fresh(any = false) {
+    const size = fs.existsSync(this.file) ? fs.statSync(this.file).size : 0;
+    if (size === this.size) return [];
+    const all = fs.readFileSync(this.file), end = all.lastIndexOf(10) + 1;
+    if (this.size && (end < this.size || all.subarray(0, all.indexOf(10)).toString() !== this.head)) throw new Error('the request was started over by another Errand proxy; restart this server');
+    // Cut by a crash. Nothing is sent or shown before its line is complete, so this one stands for nothing.
+    if (end < all.length) fs.truncateSync(this.file, end);
+    if (!end) return [];
+    const head = all.subarray(0, all.indexOf(10)).toString();
+    let lines, about;
+    try {
+      about = JSON.parse(head);
+      if (about.errand !== 2) throw new Error('it is from another version');
+      lines = all.subarray(this.size || head.length + 1, end).toString().split('\n').filter(Boolean).map((l) => JSON.parse(l));
+    } catch (e) { throw new Error(`${this.file} says what already ran and cannot be read (${e.message}). Without it, actions that ran could run again: before you delete it, take what was done out of the request`); }
+    if (!any && about.policy !== this.policy) throw new Error('a server with another policy already works on this request, and an order could run twice. Describe both servers in one policy, or give this one a --request-file of its own. If you changed the policy, save the request again or start a new session');
+    Object.assign(this, { head, size: end });
+    return lines;
+  }
+
+  take(gate, lines) {
+    if (!lines.length) return;
+    const { session, requests } = gate;
+    for (const e of lines) {
+      session.said.push(...e.said ?? []);
+      session.log.push(...e.log ?? []);
+      session.ledger.push(...(e.ledger ?? []).map((l) => ({ ...l, text: l.text ?? l.data })));
+      for (const [i, ok] of e.ends ?? []) session.log[i].ok = ok ?? undefined;
+      for (const [i, step] of e.steps ?? []) session.steps[i] = step;
+      for (const [k, more, text] of e.sent ?? []) session.sent[k] = more ? (session.sent[k] ?? '') + text : text;
+      requests.seen += e.seen ?? '';
+      if (e.mine) requests.mine.push(...e.mine);
+      if (e.rest) { Object.assign(session, e.rest.session); Object.assign(requests, e.rest.requests); gate.refused = e.rest.refused; }
+    }
+    if (requests.seen) requests.first = false;
+    this.was = this.look(gate);
+  }
+
+  look({ session, requests, refused }) {
+    const { notUnderstood, followed, turn } = session, { at, from, gone, older } = requests;
+    return { log: session.log.length, ledger: session.ledger.length, ends: session.log.map((l) => l.ok ?? null), steps: session.steps.map((s) => JSON.stringify(s)), said: [...session.said], seen: requests.seen, mine: [...requests.mine ?? []], sent: { ...session.sent },
+      rest: JSON.stringify({ session: { notUnderstood, followed, turn }, requests: { at, from, gone, older }, refused: !!refused }) };
+  }
+
+  /** Only what changed, so that the file grows with what happens and not with its square. */
+  save(gate) {
+    const was = this.was, now = this.look(gate), { log, ledger } = gate.session, e = {};
+    const rows = (k) => now[k].flatMap((v, i) => v === (was[k][i] ?? null) ? [] : [[i, k === 'steps' ? JSON.parse(v) : v]]);
+    Object.assign(e, { said: grown(was.said, now.said), seen: grown(was.seen, now.seen), mine: grown(was.mine, now.mine), steps: rows('steps'), ends: rows('ends'), log: log.slice(was.log),
+      ledger: ledger.slice(was.ledger).map((l) => l.text === l.data ? { ...l, text: undefined } : l),
+      sent: Object.entries(now.sent).filter(([k, v]) => v !== was.sent[k]).map(([k, v]) => { const more = grown(was.sent[k] ?? '', v); return [k, more !== undefined, more ?? v]; }) });
+    for (const [k, v] of Object.entries(e)) if (!v?.length) delete e[k];
+    if (now.rest !== was.rest) e.rest = JSON.parse(now.rest);
+    if (!Object.keys(e).length) return;
+    // The time the file had when we read it: saved again later, it is a new request.
+    if (e.seen && gate.requests.time) e.time = gate.requests.time;
+    this.head ??= JSON.stringify({ errand: 2, id: randomUUID(), policy: this.policy });
+    const line = `${this.size ? '' : this.head + '\n'}${JSON.stringify(e)}\n`;
+    fs.writeFileSync(this.file, line, { flag: 'a', mode: 0o600, flush: true });
+    this.size += Buffer.byteLength(line);
+    this.was = now;
+  }
 }
 
 /** Remembers what each tool looked like when it was first listed. */
@@ -146,22 +339,72 @@ export class Gate {
     this.question = null;     // Errand's own question to the person, and the call that waits for it
     this.cursors = new Set(); // page markers the server handed out
     this.prompts = new Map(); // name -> the values it takes, as the server listed them
-    journal?.replay(this.session, requests);
-    this.listen();
+    this.slips = new Map();   // text of the user -> what it orders, read while no lock is held
+    journal?.open(this);
+    // Without a journal, wait for the first call: only then does the record show which turn it belongs to.
+    if (requests.at !== 0) this.listen();
   }
 
-  /** Take in new words from the operator's file. Returns a reason to hold, or null. */
+  /** Everything that changes the session goes through here, so that it is on disk before anybody acts on it. */
+  keep(fn) { return this.journal ? this.journal.keep(this, fn) : fn(); }
+
+  /** The same for what the agent is about to see. If it cannot be written down, the agent must not get it, and nothing more may run. */
+  kept(fn) {
+    for (let tries = 1; ; tries++) try { this.keep(fn); return true; } catch (e) {
+      if (!this.journal) throw e;
+      if (tries < 2 && !this.journal.broken) continue;
+      this.journal.broken ??= `something was read that could not be written down (${e.message}); restart this server`;
+      this.log(this.journal.broken);
+      return false;
+    }
+  }
+
+  /** Take in new words from the user. Returns a reason to hold, or null. */
   listen() {
     try {
-      const text = this.requests.next();
-      if (text) {
-        const slip = this.read(text, this.policy);
-        this.session.user(text, slip);
-        this.refused = false;
-        this.journal?.add({ text, slip, seen: this.requests.seen, time: this.requests.time });
-      }
+      // A model may read the text, and that takes time. Other proxies must not wait for it, so: look, let go, read, look again.
+      for (let text; (text = this.keep(() => this.hear())) !== undefined;) this.slips.set(text, this.read(text, this.policy));
+      this.slips.clear();
       return null;
-    } catch (e) { return `Errand cannot read what the user asked for: ${e.message}.`; }
+    } catch (e) { return `Errand cannot ${this.journal?.broken ? 'go on' : 'read what the user asked for'}: ${e.message}.`; }
+  }
+  /** Takes in what is new, up to the first text that has not been read yet, and returns that. */
+  hear() {
+    const { requests, session } = this, here = () => ({ seen: requests.seen, first: requests.first, at: requests.at });
+    let mark = here();
+    const news = requests.next();
+    for (const { text, old, read, ran } of typeof news === 'string' ? [{ text: news }] : news) {
+      if (text) {
+        const slip = this.slips.get(text);
+        if (!slip) { Object.assign(requests, mark); return text; }
+        session.user(text, old ? {} : slip);
+        this.refused = false;
+        if (requests.store) {
+          this.pages();
+          requests.older = requests.older.filter((t) => !slip.revoke?.some((r) => r === '*' || r === t));
+          if (old) requests.older.push(...slip.steps.map((s) => s.tool));
+        }
+      }
+      if (read) {
+        session.observe(read.tool, read.tool === 'WebFetch' ? { url: read.args.url } : read.args, read.output); // see pages()
+        Object.assign(session.ledger.at(-1), { trust: 'untrusted', ...(read.tool === 'WebFetch' && { relayed: true }) });
+      }
+      // The hook saw it end, and the journal does not know it. Either another server ran it, or the journal was lost: see ask().
+      if (ran && session.steps.some((s) => !s.closed && names(ran, s.tool))) requests.gone.push([ran, session.steps.length]);
+      mark = here();
+    }
+  }
+
+  /**
+   * A page the user asked to share may also be opened with Claude's own WebFetch. Only its words, for this message. No account or
+   * amount is taken from it, because the agent tells WebFetch what to answer.
+   */
+  pages() {
+    const { said, steps } = this.session;
+    for (const from of steps.flatMap((s) => Object.values(s.args ?? {}).map((r) => (r.content ?? r.open)?.from))) if (Array.isArray(from)) for (const { tool, where = {} } of [...from]) {
+      const url = Object.entries(where).find(([k]) => this.policy.tools[tool]?.args?.[k]?.kind === 'url')?.[1];
+      if (url && said.some((t) => extract('url', t).includes(url)) && !from.some((x) => x.tool === 'WebFetch' && x.where?.url === url)) from.push({ tool: 'WebFetch', where: { url } });
+    }
   }
 
   error(id, code, message) { this.toClient({ jsonrpc: '2.0', id: id ?? null, error: { code, message: `Errand: ${message}` } }); }
@@ -169,7 +412,7 @@ export class Gate {
   /** Send a request on under our own id, with only the parameters given here. */
   forward(id, method, params, more = {}) {
     const n = ++this.last, token = isObj(more.meta) && isId(more.meta.progressToken) ? more.meta.progressToken : undefined;
-    this.waiting.set(n, { id, method, tool: more.tool, args: more.args, token });
+    this.waiting.set(n, { id, method, tool: more.tool, args: more.args, entry: more.entry, token });
     if (token !== undefined) params = { ...params, _meta: { progressToken: n } };
     this.toServer({ jsonrpc: '2.0', id: n, method, ...(params && { params }) });
   }
@@ -195,7 +438,7 @@ export class Gate {
         const p = isObj(m.params) ? m.params : {};
         if (m.method === 'notifications/cancelled') {
           const q = this.question;
-          if (q?.call[0].id === p.requestId) { this.question = null; if (q.end) return q.end(); return this.toClient({ jsonrpc: '2.0', method: m.method, params: { requestId: q.id } }); }
+          if (q?.call[0].id === p.requestId) { this.question = null; this.notSent(q.call[0]); if (q.end) return q.end(); return this.toClient({ jsonrpc: '2.0', method: m.method, params: { requestId: q.id } }); }
           const n = this.ours((w) => w.id === p.requestId);
           return n && this.toServer({ jsonrpc: '2.0', method: m.method, params: { requestId: n } });
         }
@@ -212,7 +455,7 @@ export class Gate {
 
     if (m.method === 'tools/call') return this.toolCall(m, params, meta);
     if (own(READS, m.method)) {
-      const stop = this.listen();
+      const stop = this.listen() ?? this.requests.astray?.(meta);
       const allowed = m.method === 'prompts/get' ? ['name', 'arguments'] : ['uri'];
       const extra = Object.keys(params).find((k) => !allowed.includes(k));
       if (extra) return this.error(m.id, -32602, `"${extra}" is not a parameter it can check`);
@@ -220,7 +463,7 @@ export class Gate {
       const values = params.arguments ?? {}, takes = this.prompts.get(params.name);
       if (m.method === 'prompts/get' && (!isObj(values) || !takes || Object.keys(values).some((k) => !takes.has(k)))) return this.error(m.id, -32602, 'the server did not list this prompt with these values. Call prompts/list first');
       const unsaid = Object.values(values).find((v) => typeof v !== 'string' || !this.requests.seen.includes(v));
-      const d = stop ? { decision: 'hold', reason: stop } : unsaid !== undefined ? { decision: 'hold', reason: 'The user did not say one of the values for this prompt.' } : this.ask(m.method, params);
+      const d = stop ? { decision: 'hold', reason: stop } : unsaid !== undefined ? { decision: 'hold', reason: 'The user did not say one of the values for this prompt.' } : this.ask(m.method, params, meta?.[USE]);
       if (d.decision !== 'allow') return this.error(m.id, -32602, `held. ${d.reason}`);
       return this.forward(m.id, m.method, params, { tool: m.method, args: params, meta });
     }
@@ -239,16 +482,33 @@ export class Gate {
   }
 
   /** Ask the session. If the check itself breaks, the answer is no. */
-  ask(tool, args) {
-    try { return this.session.call(tool, args); } catch (e) { return { decision: 'hold', code: 'ERROR', reason: `The check failed: ${e.message}.` }; }
+  ask(tool, args, id) {
+    try {
+      return this.keep(() => {
+        // The same tool of the same server already ran, so it may have been this order.
+        for (const [name, steps] of this.requests.gone ?? []) if (name === this.requests.calls.get(id)) for (const s of this.session.steps.slice(0, steps)) if (s.tool === tool) s.closed = true;
+        const d = this.session.call(tool, args);
+        if (d.decision === 'allow') this.requests.mine?.push(id);
+        return d;
+      });
+    } catch (e) { return { decision: 'hold', code: 'ERROR', reason: `The check failed: ${e.message}.` }; }
   }
 
   peek(tool, args) {
     try { return this.session.decide(tool, args).code; } catch { return null; } // ask() says no to it
   }
 
+  /** The hook counted this call as made. It was not, so the hook may let it through once more. Never for one that was sent. */
+  notSent(m) {
+    const { mine, store, unsent } = this.requests, id = m.params?._meta?.[USE], file = this.journal?.file;
+    if (!mine || typeof id !== 'string' || mine.includes(id) || unsent?.has(id)) return;
+    // Look in the file as well: this proxy may not have been able to take it in, and it names every call before it is sent.
+    try { if (!file || !fs.existsSync(file) || !fs.readFileSync(file, 'utf8').includes(JSON.stringify(id))) store.notSent(id); } catch (e) { this.log(`cannot tell the hook that this call was not sent: ${e.message}`); }
+  }
+
   held(m, tool, reason, next = 'If the user wants it, they can say so in a new message.') {
     this.log(`held ${tool}: ${reason}`);
+    this.notSent(m);
     this.toClient({ jsonrpc: '2.0', id: m.id, result: { isError: true, content: [{ type: 'text', text: `Errand held this call; it did not run. ${reason} ${next}` }] } });
   }
 
@@ -273,7 +533,9 @@ export class Gate {
       if (!this.session.blank()) { stop(q.typed); return { state: 'over' }; }
       if (given === null) return stop(q.typed);
       given = meant(kind, given);
-      if (this.session.supply(given)) {
+      let right;
+      if (!this.kept(() => { right = this.session.supply(given); })) return stop();
+      if (right) {
         const sent = this.last;
         this.question = null;
         this.toolCall(...call);
@@ -293,11 +555,12 @@ export class Gate {
 
   answered(result) {
     const { call, tries } = this.question, q = this.session.blank(), kind = q && this.policy.tools[q.tool].args[q.arg].kind;
-    let given = result?.action === 'accept' && isObj(result.content) ? Object.values(result.content)[0] : null;
+    let right, given = result?.action === 'accept' && isObj(result.content) ? Object.values(result.content)[0] : null;
     if (typeof given === 'string') given = meant(kind, given);
     this.question = null;
     this.listen(); // new words from the user close the question
-    if (typeof given === 'string' && this.session.supply(given)) return this.toolCall(...call);
+    if (typeof given === 'string') this.kept(() => { right = this.session.supply(given); });
+    if (right) return this.toolCall(...call);
     // Only a slip is asked again. A whole account that differs is the answer: asking once more looks like a fault,
     // and hides the news. Three times at most, for a client that answers by itself.
     if (typeof given === 'string' && tries < 3 && this.session.blank() && !whole(kind, given)) return this.askPerson(call, tries + 1);
@@ -305,7 +568,7 @@ export class Gate {
   }
 
   notGiven(q, call, typed) {
-    this.refused = true; // one no is enough: the agent cannot bring the form back until the user writes again
+    this.kept(() => { this.refused = true; }); // one no is enough: the agent cannot bring the form back until the user writes again
     // Facts and no orders: Claude treats an order in a tool result as an injection, and says so. Told only "not confirmed", it
     // asked the user to reply "yes, pay" with the account from the false invoice in it.
     const what = q && (ASKED[this.policy.tools[q.tool].args[q.arg].kind] ?? q.arg);
@@ -316,22 +579,23 @@ export class Gate {
 
   toolCall(m, params, meta) {
     const extra = Object.keys(params).find((k) => !['name', 'arguments'].includes(k));
-    if (extra) return this.error(m.id, -32602, `"${extra}" in a tool call is not supported`);
-    if (typeof params.name !== 'string') return this.error(m.id, -32602, 'the tool name is not a string');
+    const bad = extra ? `"${extra}" in a tool call is not supported` : typeof params.name !== 'string' && 'the tool name is not a string';
+    if (bad) { this.notSent(m); return this.error(m.id, -32602, bad); }
     const tool = params.name, args = own(params, 'arguments') ? params.arguments : {};
-    const stop = this.pins.refuse(tool) ?? this.listen(), had = this.session.steps.map((s) => s.done.length);
+    const stop = this.pins.refuse(tool) ?? this.listen() ?? this.requests.astray?.(meta, tool);
     // Two open questions would be none: an answer could belong to either. This call is not on record, so it changes nothing.
     if (!stop && this.question && this.peek(tool, args) === 'ASK_PERSON') return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
-    const d = stop ? { decision: 'hold', code: 'REFUSED', reason: stop } : this.ask(tool, args);
+    const d = stop ? { decision: 'hold', code: 'REFUSED', reason: stop } : this.ask(tool, args, meta?.[USE]);
     if (d.decision !== 'allow') {
+      if (d.code === 'NOT_ON_SLIP' && this.requests.gone?.some(([name]) => name === this.requests.calls.get(meta?.[USE]))) d.reason = `The record of what this server did is lost or cut, and Claude Code saw a call to "${tool}" end after the user asked for it. It may have run.`;
+      else if (d.code === 'NOT_ON_SLIP' && this.requests.older?.includes(tool)) d.reason += ' What the user asked for before this server was started does not count here.';
       if (d.code === 'ASK_PERSON' && (this.window || this.canAsk) && !this.question && !this.refused && this.session.blank()) return this[this.window ? 'askWindow' : 'askPerson']([m, params, meta]);
       return this.held(m, tool, d.reason);
     }
-    // Written down before it is sent: after a crash the user asks again, which is better than paying twice.
-    if (d.step !== undefined) this.journal?.add({ step: d.step, done: this.session.steps[d.step].done.slice(had[d.step]) });
+    // ask() has written it down before it is sent: after a crash the user asks again, which is better than paying twice.
     // The message is built again from what was checked, so the server cannot read the line
     // differently from the way we did, and nothing unchecked (such as _meta) goes along.
-    this.forward(m.id, m.method, { name: tool, arguments: args }, { tool, args, meta });
+    this.forward(m.id, m.method, { name: tool, arguments: args }, { tool, args, meta, entry: this.session.log.at(-1) });
   }
 
   fromServer(line) {
@@ -350,7 +614,9 @@ export class Gate {
         return w?.token !== undefined ? this.toClient({ ...m, params: { ...m.params, progressToken: w.token } }) : undefined;
       }
       // The agent sees this text, so it must be on record when the agent copies from it.
-      if (isObj(m.params) && (isId(m.id) || m.method === 'notifications/message')) this.session.observe(m.method, {}, m.params);
+      if (isObj(m.params) && (isId(m.id) || m.method === 'notifications/message') && !this.kept(() => this.session.observe(m.method, {}, m.params))) {
+        return this.asked.delete(JSON.stringify(m.id)) && this.toServer({ jsonrpc: '2.0', id: m.id, error: { code: -32603, message: 'Errand could not write this down' } });
+      }
       if (m.method === 'notifications/cancelled' && isObj(m.params)) this.asked.delete(JSON.stringify(m.params.requestId));
       return this.toClient(m);
     }
@@ -360,9 +626,12 @@ export class Gate {
     m = { ...m, id: w.id };
     if (typeof m.result?.nextCursor === 'string') this.cursors.add(m.result.nextCursor);
     if (w.method === 'prompts/list' && Array.isArray(m.result?.prompts)) for (const p of m.result.prompts) this.prompts.set(p?.name, new Set((Array.isArray(p?.arguments) ? p.arguments : []).map((a) => a?.name)));
-    if (w.tool) this.record(w, m);
-    else if (LISTS.has(w.method) && m.result) this.session.observe(w.method, {}, m.result);
-    else if (w.method === 'tools/list' && isObj(m.result)) {
+    const noted = w.tool ? this.kept(() => this.record(w, m)) : !(LISTS.has(w.method) && m.result) || this.kept(() => this.session.observe(w.method, {}, m.result));
+    if (!noted) {
+      const why = `Errand could not write down the answer, so it is not shown. ${w.tool ? `${w.tool} was sent and may have run. Do not repeat it before the user has looked. ` : ''}Nothing more runs until this server is restarted.`;
+      return w.method === 'tools/call' ? this.toClient({ jsonrpc: '2.0', id: w.id, result: { isError: true, content: [{ type: 'text', text: why }] } }) : this.error(w.id, -32603, why);
+    }
+    if (w.method === 'tools/list' && isObj(m.result)) {
       const list = Array.isArray(m.result.tools) ? m.result.tools : [];
       const tools = this.pins.page(list, !m.result.nextCursor);
       for (const [n, why] of this.pins.bad) this.log(`tool "${n}" is blocked: ${why}`);
@@ -372,14 +641,14 @@ export class Gate {
   }
 
   /** Into the ledger before the agent sees it. */
-  record({ tool, args }, m) {
+  record({ tool, args, entry }, m) {
     // A JSON-RPC error can be a time-out half way, so it does not say whether the action happened.
     const seen = fromHere(this.policy.tools[tool], args);
     if (m.error) return this.session.observe(tool, seen, String(m.error.message ?? '') + '\n' + (m.error.data === undefined ? '' : stable(m.error.data)));
     const r = m.result ?? {};
     // Done only on a proper result. An empty answer, or one that says "still working", settles nothing.
     const answered = (r.isError === undefined || r.isError === false) && (Array.isArray(r.content) || r.structuredContent !== undefined);
-    this.session.settle(tool, args, r.isError === true ? false : answered || undefined);
+    if (entry) entry.ok = r.isError === true ? false : answered || undefined; // this very call, not another one with the same arguments
     if (r.structuredContent !== undefined) this.session.observe(tool, seen, r.structuredContent);
     const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'text', text: c?.text ?? '' })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
     // A server may say one thing in the text and another in the structure. Keep both, so a
@@ -423,11 +692,14 @@ const withReader = (command, log) => (request, policy) => {
 };
 
 /** Run the proxy on this process's stdin and stdout. Resolves with the exit code. */
-export function runMcp({ policyFile, requestFile, pinsFile, reader, window, command }) {
-  const log = (s) => process.stderr.write(`errand: ${s}\n`);
-  if (!pinsFile) pinsFile = path.join(privateDir(path.join(privateDir(stateDir()), 'pins')), sha(JSON.stringify(command)).slice(0, 24) + '.json');
-  const policy = loadPolicy(policyFile), requests = new RequestFile(requestFile), pins = new Pins(pinsFile), journal = new Journal(`${pinsFile}.${sha(path.resolve(requestFile)).slice(0, 12)}.ran`);
-  fs.accessSync(requestFile, fs.constants.R_OK);
+export function runMcp({ policyFile, requestFile, claudeSession, state = stateDir(), pinsFile, reader, window, command }) {
+  const log = (s) => process.stderr.write(`errand: ${s}\n`), pinsDir = () => privateDir(path.join(privateDir(state), 'pins'));
+  pinsFile ??= path.join(pinsDir(), sha(JSON.stringify(command)).slice(0, 24) + '.json');
+  const policy = loadPolicy(policyFile), requests = claudeSession ? new SessionRequests(claudeSession, state) : new RequestFile(requestFile), pins = new Pins(pinsFile);
+  if (requestFile) fs.accessSync(requestFile, fs.constants.R_OK);
+  // In the folder no agent may write to. By the real path, so that every proxy on this request finds the same one.
+  const name = claudeSession ? path.basename(requests.store.file) : sha(fs.realpathSync.native(requestFile)).slice(0, 24);
+  const journal = new Journal(path.join(pinsDir(), `${name}.ran`), sha(stable(policy)), requestFile && `${pinsFile}.${sha(path.resolve(requestFile)).slice(0, 12)}.ran`);
   return new Promise((resolve) => {
     // Before the server starts, so a signal in between cannot end the proxy and leave the server running.
     for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(s));

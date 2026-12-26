@@ -135,7 +135,7 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L597) runs just before a tool would.
+[`Session.call()`](../src/core.js#L598) runs just before a tool would.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -175,38 +175,39 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L585) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L727) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L744) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L754) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L703) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L680) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L696) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L686) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L868) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L897) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L666) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L668) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L671) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L572) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L566) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L841) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L586) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L728) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L745) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L755) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L704) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L681) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L697) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L687) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L869) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L900) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L667) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L669) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L672) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L573) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L567) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L842) |
 
 The hook adds its own:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L634) |
-| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L649) |
-| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L667) |
-| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L668) |
-| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L583) |
-| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L579) |
-| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L565) |
-| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L600) |
-| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L597) |
-| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L595) |
-| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L588) |
+| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L659) |
+| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L674) |
+| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L692) |
+| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L693) |
+| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L608) |
+| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L604) |
+| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L590) |
+| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L625) |
+| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L622) |
+| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L620) |
+| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L613) |
+| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L179) |
 
 ## Claude Code hook
 
@@ -215,7 +216,7 @@ The hook adds its own:
 | Event | What it does |
 | :- | :- |
 | `SessionStart` | Notes that it saw the session begin. A session it did not see begin counts as having read something untrusted |
-| `UserPromptSubmit` | Writes the slip from the user's words. Blocks marked as pasted, and messages Claude Code generated, do not count as the user's |
+| `UserPromptSubmit` | Writes the slip from the user's words. If that fails, every call is held until the user writes again. Blocks marked as pasted, and messages Claude Code generated, do not count as the user's |
 | `PreToolUse` | Holds what the slip does not cover. Otherwise it says nothing, so Claude Code's own permission prompts still apply |
 | `PostToolUse`, `PostToolUseFailure`, `PostToolBatch` | Records what was read, and whether it is trusted |
 | `SubagentStop`, `Stop` | Remembers text the agent queued, so that it is not taken for the user's words later |
@@ -248,8 +249,9 @@ The idea is older than AI agents: [link checks where people retype the site they
 
 [`mcp.js`](../src/mcp.js) starts the real server and passes messages between it and the agent.
 
-- The user's words come from a file. Adding a line is a new message. If earlier lines change, or the last line has no line end yet, every call is held.
-- What ran is written down before it is sent. If the proxy starts again with the same file, those actions stay used up. Saving the file again makes it a new request. Two proxies running at once on one file do not see each other's calls.
+- The user's words come from a file, or with `--claude-session` from what the hook recorded in the Claude Code session that started the proxy. Then each call must also be one the hook let through in that session, for the same tool, and once. If not, it is held.
+- In a request file, adding a line is a new message. If earlier lines change, or the last line has no line end yet, every call is held.
+- What ran, what was read and how each call ended are written down, and a call before it is sent. If the proxy starts again with the same file, it goes on from there: those actions stay used up and stay on the receipt. Saving the file again makes it a new request. Proxies on the same request share this record, and one with another policy is refused. An answer that cannot be written down is not passed on.
 - A held call gets an error result, and the server never sees it. An allowed call is written out again from what was checked.
 - An error from the server itself, such as a time-out, leaves the action `unconfirmed`. So does an answer that is not a proper tool result. A result marked `isError` makes it `failed`.
 - Each tool's description is recorded the first time. A tool that changes, or appears later, is blocked.

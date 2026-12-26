@@ -135,6 +135,7 @@ export function uninstall({ dryRun = false, print = console.log } = {}) {
     print(`Your settings as they were: ${write(settings, now)}`);
   }
   if (there) fs.rmSync(program, { recursive: true, force: true }); // after the settings, for the same reason
-  print(`Done:\n${steps.map((s) => `  - ${s}`).join('\n')}\nStill there, with your prompts and what Claude read: ${stateDir()}. Delete it if you do not need it.`);
+  print(`Done:\n${steps.map((s) => `  - ${s}`).join('\n')}`);
+  if (fs.existsSync(stateDir())) print(`Still there, with your prompts and what Claude read: ${stateDir()}. Delete it if you do not need it.`);
   return 0;
 }

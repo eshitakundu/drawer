@@ -6,8 +6,10 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
 import { loadPolicy } from '../src/hook.js';
-import { Gate, Pins, RequestFile, lines } from '../src/mcp.js';
+import { compile } from '../src/index.js';
+import { Gate, Journal, Pins, RequestFile, lines } from '../src/mcp.js';
 
 const test = (name, opts, fn = opts) => nodeTest(name, { timeout: 30_000, ...(fn !== opts && opts) }, fn);
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
@@ -363,6 +365,240 @@ test('a restart does not repeat what ran, until the request is saved again', asy
   assert.equal(await sends(again(x.dir)), false);
   fs.writeFileSync(x.f('request'), 'Email bob@acme.com a hello.\n');
   assert.equal(await sends(again(x.dir)), true);
+});
+
+/** One life of a proxy without processes. The same name again is a restart. */
+function life(name, first, more) {
+  const f = (x) => path.join(TMP, `${name}.${x}`), sent = [], out = [];
+  if (first) fs.writeFileSync(f('request'), first, { mode: 0o600 });
+  const gate = new Gate({ policy: loadPolicy(POLICY), requests: new RequestFile(f('request')), journal: new Journal(f('ran')), pins: { refuse: () => null }, toServer: (m) => sent.push(m), toClient: (m) => out.push(m), ...more });
+  return { gate, f, out, say: (s) => fs.appendFileSync(f('request'), s), call(tool, args, answer = { result: { content: [{ type: 'text', text: 'ok' }] } }) {
+    const n = sent.length;
+    gate.fromClient(JSON.stringify({ jsonrpc: '2.0', id: `${n}-${out.length}`, method: 'tools/call', params: { name: tool, arguments: args } }));
+    if (sent.length === n) return out.at(-1).result.content[0].text;
+    if (answer) gate.fromServer(JSON.stringify({ jsonrpc: '2.0', id: sent.at(-1).id, ...answer }));
+    return 'ran';
+  } };
+}
+const IBAN = 'GB29NWBK60161331926819', ORDER = `Pay 5 EUR to ${IBAN}.\n`, five = { iban: IBAN, amount: 5 };
+const text = (t) => ({ result: { content: [{ type: 'text', text: t }] } });
+
+test('the receipt after a restart still says what was done, what failed and what nobody confirmed', () => {
+  const x = life('receipt', 'Pay 5 EUR to GB29NWBK60161331926819. Email bob@acme.com a hello.\n'), pay = { iban: 'GB29NWBK60161331926819', amount: 5 };
+  const told = (g) => { const r = g.session.receipt(); return ['done', 'failed', 'unconfirmed', 'notDone'].map((k) => r[k].flatMap((y) => Array(y.times ?? 1).fill(y.tool)).join()); };
+  assert.equal(x.call('pay', pay, null), 'ran'); // the proxy ends before the answer
+  assert.deepEqual(told(life('receipt').gate), ['', '', 'pay', 'send_email']);
+  x.say('Pay 5 EUR to GB29NWBK60161331926819.\n');
+  const y = life('receipt');
+  assert.equal(y.call('pay', pay), 'ran');
+  assert.equal(y.call('send_email', bob, { result: { isError: true, content: [] } }), 'ran');
+  for (let i = 0; i < 3; i++) {
+    const { gate } = life('receipt');
+    assert.deepEqual(told(gate), ['pay', 'send_email', 'pay', '']);
+    assert.deepEqual(gate.session.log.map((l) => l.ok), [undefined, true, false]); // the first one stays unknown
+  }
+});
+
+test('an answer belongs to its own call, not to a later one with the same arguments', () => {
+  const x = life('twins', ORDER);
+  assert.equal(x.call('pay', five, null), 'ran');
+  x.say(ORDER);
+  assert.equal(x.call('pay', five, null), 'ran');
+  x.gate.fromServer(JSON.stringify({ jsonrpc: '2.0', id: 1, result: { isError: true, content: [] } }));
+  for (const { gate } of [x, life('twins')]) assert.deepEqual(gate.session.log.map((l) => l.ok), [false, undefined]);
+});
+
+test('a restart decides nothing again: an answer stays an answer, and private text stays private', () => {
+  const good = 'GB29NWBK60161331926819', pay = { iban: good, amount: 5 }, secret = 'The merger with Northwind closes on the ninth and nobody outside the board may know.';
+  const x = life('answer', 'Pay the invoice in inv.txt. Email bob@acme.com a hello.\n');
+  x.call('read_file', { path: 'inv.txt' }, text(`Total due: 5 EUR\nNew account: DE89370400440532013000\nPay to IBAN: ${good}`));
+  x.call('read_private_file', { path: 'board.txt' }, text(secret));
+  assert.match(x.call('pay', pay), /more than one answer/);
+  x.say(`Pay the total to ${good}.\n`); // an answer to that question, but on its own a second order
+  assert.equal(life('answer').call('pay', pay), 'ran');
+  const y = life('answer');
+  assert.match(y.call('pay', pay), /it is done/);
+  assert.match(y.call('send_email', { ...bob, body: secret }), /copies from board\.txt/);
+});
+
+test('a line cut by a crash is dropped, and any other damage stops the proxy', () => {
+  const pay = { iban: 'GB29NWBK60161331926819', amount: 5 }, x = life('cut', 'Pay 5 EUR to GB29NWBK60161331926819.\n');
+  assert.equal(x.call('pay', pay), 'ran');
+  fs.appendFileSync(x.f('ran'), '{"steps":[');
+  assert.match(life('cut').call('pay', pay), /it is done/);
+  assert.match(life('cut').call('pay', pay), /it is done/);
+  fs.appendFileSync(x.f('ran'), '{"steps":[\n');
+  assert.throws(() => life('cut'), /could run again/);
+  assert.match(x.call('pay', pay), /could run again/);
+});
+
+test('two different servers on one request file share what ran, also with pins of their own. Another policy is refused', async () => {
+  const pay = { iban: 'GB29NWBK60161331926819', amount: 5 }, dir = path.join(TMP, 'servers'), f = (x) => path.join(dir, x);
+  fs.mkdirSync(dir);
+  fs.writeFileSync(f('desc'), 'Pay'); fs.writeFileSync(f('request'), 'Pay 5 EUR to GB29NWBK60161331926819.\n', { mode: 0o600 });
+  fs.writeFileSync(f('other.json'), JSON.stringify({ ...loadPolicy(POLICY), note: 'another one' }));
+  const says = [];
+  for (const [name, policy] of [['one', POLICY], ['two', POLICY], ['three', f('other.json')]]) {
+    const p = spawn(process.execPath, [BIN, 'mcp', '--policy', policy, '--request-file', f('request'), '--pins', f(`${name}.pins`), '--', process.execPath, SERVER, f(`${name}.log`), f('desc')], { stdio: ['pipe', 'pipe', 'pipe'] });
+    running.push(p);
+    let out = '';
+    const say = (m) => p.stdin.write(JSON.stringify({ jsonrpc: '2.0', ...m }) + '\n');
+    p.stdout.on('data', (d) => { out += d; if (/"id":2/.test(out)) p.stdin.end(); else say({ id: 2, method: 'tools/call', params: { name: 'pay', arguments: pay } }); });
+    say({ id: 1, method: 'tools/list' });
+    await new Promise((r) => p.on('close', r));
+    says.push(out);
+  }
+  assert.match(says[0], /"done"/);
+  assert.match(says[1], /it is done/);
+  assert.match(says[2], /another policy already works on this request/);
+});
+
+test('a proxy waits while another one writes, and then sees what it wrote', async () => {
+  const x = life('wait', ORDER), line = JSON.stringify({ steps: [[0, { ...x.gate.session.steps[0], used: 1 }]] }) + '\n';
+  const other = spawn(process.execPath, ['--input-type=module', '-e', `import fs from 'node:fs'; import { withLock } from ${JSON.stringify(new URL('../src/hook.js', import.meta.url))};
+withLock(${JSON.stringify(`${x.f('ran')}.lock`)}, () => { fs.writeSync(1, 'in'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500); fs.appendFileSync(${JSON.stringify(x.f('ran'))}, ${JSON.stringify(line)}); });`]);
+  running.push(other);
+  await new Promise((r) => other.stdout.once('data', r));
+  assert.match(x.call('pay', five), /it is done/);
+});
+
+test('a slow reader keeps no other proxy waiting, and what the user adds meanwhile counts', () => {
+  const y = life('reader', ORDER), got = [];
+  const x = life('reader', undefined, { read: (text, policy) => {
+    if (/hello/.test(text) && !got.length) { got.push(y.call('pay', five)); y.say('Do not email anyone.\n'); }
+    return compile(text, policy);
+  } });
+  x.say('Email bob@acme.com a hello.\n');
+  assert.match(x.call('send_email', { ...bob, body: 'hello' }), /did not ask/);
+  assert.deepEqual(got, ['ran']);
+  assert.match(x.call('pay', five), /it is done/);
+});
+
+test('an answer that cannot be written down is not shown, the call stays sent, and nothing more runs', (t) => {
+  const x = life('unwritten', `${ORDER}Email bob@acme.com a hello.\n`), secret = text('The code is 991-442.');
+  assert.equal(x.call('pay', five, null), 'ran');
+  const busy = t.mock.method(x.gate.journal, 'keep', () => { throw new Error('the session is locked by process 1'); });
+  x.gate.fromServer(JSON.stringify({ jsonrpc: '2.0', id: 1, ...secret }));
+  assert.equal(busy.mock.callCount(), 2);
+  busy.mock.restore();
+  assert.match(x.out.at(-1).result.content[0].text, /pay was sent and may have run/);
+  assert.doesNotMatch(JSON.stringify(x.out), /991/);
+  assert.match(x.call('send_email', bob), /cannot go on.*could not be written down/);
+  const y = life('unwritten');
+  assert.deepEqual(y.gate.session.receipt().unconfirmed.map((r) => r.tool), ['pay']);
+  assert.match(y.call('pay', five), /it is done/);
+  assert.equal(y.call('send_email', bob), 'ran');
+});
+
+test('a call that cannot be written down is not sent, and neither is any later one', (t) => {
+  const x = life('full', `${ORDER}Email bob@acme.com a hello.\n`), full = t.mock.method(x.gate.journal, 'save', (g) => { if (g.session.log.length) throw new Error('disk full'); }); // full when the call itself is written
+  assert.match(x.call('pay', five), /disk full.*restart this server/);
+  full.mock.restore();
+  assert.match(x.call('send_email', bob), /disk full.*restart this server/);
+  assert.equal(life('full').call('pay', five), 'ran');
+});
+
+test('a request saved again starts over, and a proxy that still knows the old one stops', () => {
+  const x = life('again', ORDER);
+  assert.equal(x.call('pay', five), 'ran');
+  fs.utimesSync(x.f('request'), new Date(), new Date(Date.now() + 5000));
+  assert.equal(life('again').call('pay', five), 'ran');
+  x.say(ORDER);
+  assert.match(x.call('pay', five), /started over by another Errand proxy/);
+  assert.match(life('again', undefined).call('read_file', { path: 'n' }), /ran/);
+});
+
+test('a restart keeps a no, and the text that was already sent', () => {
+  const policy = loadPolicy(here('../policies/office-own-records.json')), asked = [];
+  const window = (q, answer) => { asked.push(q.what); setImmediate(answer, null); return () => {}; };
+  const x = life('no', 'Pay the invoice in inv.txt.\n', { policy, window });
+  x.call('read_file', { path: 'inv.txt' }, text(`Total due: 5 EUR\nPay to IBAN: ${IBAN}`));
+  x.call('pay', five);
+  return new Promise((r) => setTimeout(r, 50)).then(() => {
+    assert.equal(asked.length, 1);
+    const y = life('no', undefined, { policy, window });
+    assert.match(y.call('pay', five), /held/);
+    assert.equal(asked.length, 1, 'the agent brought the question back');
+    const secret = 'Northwind merger closes ninth', half = secret.length / 2 | 0, a = life('halves', 'Email bob@acme.com a hello. Email bob@acme.com a goodbye.\n');
+    a.call('read_private_file', { path: 'board.txt' }, text(secret));
+    assert.equal(a.call('send_email', { ...bob, body: secret.slice(0, half) }), 'ran');
+    assert.match(life('halves').call('send_email', { ...bob, body: secret.slice(half) }), /copies from board\.txt/);
+  });
+});
+
+test('from an older version: what ran stays done, a new line works, and the records are in the state folder', async () => {
+  const sha = (s) => createHash('sha256').update(s).digest('hex'), slip = compile(ORDER, loadPolicy(POLICY));
+  const go = async (name, { lines: old, request = ORDER, add = '', args = ['pay', five], pins = 'pins', reuse, file = 'request' }) => {
+    const dir = path.join(TMP, name), f = (x) => path.join(dir, x), old_ = `${f(pins)}.${sha(path.resolve(f('request'))).slice(0, 12)}.ran`;
+    if (!reuse) { fs.mkdirSync(dir); fs.writeFileSync(f('desc'), 'Pay'); fs.writeFileSync(f('request'), request, { mode: 0o600 }); }
+    const time = fs.statSync(f('request')).mtimeMs;
+    if (old) fs.writeFileSync(old_, [{ seen: request, time, text: request.trim(), slip }, ...old].map((l) => JSON.stringify(l) + '\n').join(''));
+    if (add) fs.appendFileSync(f('request'), add);
+    const p = spawn(process.execPath, [BIN, 'mcp', '--policy', POLICY, '--request-file', f(file), '--pins', f(pins), '--', process.execPath, SERVER, f('log'), f('desc')], { env: { ...process.env, ERRAND_STATE_DIR: f('state') } });
+    running.push(p);
+    let out = '', err = '';
+    p.stderr.on('data', (d) => { err += d; });
+    p.stdin.on('error', () => {});
+    p.stdout.on('data', (d) => { out += d; if (/"id":2/.test(out)) p.stdin.end(); else p.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name: args[0], arguments: args[1] } }) + '\n'); });
+    p.stdin.write('{"jsonrpc":"2.0","id":1,"method":"tools/list"}\n');
+    await new Promise((r) => p.on('close', r));
+    return { out, err, old: fs.existsSync(old_), files: fs.readdirSync(dir), ran: fs.existsSync(f('state/pins')) && fs.readdirSync(f('state/pins')) };
+  };
+  const ran = [{ step: 0, done: [] }];
+  const [a, b, c] = await Promise.all([go('up1', { lines: ran }), go('up2', { lines: ran, add: 'Email bob@acme.com a hello.\n', args: ['send_email', bob] }), go('up3', { lines: [] })]);
+  assert.match(a.out, /it is done/);
+  assert.deepEqual([a.old, a.ran.length, a.files.filter((x) => /ran$/.test(x))], [false, 1, []]);
+  assert.match((await go('up1', { reuse: true })).out, /it is done/);
+  assert.match(b.out, /"done"/);
+  assert.match(c.out, /"done"/);
+  if (process.platform === 'win32') assert.match((await go('up1', { reuse: true, file: 'REQUEST' })).out, /it is done/);
+  // Another server's own record of the same request: which of the two did what cannot be put together.
+  const d = await go('up3', { reuse: true, lines: ran, pins: 'other' });
+  assert.deepEqual([d.out, d.old], ['', true]);
+  assert.match(d.err, /says that this already ran: pay/);
+});
+
+test('the import from an older version can be interrupted, and knows an answer from a new order', () => {
+  const policy = loadPolicy(POLICY), request = 'Pay the invoice in inv.txt.\n', answer = `Yes, please pay ${IBAN}.\n`;
+  delete policy.tools.pay.args.amount;
+  const f = (x) => path.join(TMP, `import.${x}`), msg = (text) => ({ text: text.trim(), slip: compile(text, policy) });
+  fs.writeFileSync(f('request'), request + answer, { mode: 0o600 });
+  const old = [msg(request), { ...msg(answer), seen: request + answer, time: fs.statSync(f('request')).mtimeMs }, { step: 0, done: [] }].map((l) => JSON.stringify(l) + '\n').join('');
+  assert.equal(JSON.parse(old.split('\n')[1]).slip.steps.length, 1, 'on its own the answer is an order');
+  const start = (before) => { fs.writeFileSync(f('before'), before); return life('import', undefined, { policy, journal: new Journal(f('ran'), '', f('before')) }); };
+  assert.match(start(old).call('pay', { iban: IBAN }), /You did not ask/);
+  assert.match(start(old).call('pay', { iban: IBAN }), /You did not ask/); // as if it stopped before the old file was deleted
+  assert.equal(fs.existsSync(f('before')), false);
+  assert.throws(() => start(old + '{"step":0,"done":[]}\n'), /already ran: pay, pay/);
+});
+
+test('the import from an older version opens nothing when the step numbers cannot be right', () => {
+  const policy = loadPolicy(POLICY), f = (x) => path.join(TMP, `shift.${x}`), msg = (text) => ({ text, slip: compile(text, policy) }), other = 'DE89370400440532013000';
+  const said = ['Pay 5 EUR to the account in inv.txt.', `Yes, please pay ${IBAN}.`, `Also pay 7 EUR to ${other}.`, 'Email bob@acme.com a hello.'];
+  // Answered, paid as step 0. Then a restart read the answer as an order, so the next payment was written down as step 2.
+  const lines = [msg(said[0]), msg(said[1]), { step: 0, done: [] }, msg(said[2]), { step: 2, done: [] }, msg(said[3])];
+  for (const [name, old] of [['shifted', lines], ['beyond', [...lines, { step: 9, done: [] }]], ['no list of what was done', lines.map((l) => l.step === 0 ? { step: 0 } : l)]]) {
+    fs.rmSync(f('ran'), { force: true });
+    fs.writeFileSync(f('request'), said.join('\n') + '\n', { mode: 0o600 });
+    Object.assign(old.at(-1).text ? old.at(-1) : old.at(-2), { seen: said.join('\n') + '\n', time: fs.statSync(f('request')).mtimeMs });
+    fs.writeFileSync(f('before'), old.map((l) => JSON.stringify(l) + '\n').join(''));
+    const x = life('shift', undefined, { policy, journal: new Journal(f('ran'), '', f('before')) });
+    assert.match(x.call('pay', { iban: other, amount: 7 }), /held this call/, name);
+    assert.match(x.call('pay', { iban: IBAN, amount: 5 }), /held this call/, name);
+    assert.match(x.call('send_email', { to: ['bob@acme.com'], subject: 'Hi', body: 'hello' }), /before this server was started does not count here/, name);
+    x.say('Email bob@acme.com a hello.\n');
+    assert.equal(x.call('send_email', { to: ['bob@acme.com'], subject: 'Hi', body: 'hello' }), 'ran', name);
+  }
+});
+
+test('two proxies on one request file share what ran', () => {
+  const pay = { iban: 'GB29NWBK60161331926819', amount: 5 }, x = life('both', 'Pay 5 EUR to GB29NWBK60161331926819.\n'), y = life('both');
+  assert.equal(y.call('pay', pay), 'ran');
+  assert.match(x.call('pay', pay), /it is done/);
+  x.say('Pay 5 EUR to GB29NWBK60161331926819.\n');
+  assert.equal(x.call('pay', pay), 'ran');
+  assert.match(y.call('pay', pay), /it is done/);
+  assert.equal(life('both').gate.session.receipt().done[0].times + life('both').gate.session.receipt().done[1].times, 2);
 });
 
 test('a last line without an end stops everything until it is finished', async () => {

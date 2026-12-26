@@ -6,6 +6,24 @@ Until Claude reads something untrusted (a web page, an MCP result, `node_modules
 
 You need Node 20 or later. For `onFailure`, use Claude Code 2.1.295 or later: without it, a hook that cannot start lets the call through.
 
+```sh
+git clone https://github.com/eshitakundu/drawer
+node drawer/bin/errand.js install
+```
+
+This copies Errand to `~/.local/share/errand` and adds eight hook entries to `~/.claude/settings.json`. Your other settings and hooks stay, and the old file is kept beside the new one. Then it plays a made-up web page that tells Claude to run a command, and shows that Errand holds it. Add `--dry-run` to see the changes first.
+
+- **Start a new session**, and check that `/hooks` lists the Errand events.
+- **Is it on?** `node ~/.local/share/errand/bin/errand.js status`
+- **Remove it:** `node ~/.local/share/errand/bin/errand.js uninstall`. It leaves `~/.local/state/errand`, which holds your prompts and the untrusted text Claude read, unencrypted.
+- **Update it:** pull, and run `install` again. A policy you changed in the copy is saved first.
+
+The installer was tested on Windows 11 and on Linux (WSL), with made-up home folders.
+
+**What this does not do.** The copy belongs to you, and so does everything Claude starts. Errand holds the edits to it that it can see, but a program that Claude runs could still change it. If that matters, install it by hand as an administrator, as below.
+
+## Install by hand, where Claude cannot write
+
 1. Get Errand and copy it outside your projects:
 
    ```sh
@@ -56,7 +74,7 @@ The steps are the same, with these changes. The hook has not yet been run in the
 
 ## MCP tools
 
-List the ones that only read in `readTools`, for example `["mcp__github__get_*", "mcp__github__list_*"]`. Only list tools that really do: Errand has no other way to know. For a tool that acts, add it to `tools` with its arguments and verbs, as in `policies/office.json`. Keep your changed policy in its own file and point `--policy` at it.
+List the ones that only read in `readTools`, for example `["mcp__github__get_*", "mcp__github__list_*"]`. Only list tools that really do: Errand has no other way to know. The one exception is a server that always runs behind [the proxy](../mcp/README.md#in-claude-code-just-type). For a tool that acts, add it to `tools` with its arguments and verbs, as in `policies/office.json`. Keep your changed policy in its own file and point `--policy` at it. For a server that acts, you can also [put the proxy in front](../mcp/README.md#in-claude-code-just-type). It takes your request from here.
 
 ## What it does not stop
 

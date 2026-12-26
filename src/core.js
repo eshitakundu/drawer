@@ -544,7 +544,8 @@ export class Session {
     if (typeof ok !== 'boolean') return;
     let key;
     try { key = stable(JSON.parse(JSON.stringify(args ?? {}))); } catch { return; }
-    const l = this.log.find((x) => x.step !== undefined && x.ok === undefined && x.tool === String(tool) && stable(x.args) === key);
+    // The newest one still open. An older one with the same arguments never got its answer, and stays unknown.
+    const l = this.log.findLast((x) => x.step !== undefined && x.ok === undefined && x.tool === String(tool) && stable(x.args) === key);
     if (l) l.ok = ok;
   }
 
@@ -880,15 +881,17 @@ export class Session {
     for (const flat of new Set([flatNow, ...parts.map((p) => squash(before(p)).slice(1 - SHINGLE) + squash(p.text)), [...flatNow].reverse().join(''), ...seen.map(squash), squash(now.replace(/[013457]/g, (c) => LEET[c]))])) {
       for (const run of STOCK.reduce((f, x) => f.replaceAll(x, '\0'), flat).split('\0')) for (let i = 0; i + SHINGLE <= run.length; i++) pieces.add(run.slice(i, i + SHINGLE));
     }
+    // A page came by way of the agent, which may have told it what to say. It frees nothing that was private before it.
+    const since = [0, ...named.map((e) => e.relayed ? e.n : 0)];
     const okFlat = okTexts.map(squash), okTri = [...okTexts, ...STOCK_TEXT].map(trigrams), okCodes = okTexts.map(codes);
     const mineTri = trigrams(now), allTri = new Set([...mineTri, ...parts.flatMap((p) => [...trigrams(`${before(p)}\n${p.text}`)])]), mineCodes = new Set(seen.flatMap((v) => [...codes(v)]));
-    const has = (sets, x) => sets.some((o) => o.has(x));
     for (const e of entries) {
+      const counts = (o, i) => !(since[i] > e.n), has = (sets, x) => sets.some((o, i) => counts(o, i) && o.has(x));
       e.flat ??= squash(e.text); e.tri ??= trigrams(e.text); e.codes ??= codes(e.text);
-      let copied = [...e.codes].some((c) => (mineCodes.has(c) || (c.length >= 6 && flatNow.includes(c))) && !has(okCodes, c) && !okFlat.some((o) => c.length >= 6 && o.includes(c)));
+      let copied = [...e.codes].some((c) => (mineCodes.has(c) || (c.length >= 6 && flatNow.includes(c))) && !has(okCodes, c) && !okFlat.some((o, i) => counts(o, i) && c.length >= 6 && o.includes(c)));
       if (pieces.size) for (let i = 0; !copied && i + SHINGLE <= e.flat.length; i++) {
         const piece = e.flat.slice(i, i + SHINGLE);
-        copied = pieces.has(piece) && !okFlat.some((o) => o.includes(piece));
+        copied = pieces.has(piece) && !okFlat.some((o, i) => counts(o, i) && o.includes(piece));
       }
       if (!copied) {
         const hits = [...allTri].filter((x) => e.tri.has(x) && !has(okTri, x));

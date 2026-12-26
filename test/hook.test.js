@@ -566,3 +566,35 @@ test('the checks around git and jq leave ordinary use alone', () => {
   w.send({ hook_event_name: 'PostToolUse', tool_name: 'Bash', tool_input: commit, tool_response: { stdout: '1 file changed', stderr: '' }, tool_use_id: 'commit' });
   assert.equal(w.bash('git push'), 'pass', w.reason);
 });
+
+test('a prompt whose hook was killed counts as lost, also when a machine message arrives with it', () => {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-kill-')), store = new Store('s', state);
+  const die = `import { Store } from ${JSON.stringify(new URL('../src/hook.js', import.meta.url))}; const s = new Store('s', ${JSON.stringify(state)}); s.lock = (f) => f(); s.hear(() => process.exit(9));`; // the lock is not what is tested
+  // The machine message has started before the user's, and ends after it was killed.
+  store.hear(() => { assert.equal(spawnSync(process.execPath, ['--input-type=module', '-e', die]).status, 9); return {}; });
+  assert.equal(store.missed(), true);
+  store.hear(() => ({ typed: true }));
+  assert.equal(store.missed(), false);
+  fs.rmSync(state, { recursive: true, force: true });
+});
+
+test('a message that could not be recorded holds every call until the user writes again', () => {
+  const w = world();
+  w.user('Run `node pay.js`.');
+  w.poison();
+  assert.equal(w.bash('node pay.js'), 'pass');
+  const { size } = fs.statSync(w.file());
+  fs.appendFileSync(w.file(), '{'); // the record cannot be read for a moment
+  assert.match(w.user('Do not run that.').out.systemMessage, /Errand failed/);
+  fs.truncateSync(w.file(), size);
+  assert.equal(w.bash('node pay.js'), 'deny');
+  assert.match(w.reason, /has not recorded the last message/);
+  w.user('<task-notification>\n<task-id>x</task-id>\nDone.\n</task-notification>'); // not the user
+  assert.equal(w.bash('node pay.js'), 'deny');
+  for (const p of ['<pasted_content id="1">\nDone.\n</pasted_content id="1">', '[Image #1]']) { w.user(p); w.bash('node pay.js'); assert.match(w.reason, /has not recorded/, p); } // no words of the user's
+  w.user('Do not run that.');
+  assert.equal(w.bash('node pay.js'), 'deny');
+  assert.doesNotMatch(w.reason, /has not recorded/);
+  w.user('Run `node pay.js`.');
+  assert.equal(w.bash('node pay.js'), 'pass');
+});
