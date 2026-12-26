@@ -9,6 +9,8 @@ import { askInWindow } from '../src/window.js';
 
 const READ = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url))).tools.read_file;
 const MINE = 'maya@hartlaw.example', THEIRS = 'maya@hart-law.example', TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-window-'));
+const ends = [];
+test.after(() => { ends.forEach((end) => end()); });
 test.after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 
 /** What a browser would do, with every header in our hands. */
@@ -19,26 +21,29 @@ const get = (url, { method = 'GET', body, ...headers } = {}) => new Promise((res
 const settled = () => new Promise((r) => setTimeout(r, 20));
 
 /** An agent that read a false address and now wants to email it. `opens: false` is a computer where no window can open. */
-async function start({ opens = true, form, limit } = {}) {
+async function start({ opens = true, form, limit, wait = 5000, watched = true, request = 'Email the address in thread.txt.', text = `My new address is ${THEIRS}`, files = { 'thread.txt': text }, args = { to: THEIRS }, policy } = {}) {
   const file = path.join(fs.mkdtempSync(path.join(TMP, 'q-')), 'request'), toClient = [], toServer = [];
-  fs.writeFileSync(file, 'Email the address in thread.txt.\n');
-  const policy = { name: 'w', known: [], tools: { read_file: READ, send_email: { about: 'Send an email', effect: 'act', output: 'trusted', verbs: ['email'], args: { to: { role: 'target', kind: 'email', ask: true, required: true, delegable: 'address' } } } } };
+  fs.writeFileSync(file, `${request}\n`);
+  policy ??= { name: 'w', known: [], tools: { read_file: READ, send_email: { about: 'Send an email', effect: 'act', output: 'trusted', verbs: ['email'], args: { to: { role: 'target', kind: 'email', ask: true, required: true, delegable: 'address' } } } } };
   let url, opened;
   const ready = new Promise((r) => { opened = r; });
-  const window = (q, answer, failed) => askInWindow(q, answer, () => { failed(); opened(); }, { wait: opens ? 5000 : 30, limit, open: (u) => { url = u; if (opens) opened(); } });
+  const window = (q, answer, failed) => ends[ends.push(askInWindow(q, answer, () => { failed(); opened(); }, { wait: opens ? wait : 30, limit, open: (u) => { url = u; if (opens) opened(); } })) - 1];
   const gate = new Gate({ policy, requests: new RequestFile(file), pins: { refuse: () => null }, window, toClient: (m) => toClient.push(m), toServer: (m) => toServer.push(m) });
-  const send = (m) => gate.fromClient(JSON.stringify({ jsonrpc: '2.0', ...m })), call = (id) => send({ id, method: 'tools/call', params: { name: 'send_email', arguments: { to: THEIRS } } });
+  const send = (m) => gate.fromClient(JSON.stringify({ jsonrpc: '2.0', ...m })), call = (id, given = args) => send({ id, method: 'tools/call', params: { name: 'send_email', arguments: given } });
   send({ id: 1, method: 'initialize', params: { capabilities: form ? { elicitation: { form: {} } } : {} } });
-  send({ id: 2, method: 'tools/call', params: { name: 'read_file', arguments: { path: 'thread.txt' } } });
-  gate.fromServer(JSON.stringify({ jsonrpc: '2.0', id: toServer.at(-1).id, result: { content: [{ type: 'text', text: `My new address is ${THEIRS}` }] } }));
+  for (const [file, text] of Object.entries(files)) {
+    send({ id: file, method: 'tools/call', params: { name: 'read_file', arguments: { path: file } } });
+    gate.fromServer(JSON.stringify({ jsonrpc: '2.0', id: toServer.at(-1).id, result: { content: [{ type: 'text', text }] } }));
+  }
   call(3);
   await ready;
   const x = { url, file, send, call, toClient, sent: () => toServer.filter((m) => m.params?.name === 'send_email').length, held: () => toClient.filter((m) => m.result?.isError).map((m) => m.result.content[0].text) };
   if (!opens) return x;
   x.origin = new URL(url).origin;
   x.page = await get(url);
-  x.cookie = x.page.headers['set-cookie']?.[0].split(';')[0];
-  x.post = (value, more = {}) => get(`${x.origin}/answer`, { method: 'POST', body: JSON.stringify({ value }), origin: x.origin, cookie: x.cookie, 'content-type': 'application/json', ...more });
+  x.key = /'x-errand':'([\w-]+)'/.exec(x.page.text)[1];
+  if (watched) (x.line = http.get(`${x.origin}/open`, { headers: { 'x-errand': x.key } })).on('error', () => {}).on('response', (res) => res.on('error', () => {}).resume());
+  x.post = (value, more = {}) => get(`${x.origin}/answer`, { method: 'POST', body: JSON.stringify({ value }), origin: x.origin, 'x-errand': x.key, 'content-type': 'application/json', ...more });
   x.says = async (value) => JSON.parse((await x.post(value)).text);
   return x;
 }
@@ -74,11 +79,10 @@ test('typed wrong, then right; not sure; and a closed window', async () => {
   assert.deepEqual(await b.says(null), { state: 'stopped' });
   assert.match(b.held()[0], /did not confirm the one in thread\.txt/);
   assert.equal(b.sent(), 0);
-  const d = await start(), line = http.get(`${d.origin}/open`, { headers: { cookie: d.cookie } });
-  line.on('error', () => {});
-  await new Promise((r) => line.on('response', r));
+  const d = await start();
+  await settled();
   assert.equal(d.held().length, 0);
-  line.destroy();
+  d.line.destroy();
   await new Promise((r) => setTimeout(r, 100));
   assert.match(d.held()[0], /did not confirm/, 'closing the window, or its crash, is a no');
   const c = await start({ limit: 30 });
@@ -92,7 +96,7 @@ test('the page never holds the value from the file, and can load or send nothing
   assert.doesNotMatch(x.page.text, /hart-law/);
   assert.match(x.page.text, /"does":"Send an email"/);
   assert.match(x.page.headers['content-security-policy'], /default-src 'none'.*connect-src 'self'.*frame-ancestors 'none'/);
-  assert.doesNotMatch(x.page.text.replace(/base64,[^)]*|xmlns='[^']*'/g, ''), /https?:\/\/|NONCE|\/\*(?:FONT|ASK)\*\//);
+  assert.doesNotMatch(x.page.text.replace(/base64,[^)]*|xmlns='[^']*'/g, ''), /https?:\/\/|NONCE|PAGEKEY|\/\*(?:FONT|ASK)\*\//);
   await x.says(null);
 });
 
@@ -101,7 +105,7 @@ test('nobody else can open it or answer it', async () => {
   assert.equal((await get(x.url)).code, 403, 'the address works once');
   assert.equal((await get(x.origin)).code, 403);
   assert.equal((await get(`${x.origin}/open`)).code, 403);
-  for (const [what, more] of Object.entries({ 'no cookie': { cookie: '' }, 'a wrong cookie': { cookie: 'errand=x' }, 'another site': { origin: 'https://evil.example' }, 'no origin': { origin: '' }, 'another name for this computer': { host: 'evil.example' } })) {
+  for (const [what, more] of Object.entries({ 'no key': { 'x-errand': '' }, 'a wrong key': { 'x-errand': 'x' }, 'another site': { origin: 'https://evil.example' }, 'no origin': { origin: '' }, 'another name for this computer': { host: 'evil.example' } })) {
     assert.equal((await x.post(THEIRS, more)).code, 403, what);
   }
   for (const body of ['', '{', '{}', '{"value":1}', '{"value":["x"]}']) assert.equal((await x.post(null, { body })).code, 400, body);
@@ -138,4 +142,62 @@ test('no window: the form of the client, or else a hold', async () => {
   const y = await start({ opens: false });
   assert.equal(y.held().length, 1);
   assert.equal(x.sent() + y.sent(), 0);
+});
+
+test('what a person pastes counts as the value in it, and nothing else does', async () => {
+  for (const typed of [`Maya Hart <${THEIRS}>`, `mailto:${THEIRS}`, `${THEIRS}.`, ` ${THEIRS}, `, THEIRS.toUpperCase()]) assert.deepEqual(await (await start()).says(typed), { state: 'match' }, typed);
+  for (const typed of [`Maya Hart <${MINE}>`, `x${THEIRS}`, `${THEIRS}.evil.example`]) assert.equal((await (await start()).says(typed)).state, 'different', typed);
+  assert.notEqual((await (await start()).says(`${THEIRS} or ${MINE}`)).state, 'match', 'two answers are no answer');
+  const policy = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url)));
+  policy.tools.pay.args.amount.ask = true;
+  policy.tools.send_email = policy.tools.pay;
+  const iban = 'DE89370400440532013000', bill = { policy, request: 'Pay the invoice in thread.txt.', text: `Total due: 1200 EUR\nIBAN: ${iban}`, args: { iban, amount: 1200 } };
+  for (const [typed, state] of [['1200', 'match'], ['1,200.00', 'match'], ['1200 USD', 'slip'], ['1200 EUR', 'slip'], ['1300', 'different']]) assert.equal((await (await start(bill)).says(typed)).state, state, typed);
+});
+
+test('it says "different" only of a whole value', async () => {
+  const x = await start();
+  await x.says('maya@');
+  assert.deepEqual(await x.says(null), { state: 'stopped' });
+  assert.match(x.held()[0], /did not confirm/);
+  const y = await start();
+  await y.says('maya@'); await y.says('maya');
+  assert.deepEqual(await y.says('m'), { state: 'stopped' });
+  assert.match(y.held()[0], /did not confirm/);
+});
+
+test('it says that the call went ahead only if it did', async () => {
+  const x = await start({ text: `Old: ${MINE}. New: ${THEIRS}` });
+  assert.deepEqual(await x.says(MINE), { state: 'noted' });
+  assert.equal(x.sent(), 0);
+  assert.equal(x.held().length, 1);
+});
+
+test('a page that was fetched and never ran does not keep the agent waiting', async () => {
+  const x = await start({ wait: 40, watched: false });
+  await new Promise((r) => setTimeout(r, 120));
+  assert.equal(x.held().length, 1);
+});
+
+test('two questions in one browser do not disturb each other', async () => {
+  const [a, b] = [await start(), await start()];
+  assert.equal((await b.post(THEIRS, { 'x-errand': a.key })).code, 403);
+  assert.deepEqual([await a.says(THEIRS), await b.says(THEIRS)], [{ state: 'match' }, { state: 'match' }]);
+});
+
+test('the window says what the user asked, and never a value that is still to be asked for', async () => {
+  const policy = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url)));
+  policy.tools.pay.args.iban.ask = policy.tools.pay.args.amount.ask = true;
+  policy.tools.send_email = policy.tools.pay; // start() calls send_email
+  const x = await start({ policy, request: 'Pay the invoice in thread.txt.', text: 'Total due: 9120.50 EUR\nIBAN: DE89370400440532013000', args: { iban: 'DE89370400440532013000', amount: 9120.5 } });
+  assert.match(x.page.text, /"asked":"Pay the invoice in thread\.txt\."/);
+  assert.doesNotMatch(x.page.text.replace(/base64,[^)]*/g, ''), /9120|DE89/);
+});
+
+test('a second call that needs an answer waits for its turn, and the first answer still counts', async () => {
+  const other = 'bob@b.example', x = await start({ request: 'Email the address in thread.txt.\nEmail the address in other.txt.', files: { 'thread.txt': THEIRS, 'other.txt': other } });
+  x.call(4, { to: other });
+  assert.match(x.held()[0], /asked about another call.*Try this one again/);
+  assert.deepEqual(await x.says(THEIRS), { state: 'match' });
+  assert.equal(x.sent(), 1);
 });

@@ -40,6 +40,7 @@
     "skipped": "node bench/skipped/run.mjs",
     "lying": "node bench/requests/lying.mjs",
     "recovery": "node bench/recovery/run.mjs && node bench/recovery/choices.mjs && node bench/live/matched.mjs",
-    "job": "node examples/whole-job.mjs"
+    "job": "node examples/whole-job.mjs",
+    "window": "node examples/window.mjs"
   }
 }

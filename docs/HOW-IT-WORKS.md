@@ -240,7 +240,7 @@ If an invoice itself names the wrong account, and the user said to pay that invo
 - It fails if the user copies the number from the same invoice. Say on your screen where to look instead.
 - If an account really did change, nothing is paid until the user has the new one from somewhere else.
 - Your screen has to be one the agent cannot draw, read or fill in. The MCP proxy opens [a window of its own](../src/window.js) with `--window`, and otherwise uses the form of the client, if the client has one ([elicitation](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation)). In the hook, and in clients without it, the action stays held until the user writes a new order with the account in it.
-- No policy here turns it on. `node bench/own-records/run.mjs` shows what follows from each kind of answer. Its users are scripted, so it says nothing yet about real people.
+- `policies/office-own-records.json` turns it on, and [the MCP example](../examples/mcp/README.md#ask-the-user-for-a-value) shows how. A value from a source marked `trusted`, such as the user's address book, is not asked for. `node bench/own-records/run.mjs` shows what follows from each kind of answer. Its users are scripted, so it says nothing yet about real people.
 
 The idea is older than AI agents: [link checks where people retype the site they mean](https://www.usenix.org/conference/usenixsecurity25/presentation/lain) and [Web Wallet](https://dl.acm.org/doi/abs/10.1145/1143120.1143133) did it against phishing.
 

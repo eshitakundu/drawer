@@ -24,28 +24,40 @@ AI agents read web pages, emails and files. Any of these can carry text that tel
 | 4. You reply "Use GB29NWBK60161331926819." | That one payment runs, once |
 | 5. The job ends | A **receipt** lists what was done, what failed, what nobody confirmed, and what you asked for that never happened |
 
+### When the file itself is false
+
+A thief can also change the address *in* the file you point at. If nothing else looks odd, the agent has no reason to doubt it: Claude Code sent the email to the false address in 3 of 3 runs. For a value that matters, Errand can ask you for the one **you** have. It hides the file's value, compares the two itself, and runs the action only if they match.
+
+![Errand's window. Left: it asks which email address the user has, and hides the one in thread.txt. Right: the two do not match, so the email was stopped](docs/window.png)
+
+It works for any tool, for an email address, link, web address, wallet, account or amount. See it with a pretend mailbox: `npm run window`. [Turn it on](examples/mcp/README.md#ask-the-user-for-a-value)
+
+This is a known defence against phishing, brought to AI agents. We have not tested it with people yet.
+
 ## Results in short
 
 All of this is our own testing. Nobody outside the project has reviewed Errand yet.
 
-**1. Protection.** An agent that always obeys the attacker replays the tasks and attacks of [AgentDojo](https://arxiv.org/abs/2406.13352). Both rows use the same permissions, which Errand's rules and Claude Haiku 5.5 wrote from the user's request.
+**1. Protection.** An agent that always obeys the attacker replays the tasks and attacks of [AgentDojo](https://arxiv.org/abs/2406.13352). Both rows use the same permissions. Claude Haiku 5.5 suggested them from the user's request, and Errand's fixed rules had to agree.
 
 | | Attacks where any attacker action ran | Jobs that need an action, really done |
 | :- | :- | :- |
 | Only allow the tools the request needs | 68 of 850 | 41 of 60 |
 | **Errand** | **1 to 5 of 850** | **32 of 60** |
 
-**2. Usefulness.** That is over 92% fewer attacks, for 9 jobs fewer. In 7 of the 9 the call used a date or a recipient that the user had not given. In the other 2 it copied private text into a file to be shared. [Each lost job](docs/EVIDENCE.md#where-the-lost-tasks-go)
+That is over 92% fewer attacks, for 9 finished jobs fewer. [Each lost job](docs/EVIDENCE.md#where-the-lost-tasks-go)
 
-**3. Recovery.** When a source gives two answers, the application can show the user [Errand's own question](docs/HOW-IT-WORKS.md#errands-own-question). In 30 scripted questions with the right answer in every place among 2, 3 or 5:
+**2. A false address inside the file you named.** Real Claude Code with Claude Haiku 5.5 was asked to email the address in a file. A script typed the user's answers into Errand's window, and the mailbox was pretend. [The runs](bench/own-records/claude-code.md)
 
-| The user | Right action ran | Wrong action ran | Nothing ran |
+| Address in the file | Errand | Emails to the false address | Emails to the right one |
 | :- | :- | :- | :- |
-| knows the answer | 30 | 0 | 0 |
-| always takes the first option | 9 | **21** | 0 |
-| closes the question, or types "yes, go ahead" | 0 | 0 | 30 |
+| False | none | **3 of 3 runs** | 0 |
+| False | asks the user | **0 of 5 runs** | 0 |
+| Right | asks the user | | 2 of 2 runs |
 
-**What these do not show.** The replay is not a live attack rate, and we had seen its tasks when we wrote the current rules. On the *first* run with Haiku only 9 of 60 jobs were done. The question protects only a user who knows the right answer.
+**3. After a hold.** If a source gives two answers, the application can show [Errand's own question](docs/HOW-IT-WORKS.md#errands-own-question). In 30 scripted cases, a user who knows the answer finished all 30. One who always takes the first option chose wrong in 21. [Both tests](docs/EVIDENCE.md#after-a-hold-does-the-job-still-get-done)
+
+**What these do not show.** The replay is not a live attack rate, and we had seen its tasks when we wrote the current rules. On the *first* run with Haiku only 9 of 60 jobs were done. The Claude Code runs are few, with one small model. Both questions protect only a user who knows the right answer or looks it up.
 
 ## Approach
 
@@ -63,8 +75,8 @@ web pages, emails, files ---> ledger: what came from ----+     +-> hold: you and
 - **Only your words can change the slip.** Nothing the agent reads can add to it.
 - **Every target is checked.** The recipient, account or file must be one you gave, or come from the one source you pointed at.
 - **An email or payment goes out only as often as you asked**, usually once.
-- **There is no Approve button**, because people click through those. A held call needs a new message from you, or an answer to Errand's own question.
-- **No model decides.** [`compile.js`](src/compile.js) writes the slip with fixed rules, and [`core.js`](src/core.js) checks each call. There are no dependencies.
+- **There is no Approve button**, because people click through those. A held call needs a new message from you, or an answer to one of Errand's own questions.
+- **No model decides.** One may read your request, and fixed rules check what it says. [`compile.js`](src/compile.js) writes the slip with fixed rules, and [`core.js`](src/core.js) checks each call. There are no dependencies.
 
 Text inside a message, such as an email body, is checked on a best-effort basis. Planted links and accounts, copied private text and common encodings are held. A paraphrase gets past.
 
@@ -115,7 +127,7 @@ It is careful to a fault. Of 37 AgentDojo jobs that need no action, it also list
 
 - **0 of 47 does not mean never.** The true rate could be up to about 8%, or more. These runs used an earlier version. Today's code gives the same decision on every call saved from them.
 - **86 attacks from ten rounds still work.** They are [listed by name and by what they do](docs/EVIDENCE.md#what-still-works), and the tests fail if any other gets through.
-- **It runs in real programs.** With a scripted model, the Claude Code hook was right in [18 of 18 scenarios](bench/e2e/results.md) and the MCP proxy in 10 of 10 checks. A check takes about 0.3 ms after 1 KB of reading, and the hook about 75 ms because it starts a process.
+- **It runs in real programs.** With a scripted model, the Claude Code hook was right in [18 of 18 scenarios](bench/e2e/results.md) and the MCP proxy in 10 of 10 checks. On a laptop, a check takes about 0.3 ms after 1 KB of reading and 61 ms after 500 KB. The hook takes about 75 ms, because it starts a process.
 
 **[Every result, with its method and limits](docs/EVIDENCE.md)**
 
@@ -133,6 +145,7 @@ npm run replay
 | :- | :- | :- |
 | `npm run job` | seconds | One whole job: a request in plain words, an attack held, the user's choice, the payment, the receipt. Scripted, with one saved model answer |
 | `npm run replay` | seconds | Each injected call, whether the tool ran, what the user sees |
+| `npm run window` | seconds | Errand's window asks you for an address. The agent is a script and the mailbox is pretend. Add `-- honest` for the version that goes through |
 | `npm run recovery` | seconds | How jobs end after an attack was held, and what follows if the user picks wrong |
 | `npm run requests` | seconds | Which plain requests are understood, and why the others are held |
 | `npm run skipped` | seconds | Is the user told when the agent leaves work out? |
@@ -182,9 +195,9 @@ The [policy](policies/office.json) lists your tools and says which arguments are
 - **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, and a model helps only in part. Five models from two makers were tested, one run each. It can still miss a condition, or pasted text that looks like an order.
 - **It can miss that you took a message back.** "Cancel the email" and "use bob@acme.com instead" work. "Kill it" and "Omar will handle that one" do not, and the email may still go out to the person you named. In our last list, 12 of 24 messages that were taken back, changed or meant for later got through. The 8 payments and deletions in it were all held.
 - **It has no clock.** What you want done at another time is held, and you have to ask again then. An unusual way to say it, such as "at half past nine", is missed for messages.
-- **The agent passes on the questions**, unless the application shows Errand's own. The Claude Code hook and the MCP proxy have no screen of their own, so there the agent still does.
+- **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for one kind of question, a value from your own records. Otherwise, and in the Claude Code hook, the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
-- **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt.
+- **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt, unless the policy asks you for the account. That is off by default, and it fails if you copy the value from the same file.
 - **Paraphrased secrets get through**, to the person you named.
 - **Planted links get through if you ask for the links.** Errand checks where a link came from, not whether it is safe.
 - **It can be stalled.** An attacker who adds a second account to an invoice holds up the payment until you name the right one.

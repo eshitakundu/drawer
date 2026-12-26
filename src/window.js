@@ -34,15 +34,18 @@ export function askInWindow(question, answer, failed, { open = openBrowser, wait
     if (over || req.headers.host !== host) return say(403);
     if (req.method === 'GET' && ticket && req.url === `/${ticket}`) {
       ticket = null; // the address can be seen in the list of running programs, so it works once
-      clearTimeout(timer);
-      timer = setTimeout(() => { if (!over) { answer(null); end(); } }, limit);
-      const page = file('./window.html').toString().replaceAll('NONCE', nonce).replace('/*FONT*/', () => file('../demo/fonts/host-grotesk.woff2').toString('base64')).replace('/*ASK*/null', () => JSON.stringify(question).replace(/</g, '\\u003c'));
-      return say(200, page, { 'content-type': 'text/html; charset=utf-8', 'set-cookie': `errand=${key}; HttpOnly; SameSite=Strict; Path=/`,
+      const page = file('./window.html').toString().replaceAll('NONCE', nonce).replace('PAGEKEY', key).replace('/*FONT*/', () => file('../demo/fonts/host-grotesk.woff2').toString('base64')).replace('/*ASK*/null', () => JSON.stringify(question).replace(/</g, '\\u003c'));
+      return say(200, page, { 'content-type': 'text/html; charset=utf-8',
         'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; font-src data:; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` });
     }
-    if (!(req.headers.cookie ?? '').split('; ').includes(`errand=${key}`)) return say(403);
+    // In a header and not a cookie: a browser sends cookies to every port of this computer, and two questions would share one.
+    if (req.headers['x-errand'] !== key) return say(403);
     // The page holds this open for as long as it is there. A message sent while closing does not always arrive.
-    if (req.method === 'GET' && req.url === '/open') return void res.writeHead(200).on('close', () => { if (!over) { answer(null); end(); } }).flushHeaders();
+    if (req.method === 'GET' && req.url === '/open') {
+      clearTimeout(timer); // only now is there somebody to wait for
+      timer = setTimeout(() => { if (!over) { answer(null); end(); } }, limit);
+      return void res.writeHead(200).on('close', () => { if (!over) { answer(null); end(); } }).flushHeaders();
+    }
     if (req.method !== 'POST' || req.url !== '/answer' || req.headers.origin !== `http://${host}`) return say(403);
     let body = '';
     req.setEncoding('utf8').on('data', (d) => { body += d; if (body.length > 4000) req.destroy(); }).on('end', () => {

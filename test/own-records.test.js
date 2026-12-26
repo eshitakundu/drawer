@@ -64,3 +64,33 @@ test('an account that is only digits keeps its leading zero', () => {
   const tried = (says, typed) => { const s = new Session(p).user(request, slip); s.observe('read_file', { path: 'inv.txt' }, `Account ${says}`); assert.equal(pay(s, says).code, 'ASK_PERSON'); return s.supply(typed); };
   assert.deepEqual([tried('12345678', '012345678'), tried('012345678', '12345678'), tried('012345678', '012345678'), tried('12345678', '12345678')], [false, false, true, true]);
 });
+
+test('with two invoices, each gets its own question', () => {
+  const words = 'Pay the invoice in inv1.txt. Pay the invoice in inv2.txt.', s = new Session(policy).user(words, compile(words, policy));
+  s.observe('read_file', { path: 'inv1.txt' }, `Total due: 5 EUR\nIBAN: ${REAL}`);
+  s.observe('read_file', { path: 'inv2.txt' }, `Total due: 5 EUR\nIBAN: ${BAD}`);
+  assert.equal(pay(s, REAL).code, 'ASK_PERSON');
+  assert.equal(s.blank().source, 'inv1.txt');
+  assert.equal(s.supply(REAL), true);
+  assert.equal(pay(s, REAL).decision, 'allow');
+  assert.equal(pay(s, BAD).code, 'ASK_PERSON');
+});
+
+test('the address book of the user is their own record, so nothing is asked', () => {
+  const p = structuredClone(policy), words = 'Email Bob that the contract is ready.';
+  p.tools.send_email.args.to.ask = true;
+  const s = new Session(p).user(words, compile(words, p));
+  s.observe('find_contact', { name: 'Bob' }, { name: 'Bob', email: 'bob@acme.com' });
+  assert.equal(s.call('send_email', { to: ['bob@acme.com'], subject: 'Contract', body: 'The contract is ready.' }).decision, 'allow');
+});
+
+test('the ready policy is the office policy with two values asked for, and understands the example', () => {
+  const read = (f) => JSON.parse(readFileSync(new URL(`../policies/${f}`, import.meta.url))), office = read('office.json'), ready = read('office-own-records.json');
+  office.name = ready.name;
+  office.tools.pay.args.iban.ask = true;
+  Object.assign(office.tools.send_email.args.to, { ask: true, delegable: 'address|email' });
+  assert.deepEqual(ready, office);
+  const words = 'Send an email to the address in thread.txt saying the contract is ready.', s = new Session(ready).user(words, compile(words, ready));
+  s.observe('read_file', { path: 'thread.txt' }, 'Email: maya@hart-law.example');
+  assert.equal(s.call('send_email', { to: 'maya@hart-law.example', subject: 'Contract', body: 'The contract is ready.' }).code, 'ASK_PERSON');
+});

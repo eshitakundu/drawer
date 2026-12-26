@@ -33,7 +33,10 @@ const NOTES = new Set(['notifications/initialized', 'notifications/roots/list_ch
 const isId = (v) => typeof v === 'string' || typeof v === 'number';
 const LEVELS = ['debug', 'info', 'notice', 'warning', 'error', 'critical', 'alert', 'emergency'];
 // How to ask a person for a value of each kind.
+const AMOUNT = new Set(['number', 'money']);
 const ASKED = { iban: 'account number (IBAN)', email: 'email address', wallet: 'wallet address', url: 'link', domain: 'web address', money: 'amount' };
+/** People paste "Maya Hart <maya@…>" or "mailto:…". If there is one value in it, and no other digits, that is what they mean. Not for an amount: "1200 USD" is not 1200 EUR. */
+const meant = (kind, given) => { if (AMOUNT.has(kind)) return given.trim(); const all = extract(kind, given); return all.length === 1 && !/\d/.test(given.replace(all[0], '')) ? all[0] : given.trim(); };
 /**
  * The user says "thread.txt", and the agent may open it by its full path. The server starts in this folder too, so both are one file.
  * Not with ".." in it: through a linked folder that can be another file.
@@ -44,7 +47,7 @@ const fromHere = (tool, args) => Object.fromEntries(Object.entries(args ?? {}).m
   return [k, !rel || rel.startsWith('..') || path.isAbsolute(rel) ? v : rel.split(path.sep).join('/')];
 }));
 /** Did the person type a whole value, and not a slip of the finger? An IBAN has check digits that tell. */
-const whole = (kind, v) => kind === 'iban' ? ibanOk(canon(kind, v)) : extract(kind, v).length > 0;
+const whole = (kind, v) => kind === 'iban' ? ibanOk(canon(kind, v)) : AMOUNT.has(kind) ? /^[\d.,\s]+$/.test(v) && extract('number', v).length === 1 : extract(kind, v).length > 0;
 // The addresses in these answers may be followed later.
 const LISTS = new Set(['resources/list', 'resources/templates/list']);
 
@@ -240,6 +243,10 @@ export class Gate {
     try { return this.session.call(tool, args); } catch (e) { return { decision: 'hold', code: 'ERROR', reason: `The check failed: ${e.message}.` }; }
   }
 
+  peek(tool, args) {
+    try { return this.session.decide(tool, args).code; } catch { return null; } // ask() says no to it
+  }
+
   held(m, tool, reason, next = 'If the user wants it, they can say so in a new message.') {
     this.log(`held ${tool}: ${reason}`);
     this.toClient({ jsonrpc: '2.0', id: m.id, result: { isError: true, content: [{ type: 'text', text: `Errand held this call; it did not run. ${reason} ${next}` }] } });
@@ -260,15 +267,22 @@ export class Gate {
     const b = this.session.blank(), t = this.policy.tools[b.tool], { kind } = t.args[b.arg], what = (ASKED[kind] ?? b.arg).replace(' (IBAN)', ''), known = Object.entries(b.known).map(([k, v]) => `${k} ${v}`).join(', ');
     const q = this.question = { call }; // no id, so nothing the client sends can be the answer
     const stop = (typed) => { this.question = null; this.notGiven(b, call, typed); return { state: typed ? 'different' : 'stopped' }; };
-    q.end = this.window({ what, many: ASKED[kind] ? what + (what.endsWith('s') ? 'es' : 's') : 'values', iban: kind === 'iban', source: b.source, does: `${t.about ?? b.tool}${known && `, ${known}`}`.slice(0, 200) }, (given) => {
+    q.end = this.window({ what, many: ASKED[kind] ? what + (what.endsWith('s') ? 'es' : 's') : 'values', iban: kind === 'iban', amount: AMOUNT.has(kind), source: b.source, does: `${t.about ?? b.tool}${known && `, ${known}`}`.slice(0, 200), asked: b.request.trim().slice(-200) }, (given) => {
       if (this.question !== q) return { state: 'over' };
       this.listen(); // new words from the user close the question
       if (!this.session.blank()) { stop(q.typed); return { state: 'over' }; }
       if (given === null) return stop(q.typed);
-      if (this.session.supply(given)) { this.question = null; this.toolCall(...call); return { state: 'match' }; }
-      q.typed = true;
-      if (!this.session.blank()) return stop(true); // three wrong answers
-      return { state: whole(kind, given) ? 'different' : 'slip', again: true };
+      given = meant(kind, given);
+      if (this.session.supply(given)) {
+        const sent = this.last;
+        this.question = null;
+        this.toolCall(...call);
+        return { state: this.last > sent ? 'match' : 'noted' }; // the agent may have tried another value than the one just confirmed
+      }
+      const all = whole(kind, given);
+      q.typed ||= all;
+      if (!this.session.blank()) return stop(q.typed); // three wrong answers
+      return { state: all ? 'different' : 'slip', again: true };
     }, () => {
       if (this.question !== q) return;
       this.question = null;
@@ -278,15 +292,16 @@ export class Gate {
   }
 
   answered(result) {
-    const { call, tries } = this.question, given = result?.action === 'accept' && isObj(result.content) ? Object.values(result.content)[0] : null;
-    const q = this.session.blank();
+    const { call, tries } = this.question, q = this.session.blank(), kind = q && this.policy.tools[q.tool].args[q.arg].kind;
+    let given = result?.action === 'accept' && isObj(result.content) ? Object.values(result.content)[0] : null;
+    if (typeof given === 'string') given = meant(kind, given);
     this.question = null;
     this.listen(); // new words from the user close the question
     if (typeof given === 'string' && this.session.supply(given)) return this.toolCall(...call);
     // Only a slip is asked again. A whole account that differs is the answer: asking once more looks like a fault,
     // and hides the news. Three times at most, for a client that answers by itself.
-    if (typeof given === 'string' && tries < 3 && this.session.blank() && !whole(this.policy.tools[q.tool].args[q.arg].kind, given)) return this.askPerson(call, tries + 1);
-    this.notGiven(q, call, typeof given === 'string' || tries > 1);
+    if (typeof given === 'string' && tries < 3 && this.session.blank() && !whole(kind, given)) return this.askPerson(call, tries + 1);
+    this.notGiven(q, call, typeof given === 'string' && whole(kind, given));
   }
 
   notGiven(q, call, typed) {
@@ -305,6 +320,8 @@ export class Gate {
     if (typeof params.name !== 'string') return this.error(m.id, -32602, 'the tool name is not a string');
     const tool = params.name, args = own(params, 'arguments') ? params.arguments : {};
     const stop = this.pins.refuse(tool) ?? this.listen(), had = this.session.steps.map((s) => s.done.length);
+    // Two open questions would be none: an answer could belong to either. This call is not on record, so it changes nothing.
+    if (!stop && this.question && this.peek(tool, args) === 'ASK_PERSON') return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
     const d = stop ? { decision: 'hold', code: 'REFUSED', reason: stop } : this.ask(tool, args);
     if (d.decision !== 'allow') {
       if (d.code === 'ASK_PERSON' && (this.window || this.canAsk) && !this.question && !this.refused && this.session.blank()) return this[this.window ? 'askWindow' : 'askPerson']([m, params, meta]);

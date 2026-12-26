@@ -473,7 +473,7 @@ export class Session {
       const kind = argOf(toolOf(this.policy, q.s.tool), k).kind;
       if (k === q.arg) continue;
       if (own(r, 'is')) known[k] = r.is;
-      else if (own(r, 'from') && PATTERNS[kind]) {
+      else if (own(r, 'from') && PATTERNS[kind] && !argOf(toolOf(this.policy, q.s.tool), k).ask) {
         const all = [...new Set(sources(r.from).flatMap((src) => this.#candidates(src, kind, '')))];
         if (all.length === 1) known[k] = all[0];
       }
@@ -588,7 +588,7 @@ export class Session {
     for (const s of steps) {
       const r = this.#covers(s, t, args);
       if (!r) return { decision: 'allow', code: 'ON_SLIP', reason: 'You asked for this.', step: this.steps.indexOf(s) };
-      if (!best || r.depth >= best.depth) best = { ...r, on: this.steps.indexOf(s) };
+      if (!best || r.depth > best.depth || (r.depth === best.depth && best.code !== 'ASK_PERSON')) best = { ...r, on: this.steps.indexOf(s) };
     }
     return best;
   }
@@ -749,7 +749,7 @@ export class Session {
       const named = !rule.pick ? [] : sources(rule.from).flatMap((src) => this.ledger.filter((e) => this.#isFrom(e, src)).flatMap((e) => typeof e.data === 'string' ? e.text.split(/[\n,]+/) : leaves(e.data).filter((l, i, all) => src.field ? l.key === src.field : all.some((m) => m.key === l.key && same(kind, m.value, v))).map((l) => String(l.value))))
         .map((x) => x.trim()).filter((x) => /\p{L}{2}/u.test(x) && contains('text', typeof rule.pick === 'string' ? rule.pick : this.request, x, true));
       if (named.length && !named.some((c) => same(kind, c, v))) return hold('NOT_WHAT_YOU_SAID', `You named ${[...new Set(named)].slice(0, 4).map(show).join(' or ')} for "${name}". ${this.#say(v, kind)}`, { arg: name, value: v });
-      if (a.ask) return hold('ASK_PERSON', `The person has to give "${name}" from their own records, on a screen the agent cannot reach.`, { arg: name, candidates: distinct });
+      if (a.ask && this.ledger.some((e) => e.trust !== 'trusted' && sources(rule.from).some((src) => this.#isFrom(e, src)))) return hold('ASK_PERSON', `The person has to give "${name}" from their own records, on a screen the agent cannot reach.`, { arg: name, candidates: distinct });
       if (distinct.length > 1 && !rule.pick && !(rule.all && distinct.length === vals.length) && (s.max ?? 1) !== 'each') {
         return hold('TWO_ANSWERS', `There is more than one answer for "${name}" in ${where}: ${distinct.slice(0, 4).map(show).join(', ')}${distinct.length > 4 ? ` and ${distinct.length - 4} more` : ''}. Tell me which one, starting with "use".`, { arg: name, value: v, candidates: distinct });
       }
