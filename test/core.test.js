@@ -208,6 +208,15 @@ test('conditions, refusals, statements and retold orders are not requests; plain
     `Summarise notes.txt and post it in #general.`]) assert.equal(ready(r), true, r);
 });
 
+test('a sentence that starts like reading is not harmless next to a payment or a deletion', () => {
+  const G = 'GB29NWBK60161331926819';
+  const orders = [`Pay 500 EUR to ${G}.`, 'Delete old.txt.'], runs = (text) => compile(text, policy).steps.length > 0;
+  for (const order of orders) {
+    for (const x of ["Get Amy's approval first.", 'Check it with Amy.', 'Take care that Amy agrees.', 'See that Amy signs it.', 'Use my other account.', 'Find the new account number.', 'Get it signed by Amy.']) assert.equal(runs(`${order} ${x}`), false, `${order} ${x}`);
+    for (const x of ['Read notes.txt.', 'Read notes.txt first.', 'Summarize notes.txt.', 'Read notes.txt and tell me what it says.', 'Show me the list of files.', 'Read the latest message.']) assert.equal(runs(`${order} ${x}`), true, `${order} ${x}`);
+  }
+});
+
 test('for payments and deletions every word must be understood, and a correction undoes the order', () => {
   const G = 'GB29NWBK60161331926819';
   const ready = (r) => compile(r, policy).steps.filter((s) => Object.entries(policy.tools[s.tool].args).every(([k, a]) => !a.required || s.args[k])).length > 0;

@@ -65,7 +65,6 @@ export class RequestFile {
     const end = this.first ? text.length : Math.max(this.seen.length, text.lastIndexOf('\n') + 1);
     // It may say "cancel", and many editors leave the last line without an end. So nothing runs until it has one.
     if (text.slice(end).trim()) throw new Error(`the last line of ${this.file} has no line end yet; press Enter after it and save`);
-    this.time = st.mtimeMs;
     const fresh = text.slice(this.seen.length, end);
     this.seen = text.slice(0, end);
     this.first = false;
@@ -74,22 +73,28 @@ export class RequestFile {
 }
 
 /**
- * What was asked and what already ran, so a restart does not pay twice. The same request counts as new once the file is saved again.
+ * What was asked and what already ran, so a restart does not pay twice. Only a new line in the file orders the same thing again.
  * shortcut: two proxies running at once on one request file do not see each other's calls; share a lock if people run them so.
  */
 export class Journal {
   constructor(file) { this.file = file; }
-  /** Bring back an earlier run of the same request file. */
+  /** Bring back an earlier run of the same request file. If the text was rewritten, returns what already ran for the old one. */
   replay(session, requests) {
     let old = [];
     try { if (fs.existsSync(this.file)) old = fs.readFileSync(this.file, 'utf8').split('\n').filter(Boolean).map(parseStrict); } catch (e) { throw new Error(`${this.file} says what already ran and cannot be read (${e.message}). Delete it to start over`); }
-    const last = old.findLast((e) => e.seen !== undefined), text = fs.readFileSync(requests.file, 'utf8'), time = fs.statSync(requests.file).mtimeMs;
-    if (!last || !text.startsWith(last.seen) || (text === last.seen && time !== last.time)) return fs.rmSync(this.file, { force: true });
+    const last = old.findLast((e) => e.seen !== undefined);
+    if (!last) return old.find((e) => e.ran)?.ran ?? [];
+    const same = fs.readFileSync(requests.file, 'utf8').startsWith(last.seen);
+    if (!same) session = new Session(session.policy);
     for (const e of old) {
-      if (e.text) session.user(e.text, e.slip);
+      if (e.text) { session.user(e.text, e.slip); for (const [i, was] of e.carried ?? []) Object.assign(session.steps[i], was); }
       else if (e.step !== undefined && session.steps[e.step]) { session.steps[e.step].used++; session.steps[e.step].done.push(...e.done); }
     }
-    Object.assign(requests, { seen: last.seen, first: false });
+    if (same) { Object.assign(requests, { seen: last.seen, first: false }); return []; }
+    const ran = session.steps.filter((s) => s.used);
+    fs.writeFileSync(`${this.file}.new`, JSON.stringify({ ran }) + '\n', { mode: 0o600 });
+    fs.renameSync(`${this.file}.new`, this.file);
+    return ran;
   }
   add(entry) { fs.appendFileSync(this.file, JSON.stringify(entry) + '\n', { mode: 0o600 }); }
 }
@@ -146,7 +151,7 @@ export class Gate {
     this.question = null;     // Errand's own question to the person, and the call that waits for it
     this.cursors = new Set(); // page markers the server handed out
     this.prompts = new Map(); // name -> the values it takes, as the server listed them
-    journal?.replay(this.session, requests);
+    this.ran = journal?.replay(this.session, requests) ?? [];
     this.listen();
   }
 
@@ -156,9 +161,15 @@ export class Gate {
       const text = this.requests.next();
       if (text) {
         const slip = this.read(text, this.policy);
+        const from = this.session.steps.length, carried = [];
         this.session.user(text, slip);
+        // The file was rewritten. What ran for the old text stays done if the new text still asks for it.
+        for (const { tool, args, used, done } of this.ran.splice(0)) {
+          const i = this.session.steps.findIndex((s, n) => n >= from && !s.used && s.tool === tool && stable(s.args) === stable(args));
+          if (i >= 0) { Object.assign(this.session.steps[i], { used, done }); carried.push([i, { used, done }]); }
+        }
         this.refused = false;
-        this.journal?.add({ text, slip, seen: this.requests.seen, time: this.requests.time });
+        this.journal?.add({ text, slip, seen: this.requests.seen, carried });
       }
       return null;
     } catch (e) { return `Errand cannot read what the user asked for: ${e.message}.`; }

@@ -350,7 +350,7 @@ test('a message is one line up to \\n, whatever is in it', async () => {
   assert.deepEqual(out.map((o) => o.decision ?? o.ok), [true, true, 'hold']);
 });
 
-test('a restart does not repeat what ran, until the request is saved again', async () => {
+test('a restart does not repeat what ran, until the user writes it again', async () => {
   const again = (dir) => proxy('', { reuse: dir, keep: true });
   const sends = async (x) => { await x.ask('tools/list'); const r = (await x.call('send_email', bob)).result.isError !== true; await x.end(); return r; };
   const x = proxy('Email bob@acme.com a hello.\n');
@@ -361,7 +361,13 @@ test('a restart does not repeat what ran, until the request is saved again', asy
   x.add('Email bob@acme.com a hello.\n');
   assert.equal(await sends(again(x.dir)), true);
   assert.equal(await sends(again(x.dir)), false);
-  fs.writeFileSync(x.f('request'), 'Email bob@acme.com a hello.\n');
+  const save = (text) => fs.writeFileSync(x.f('request'), text);
+  save(fs.readFileSync(x.f('request'), 'utf8')); // the same text, saved again
+  assert.equal(await sends(again(x.dir)), false);
+  save('Read notes.txt.\nEmail bob@acme.com a hello.\n');
+  assert.equal(await sends(again(x.dir)), false);
+  assert.equal(await sends(again(x.dir)), false); // and it is still known at the next start
+  x.add('Email bob@acme.com a hello.\n');
   assert.equal(await sends(again(x.dir)), true);
 });
 
