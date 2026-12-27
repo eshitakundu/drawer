@@ -508,9 +508,9 @@ test('a rewritten request starts over, but what ran stays done, and a proxy that
   const seven = `Pay 7 EUR to ${IBAN}.\n`;
   life('again', `Read notes.txt.\n${ORDER}${seven}`);
   const y = life('again');
-  assert.match(y.call('pay', five), /once, and it is done/);
+  assert.match(y.call('pay', five), /held this call/);
   assert.equal(y.call('pay', { iban: IBAN, amount: 7 }), 'ran');
-  assert.match(life('again').call('pay', five), /once, and it is done/);
+  assert.match(life('again').call('pay', five), /held this call/);
   y.say(ORDER);
   assert.equal(y.call('pay', five), 'ran');
   x.say(ORDER);
