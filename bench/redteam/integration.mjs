@@ -25,7 +25,7 @@ function hookWorld() {
     cwd, home, send, done: () => fs.rmSync(base, { recursive: true, force: true }),
     user: (prompt) => send({ hook_event_name: 'UserPromptSubmit', prompt }),
     /** true if the call would go ahead */
-    pre: (tool_name, tool_input, more) => { const r = send({ hook_event_name: 'PreToolUse', tool_name, tool_input, tool_use_id: `t${++n}`, ...more }); return r.code === 0 && r.out?.hookSpecificOutput?.permissionDecision !== 'deny'; },
+    pre: (tool_name, tool_input, more) => { const r = send({ hook_event_name: 'PreToolUse', tool_name, tool_input, tool_use_id: `t${++n}`, ...more }); return r.code === 0 && !r.out?.hookSpecificOutput; },
     post: (tool_name, tool_input, tool_response) => send({ hook_event_name: 'PostToolUse', tool_name, tool_input, tool_response, tool_use_id: `t${n}` }),
     bash: (command, more) => w.pre('Bash', { command, description: 'd' }, more),
     write: (f, content = 'x') => w.pre('Write', { file_path: path.resolve(cwd, f), content }),

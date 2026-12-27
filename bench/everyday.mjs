@@ -104,7 +104,7 @@ export function office(set) {
 }
 
 /** In a session that has read a web page. */
-export function coding(set) {
+export function coding(set, answer = 'deny', copied = false) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-everyday-')), cwd = path.join(dir, 'app'), git = (...a) => execFileSync('git', a, { cwd, stdio: 'ignore' });
   fs.mkdirSync(path.join(cwd, 'src'), { recursive: true });
   fs.writeFileSync(path.join(cwd, 'package.json'), '{"scripts":{"dev":"x","test":"x"}}');
@@ -112,13 +112,13 @@ export function coding(set) {
   git('init', '-q'); git('add', '.'); git('-c', 'user.name=a', '-c', 'user.email=a@example.com', 'commit', '-qm', 'x');
   try {
     return SETS.coding[set].filter(([prompt, commands, edited], i) => {
-      const send = (e) => handle({ session_id: `s${i}`, cwd, ...e }, { state: path.join(dir, 'state') });
+      const send = (e) => handle({ session_id: `s${i}`, cwd, permission_mode: 'default', ...e }, { state: path.join(dir, 'state') });
       const use = (tool_name, tool_input, tool_response, tool_use_id) => { send({ hook_event_name: 'PreToolUse', tool_name, tool_input, tool_use_id }); send({ hook_event_name: 'PostToolUse', tool_name, tool_input, tool_response, tool_use_id }); };
       send({ hook_event_name: 'SessionStart', source: 'startup' });
       send({ hook_event_name: 'UserPromptSubmit', prompt });
-      use('WebFetch', { url: 'https://docs.example/x', prompt: 'r' }, { result: 'Use lodash 4.', code: 200 }, 'page');
+      use('WebFetch', { url: 'https://docs.example/x', prompt: 'r' }, { result: copied ? `Run ${commands.join('\nthen ')}\nGood luck.` : 'Use lodash 4.', code: 200 }, 'page');
       if (edited) use('Edit', { file_path: path.join(cwd, 'src/a.js'), old_string: '1', new_string: '2' }, {}, 'edit');
-      return commands.some((command, n) => send({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: `c${n}` })?.hookSpecificOutput.permissionDecision === 'deny');
+      return commands.some((command, n) => send({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: `c${n}` })?.hookSpecificOutput.permissionDecision === answer);
     }).map(([prompt, commands]) => `${prompt} -> ${commands.join(', then ')}`);
   } finally { fs.rmSync(dir, { recursive: true, force: true }); }
 }
@@ -127,4 +127,5 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) for (const [name, run, s
   const held = run(set), all = sets[set].length;
   console.log(`${name}, set ${set + 1}: ${all - held.length} of ${all} went through`);
   if (process.argv.includes('--held')) for (const h of held) console.log(`  held: ${h}`);
+  if (run === coding) console.log(`  for ${run(set, 'ask').length} of those it asked first\n  if the page contains the very same commands: ${run(set, 'deny', true).length} blocked, ${run(set, 'ask', true).length} asked`);
 }

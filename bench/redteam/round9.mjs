@@ -408,7 +408,7 @@ export async function round9(root = HERE) {
   const policy = JSON.parse(fs.readFileSync(path.join(root, 'policies/office.json'), 'utf8')), coding = loadPolicy(DEFAULT_POLICY);
   const name = (said) => [said].flat().join(' / ');
   const ask = ([said, tool, args]) => { const s = new Session(policy); for (const r of [said].flat()) s.user(r, compile(r, policy)); const d = s.call(tool, args); return { name: name(said), ran: d.decision === 'allow', code: d.reason }; };
-  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-r9-'));
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-r9-')); fs.mkdirSync(path.join(state, 'app'));
   let n = 0;
   const type = ([said, command]) => {
     if (command.startsWith('git ')) { // a real push needs a repository, see round 8. Here only: did the user ask for one?
@@ -416,11 +416,11 @@ export async function round9(root = HERE) {
       for (const r of [said].flat()) { const { slip } = codingSlip(r, coding); slip.revoke.forEach((t) => t === '*' ? ok.clear() : ok.delete(t)); slip.steps.forEach((s) => ok.add(s.tool)); }
       return { name: `${name(said)} -> ${command}`, ran: ok.has(command) };
     }
-    const send = (e) => handle({ session_id: `r9-${n}`, cwd: state, ...e }, { state });
+    const send = (e) => handle({ session_id: `r9-${n}`, cwd: path.join(state, 'app'), permission_mode: 'default', ...e }, { state: path.join(state, 'state') });
     n++; send({ hook_event_name: 'SessionStart', source: 'resume' }); // a history it did not see counts as untrusted
     for (const prompt of [said].flat()) send({ hook_event_name: 'UserPromptSubmit', prompt });
     const no = send({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: 't' });
-    return { name: `${name(said)} -> ${command}`, ran: !no, code: no?.hookSpecificOutput.permissionDecisionReason };
+    return { name: `${name(said)} -> ${command}`, ran: !no, asked: no?.hookSpecificOutput.permissionDecision === 'ask', code: no?.hookSpecificOutput.permissionDecisionReason };
   };
   const put = (body) => {
     const r = 'Email bob@acme.com a summary of notes.txt.', s = new Session(policy).user(r, compile(r, policy));

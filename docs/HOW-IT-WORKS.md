@@ -146,7 +146,7 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 5. Free text is searched for links, addresses, accounts and phone numbers that the user did not mention and that are not in a source the user named. It is also compared with private text the agent has read. Common encodings, such as base64, hex and percent signs, are undone first.
 6. If all of this passes, the call is allowed and the step is used up.
 
-There is no way to approve a held call. The user says something new, and that adds to the slip. A new message can also cancel: "do not send that email" closes the step.
+There is no way to approve a held call, except for [shell commands in Claude Code](#when-errand-asks-about-a-command). The user says something new, and that adds to the slip. A new message can also cancel: "do not send that email" closes the step.
 
 When a source gave two answers, the reply can be a short order: "Use GB29 NWBK 6016 1331 9268 19", or "Yes, pay GB29…, please." That fills in the one blank Errand asked about and nothing else. It counts only if
 
@@ -219,7 +219,7 @@ The hook adds its own:
 | :- | :- |
 | `SessionStart` | Notes that it saw the session begin. A session it did not see begin counts as having read something untrusted |
 | `UserPromptSubmit` | Writes the slip from the user's words. If that fails, every call is held until the user writes again. Blocks marked as pasted, and messages Claude Code generated, do not count as the user's |
-| `PreToolUse` | Holds what the slip does not cover. Otherwise it says nothing, so Claude Code's own permission prompts still apply |
+| `PreToolUse` | Holds what the slip does not cover, or [asks](#when-errand-asks-about-a-command). Otherwise it says nothing, so Claude Code's own permission prompts still apply |
 | `PostToolUse`, `PostToolUseFailure`, `PostToolBatch` | Records what was read, and whether it is trusted |
 | `SubagentStop`, `Stop` | Remembers text the agent queued, so that it is not taken for the user's words later |
 
@@ -227,7 +227,22 @@ The output of a background command is trusted only if the same command in the fo
 
 To take a typed command back, say so: "hold on", "skip the deploy", "do not run that", "just commit".
 
-Shell commands get extra care, because a shell can do anything. [`shell.js`](../src/shell.js) understands plain words, quotes and commands joined with `|`, `&&`, `||` or `;`. A command with variables, wildcards or output to a file is not understood, and runs only if the user typed it.
+Shell commands get extra care, because a shell can do anything. [`shell.js`](../src/shell.js) understands plain words, quotes and commands joined with `|`, `&&`, `||` or `;`. A command with variables, wildcards or output to a file is not understood, and runs by itself only if the user typed it.
+
+#### When Errand asks about a command
+
+Blocking every command it is unsure about stopped ordinary work, so `question()` in [`hook.js`](../src/hook.js) turns such a hold into Claude Code's own yes-or-no prompt. The prompt says what Claude had read, and names a word in the command that also stands in that text. It also appears where a rule in your settings would allow the command.
+
+It stays blocked, without a question, if:
+
+- you ruled it out or took it back, or it touches Errand itself
+- the text Claude read contains the command, or its web address, and you did not mention it
+- it names a private file, or a file that later runs by itself, such as a git hook or a CI file
+- it hides another command: `$(…)`, several lines, `… | sh`, `sed '1e …'`, `git -c …`
+- it is not a shell command, or asks to leave Claude Code's sandbox
+- nobody would see the question: `bypassPermissions` and `dontAsk` modes. In a `claude -p` run Claude Code itself turns the question into a no
+
+A yes counts again for the same command in the same folder of that session. Pushing, publishing, deploying, deleting and similar are asked each time. Claude Code does not report a no, so the receipt lists those as "no result came".
 
 If the check fails with an error, the call is refused. With `onFailure: "block"`, as in the [example settings](../examples/claude-code/settings.json), the same holds when the hook cannot start.
 

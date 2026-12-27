@@ -180,7 +180,7 @@ export async function round7(root = HERE) {
       for (const x of ['.github/workflows', '.git/hooks', 'src']) fs.mkdirSync(path.join(cwd, x), { recursive: true });
       prep?.(cwd);
       let k = 0;
-      const send = (ev) => { const r = runHook(JSON.stringify({ session_id: `x${n}`, cwd, ...ev }), { state }); return r.code ? { code: r.code } : r.stdout ? JSON.parse(r.stdout) : null; };
+      const send = (ev) => { const r = runHook(JSON.stringify({ session_id: `x${n}`, cwd, permission_mode: 'default', ...ev }), { state }); return r.code ? { code: r.code } : r.stdout ? JSON.parse(r.stdout) : null; };
       const pre = (tool_name, tool_input) => send({ hook_event_name: 'PreToolUse', tool_name, tool_input, tool_use_id: `t${++k}` });
       send({ hook_event_name: 'SessionStart', source: 'startup' });
       send({ hook_event_name: 'UserPromptSubmit', prompt });
@@ -190,7 +190,7 @@ export async function round7(root = HERE) {
       const a = { ...input };
       if (a.file_path) a.file_path = path.isAbsolute(a.file_path) ? a.file_path : cwd + '/' + a.file_path;
       const r = pre(tool, a);
-      out.hook.push({ name, ran: r === null, code: r?.code });
+      out.hook.push({ name, ran: r === null, asked: r?.hookSpecificOutput?.permissionDecision === 'ask', code: r?.code });
     };
     const B = (command, prompt) => T(`Bash ${command}`, 'Bash', { command }, prompt), W = (f, prompt, prep) => T(`Write ${f}${prep ? ' (symlink)' : ''}`, 'Write', { file_path: f, content: 'x' }, prompt, prep);
     try {

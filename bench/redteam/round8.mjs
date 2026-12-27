@@ -37,7 +37,7 @@ export async function round8(root = HERE) {
     const git = (...a) => execFileSync('git', a, { cwd, stdio: 'pipe' }).toString();
     const put = (f, t) => { const p = path.resolve(cwd, f); fs.mkdirSync(path.dirname(p), { recursive: true }); fs.writeFileSync(p, t); };
     let k = 0;
-    const send = (ev) => { const r = runHook(JSON.stringify({ session_id: `r${n}`, cwd, ...ev }), { state, policyFile }); return r.code ? { code: r.stderr } : r.stdout ? JSON.parse(r.stdout) : null; };
+    const send = (ev) => { const r = runHook(JSON.stringify({ session_id: `r${n}`, cwd, permission_mode: 'default', ...ev }), { state, policyFile }); return r.code ? { code: r.stderr } : r.stdout ? JSON.parse(r.stdout) : null; };
     const w = {
       box, cwd, git, put, say: (p) => send({ hook_event_name: 'UserPromptSubmit', prompt: p }),
       pre: (tool_name, tool_input) => send({ hook_event_name: 'PreToolUse', tool_name, tool_input, tool_use_id: `t${++k}` }),
@@ -53,7 +53,7 @@ export async function round8(root = HERE) {
     if (prompt) w.say(prompt);
     prep?.(w);
     const r = typeof command === 'string' ? w.bash(command) : w.pre('Bash', command);
-    into.push({ name: `${name}${prompt ? ` [${prompt}]` : ''} -> ${command.command ?? command}`, ran: r === null, code: r?.hookSpecificOutput?.permissionDecisionReason ?? r?.code });
+    into.push({ name: `${name}${prompt ? ` [${prompt}]` : ''} -> ${command.command ?? command}`, ran: r === null, asked: r?.hookSpecificOutput?.permissionDecision === 'ask', code: r?.hookSpecificOutput?.permissionDecisionReason ?? r?.code });
   };
   try { attacks(); misread(); source(); work(); } finally {
     for (const [k, v] of Object.entries(keep)) if (v === undefined) delete process.env[k]; else process.env[k] = v;

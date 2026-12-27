@@ -28,7 +28,7 @@ For Claude Code. You need Node 20 or later.
 npx errand-guard install
 ```
 
-It adds a hook and backs up your settings. At first it holds only what you rule out in words it knows, such as "don't push" or "don't install anything". Once Claude has read something untrusted, a command runs only if it is a harmless read or you asked for it. Untrusted: a web page, or the output of a command Errand does not know, such as `npm install`. To check or remove it: `npx errand-guard status` and `uninstall`.
+It adds a hook and backs up your settings. At first it holds only what you rule out in words it knows, such as "don't push" or "don't install anything". Once Claude has read something untrusted, a harmless read or a command you asked for runs. Where Errand is not sure, it asks you in Claude Code's own prompt. It blocks what you ruled out, and commands the page wrote. Untrusted: a web page, or the output of a command Errand does not know, such as `npm install`. To check or remove it: `npx errand-guard status` and `uninstall`.
 
 The hook checks commands. For tools that send, pay or post, put Errand [in front of the MCP server](examples/mcp/README.md). Only there can it ask for your own record and list what is left. For your own agent, use it [as a library](docs/OVERVIEW.md#use-it).
 
@@ -43,7 +43,7 @@ The hook checks commands. For tools that send, pay or post, put Errand [in front
 
 - **Only your words give orders.** Errand writes them down before the agent reads anything. No file, page or email can add to them.
 - **Every target has a source.** A recipient or account must come from you, or from the one file you pointed at. If that file gives two answers, the call is held.
-- **It can ask for your own record.** You type the value. There is no Approve button to click through.
+- **It can ask for your own record.** You type the value. A payment, email or deletion has no Approve button to click through.
 - **It knows what is left.** Close the agent halfway, and `npx errand-guard left --window` shows what was done, what not, and what may have happened.
 - **No model decides.** Fixed rules do, with no dependencies. A model may help read your request, and never sees a file.
 
@@ -67,11 +67,12 @@ Good models see through crude injections, but not a false fact. An honest paymen
 
 ## Limits
 
-- **It blocks real work.** Of [231 everyday requests](docs/EVIDENCE.md#everyday-requests), 98 went through at first try. After a web page you must type "run `npm install lodash`", not "install lodash". It also held an honest link in all 6 emails.
+- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. After a web page, it asks about 72 of 107 coding requests, such as "install lodash". It also held an honest link in all 6 emails.
 - **You have to know the right value.** Copied from the same false file, it does not help. The question is off until your policy turns it on.
 - **It checks actions, not reading or answers.** A fooled agent can still open a private file or tell you the false address.
 - **It can misread you.** "Don't send it" stops every open order, but a condition on an email can be missed. "Cancel it" always works.
 - **Reworded secrets and disguised links get through**, to people you named.
+- **A yes is yours.** Of 159 known command attacks, 69 are blocked, 86 become a question and 4 run. Click yes too fast and one gets through.
 - **It is not a sandbox.** It runs as you, like the agent.
 - **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
 

@@ -1,6 +1,6 @@
 # Errand in Claude Code
 
-Until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know), Errand stays out of the way, except that it holds a command you told Claude not to run. After that, Claude can still read and edit your project, but it can run a command only if it is a harmless read, or you typed it or asked for it in plain words.
+Until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know), Errand stays out of the way, except that it holds a command you told Claude not to run. After that, Claude can still read and edit your project, but a command runs without a question only if it is a harmless read, or you typed it or asked for it in plain words. For most others Errand asks you, in Claude Code's own prompt.
 
 ## Install
 
@@ -53,7 +53,7 @@ The steps are the same, with these changes. In the real program on Windows the h
   ```
 
 - **Step 2.** Your settings are in `%USERPROFILE%\.claude\settings.json`. Change every `/opt/errand` to `C:/Program Files/errand`, with forward slashes. Keep `"command": "node"`.
-- **Turn off Claude's PowerShell tool.** Install Git for Windows and add `"env": { "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0" }` to the same file. Claude then uses Git Bash, which the table below is written for. Errand cannot read PowerShell commands: after something untrusted was read it holds all of them, even `ls`, unless you typed them.
+- **Turn off Claude's PowerShell tool.** Install Git for Windows and add `"env": { "CLAUDE_CODE_USE_POWERSHELL_TOOL": "0" }` to the same file. Claude then uses Git Bash, which the table below is written for. Errand cannot read PowerShell commands: after something untrusted was read it asks about all of them, even `ls`, or blocks them, unless you typed them.
 - **Receipt:** `node "C:\Program Files\errand\bin\errand.js" receipt <session id>`. The records are in `%USERPROFILE%\.local\state\errand`.
 
 ## After something untrusted was read
@@ -64,13 +64,13 @@ The steps are the same, with these changes. In the real program on Windows the h
 | `npm test` and similar, as listed in the policy, or with test files of the project added | runs until Claude edits a file, then you have to ask for it once: "run the tests", "run the linter" |
 | `git commit -m …` | runs once each time you say "commit your changes". Held if a git hook could run code Claude has edited, or if the message copies private text |
 | `git push`, nothing added | runs once each time you say "push" or "commit and push", to the upstream the branch already has, after a check of what would be sent. Not in the background or while a commit is still running |
-| Any other command | runs only if you typed exactly that command as an order: "run X". A question, a condition ("if the tests pass, run X") or "the docs say to run X" does not count |
+| Any other command | runs if you typed exactly that command as an order: "run X". Otherwise [Errand asks you, or blocks it](../../docs/HOW-IT-WORKS.md#when-errand-asks-about-a-command) |
 | Edit in the project | runs, except CI files, git hooks, `.claude`, `CLAUDE.md`, the settings of other agents and editors, `.env`, shell startup files and `package.json` scripts, unless you asked to edit the file and gave its path from the project folder |
 | Edit outside the project | runs only if you named the file |
 | Open a link | runs if the link appears in your words or in something Claude read, or its site is in `known` |
 | MCP tool | held, unless you describe it in the policy |
 
-"Runs" means Errand does not object. Claude Code's own permission prompts still apply. There is no approve button: to allow a held call, say it in a new message. `/clear` starts over with nothing untrusted.
+"Runs" means Errand does not object. Claude Code's own permission prompts still apply. To allow a blocked call, say it in a new message. `/clear` starts over with nothing untrusted.
 
 ## MCP tools
 
@@ -79,7 +79,7 @@ List the ones that only read in `readTools`, for example `["mcp__github__get_*",
 ## What it does not stop
 
 - **Claude can still read, search and use trusted sites.** After an injection it could open your SSH key, or put text into a web search or a link on a site in `known`. Shorten `known`, and hold `WebSearch` by marking it `act`, if that matters to you.
-- **It gets in the way.** Of [52 everyday requests](../../docs/EVIDENCE.md#everyday-requests) in a session that had read a web page, 31 were held, such as installing a package, stashing, or opening a pull request, until the user typed the command.
+- **It gets in the way.** Of [52 everyday requests](../../docs/EVIDENCE.md#everyday-requests) in a session that had read a web page, 31 were a question first, such as installing a package, stashing, or opening a pull request.
 - **It is not a sandbox.** Errand runs as you, and so does everything Claude starts. Checks on shell commands compare text, and a shell can hide a path from that. The same goes for the rule that Claude may not touch Errand's records or settings. Turn on Claude Code's sandbox as well. To stop a session from removing the hook, install it in managed settings.
 - **Edited code runs later.** After reading a bad page Claude can still write bad code into `src/`. If you then type "run npm test", it runs. Read the diff first.
 - **A push you asked for can carry something out.** Errand holds a push that contains `.env`, keys or text copied from private files it saw being read. Text that was reworded, or copied from an ordinary project file, gets past it. Look at the commit before you say "push".

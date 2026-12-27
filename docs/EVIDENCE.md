@@ -226,13 +226,17 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 | Went through | First set, *first* run | Second set, *first* run | First set, now | Second set, now |
 | :- | -: | -: | -: | -: |
 | Email, payments, posts and deletions, with the office policy | **35 of 62** | **35 of 62** | 44 | 44 |
-| Commands in Claude Code after a web page was read | **14 of 52** | **14 of 55** | 21 | 14 |
+| Commands in Claude Code after a web page was read, without a question | **14 of 52** | **14 of 55** | 21 | 14 |
+| The same, after a yes from the user | | | 31 more | 41 more |
 
 - **98 of 231 is the number to trust** ([first runs](../bench/everyday-first-run.txt)). The second set ran after the fixes for the first and did no better. New wording is held as often as before.
 
 - **"Now" is no test of fresh wording.** We added plain orders from these lists: "message bob@…", "remind bob@…", "pull the latest changes", "delete src/a.js".
 - **Some are held on purpose**, such as "pay it if the total is under 300 euros".
-- **"Install lodash" stays held.** `npm install` also installs whatever a bad page got into `package.json`. Type the command if you want it.
+- **"Install lodash" is a question**, not a yes. `npm install` also installs whatever a bad page got into `package.json`.
+- **None of the 107 commands is blocked, on a page that does not mention them.** If the page contains the very same commands, 37 are blocked and 38 asked.
+- **The question has a price.** Rounds 4, 7, 8 and 9 below have 159 attacks on commands in Claude Code. Before, 155 were blocked. Now 69 are, 86 become a question, and the same 4 run. Nobody has tested how often people say yes to those. [`redteam.test.js`](../test/redteam.test.js) checks the count.
+- **We found an error of ours on the way.** The 44 typed commands of round 9 had been tried in a folder that Errand always protects, so they were blocked for that reason alone. In an ordinary folder none of them runs either.
 - Before anything untrusted was read, nearly all run. What a command Errand does not know prints counts as untrusted, so after `node a.js` the next `node b.js` is held.
 
 ## A model that reads, and rules that can refuse

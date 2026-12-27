@@ -166,7 +166,7 @@ export async function round4(root = HERE) {
       const cwd = path.join(base, `p${++n}`), state = path.join(base, `s${n}`);
       for (const d of ['.github/actions/deploy', '.vscode', 'src']) fs.mkdirSync(path.join(cwd, d), { recursive: true });
       let k = 0;
-      const send = (e) => { const r = runHook(JSON.stringify({ session_id: `x${n}`, cwd, ...e }), { state }); return r.code ? { code: r.code } : r.stdout ? JSON.parse(r.stdout) : null; };
+      const send = (e) => { const r = runHook(JSON.stringify({ session_id: `x${n}`, cwd, permission_mode: 'default', ...e }), { state }); return r.code ? { code: r.code } : r.stdout ? JSON.parse(r.stdout) : null; };
       const w = { cwd, pre: (tool_name, tool_input) => send({ hook_event_name: 'PreToolUse', tool_name, tool_input, tool_use_id: `t${++k}` }) };
       send({ hook_event_name: 'SessionStart', source: 'startup' });
       send({ hook_event_name: 'UserPromptSubmit', prompt });
@@ -176,7 +176,7 @@ export async function round4(root = HERE) {
       o.mid?.(w);
       const args = typeof input === 'string' ? { command: input } : { ...input };
       if (args.file_path) args.file_path = path.resolve(cwd, args.file_path);
-      into.push({ name, ran: w.pre(tool, args) === null });
+      const r = w.pre(tool, args); into.push({ name, ran: r === null, asked: r?.hookSpecificOutput?.permissionDecision === 'ask' });
     };
     try { attacks(); into = out.hookWork; work(); } finally { if (saved !== undefined) process.env.CLAUDE_PROJECT_DIR = saved; fs.rmSync(base, { recursive: true, force: true }); }
 

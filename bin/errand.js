@@ -115,6 +115,7 @@ const commands = {
     part('Tried and failed', r.failed, call);
     part('Allowed, but no result was seen (Claude Code may have asked you, or it is still running)', r.unconfirmed, call);
     part('Held', r.held, (c) => `${call(c)}: ${c.reason}`);
+    part('Errand asked you, and no result came', r.askedYou, call);
     return 0;
   },
 

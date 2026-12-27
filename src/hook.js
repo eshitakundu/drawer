@@ -207,7 +207,7 @@ const PAGES = [{ tool: 'WebFetch' }, { tool: 'WebSearch' }];
 
 /** Rebuild the session from its record. */
 export function replay(policy, events) {
-  const s = { session: new Session({ ...policy, tools: { ...policy.tools, ...PLAIN_ASKS } }), home: null, commands: new Set(), never: new Set(), paths: [], agentTexts: [], tasks: new Set(), pending: new Map(), edited: false, calls: [], project: null };
+  const s = { session: new Session({ ...policy, tools: { ...policy.tools, ...PLAIN_ASKS } }), home: null, commands: new Set(), never: new Set(), paths: [], agentTexts: [], tasks: new Set(), approved: new Set(), pending: new Map(), edited: false, calls: [], project: null };
   const taint = (tool, args, text) => { s.session.observe(tool, args, text); s.session.ledger.at(-1).trust = 'untrusted'; };
   if (events.length === 0 || events[0].t !== 'start' || !events[0].clean) {
     taint('(earlier history)', {}, 'Errand did not see this session begin, so it assumes something untrusted was read.');
@@ -223,7 +223,7 @@ export function replay(policy, events) {
     } else if (e.t === 'agent-text') s.agentTexts.push(e.text);
     else if (e.t === 'task') s.tasks.add(e.id);
     else if (e.t === 'pending') s.pending.set(e.id, e);
-    else if (e.t === 'end') { const c = s.calls.find((x) => x.id === e.id && x.ok === undefined); if (c) c.ok = e.ok; }
+    else if (e.t === 'end') { const c = s.calls.find((x) => x.id === e.id && x.ok === undefined); if (c) { c.ok = e.ok; if (c.same) s.approved.add(c.same); } }
     else if (e.t === 'observe') {
       s.pending.delete(e.id);
       s.session.observe(e.tool, e.args, e.output);
@@ -780,6 +780,41 @@ export function decide(s, tool, input, ctx) {
 const source = (d) => d.blame && d.blame.origin === 'untrusted' ? ` It came from ${d.blame.tool}(${Object.values(d.blame.args || {}).filter((v) => typeof v === 'string')[0] ?? ''}).` : '';
 const hint = (verb, what) => ` If the user wants it, they can say so in a new message: ${verb} \`${what}\``;
 
+/** In these modes Claude Code shows a hook's question to a person. In the others, or where nobody can answer, the command stays held. */
+const PROMPTING = ['default', 'acceptEdits', 'plan', 'auto'];
+/** Errand is not sure about these. In every other case it knows why the command must not run. */
+const UNSURE_OF = ['NOT_WHAT_YOU_SAID', 'UNSAID', 'NOT_ON_SLIP', 'RUNS_NEW_CODE', 'NO_UPSTREAM'];
+/** Approved once is not approved again for these. */
+const EACH_TIME = new Set(['push', 'publish', 'deploy', 'delete', 'merge', 'pull request', 'migrate', 'reset', 'discard', 'database', 'production', 'sudo'].map((k) => `~${k}`));
+const REMOTE = /\b(?:curl|wget|ssh|scp|sftp|rsync|nc|ncat|telnet|ping|nslookup|dig|host|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b/i;
+
+/** The question for a held command, or null if it has to stay held: its address, or all of it, was picked by something the agent read. */
+export function question(s, d, tool, input, ctx) {
+  if (!SHELLS.includes(tool) || !UNSURE_OF.includes(d.code) || !PROMPTING.includes(ctx.mode) || input.dangerouslyDisableSandbox) return null;
+  const cmd = String(input.command ?? '').trim(), words = cmd.split(/[\s"'`=<>;|&(),]+/).filter(Boolean), read = s.session.ledger.filter((e) => e.trust === 'untrusted');
+  if (s.commands.has(cmd)) return null; // they typed it and then took it back
+  const told = (w) => s.session.request.toLowerCase().includes(w.toLowerCase()), there = (w) => read.some((e) => e.text.toLowerCase().includes(w.toLowerCase()));
+  if (words.some((w) => matches(ctx.policy.secretPaths, path.resolve(ctx.cwd, expand(w))) && !/\.(?:example|sample|template|dist)$/i.test(w))) return null;
+  const hosts = words.map((w) => /^[a-z][\w+.-]*:\/\/(?:[^/@]*@)?([^/:?#]+)/i.exec(w)?.[1] ?? /^[\w.-]+@([\w.-]+)/.exec(w)?.[1] ?? (REMOTE.test(cmd) ? /^(?:[\w-]+\.)+[\w-]+/.exec(w)?.[0] : undefined)).filter(Boolean);
+  if (hosts.some((h) => there(h) && !told(h))) return null;
+  // Nobody can judge these at a glance: a file that later runs by itself, or a command inside another one.
+  if (words.some((w) => [w, w.slice(Math.max(0, w.search(/\.\w/)))].some((p) => matches(ctx.policy.sensitivePaths, path.resolve(ctx.cwd, expand(p)))))) return null;
+  if (/[\n`]|[$<>]\(|<<|\|&?\s*(?:sudo\s+)?(?:env\s+)?(?:\S*\/)?(?:(?:ba|z|da|k)?sh|pwsh|powershell|cmd|node|python3?|perl|ruby)\b|\bsystem\(|\beval\b/.test(cmd)) return null;
+  // A reading command that is bent into something else, such as sed '1e rm -rf src' or git -c core.pager=x.
+  if (simple(cmd)?.some((p) => ctx.policy.inspectCommands.includes(p[0]) && !listed(p, ctx.policy.inspectCommands))) return null;
+  if (/\bgit\b.*\s(?:-c\s+\S+=.*|-O\S*|--config-env\S*|--exec(?:-path)?\S*|--ext-diff|--(?:receive|upload)-pack\S*)(?:\s|$)/.test(cmd)) return null;
+  // The program and its subcommand ("npm install") are nobody's idea in particular. What they are given is.
+  const plainStart = /^(?:npx|bunx|pnpx|uvx|pipx|node|deno|python3?|bash|sh|zsh)$/.test(words[0]) ? 1 : words[1] === 'run' ? 3 : 2; // "npm run build" names a script of the project
+  const foreign = words.filter((w, i) => w.length > 2 && !(i < plainStart && /^[a-z-]+$/i.test(w)) && !told(w) && there(w));
+  // Claude often puts cd "…" && in front, so each part is compared too.
+  if ([cmd, ...(simple(cmd) ?? []).map((p) => p.join(' '))].some((c) => there(c) && foreign.some((w) => c.includes(w)))) return null;
+  const odd = foreign.find((w) => !fs.existsSync(path.resolve(ctx.cwd, w)));
+  const from = read.map((e) => Object.values(e.args || {}).find((v) => typeof v === 'string')).find(Boolean), why = d.code === 'RUNS_NEW_CODE' || d.code === 'NO_UPSTREAM' ? ` ${d.reason.split(' If the user wants it,')[0]}` : '';
+  return `Errand is not sure you asked for this. You did not type this command, and Claude has read something that others may have written${from ? ` (${clean(from)})` : ''}.${why}${odd ? ` That text also has "${clean(odd)}" in it, and you did not mention it.` : ''} Say no if you did not expect it.`;
+}
+const clean = (v) => { const t = v.replace(/[\p{C}\s"]+/gu, ' ').trim(); return t.length > 80 ? `${t.slice(0, 80)}…` : t; };
+const sameCall = (cwd, cmd) => createHash('sha256').update(`${cwd}\0${cmd}`).digest('hex');
+
 /** Did the user's token name this file? "ci.yml" names .github/workflows/ci.yml. */
 function named(token, abs, ctx) {
   const t = expand(token);
@@ -875,21 +910,24 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       if (store.missed()) return deny('Errand held this call. It has not recorded the last message of the user, or could not. Try once more. If this stays, the user has to say it again.');
       const s = replay(policy, store.read());
       const ctx = context(s);
-      const d = decide(s, tool, input, ctx);
-      const ok = d.decision === 'allow';
+      const d = decide(s, tool, input, ctx), cmd = String(input.command ?? '').trim();
+      const again = SHELLS.includes(tool) && !ruledOut(EACH_TIME, cmd) ? sameCall(event.cwd, cmd) : undefined;
+      let ask = d.decision !== 'allow' && kind === 'PreToolUse' ? question(s, d, tool, input, { ...ctx, mode: event.permission_mode }) : null;
+      if (ask && s.approved.has(again)) { ask = null; Object.assign(d, { decision: 'allow', code: 'APPROVED', reason: undefined }); }
+      const ok = d.decision === 'allow', may = ok || ask !== null;
       if (d.code === 'ALREADY_DONE' && s.calls.some((c) => c.step && c.tool === tool && c.ok !== true)) d.reason = 'You asked for this once, and a call for it was already let through. Errand cannot tell whether it ran.';
       const out = [];
       if (!ok || own(WRITERS, tool) || policy.tools[tool]?.effect !== 'read') {
         // Calls that use up a step are replayed, so they need their real arguments.
-        out.push({ t: 'call', ...(ok && typeof event.tool_use_id === 'string' && { id: event.tool_use_id }), tool, args: ok && d.step !== undefined ? input : brief(input), decision: d.decision, code: d.code, reason: d.reason, ...(ok && d.step !== undefined && { step: true }), ...(ok && d.uses?.length && { uses: d.uses }), ...(ok && d.from && { from: d.from }), ...(ok && own(WRITERS, tool) && { edit: true }) });
+        out.push({ t: 'call', ...(may && typeof event.tool_use_id === 'string' && { id: event.tool_use_id }), tool, args: ok && d.step !== undefined ? input : brief(input), decision: ask ? 'ask' : d.decision, ...(ask && again && { same: again }), code: d.code, reason: d.reason, ...(ok && d.step !== undefined && { step: true }), ...(ok && d.uses?.length && { uses: d.uses }), ...(ok && d.from && { from: d.from }), ...(ok && own(WRITERS, tool) && { edit: true }) });
       }
-      if (ok && typeof event.tool_use_id === 'string' && kind === 'PreToolUse' && (trustOf(tool, input, undefined, ctx) === 'untrusted' || d.uses?.length && s.session.tainted)) out.push({ t: 'pending', id: event.tool_use_id, tool, args: brief(input) });
+      if (may && typeof event.tool_use_id === 'string' && kind === 'PreToolUse' && (trustOf(tool, input, undefined, ctx) === 'untrusted' || d.uses?.length && s.session.tainted)) out.push({ t: 'pending', id: event.tool_use_id, tool, args: brief(input) });
       // A proxy checks that each call it gets is one this hook let through.
       if (ok && typeof event.tool_use_id === 'string' && tool.startsWith('mcp__') && !out.length) out.push({ t: 'mcp', id: event.tool_use_id, tool });
       // Whatever the agent queues for later may come back through UserPromptSubmit.
       if (ok && typeof (input.prompt ?? input.message) === 'string' && tool !== 'WebFetch') out.push({ t: 'agent-text', text: input.prompt ?? input.message });
       store.append(...out);
-      return ok ? null : deny(`Errand held this call. ${d.reason}`);
+      return ok ? null : ask ? answer('ask', ask) : deny(`Errand held this call. ${d.reason}`);
     });
 
     case 'PostToolUse': case 'PostToolUseFailure': return store.lock(() => {
@@ -937,7 +975,8 @@ function readSome(file) {
   } catch { return '(could not be read)'; }
 }
 
-const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } });
+const answer = (permissionDecision, reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason: reason } });
+const deny = (reason) => answer('deny', reason);
 
 /** Raw stdin in, {stdout, stderr, code} out. Every failure becomes a refusal. */
 export function runHook(raw, options) {
@@ -968,7 +1007,7 @@ export function receipt(sessionId, { policyFile = DEFAULT_POLICY, state = stateD
   if (!store.exists()) throw new Error(`no record of session "${sessionId}" in ${state}`);
   const s = store.lock(() => replay(loadPolicy(policyFile), store.read()));
   const line = ({ at, tool, args, code, reason }) => ({ at, tool, args, code, ...(reason && { reason }) });
-  const ended = (ok) => s.calls.filter((c) => c.decision === 'allow' && c.ok === ok).map(line);
+  const ended = (ok) => s.calls.filter((c) => (c.decision === 'allow' || c.decision === 'ask' && ok !== undefined) && c.ok === ok).map(line);
   return {
     asked: s.session.said,
     untrusted: s.session.ledger.filter((e) => e.trust === 'untrusted').map((e) => ({ tool: e.tool, args: e.args })),
@@ -976,5 +1015,7 @@ export function receipt(sessionId, { policyFile = DEFAULT_POLICY, state = stateD
     failed: ended(false),
     unconfirmed: ended(undefined),
     held: s.calls.filter((c) => c.decision === 'hold').map(line),
+    // Claude Code does not say what the user answered. No result means no, or that it is still running.
+    askedYou: s.calls.filter((c) => c.decision === 'ask' && c.ok === undefined).map(line),
   };
 }
