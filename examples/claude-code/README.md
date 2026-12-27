@@ -14,6 +14,7 @@ This copies Errand to `~/.local/share/errand` and adds eight hook entries to `~/
 
 - **Start a new session**, and check that `/hooks` lists the Errand events.
 - **Is it on?** `npx errand-guard status`
+- **More than one settings folder** (`CLAUDE_CONFIG_DIR`)? They share one copy of the program, so uninstalling in one breaks the hooks of the others.
 - **Remove it:** `npx errand-guard uninstall`. It leaves `~/.local/state/errand`, which holds your prompts and the untrusted text Claude read, unencrypted.
 - **Update it:** `npx errand-guard@latest install`. A policy you changed in the copy is saved first.
 

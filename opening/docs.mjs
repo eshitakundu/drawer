@@ -39,10 +39,17 @@ function link(href, from) {
   return (page(file) ?? `${REPO}/blob/HEAD/${file}`) + (hash ? `#${hash}` : '');
 }
 
+/** A picture in docs/ is on the site at the same address. site.mjs copies them. */
+function image(href, from) {
+  const file = posix.join(posix.dirname(from), href);
+  if (!/^docs\/[\w-]+\.png$/.test(file) || !existsSync(at(file))) throw new Error(`${from} shows ${href}, which is not a picture in docs/`);
+  return `/${file}`;
+}
+
 function render(md, from) {
   const heads = [];
   const marked = new Marked({
-    walkTokens(t) { if (t.type === 'link' && !t.href.startsWith('mailto:')) t.href = link(t.href, from); },
+    walkTokens(t) { if (t.type === 'link' && !t.href.startsWith('mailto:')) t.href = link(t.href, from); if (t.type === 'image') t.href = image(t.href, from); },
     renderer: {
       link({ href, tokens }) { return href.startsWith('mailto:') && this.parser.parseInline(tokens); }, // the addresses are made up; false means the usual link
       heading({ tokens, depth, text }) {
