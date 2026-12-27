@@ -65,7 +65,11 @@ function render(md, from) {
 }
 
 export function docs(out, HOUND) {
-  const shell = read('opening/docs.html'), write = (name, slots) => writeFileSync(`${out}/${name}.html`, shell.replace(/\{\{(\w+)\}\}/g, (_, k) => ({ HOUND, ...slots })[k]));
+  const shell = read('opening/docs.html'), write = (name, slots) => {
+    const [, H1] = slots.BODY.match(/^<h1>(.*?)<\/h1>/); // the title goes on the cover
+    slots = { HOUND, ...slots, H1, BODY: slots.BODY.replace(/^<h1>.*?<\/h1>/, '') };
+    writeFileSync(`${out}/${name}.html`, shell.replace(/\{\{(\w+)\}\}/g, (_, k) => slots[k]));
+  };
   mkdirSync(`${out}/docs`, { recursive: true });
   const built = PAGES.map(([file, url, name, about, md]) => ({ url, name, about, ...render(md?.() ?? read(file), file) }));
 

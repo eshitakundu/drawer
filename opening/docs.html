@@ -17,25 +17,26 @@
 @font-face{font-family:Gloock;src:url(/gloock.woff2) format("woff2");font-display:swap}
 @media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
 *{margin:0;box-sizing:border-box}
-html{background:#f0ece1 url("/{{HOUND}}/paper.webp") 0 0/480px;color:var(--ink);font:500 17px/1.65 Host,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scroll-padding-top:32px;--deep:#3a0003;--red:#e5301f;--bone:#f4f1ea;--ink:#0a0a0a;--line:#cdc7bb;--edge:clamp(20px,4.4vw,72px)}
+html{background:linear-gradient(#f3efe5a6,#f3efe5a6),#f0ece1 url("/{{HOUND}}/paper.webp") 0 0/480px;color:var(--ink);font:500 17px/1.65 Host,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scroll-padding-top:32px;--deep:#3a0003;--red:#e5301f;--bone:#f4f1ea;--ink:#0a0a0a;--line:#cdc7bb;--edge:clamp(20px,4.4vw,72px)}
 a{color:inherit;text-underline-offset:.2em;text-decoration-color:var(--red);text-decoration-thickness:2px}a:hover{background:var(--red)}
 :focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .skip{position:absolute;left:-999px}.skip:focus{left:var(--edge);top:8px;z-index:9;background:var(--bone);color:var(--ink);padding:8px 14px}
 
-header{position:relative;background:var(--deep);color:var(--bone);display:flex;justify-content:space-between;align-items:center;padding:16px var(--edge);height:150px;align-items:flex-start;overflow:clip}
-header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}header a:hover{background:none;text-decoration:underline;text-decoration-color:currentColor}.top{display:flex;gap:28px;position:relative;z-index:1}
-/* The hound stands on the page. Point at it and it shows its fur. */
-.hound{position:absolute;bottom:0;left:max(calc(var(--edge) + 260px),30vw);height:110%;aspect-ratio:16/10;transform:translateX(-46%)}.hound img{position:absolute;inset:0;width:100%;height:100%}.hound .fur{opacity:0;transition:opacity .25s}.hound:hover .fur{opacity:1}
+header{background:var(--deep);color:var(--bone);padding:16px var(--edge) 0}.bar{display:flex;justify-content:space-between;align-items:center}
+header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}header a:hover{background:none;text-decoration:underline;text-decoration-color:currentColor}.top{display:flex;gap:28px}
+/* The cover: the title stands over the text, and the hound sits on the paper and looks at it. Point at it and it shows its fur. */
+.cover{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:28px;padding-left:calc(220px + clamp(40px,6vw,96px))}.cover h1{padding:36px 0 40px}
+.hound{--h:clamp(170px,17vw,250px);position:relative;overflow:hidden;width:calc(.86*var(--h));height:var(--h)}.hound img{position:absolute;bottom:-2.6%;right:-55%;height:100%;width:auto;aspect-ratio:16/10;transform:scaleX(-1);max-width:none}.hound .fur{opacity:0;transition:opacity .25s}.hound:hover .fur{opacity:1}
 
 .body{display:grid;grid-template-columns:220px minmax(0,780px);gap:clamp(40px,6vw,96px);padding:52px var(--edge) 96px}
-.body:not(:has(.side)){grid-template-columns:minmax(0,780px)}
+.body:not(:has(.side)){grid-template-columns:minmax(0,780px)}header:not(:has(~.body .side)) .cover{padding-left:0}main>:first-child{margin-top:0}
 .side{position:sticky;top:32px;align-self:start;max-height:calc(100vh - 64px);overflow-y:auto;font-size:16px;line-height:1.4}
 .side ul{list-style:none;padding:0}.side a{display:block;padding:7px 0;text-decoration:none}.side a:hover{background:none;text-decoration:underline}.side [aria-current]{font-weight:700;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:3px}
 .side ul ul{margin:2px 0 10px;padding-left:14px;font-size:15px}.side ul ul a{padding:5px 0}
 
 main{overflow-wrap:break-word}
 h1,h2,h3{font-family:Gloock,Georgia,serif;font-weight:400;letter-spacing:-.01em;word-spacing:.05em;line-height:1.1;text-wrap:balance}
-h1{font-size:clamp(46px,6vw,84px);letter-spacing:-.018em;line-height:1;margin-bottom:28px}h2{font-size:36px;margin:68px 0 16px}h3{font-size:26px;margin:46px 0 12px}h4{font-size:18px;font-weight:700;margin:36px 0 10px}
+h1{font-size:clamp(46px,6vw,84px);letter-spacing:-.018em;line-height:1}h2{font-size:36px;margin:68px 0 16px}h3{font-size:26px;margin:46px 0 12px}h4{font-size:18px;font-weight:700;margin:36px 0 10px}
 h2 a,h3 a,h4 a{text-decoration:none}h2 a:hover,h3 a:hover,h4 a:hover{background:none;text-decoration:underline;text-decoration-color:var(--red)}
 main p,main ul,main ol,main pre,.wide{margin:0 0 18px}main ul,main ol{padding-left:22px}main li{margin:6px 0}main li>pre{margin:12px 0}
 strong{font-weight:700}
@@ -46,7 +47,7 @@ pre{background:var(--ink);color:var(--bone);border-radius:4px;padding:18px 20px;
 footer{background:var(--ink);color:var(--bone);padding:20px var(--edge);font-size:16px;display:flex;flex-wrap:wrap;gap:0 28px}footer>*{line-height:44px}footer>a{text-decoration:none}footer a:hover{background:none;text-decoration:underline}
 
 @media(max-width:900px){
- header{height:176px}.top{gap:22px}.hound{height:76%;left:50%;transform:translateX(-75%)}
+ .top{gap:22px}.cover{padding-left:0;gap:12px}.cover h1{padding:28px 0 26px}.hound{--h:clamp(112px,32vw,220px)}
  .body{display:block;padding-top:26px}
  .side{position:static;max-height:none;margin-bottom:34px;padding-bottom:14px;border-bottom:2px solid var(--ink)}.side ul ul{display:none}.side>ul{display:flex;flex-wrap:wrap;gap:0 20px}.side a{padding:10px 0}
  h1{font-size:clamp(42px,11.5vw,72px)}h2{font-size:31px;margin-top:54px}h3{font-size:24px}
@@ -56,7 +57,7 @@ footer{background:var(--ink);color:var(--bone);padding:20px var(--edge);font-siz
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
-<header><a class="brand" href="/" aria-label="Errand, home"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="#f3f4f7" stroke-width="13"/><path clip-path="url(#r)" fill="#f3f4f7" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg></a><span class="hound" aria-hidden="true"><img src="/{{HOUND}}/hollow.webp" alt=""><img class="fur" src="/{{HOUND}}/walk.webp" alt=""></span><nav class="top" aria-label="Site"><a href="/demo">Demo</a><a href="/docs">Docs</a><a href="https://github.com/eshitakundu/drawer">GitHub</a></nav></header>
+<header><div class="bar"><a class="brand" href="/" aria-label="Errand, home"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="#f3f4f7" stroke-width="13"/><path clip-path="url(#r)" fill="#f3f4f7" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg></a><nav class="top" aria-label="Site"><a href="/demo">Demo</a><a href="/docs">Docs</a><a href="https://github.com/eshitakundu/drawer">GitHub</a></nav></div><div class="cover"><h1>{{H1}}</h1><span class="hound" aria-hidden="true"><img src="/{{HOUND}}/shape.webp" alt=""><img class="fur" src="/{{HOUND}}/sit.webp" alt=""></span></div></header>
 <div class="body">{{NAV}}<main id="main">{{BODY}}</main></div>
 <footer><span>Errand is made by <a href="https://eshita.dev">Eshita Kundu</a>. Open source, MIT licence.</span><a href="/docs/report">Report a bypass</a></footer>
 </body>

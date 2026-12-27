@@ -1,5 +1,6 @@
 import * as T from 'three';
-import bin from './dog.bin';import meta from './dog.json';import lobin from './lo.bin';import lometa from './lo.json';
+import bin from './dog.bin';import meta from './dog.json';import lobin from './lo.bin';import lometa from './lo.json';import sitbin from './sit.bin';import sitmeta from './sit.json';
+const SITS=window.pose==='sit'; // the page says which body it wants before this runs
 const {PI,sin,cos,min,max,abs,exp,tan,atan2,hypot}=Math,TAU=2*PI;
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches,live=location.hash.includes('live');
 const canvas=document.querySelector('canvas'),root=document.documentElement;
@@ -55,7 +56,7 @@ float n3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(h
 const load=(bin,{nv,nf,scale})=>{const buf=bin.buffer.slice(bin.byteOffset,bin.byteOffset+bin.byteLength);let at=0;const take=(K,n)=>{const a=new K(buf,at,n);at+=a.byteLength;return a};
  const q=take(Int16Array,nv*3),ix=take(Uint16Array,nf*3),nr=take(Int8Array,nv*3),co=take(Uint8Array,nv*2),si=take(Uint8Array,nv*4),sw=take(Uint8Array,nv*4),g=new T.BufferGeometry,B=(n,a,k,z)=>g.setAttribute(n,new T.BufferAttribute(a,k,z));
  B('position',Float32Array.from(q,x=>x/32767*scale),3);g.setIndex(new T.BufferAttribute(ix,1));B('normal',nr,3,true);B('coat',co,2,true);B('skinIndex',si,4);B('skinWeight',sw,4,true);return g};
-const hi=load(bin,meta),lo=load(lobin,lometa),BN=meta.bones;
+const hi=SITS?load(sitbin,sitmeta):load(bin,meta),lo=load(lobin,lometa),BN=(SITS?sitmeta:meta).bones;
 const bones=BN.map(()=>{const b=new T.Bone;b.matrixAutoUpdate=false;sc.add(b);return b}),I=new T.Matrix4,skel=new T.Skeleton(bones,bones.map(()=>I.clone())),B=Object.fromEntries(BN.map((n,i)=>[n,bones[i].matrix]));
 const skin=o=>new T.ShaderMaterial({uniforms:{...G,uDim:{value:1},uWet:{value:0},...o},vertexShader:`#include <common>
 #include <skinning_pars_vertex>
@@ -81,6 +82,7 @@ const put=(g,m,o)=>{const d=new T.SkinnedMesh(g,m);d.bindMode='detached';d.bind(
 const body=put(hi,skin(),0),wet=put(lo,skin({uDim:{value:.34},uWet:{value:1}}),-5);wet.scale.z=-1;
 // ---- its coat: single scratches that follow the body, each lit once at the root
 const AX={body:[-1,0,-.12],neck:[-.62,0,-.78],head:[-1,0,.30],earl:[-.15,.12,1],earr:[-.15,-.12,1],t0:[-.7,0,-.7],t1:[-.4,0,-1],t2:[-.4,0,-1]};for(const l of['fl','fr','bl','br']){const f=l[0]=='f';AX[l+'u']=f?[-.25,0,-1]:[.35,0,-1];AX[l+'l']=f?[.12,0,-1]:[-.72,0,-.7];AX[l+'p']=f?[.15,0,-1]:[.12,0,-1]}
+if(SITS)Object.assign(AX,{body:[-.62,0,-.78],neck:[-.5,0,-.86],t0:[-.8,0,-.6],t1:[-1,0,0],t2:[-1,0,.05]},...['fl','fr'].map(l=>({[l+'u']:[-.1,0,-1],[l+'l']:[.1,0,-1],[l+'p']:[.12,0,-1]})),...['bl','br'].map(l=>({[l+'u']:[-.45,0,-.9],[l+'l']:[-.65,0,-.75],[l+'p']:[1,0,-.1]})));
 const HB=52000,HE=60000,uB={value:bones.map(()=>new T.Matrix4)},hairG=(()=>{const P=hi.attributes.position.array,M=hi.attributes.normal.array,I_=hi.index.array,SI=hi.attributes.skinIndex.array,SW=hi.attributes.skinWeight.array,CO=hi.attributes.coat.array,nf=I_.length/3;
  let sd=7;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647},near=[];for(let f=0;f<nf;f++){const a=I_[f*3]*3;if(P[a+1]<.04&&hypot(P[a]-1.285,P[a+1]+.105,P[a+2]-2.252)<.26)near.push(f)}
  const n=HB+HE,root=new Float32Array(n*4),nor=new Float32Array(n*4),flow=new Float32Array(n*4),bi=new Float32Array(n),d=V(0,0,0),m=V(0,0,0);
@@ -241,7 +243,7 @@ function frame(now){
 sky.visible=glow.visible=mist.visible=dust.visible=drops.visible=wet.visible=false;sc.children.filter(m=>m.renderOrder===-4).forEach(m=>m.visible=false);
 
 // t<0: walks in from the left, in profile, then turns a little to the front and stops at t=0. 0..6: stands and watches, a loop.
-const bump=(t,a,b,e=.5)=>ss((t-a)/e)*(1-ss((t-b)/e)),SPEED=2.35,STRIDE=1.5,SLOW=.9,FAR=6.6;
+const bump=(t,a,b,e=.5)=>ss((t-a)/e)*(1-ss((t-b)/e)),SPEED=1.35,STRIDE=1.5,SLOW=1.2,FAR=6.6;
 const dist=t=>{const u=-t;return u<=0?0:u<SLOW*2?SPEED*u*u/(4*SLOW):SPEED*(u-SLOW)};
 const head=d=>.86*ss(d/3.2);
 const place=d=>{let x=0,y=0;const n=60,h=d/n;for(let i=0;i<n;i++){const a=head((i+.5)*h);x-=cos(a)*h;y-=sin(a)*h}return[x,y,head(d)]};
@@ -258,6 +260,22 @@ window.held=(t,mask,W_=1440,H_=900)=>{R.setPixelRatio(1);R.setSize(W_,H_,false);
  phase=2.1;G.uT.value=t;G.uSun.value=SUN;pose(t,0,0,0);pu.copy(pupil).applyMatrix4(B.head);hairU.uE.value.copy(pu);eyeM.matrix.multiplyMatrices(B.head,eyeRest);eyeM.matrixWorldNeedsUpdate=true;eyeU.uOpen.value=1-.95*on*exp(-(((k-2.4)/.07)**2));eyeU.uLook.value.set(0,0);
  const f=19.5;cam.fov=f;cam.aspect=W_/H_;cam.near=.05;cam.far=80;cam.position.set(1.7,-5.2,2.3);cam.lookAt(.75,0,2.0);cam.setViewOffset(W_,H_,.2*W_,0,W_,H_);cam.updateProjectionMatrix();cam.updateMatrixWorld();bones.forEach((b,i)=>uB.value[i].copy(b.matrix));hairU.uHP.value=2*tan(f*PI/360)/H_;hairU.uLeft.value=0;hairU.uNear.value=0;
  const go=c=>{R.setClearColor(c,1);R.clear();R.render(sc,cam);return R.domElement.toDataURL('image/png')};return mask?[go(0),go(0xffffff)]:[go(0xe5301f)]};
+
+// Sitting has a body of its own (sculpt.py sit), so only the neck, head, ears and tail move.
+function sit(t){const c=TAU/6,I0=base.identity();for(const n of BN)B[n].copy(I0);
+ rot(B.neck,I0,.66,0,1.50,P_.neck+.010*sin(t*c*2),.10*P_.look);rot(B.head,B.neck,1.03,0,2.16,P_.head+.012*sin(t*c-.7),P_.turn+.26*P_.look,.05*P_.look);
+ for(const[n,s]of[['earl',1],['earr',-1]]){const f=s>0?P_.earl:P_.earr;rot(B[n],B.head,1.06,.08*s,2.30,.17*f,s*.12*f)}
+ rot(B.t1,B.t0,-.50,0,.05,0,.10*sin(t*c));rot(B.t2,B.t1,-.82,0,.05,0,.16*sin(t*c-.9))}
+const sitting=(t,mask,W_,H_)=>{R.setPixelRatio(1);R.setSize(W_,H_,false);G.uT.value=t;G.uSun.value=SUN;sit(t);pu.copy(pupil).applyMatrix4(B.head);hairU.uE.value.copy(pu);eyeM.matrix.multiplyMatrices(B.head,eyeRest);eyeM.matrixWorldNeedsUpdate=true;
+ const f=29;cam.fov=f;cam.aspect=W_/H_;cam.near=.05;cam.far=80;cam.position.set(2.8,-5.7,1.6);cam.lookAt(.1,0,1.385);cam.clearViewOffset();cam.updateProjectionMatrix();cam.updateMatrixWorld();
+ bones.forEach((b,i)=>uB.value[i].copy(b.matrix));hairU.uHP.value=2*tan(f*PI/360)/H_;hairU.uLeft.value=0;hairU.uNear.value=0;
+ const go=c=>{R.setClearColor(c,1);R.clear();R.render(sc,cam);return R.domElement.toDataURL('image/png')};return mask?[go(0),go(0xffffff)]:[go(0x0a0a0a)]};
+// The third film: it sits and watches. 0..6, a loop.
+window.sit=(t,mask,W_=1440,H_=900)=>{const k=(t%6+6)%6;
+ Object.assign(P_,{neck:0,head:0,turn:-.10,look:-.95*bump(k,1.1,2.9,.6),earl:exp(-(((k-.75)/.10)**2)),earr:exp(-(((k-3.45)/.10)**2))});eyeU.uOpen.value=1-.95*(exp(-(((k-2.05)/.07)**2))+exp(-(((k-5.0)/.07)**2)));eyeU.uLook.value.set(P_.look*.12,0);return sitting(t,mask,W_,H_)};
+// The fourth: sitting, it turns its head to you and stares. t<0 the turn, 0..6 the stare, a loop.
+window.turn=(t,mask,W_=1440,H_=900)=>{const q=ss((t+.85)/.6),low=ss((t+.6)/.6),k=(t%6+6)%6,on=t>=0?1:0;
+ Object.assign(P_,{neck:.05*low,head:.10*low,turn:-.10-.86*q,look:-.5*q,earl:.6*exp(-(((t+.75)/.1)**2))+on*.6*exp(-(((k-3.6)/.1)**2)),earr:.8*exp(-(((t+.65)/.1)**2))});eyeU.uOpen.value=1-.95*on*exp(-(((k-2.4)/.07)**2));eyeU.uLook.value.set(0,0);return sitting(t,mask,W_,H_)};
 
 window.shot=(o)=>{const w=o.w||1600,h=o.h||1000;R.setPixelRatio(1);R.setSize(w,h,false);Object.assign(P_,{neck:0,head:0,turn:0},o.pose);G.uT.value=4;G.uSun.value=o.sun??1;phase=o.phase??2.1;pose(4,0,o.walk||0,0);
  pu.copy(pupil).applyMatrix4(B.head);hairU.uE.value.copy(pu);eyeM.matrix.multiplyMatrices(B.head,eyeRest);eyeM.matrixWorldNeedsUpdate=true;eyeU.uOpen.value=1;eyeU.uRim.value=o.rim||0;eyeU.uLook.value.set(o.lx||0,o.ly||0);

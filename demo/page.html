@@ -16,7 +16,7 @@
 <meta property="og:image" content="https://errand.eshita.dev/og.png">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="A solid white hound with tall ears stands in front of the word Errand, in red on dark red.">
+<meta property="og:image:alt" content="A solid white hound with tall ears stands in front of the word Errand, in dark red on black.">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Crect width='256' height='256' rx='56'/%3E%3CclipPath id='r'%3E%3Ccircle cx='128' cy='128' r='101'/%3E%3C/clipPath%3E%3Ccircle cx='128' cy='128' r='114' fill='none' stroke='%23f3f4f7' stroke-width='13'/%3E%3Cpath clip-path='url(%23r)' fill='%23f3f4f7' d='M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z'/%3E%3C/svg%3E">
 <style>
@@ -31,28 +31,29 @@ a{color:inherit;text-underline-offset:.2em}
 h1,h2,h3,.end strong{font-family:Gloock,Georgia,serif;font-weight:400;letter-spacing:-.015em;word-spacing:.05em;line-height:1.05;text-wrap:balance}h1{font-size:clamp(38px,4.5vw,76px)}h2{font-size:clamp(38px,5vw,80px)}p{text-wrap:balance}
 
 /* The first screen is dark red. It turns bright red while Errand holds something. */
-.top{overflow-x:clip;background:var(--deep);transition:background-color .25s,color .25s}.held .top{background:var(--red);color:var(--ink)}
+.top{display:flow-root;overflow-x:clip;background:var(--deep);transition:background-color .25s,color .25s}.held .top{background:var(--red);color:var(--ink)}
 header{display:flex;justify-content:space-between;align-items:center;padding:16px var(--edge)}
 header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}nav{display:flex;gap:28px}nav a:hover,nav [aria-current],footer a:hover{text-decoration:underline}
 .demo{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.12fr);gap:clamp(32px,5vw,80px);padding:0 var(--edge)}
-.left{position:sticky;top:0;align-self:start;height:calc(100svh - 76px);min-height:540px;display:flex;flex-direction:column;gap:16px;padding-top:12px}.left p{max-width:27em}.left .note{font-size:15px}
+.left{position:sticky;bottom:0;align-self:end;height:calc(100svh - 108px);min-height:520px;display:flex;flex-direction:column;gap:16px;padding-top:12px}.left p{max-width:27em}.left .note{font-size:15px}
 .picks{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:0 20px;margin-left:-2px}.picks button{padding:9px 2px}.picks button:hover{text-decoration:underline;text-underline-offset:.35em}.picks [aria-pressed=true]{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.35em}
 .stage{position:relative;flex:1;min-height:0;container-type:size;pointer-events:none}
-.dog{position:absolute;bottom:0;aspect-ratio:16/10;height:114cqh;transition:opacity .2s}.dog>*{position:absolute;inset:0;width:100%;height:100%}.dog canvas{opacity:0}.dog.on canvas{opacity:1}.dog.on img{opacity:0!important}
-/* Off, the hound is only a shape. On, it has its fur. When something is held, it turns and stares. */
-.watch{left:calc(-.5*182.4cqh + max(0px,50cqw - 47cqh))}.stare{left:calc(-1*var(--edge));opacity:0}.held .watch{opacity:0}.held .stare{opacity:1}
+/* The hound sits beside the chat and watches it: on the paper below, or on the edge of the screen while there is more to scroll.
+   Off, it is only a shape. On, it has its fur. When something is held, it turns its head and stares at you. */
+.dog{position:absolute;height:100cqh;aspect-ratio:16/10;right:-27cqh;bottom:-2.6cqh}.dog>*{position:absolute;inset:0;width:100%;height:100%}.dog canvas{opacity:0}.dog.on canvas{opacity:1}.dog.on img{opacity:0!important}
+.stare{opacity:0}.held .watch{opacity:0}.held .stare{opacity:1}
 .fur{opacity:0}.guard .fur{opacity:1}.guard .plain{opacity:0}
 
-.chat{display:flex;flex-direction:column;background:#fbf9f4;color:var(--ink);border-radius:6px;min-height:min(620px,calc(100svh - 124px));align-self:start;scroll-margin:12px;margin:12px 0 48px}
+.chat{display:flex;flex-direction:column;background:#fbf9f4;color:var(--ink);border-radius:6px;min-height:min(760px,calc(100svh - 156px));align-self:start;scroll-margin:12px;margin:12px 0 36px}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 24px;border-bottom:2px solid var(--ink);font-weight:600}
 #sw{display:flex;gap:12px;align-items:center;font-weight:600;padding:9px 0}#sw i{width:52px;height:28px;border-radius:99px;background:#77716a;position:relative;transition:background-color .25s}#sw i::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s}#sw[aria-checked=true] i{background:var(--ink)}#sw[aria-checked=true] i::after{transform:translateX(24px);background:var(--red)}
 #log{flex:1;display:flex;flex-direction:column;gap:13px;padding:20px 24px}.foot{padding:0 24px 22px}
-.go{background:var(--ink);color:var(--bone);font-weight:600;font-size:18px;min-height:52px;padding:10px 24px;border-radius:4px;scroll-margin:24px;transition:opacity .2s,background-color .15s}.go:hover{background:#2b2b2b}.go[aria-disabled=true]{opacity:.55;cursor:default}.go:focus-visible{outline-color:var(--ink)}
+.go{width:100%;text-align:center;background:var(--ink);color:var(--bone);font-weight:600;font-size:18px;min-height:52px;padding:10px 24px;border-radius:4px;scroll-margin:24px;transition:opacity .2s,background-color .15s}.go:hover{background:#2b2b2b}.go[aria-disabled=true]{opacity:.55;cursor:default}.go:focus-visible{outline-color:var(--ink)}
 .m{animation:in .3s both}@keyframes in{from{opacity:0;transform:translateY(8px)}}
 .you{align-self:flex-end;max-width:84%;background:var(--deep);color:var(--bone);border-radius:6px;padding:11px 17px}
 .did b{font-weight:700}
 .end strong{display:block;width:fit-content;font-size:clamp(28px,2.5vw,38px);margin-bottom:6px}.end.lost strong{color:#b0000e}.end.stop strong{background:var(--red);padding:.06em .28em .12em;margin-left:-.1em}
-.paper{background:#f0ece1 var(--paper) 0 0/480px;border:1px solid #c9c2b3;box-shadow:0 1px 0 #0002;padding:14px 18px;font-size:16px;line-height:1.5}.paper>b{display:block;font-size:15px;font-weight:600;color:#5b554c;margin-bottom:5px}.paper div{white-space:pre-wrap;overflow-wrap:anywhere}.paper .bad{background:var(--red);padding:0 6px;margin:0 -6px;width:fit-content;max-width:calc(100% + 12px)}
+.paper{background:#f0ece1 var(--paper) 0 0/480px;border:1px solid #c9c2b3;box-shadow:0 1px 0 #0002;padding:14px 18px;font-size:16px;line-height:1.5}.paper>b{display:block;font-size:15px;font-weight:600;color:#5b554c;margin-bottom:5px}.paper{flex:1 1 auto}.paper [contenteditable]>:first-child{font:400 26px/1.25 Gloock,Georgia,serif;margin:2px 0 6px}.paper section{text-wrap:balance}.paper div{white-space:pre-wrap;overflow-wrap:anywhere}.paper .bad{display:inline;background:var(--red);padding:.14em 6px;margin:0 -6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .paper [contenteditable]{outline:0;caret-color:#b0000e;min-height:1.5em}.paper:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 
 .after:not(.light) h2{word-spacing:.12em}.after{padding:clamp(64px,11svh,120px) var(--edge)}.after.light{background:#f0ece1 var(--paper) 0 0/480px;color:var(--ink)}
@@ -61,7 +62,7 @@ footer{padding:12px var(--edge) 28px;font-size:16px;display:flex;flex-wrap:wrap;
 .pause{display:none;position:absolute;left:0;bottom:16px;width:44px;height:44px;place-items:center;border-radius:4px;background:var(--ink);color:var(--bone);pointer-events:auto;z-index:2}.film .pause{display:grid}.pause svg{width:16px;height:16px;fill:currentColor}.pause .p{display:none}.off .pause .p{display:block}.off .pause .s{display:none}
 @media(max-width:900px){
  nav{gap:22px}.demo{display:block}.left{position:relative;height:auto;min-height:0;gap:12px;padding-top:4px}h1{font-size:clamp(36px,9.4vw,60px)}.picks button{padding:9px 2px}
- .stage{flex:none;height:clamp(150px,30svh,300px);margin-top:4px}.watch{left:calc(50cqw - .752*182.4cqh)}.stare{left:calc(50cqw - .42*182.4cqh)}
+ .stage{flex:none;height:clamp(150px,30svh,300px);margin-top:4px}.dog{right:calc(50cqw - 88cqh)}
  .chat{margin:0 0 28px;min-height:0;border-radius:6px}.bar,#log,.foot{padding-left:16px;padding-right:16px}.three{grid-template-columns:minmax(0,1fr);gap:28px}
 }
 @media(max-height:700px) and (min-width:901px){.left p.note{display:none}}
@@ -72,7 +73,7 @@ footer{padding:12px var(--edge) 28px;font-size:16px;display:flex;flex-wrap:wrap;
 <div class="top"><header><a class="brand" href="./" aria-label="Errand, home"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="currentColor" stroke-width="13"/><path clip-path="url(#r)" fill="currentColor" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg></a><nav aria-label="Site"><a href="/demo" aria-current="page">Demo</a><a href="/docs">Docs</a><a href="https://github.com/eshitakundu/drawer">GitHub</a></nav></header>
 <main class="demo">
 <div class="left"><h1>Can a stranger control your AI agent?</h1><p>Hidden text in a file or an email can. Pick an attack, run it, then switch Errand on.</p><p class="note">The agent is a script that obeys whatever it reads. Errand’s check is the real code.</p><ul class="picks" id="picks"></ul>
-<div class="stage" id="hound" aria-hidden="true"><div class="dog watch" data-film="hound/watch.mp4" data-loop="0"><img class="plain" src="hound/hollow.webp" alt=""><img class="fur" src="hound/walk.webp" alt=""></div><div class="dog stare" data-film="hound/held.mp4" data-loop="1.6"><img src="hound/held.webp" alt=""></div></div><button class="pause" type="button" aria-label="Pause the animation"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="s" d="M3 2h4v12H3zM9 2h4v12H9z"/><path class="p" d="M4 2l10 6-10 6z"/></svg></button></div>
+<div class="stage" id="hound" aria-hidden="true"><div class="dog watch" data-film="hound/sit.mp4" data-loop="0"><img class="plain" src="hound/shape.webp" alt=""><img class="fur" src="hound/sit.webp" alt=""></div><div class="dog stare" data-film="hound/turn.mp4" data-loop=".9"><img src="hound/turn.webp" alt=""></div></div><button class="pause" type="button" aria-label="Pause the animation"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="s" d="M3 2h4v12H3zM9 2h4v12H9z"/><path class="p" d="M4 2l10 6-10 6z"/></svg></button></div>
 <div class="chat" id="chat"><div class="bar"><span>Your AI agent</span><button type="button" id="sw" role="switch" aria-checked="false">Errand is off<i></i></button></div><div id="log" aria-live="polite"></div><div class="foot"><button type="button" class="go" id="go">Run the agent</button></div></div>
 </main></div>
 <noscript><p style="padding:0 20px 40px">The demo needs JavaScript. <a href="/docs">The docs</a> walk through the same example.</p></noscript>

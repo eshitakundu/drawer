@@ -41,7 +41,7 @@ async function look([w, h, how = '']) {
     await page.waitForTimeout(1000); await pic('walk');
     await page.waitForTimeout(2600); await pic('hero');
     for (const s of ['mail', 'held', 'get']) { await page.locator(`.${s}`).evaluate((e) => e.scrollIntoView()); await page.waitForTimeout(s === 'held' ? 2600 : 1500); await pic(s); }
-    assert.equal(await page.locator('.dog.on').count(), 2, 'both films play');
+    assert.equal(await page.locator('.dog.on').count(), 3, 'all three films play');
     await page.locator('.cmd button').click();
     assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'npx github:eshitakundu/drawer install');
     await page.locator('.held').evaluate((e) => e.scrollIntoView());
@@ -55,6 +55,9 @@ async function look([w, h, how = '']) {
   assert(await wide() <= 0, `${w}x${h}: something sticks out sideways`);
   if (how !== 'broken') assert.deepEqual(wrong, [], `${w}x${h}`);
   // on the first screen, no text may be cut off or lie on other text
+  // the sitting hound fills the picture from 18% to 70% of its width, and must stay clear of the words
+  const over = await page.evaluate(() => { if (innerWidth <= innerHeight) return []; const d = document.querySelector('.get .dog').getBoundingClientRect(), x = d.left + d.width * .183; return ['.get h2', '.cmd .b', '.notes', '.get footer div'].filter((q) => { const r = document.createRange(); r.selectNodeContents(document.querySelector(q)); return r.getBoundingClientRect().right > x + 1; }); });
+  assert.deepEqual(over, [], 'the sitting hound covers no words');
   const boxes = await page.evaluate(() => { scrollTo(0, 0); return ['header', '.hero h1', '.hero p', '.hero .b'].map((q) => { const b = document.querySelector(q).getBoundingClientRect(); return [q, b.top, b.bottom]; }); });
   boxes.forEach(([q, top, bottom], i) => { assert(bottom <= Math.max(h, 560) + 1, `${w}x${h}: ${q} is below the first screen`); if (i) assert(top >= boxes[i - 1][2] - 1, `${w}x${h}: ${q} lies on ${boxes[i - 1][0]}`); });
   await context.close();
