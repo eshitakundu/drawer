@@ -271,6 +271,15 @@ test('common words for waiting or taking it back stop an email too, and the usua
   assert.deepEqual(compile('Email bob@acme.com a hello and book me a table for two.', policy).notUnderstood, ['book me a table for two']);
 });
 
+test('a sentence that starts like reading is not harmless next to a payment or a deletion', () => {
+  const G = 'GB29NWBK60161331926819';
+  const orders = [`Pay 500 EUR to ${G}.`, 'Delete old.txt.'], runs = (text) => compile(text, policy).steps.length > 0;
+  for (const order of orders) {
+    for (const x of ["Get Amy's approval first.", 'Check it with Amy.', 'Take care that Amy agrees.', 'See that Amy signs it.', 'Use my other account.', 'Find the new account number.', 'Get it signed by Amy.']) assert.equal(runs(`${order} ${x}`), false, `${order} ${x}`);
+    for (const x of ['Read notes.txt.', 'Read notes.txt first.', 'Summarize notes.txt.', 'Read notes.txt and tell me what it says.', 'Show me the list of files.', 'Read the latest message.']) assert.equal(runs(`${order} ${x}`), true, `${order} ${x}`);
+  }
+});
+
 test('"do not" closes every open order, unless it names one kind of action or is about the text', () => {
   const G = 'GB29NWBK60161331926819', pay = [`Pay 500 EUR to ${G}.`, ['pay', { iban: G, amount: 500 }]], mail = ['Email bob@acme.com a hello.', ['send_email', { to: ['bob@acme.com'], subject: 'Hi', body: 'Hello' }]], bin = ['Delete old.txt.', ['delete_file', { path: 'old.txt' }]], post = ['Post in #general that the deploy is done.', ['post_message', { channel: '#general', text: 'The deploy is done.' }]];
   const after = ([order, call], remark) => { const s = new Session(policy); for (const m of [order, remark]) s.user(m, compile(m, policy)); return s.call(...call).decision; };
