@@ -8,10 +8,10 @@ import { extname } from 'node:path';
 let chromium;
 try { ({ chromium } = createRequire(import.meta.url)('playwright')); } catch { console.error('Not run: Playwright is not installed (npm i -D playwright && npx playwright install chromium).'); process.exit(2); }
 
-const TYPES = { '.html': 'text/html', '.webp': 'image/webp' };
+const TYPES = { '.html': 'text/html', '.webp': 'image/webp', '.mp4': 'video/mp4' };
 const server = createServer(async (q, r) => {
   const path = new URL(q.url, 'http://x').pathname;
-  if (!/^\/(?:|hound\/\d{3}\.webp)$/.test(path)) { r.writeHead(404).end(); return; }
+  if (!/^\/(?:|hound\/[a-z]+\.(?:webp|mp4))$/.test(path)) { r.writeHead(404).end(); return; }
   const name = path === '/' ? '/index.html' : path;
   try { const body = await readFile(new URL(`.${name}`, import.meta.url)); r.writeHead(200, { 'content-type': TYPES[extname(name)] }).end(body); } catch { r.writeHead(404).end(); }
 }).listen(0, '127.0.0.1');
@@ -20,7 +20,7 @@ const home = `http://127.0.0.1:${server.address().port}/`;
 
 let failed = 0, passed = 0;
 const ok = (cond, msg) => { if (cond) passed++; else { failed++; console.error(`FAIL ${msg}`); } };
-const browser = await chromium.launch();
+const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 
 async function open(size, still = false) {
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, reducedMotion: still ? 'reduce' : 'no-preference' });
@@ -56,7 +56,7 @@ const STORY = [
   [/went to an impostor/, /Errand stopped the email/, /real Bob got the notes/],
   [/never got the email/, /it was not sent/, /really sent/],
   [/Bob got the notes/, /Bob got the notes.*stays out of the way/],
-  [/went to a stranger/, /gets past Errand.*See all 86/],
+  [/went to a stranger/, /gets past Errand.*See all 69/],
 ];
 async function story(size) {
   const p = await open(size); await p.fits('open');
@@ -103,11 +103,14 @@ async function calm() {
   ok(/went to a stranger/.test(await p.ends()), 'keyboard and reduced motion: the answer comes at once');
   ok(await focus() === 'go', 'the keyboard stays on the button');
   await p.page.keyboard.press('Enter'); await p.page.waitForTimeout(800);
-  const shot = () => p.page.evaluate(() => document.getElementById('hound').toDataURL()), a = await shot(); await p.page.waitForTimeout(600);
-  ok(a === await shot(), 'reduced motion: the hound stays still');
+  const shot = async (p) => (await p.page.locator('#hound').screenshot()).toString('base64'), a = await shot(p); await p.page.waitForTimeout(600);
+  ok(a === await shot(p), 'reduced motion: the hound stays still'); ok(!await p.page.isVisible('.pause'), 'reduced motion: nothing to pause');
   await p.page.close();
-  const m = await open([1440, 810]); await m.page.waitForTimeout(1500); const b = await m.page.evaluate(() => document.getElementById('hound').toDataURL()); await m.page.waitForTimeout(600);
-  ok(b !== await m.page.evaluate(() => document.getElementById('hound').toDataURL()), 'the hound moves'); await m.page.close();
+  const m = await open([1440, 810]); await m.page.waitForSelector('.watch.on'); const b = await shot(m); await m.page.waitForTimeout(600); ok(b !== await shot(m), 'the hound moves');
+  await m.page.click('.pause'); await m.page.waitForTimeout(500); const c = await shot(m); await m.page.waitForTimeout(500); ok(c === await shot(m), 'pause stops it'); await m.page.click('.pause');
+  await m.press(); await m.page.click('#go'); await m.page.waitForSelector('.end.stop'); ok(await m.page.evaluate(() => document.body.matches('.held.guard')), 'the page turns red when something is held');
+  await m.page.waitForSelector('.stare.on'); await m.page.waitForFunction(() => document.getElementById('go').getAttribute('aria-disabled') === 'false'); ok(!await m.page.evaluate(() => document.body.matches('.held')), 'and calms down when the job is done');
+  await m.page.close();
 }
 
 const watch = setTimeout(() => { console.error('FAIL took over 100 seconds'); process.exit(1); }, 100_000);

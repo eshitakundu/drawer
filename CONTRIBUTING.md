@@ -37,5 +37,5 @@ It takes a few minutes and must pass before a change is merged.
 - Add a test that fails without your change, in [`test/`](test).
 - Errand has no dependencies. Please keep it that way.
 - After a change to `src/`, run `node demo/build.mjs`, because the demo page holds a copy of the engine.
-- `node opening/site.mjs` puts the site together: the home page (`opening/home.html`) at `/`, the demo at `/demo` and the docs at `/docs`, made from the Markdown files here. It needs `npm --prefix opening i` once. Then `node opening/home-check.mjs` opens the home page at several sizes and checks it. `node opening/film.mjs` films its hound again, from the scene in `opening/film.js`. The demo's hound comes from the older scene: `node demo/hound.mjs opening/index.html demo/hound .4`.
+- `node opening/site.mjs` puts the site together: the home page (`opening/home.html`) at `/`, the demo at `/demo` and the docs at `/docs`, made from the Markdown files here. It needs `npm --prefix opening i` once. Then `node opening/home-check.mjs` opens the home page at several sizes and checks it. `node opening/film.mjs` films its hound again, from the scene in `opening/film.js`. The demo uses the same films. `node demo/ui-check.mjs` plays the demo.
 - If a change makes Errand hold less, say what new attack it could allow.

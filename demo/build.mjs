@@ -1,4 +1,4 @@
-// node demo/build.mjs  writes demo/index.html: page.html with the real engine and the font inlined. The hound's frames stay in demo/hound.
+// node demo/build.mjs  writes demo/index.html: page.html with the real engine and the font inlined. The hound's films stay in demo/hound.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { scenarios, bypasses } from './scenarios.mjs';
@@ -33,6 +33,9 @@ export function build() {
     SCENARIOS: json(scenarios),
     BYPASSES: json(bypasses),
     SANS: font('host-grotesk'),
+    DISPLAY: font('gloock'),
+    PAPER: readFileSync(new URL('./hound/paper.webp', import.meta.url)).toString('base64'),
+    PLAYER: read('./player.js'),
   };
   return read('./page.html').replace(/\/\*\{(\w+)\}\*\//g, (_, k) => {
     if (!(k in fill)) throw new Error(`unknown slot ${k}`);

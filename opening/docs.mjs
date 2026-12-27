@@ -64,8 +64,8 @@ function render(md, from) {
   return { html, heads };
 }
 
-export function docs(out) {
-  const shell = read('opening/docs.html'), write = (name, slots) => writeFileSync(`${out}/${name}.html`, shell.replace(/\{\{(\w+)\}\}/g, (_, k) => slots[k]));
+export function docs(out, HOUND) {
+  const shell = read('opening/docs.html'), write = (name, slots) => writeFileSync(`${out}/${name}.html`, shell.replace(/\{\{(\w+)\}\}/g, (_, k) => ({ HOUND, ...slots })[k]));
   mkdirSync(`${out}/docs`, { recursive: true });
   const built = PAGES.map(([file, url, name, about, md]) => ({ url, name, about, ...render(md?.() ?? read(file), file) }));
 
