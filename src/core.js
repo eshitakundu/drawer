@@ -428,7 +428,7 @@ export class Session {
     // A new message settles what was left open: "do not email" cancels, and asking again
     // for something unfinished replaces it, so naming the account does not pay the bill twice.
     const fresh = slip?.steps || [];
-    const ends = new Set(slip?.revoke || []);
+    const ends = new Set(slip?.without && this.#leaveOut(slip.without) ? [] : slip?.revoke || []);
     for (const s of this.steps) {
       if (ends.has('*') || ends.has(s.tool) || (!slip?.adds && !s.used && fresh.some((f) => f.tool === s.tool))) s.closed = true;
     }
@@ -436,6 +436,27 @@ export class Session {
     this.notUnderstood.push(...slip?.notUnderstood || []);
     for (const s of fresh) this.steps.push({ ...structuredClone(s), used: 0, done: [], since: this.log.length });
     return this;
+  }
+
+  /**
+   * "Leave Maya out." Takes one person off the only open order. That can only make it smaller.
+   * Returns false if it is not clear who or which order is meant: then the message cancels everything.
+   */
+  #leaveOut(name) {
+    const open = this.steps.filter((s) => !s.closed && !s.used), low = (v) => String(v).toLowerCase(), who = low(name);
+    if (open.length !== 1) return false;
+    const [step] = open, t = toolOf(this.policy, step.tool), hits = [];
+    const is = (v) => low(v) === who || low(v).split('@')[0].split(/[._+-]/).includes(who);
+    for (const [k, r] of Object.entries(step.args)) {
+      if (argOf(t, k).role !== 'target') continue;
+      const key = Array.isArray(r.is) ? 'is' : r.every && Array.isArray(r.from) ? 'from' : null;
+      const named = (x) => is(key === 'from' ? x.near ?? '' : x);
+      if (key) r[key].forEach((x, i) => { if (named(x)) hits.push([r, key, i]); });
+      else if (asText(r).toLowerCase().includes(who)) return false;
+    }
+    if (hits.length !== 1 || hits[0][0][hits[0][1]].length < 2) return false;
+    hits[0][0][hits[0][1]].splice(hits[0][2], 1);
+    return true;
   }
 
   /**

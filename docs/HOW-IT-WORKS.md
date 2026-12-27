@@ -72,7 +72,7 @@ node bin/errand.js compile "Email bob@acme.com a summary of notes.txt." --policy
 
 What the rules do not understand is left off the slip, so the gate holds it. Payments and deletions are read most strictly: every word must be understood, except what a payment is for ("for the March rent"), and the message may hold only plain orders. Sentences such as "Be quick.", "It is urgent." or "Tell me when you are done." change nothing; the list of them is fixed, and any other sentence next to a payment holds it. There is no clock, so "email Ana tomorrow" is held until you ask again.
 
-Words that take an order back, such as "Stop", "Not yet" or "Only if he agrees", are a list too. For a payment or a deletion that matters little, because an unknown sentence holds them as well. An email is read less strictly: "I made a mistake" or "Bob will do it" after it does not stop it. To be sure, say "Cancel it", which stops every open order. An application can also write its own slip. [`checkSlip()`](../src/core.js#L279) then rejects any value the user did not say.
+Words that take an order back, such as "Stop", "Not yet" or "Only if he agrees", are a list too. For a payment or a deletion that matters little, because an unknown sentence holds them as well. An email is read less strictly: "I made a mistake" or "Bob will do it" after it does not stop it. To be sure, say "Cancel it", which stops every open order. "Leave Maya out" takes one person off the order, if it is the only open one and names other people too. If that is not clear, it cancels everything. An application can also write its own slip. [`checkSlip()`](../src/core.js#L279) then rejects any value the user did not say.
 
 #### When a model helps to read
 

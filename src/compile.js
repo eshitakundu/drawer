@@ -74,6 +74,8 @@ const DOUBT = new RegExp('^(?:(?:but|and|please|well|hm+|so|no|actually|sorry)[,
 const ABOUT_IT = new RegExp('^(?:(?:\\S+ ){1,3}already (?:did|done|paid|sent)(?: (?:it|this|that))?\\W*|(?:i[\'’]ll|i will) (?:do|handle|take care of) (?:it|this|that) myself\\W*|(?:it|this) can wait\\W*|(?:no longer|not) (?:needed|necessary|required)\\W*)$', 'i');
 const doubts = (s) => s.length < 80 && s.split(/\s+/).length <= 6 && DOUBT.test(s) && !/^if\b.*\bask me\W*$|\b(?:say (?!so)|mention|write|include|add|attach|reply|let me know)\b|, tell\b/i.test(s);
 // "Not Maya, only Bob." A name has a capital, so "Not urgent." is not one.
+// The whole message, with one name or address. Session.user() takes only that one off, if it can, and otherwise cancels as before.
+const LEAVE_OUT = /^\s*(?:(?:please|actually|sorry|oh|ok|okay)[, ]+)*leave ([\p{L}\p{N}._%+'’@-]+) out(?: of (?:it|this|that|the (?:email|mail|message|invite|invitation)))?(?:,? please)?[.!\s]*$/iu;
 const NOT_THEM = /^(?:(?:[Nn]o|[Ss]orry|[Aa]ctually|[Bb]ut|[Pp]lease)[, ]+)*[Nn]ot (?:to )?\p{Lu}\p{Ll}+(?=\W*$|,)/u;
 const takesBack = (s) => NOT_THEM.test(s) || NEVER_MIND.test(s) || NOT_YET.test(s) || CANCEL.test(s) || TAKES_BACK.test(s);
 /** Does this sentence take back what was asked before? */
@@ -295,7 +297,8 @@ function read(request, policy) {
   // The user is told about these, so that work left undone does not pass in silence.
   const understood = new Set(steps.map((s) => whence.get(s)));
   const notUnderstood = [...new Set(heard.map((x) => x.text))].filter((x) => !understood.has(x) && !doubts(x) && !asksNothing(x, acts));
-  return { steps, notes, revoke, adds, notUnderstood, whence };
+  const [, without] = LEAVE_OUT.exec(request) ?? [];
+  return { steps, notes, revoke, adds, notUnderstood, whence, ...(without && { without }) };
 }
 
 const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
