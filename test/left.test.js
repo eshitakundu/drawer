@@ -64,7 +64,7 @@ test('what was asked and not done is shown after everything was closed, and look
   assert.match(await q.call('pay', pay), /held/);
   assert.equal(await q.call('send_email', mail('bob@acme.com')), 'ok');
   await q.close();
-  assert.match(w.left(w.session), /Nothing is left\./);
+  assert.match(w.left(w.session), /Nothing is left, as far as Errand understood/);
 });
 
 test('a message after which the agent did nothing is shown too', async () => {

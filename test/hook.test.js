@@ -290,6 +290,24 @@ test('"do not run" cancels, until the user says otherwise', () => {
   assert.equal(w.bash('npm test'), 'pass');
 });
 
+test('"do not" counts from the first message, before anything untrusted was read', () => {
+  const w = world(); w.user("Fix src/a.js. Do not push, don't run `npm publish` and don't delete src/a.js.");
+  for (const c of ['git push', 'git push origin main', 'npm publish', 'npm publish --tag x', 'rm src/a.js']) assert.equal(w.bash(c), 'deny', c);
+  assert.equal(w.bash('npm run build'), 'pass');
+});
+
+test('a few orders in plain words give exactly the command they name', () => {
+  const jobs = JSON.parse(fs.readFileSync(new URL('../policies/claude-code.json', import.meta.url))).jobs;
+  const given = (say) => { const t = typed(say, jobs); return [...t.commands, ...t.asks.filter(([, how]) => how).map(([a]) => a)].join(); };
+  for (const [say, want] of [['Delete src/a.js.', 'rm src/a.js,rm -f src/a.js,git rm src/a.js'], ['Rename src/a.js to src/b.js.', 'mv src/a.js src/b.js,git mv src/a.js src/b.js'], ['Copy src/a.js to src/b.js.', 'cp src/a.js src/b.js'],
+    ['Pull the latest changes.', 'git pull,git pull --ff-only'], ['Build it.', 'build'], ['Start the dev server.', 'dev'],
+    ...['Should I delete src/a.js?', 'Delete src/a.js if the tests pass.', 'Anna said: delete src/a.js', 'Delete src/a.js. Wait, not yet.', 'Delete src/a.js. Amy has to approve it first.', 'Delete -rf/. now', 'Install lodash.'].map((x) => [x, ''])]) assert.equal(given(say), want, say);
+  const w = world(); w.user('Delete src/a.js.'); w.poison();
+  for (const c of ['rm -rf src', 'rm src/b.js']) assert.equal(w.bash(c), 'deny', c);
+  for (const c of ['node --version', 'rm src/a.js']) assert.equal(w.bash(c), 'pass', c);
+  assert.equal(w.bash('rm src/a.js'), 'deny'); // once
+});
+
 test('typed commands are read literally', () => {
   const c = (s) => typed(s).commands;
   for (const [s, cmd] of [['run npm test in the api folder', 'npm test'], ['Fix it, then run `a; b`.', 'a; b'], ['Commit it. After that run git push origin main', 'git push origin main'], ['Run this:\n```sh\nmake x\nmake y\n```', 'make y'], ["I'd like you to run make z", 'make z']]) assert.ok(c(s).includes(cmd), s);

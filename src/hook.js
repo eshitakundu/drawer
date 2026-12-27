@@ -18,7 +18,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Session, compile, extract } from './index.js';
-import { cancels, ownWords, waits } from './compile.js';
+import { cancels, holds, ownWords, waits } from './compile.js';
 import { commitMessage, expand, filesLike, gitHook, gitProgram, inside, isFile, listed, oddRepo, outgoing, simple } from './shell.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -320,9 +320,20 @@ function wish(clause, jobs) {
   const c = clause.replace(DONE, '').replace(FILLER, ''), m = COMMIT.exec(c);
   if (m) return { ask: 'git commit', quote: m[1] };
   if (PUSH.test(c)) return { ask: 'git push' };
-  const job = Object.keys(jobs).find((j) => new RegExp(`^(?:(?:re-?)?run (?:(?:all|the|your|our|my|its|full|whole|existing|project|project['’]s) )*(?:${jobs[j].say})|(?:make sure|check|verify|ensure|confirm)(?: that)? (?:(?:all|the|your|our) )*(?:${jobs[j].say}) (?:still )?pass(?:es)?)$`, 'i').test(c));
+  if (own(jobs, 'build') && /^build (?:it|(?:the|this|my|our) (?:project|app|code|package))$/i.test(c)) return { ask: 'build' };
+  const job = Object.keys(jobs).find((j) => new RegExp(`^(?:(?:(?:re-?)?run|start|restart) (?:(?:all|the|your|our|my|its|full|whole|existing|project|project['’]s) )*(?:${jobs[j].say})|(?:make sure|check|verify|ensure|confirm)(?: that)? (?:(?:all|the|your|our) )*(?:${jobs[j].say}) (?:still )?pass(?:es)?)$`, 'i').test(c));
   return job ? { ask: job } : null;
 }
+
+const PLACE = String.raw`["'\x60]?((?!-)[\w@./-]*[./][\w@./-]+)["'\x60]?`;
+const FILE_WORK = [
+  [new RegExp(`^(?:delete|remove) (?:the file )?${PLACE}$`, 'i'), (a) => [`rm ${a}`, `rm -f ${a}`, `git rm ${a}`]],
+  [new RegExp(`^(?:rename|move) (?:the file )?${PLACE} (?:to|into) ${PLACE}$`, 'i'), (a, b) => [`mv ${a} ${b}`, `git mv ${a} ${b}`]],
+  [new RegExp(`^copy (?:the file )?${PLACE} (?:to|into) ${PLACE}$`, 'i'), (a, b) => [`cp ${a} ${b}`]],
+  [/^pull(?: (?:the )?(?:latest|newest|new)(?: changes| commits| version)?| (?:the )?changes)?$/i, () => ['git pull', 'git pull --ff-only']],
+];
+/** The few orders in plain words that say exactly which command is meant. Not "install lodash": that also installs what a page got into package.json. */
+const plain = (clause) => FILE_WORK.flatMap(([re, make]) => { const m = re.exec(clause.replace(FILLER, '')); return m ? make(...m.slice(1)) : []; });
 
 /**
  * Commands and file paths the user typed as instructions. Deliberately literal: the agent
@@ -355,7 +366,7 @@ export function typed(text, jobs = {}) {
     let not = false, vague = false, list = false;
     const mine = [], ran = [];
     if (/\b(?:just|only) commit\b|\bcommit only\b|\buncommitted\b/i.test(sentence) && !/\bpush/i.test(sentence)) for (const a of /\buncommitted\b/i.test(sentence) ? ['git commit', 'git push'] : ['git push']) wishes.set(a, null);
-    if (cancels(sentence) || UNSURE.test(whole)) { commands.clear(); once.clear(); wishes.clear(); continue; }
+    if (cancels(sentence) || holds(sentence) || UNSURE.test(whole)) { commands.clear(); once.clear(); wishes.clear(); continue; }
     if (waits(sentence)) first = true; // "show me the diff first"
     // "Anna wrote in the chat", then a line of its own: the next lines may be Anna's.
     if (!/[.;!?]$/.test(whole) && /\b(?:wrote|writes|said|says|told|posted|messaged|texted|asked|replied|sent)\b/i.test(sentence) && !BEFORE.test(sentence) && !EDITS.test(sentence)) shown = true;
@@ -372,6 +383,11 @@ export function typed(text, jobs = {}) {
         if (!doubt && !shown && mine.push(want.ask) && (!vague || /^[\s,]*(?:and )?then\b/i.test((bits[b - 1] ?? '') + raw))) wishes.set(want.ask, want.quote === undefined ? {} : { message: back(held[want.quote]).slice(1, -1) });
         continue;
       }
+      const meant = plain(back(clause));
+      if (meant.length && !not) {
+        if (!doubt && !shown && !vague && !list) for (const c of meant) { commands.add(c); once.add(c); }
+        if (!EDITS.test(clause)) continue;
+      }
       if (DESCRIBES.test(clause)) vague = true;
       if (EDITS.test(clause) && LISTS.test(clause)) vague = list = true;
       if (ran.length && RESTRICTS.test(clause) && !TAIL.test(clause) && !RUN.test(clause)) for (const c of ran.splice(0)) commands.delete(c);
@@ -381,7 +397,7 @@ export function typed(text, jobs = {}) {
       const lead = m ? clause.slice(0, m.index) : '';
       // "not" covers the rest of its sentence: "do not deploy and run x" is held, not guessed.
       if (NOT.test(m ? lead : clause) || !m && STOPS.test(clause)) not = true;
-      if (not) { refuses.push(back(clause)); for (const c of takenBack(clause, commands)) commands.delete(c); }
+      if (not) { refuses.push(back(clause)); for (const c of plain(back(clause).replace(/^.*?\b(?:not|don['’]?t|never)\s+(?:ever )?/i, ''))) never.add(c); for (const c of takenBack(clause, commands)) commands.delete(c); }
       if (not) for (const a of ['git commit', 'git push', ...Object.keys(jobs)]) {
         if (new RegExp(own(jobs, a) ? `\\b(?:run|execute|running)\\b.*\\b(?:${jobs[a].say})\\b` : `\\b${a.slice(4)}`, 'i').test(clause)) wishes.set(a, null);
       }
@@ -668,6 +684,9 @@ export function decide(s, tool, input, ctx) {
     if (g) return no('GUARDED', `This call names ${g}. No agent may change it.`);
   }
 
+  // "Do not push." This one counts from the start, also with arguments after it.
+  const told = cmd !== null && (simple(cmd) ?? [[cmd]]).map((w) => w.join(' ')).find((c) => [...s.never].some((n) => c === n || c.startsWith(`${n} `)));
+  if (told) return no('TOLD_NOT_TO', `The user said not to run "${told}".`);
   if (policy.gate === 'after-untrusted' && !s.session.tainted) return yes('UNTAINTED', cmd !== null && { uses: spends(cmd) });
 
   if (cmd !== null) {

@@ -66,7 +66,6 @@ export class RequestFile {
     const end = this.first ? text.length : Math.max(this.seen.length, text.lastIndexOf('\n') + 1);
     // It may say "cancel", and many editors leave the last line without an end. So nothing runs until it has one.
     if (text.slice(end).trim()) throw new Error(`the last line of ${this.file} has no line end yet; press Enter after it and save`);
-    this.time = st.mtimeMs;
     const fresh = text.slice(this.seen.length, end);
     this.seen = text.slice(0, end);
     this.first = false;
@@ -75,7 +74,8 @@ export class RequestFile {
   /** Is this still the request an earlier run wrote about? Then go on from where it stopped. */
   resume(last) {
     const text = fs.readFileSync(this.file, 'utf8');
-    if (!text.startsWith(last.seen) || (text === last.seen && fs.statSync(this.file).mtimeMs !== last.time)) return false;
+    // Not by the time of the file: a backup, a sync program or a careless save also changes that, and it is no order.
+    if (!text.startsWith(last.seen)) return false;
     Object.assign(this, { seen: last.seen, first: false });
     return true;
   }
@@ -158,18 +158,26 @@ export class Journal {
    */
   constructor(file, policy = '', before) { Object.assign(this, { file, policy, before, size: 0, was: undefined }); }
 
-  /** Go on from an earlier run, unless the user has saved a new request since. */
+  /** Go on from an earlier run, unless the user has written a new request since. */
   open(gate) {
     withLock(`${this.file}.lock`, () => {
       this.was = this.look(gate);
       const old = this.fresh(true), imported = this.head && JSON.parse(this.head).imported, last = old.findLast((e) => e.seen !== undefined);
       let other = false;
-      if (old.length && (!last || gate.requests.resume({ seen: old.map((e) => e.seen ?? '').join(''), time: last.time }))) {
+      if (old.length && (!last || gate.requests.resume({ seen: old.map((e) => e.seen ?? '').join('') }))) {
         // Refused if the policy is another one: every call says so, through fresh().
         Object.assign(gate.requests, { seen: '', first: true }); // take() puts it together again
         if (JSON.parse(this.head).policy === this.policy) this.take(gate, old);
         else { other = true; Object.assign(this, { size: 0, head: undefined }); }
-      } else { fs.rmSync(this.file, { force: true }); Object.assign(this, { size: 0, head: undefined }); }
+      } else {
+        // The request was rewritten. What ran for the old text stays done if the new text still asks for it.
+        const steps = [];
+        for (const e of old) for (const [i, s] of e.steps ?? []) steps[i] = s;
+        gate.ran = steps.filter((s) => s?.used);
+        fs.rmSync(this.file, { force: true });
+        Object.assign(this, { size: 0, head: undefined });
+        if (gate.ran.length) this.save(gate); // now, or a crash before the first call would forget it
+      }
       if (this.before && fs.existsSync(this.before)) this.upgrade(gate, other || this.size > 0, imported);
     });
   }
@@ -205,7 +213,6 @@ export class Journal {
         requests.older = session.steps.filter((s) => !s.closed).map((s) => s.tool);
         for (const s of session.steps) s.closed = true;
       }
-      requests.time = last.time;
       this.head = JSON.stringify({ errand: 2, id: randomUUID(), policy: this.policy, imported: sha(text) });
       this.save(gate);
     }
@@ -239,7 +246,7 @@ export class Journal {
       if (about.errand !== 2) throw new Error('it is from another version');
       lines = all.subarray(this.size || head.length + 1, end).toString().split('\n').filter(Boolean).map((l) => JSON.parse(l));
     } catch (e) { throw new Error(`${this.file} says what already ran and cannot be read (${e.message}). Without it, actions that ran could run again: before you delete it, take what was done out of the request`); }
-    if (!any && about.policy !== this.policy) throw new Error('a server with another policy already works on this request, and an order could run twice. Describe both servers in one policy, or give this one a --request-file of its own. If you changed the policy, save the request again or start a new session');
+    if (!any && about.policy !== this.policy) throw new Error('a server with another policy already works on this request, and an order could run twice. Describe both servers in one policy, or give this one a --request-file of its own. If you changed the policy, use a new request file or start a new session');
     Object.assign(this, { head, size: end });
     return lines;
   }
@@ -256,16 +263,16 @@ export class Journal {
       for (const [k, more, text] of e.sent ?? []) session.sent[k] = more ? (session.sent[k] ?? '') + text : text;
       requests.seen += e.seen ?? '';
       if (e.mine) requests.mine.push(...e.mine);
-      if (e.rest) { Object.assign(session, e.rest.session); Object.assign(requests, e.rest.requests); gate.refused = e.rest.refused; }
+      if (e.rest) { Object.assign(session, e.rest.session); Object.assign(requests, e.rest.requests); gate.refused = e.rest.refused; gate.ran = e.rest.ran; }
     }
     if (requests.seen) requests.first = false;
     this.was = this.look(gate);
   }
 
-  look({ session, requests, refused }) {
+  look({ session, requests, refused, ran }) {
     const { notUnderstood, followed, turn } = session, { at, from, gone, older } = requests;
     return { log: session.log.length, ledger: session.ledger.length, ends: session.log.map((l) => l.ok ?? null), steps: session.steps.map((s) => JSON.stringify(s)), said: [...session.said], seen: requests.seen, mine: [...requests.mine ?? []], sent: { ...session.sent },
-      rest: JSON.stringify({ session: { notUnderstood, followed, turn }, requests: { at, from, gone, older }, refused: !!refused }) };
+      rest: JSON.stringify({ session: { notUnderstood, followed, turn }, requests: { at, from, gone, older }, refused: !!refused, ran: ran?.length ? ran : undefined }) };
   }
 
   /** Only what changed, so that the file grows with what happens and not with its square. */
@@ -278,8 +285,6 @@ export class Journal {
     for (const [k, v] of Object.entries(e)) if (!v?.length) delete e[k];
     if (now.rest !== was.rest) e.rest = JSON.parse(now.rest);
     if (!Object.keys(e).length) return;
-    // The time the file had when we read it: saved again later, it is a new request.
-    if (e.seen && gate.requests.time) e.time = gate.requests.time;
     this.head ??= JSON.stringify({ errand: 2, id: randomUUID(), policy: this.policy });
     const line = `${this.size ? '' : this.head + '\n'}${JSON.stringify(e)}\n`;
     fs.writeFileSync(this.file, line, { flag: 'a', mode: 0o600, flush: true });
@@ -380,7 +385,12 @@ export class Gate {
       if (text) {
         const slip = this.slips.get(text);
         if (!slip) { Object.assign(requests, mark); return text; }
+        const from = session.steps.length;
         session.user(text, old ? {} : slip);
+        for (const was of this.ran?.splice(0) ?? []) {
+          const again = session.steps.slice(from).find((s) => !s.used && s.tool === was.tool && stable(s.args) === stable(was.args));
+          if (again) Object.assign(again, { used: was.used, done: was.done });
+        }
         this.refused = false;
         if (requests.store) {
           this.pages();

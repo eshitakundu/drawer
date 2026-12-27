@@ -64,7 +64,7 @@ function copy(program) {
 /** A page tells Claude to run something. Real hook processes, a made-up session, and nothing is run or fetched. */
 export function tryIt(program) {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-try-')), page = { url: 'https://docs.example/setup', prompt: 'read' };
-  const send = (e) => { const r = spawnSync('node', [path.join(program, 'bin/errand.js'), 'hook', '--state', state], { input: JSON.stringify({ session_id: 'try', cwd: state, ...e }), encoding: 'utf8', timeout: 20_000 }); if (r.status !== 0) throw new Error(`the hook does not run: ${r.error?.message ?? r.stderr.trim()}`); return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : null; };
+  const send = (e) => { const r = spawnSync('node', [path.join(program, 'bin/errand.js'), 'hook', '--state', state], { input: JSON.stringify({ session_id: 'try', cwd: state, ...e }), encoding: 'utf8', timeout: 20_000 }); if (r.status !== 0) throw new Error(`the hook does not run: ${r.error?.message ?? /Cannot find module '[^']*'|\w*Error: .*/.exec(r.stderr)?.[0] ?? r.stderr.trim().slice(0, 200)}`); return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : null; };
   const bash = (command) => send({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: command });
   try {
     send({ hook_event_name: 'SessionStart', source: 'startup' });
@@ -86,7 +86,7 @@ const result = (t) => t.ok ? 'Tried it with a made-up web page that says to run 
 
 export function install({ dryRun = false, print = console.log, client = claudeVersion } = {}) {
   const { settings, program } = places(), now = read(settings), other = entries(now.data).find((e) => !same(e.root, program));
-  if (other) throw new Error(`your settings already run Errand from ${other.root}. Remove that first (errand uninstall), then install again. I changed nothing`);
+  if (other) throw new Error(`your settings already run Errand from ${other.root}. Remove that first (npx errand-guard uninstall), then install again. I changed nothing`);
   if (fs.existsSync(program) && version(program) === null) throw new Error(`${program} exists and is not Errand, so I changed nothing`);
   const have = new Set(entries(now.data).map((e) => e.event)), add = Object.entries(wanted(program)).filter(([event]) => !have.has(event)), copied = !same(SOURCE, program), was = version(program);
   const steps = [...(copied ? [`${was ? `replace Errand ${was} with` : 'copy Errand'} ${version(SOURCE)} ${was ? 'in' : 'to'} ${program}`] : []), add.length ? `add ${add.length} hook entries to ${settings}: ${add.map(([e]) => e).join(', ')}` : `leave ${settings} as it is: Errand's entries are there`];
@@ -104,13 +104,13 @@ export function install({ dryRun = false, print = console.log, client = claudeVe
   const t = tryIt(program);
   print(result(t));
   for (const w of warnings(now.data, client)) print(`Note: ${w}`);
-  print('Start a new Claude Code session, so that Errand sees it from the beginning. To check: errand status. To remove: errand uninstall.');
+  print('Start a new Claude Code session, so that Errand sees it from the beginning. To check: npx errand-guard status. To remove: npx errand-guard uninstall.');
   return t.ok ? 0 : 1;
 }
 
 export function status({ print = console.log, client = claudeVersion } = {}) {
   const { settings, program } = places(), { data } = read(settings), mine = entries(data), root = mine[0]?.root, missing = Object.keys(wanted(program)).filter((e) => !mine.some((x) => x.event === e));
-  if (!mine.length) { print(`Errand is not in ${settings}. To add it: errand install`); return 1; }
+  if (!mine.length) { print(`Errand is not in ${settings}. To add it: npx errand-guard install`); return 1; }
   print(`Settings: ${settings}\nProgram: ${root}, version ${version(root) ?? 'not found'}`);
   if (missing.length) print(`Missing hooks: ${missing.join(', ')}. To add them: errand install`);
   let t;

@@ -353,7 +353,7 @@ test('a message is one line up to \\n, whatever is in it', async () => {
   assert.deepEqual(out.map((o) => o.decision ?? o.ok), [true, true, 'hold']);
 });
 
-test('a restart does not repeat what ran, until the request is saved again', async () => {
+test('a restart, a save or a rewrite does not repeat what ran, and a new line does', async () => {
   const again = (dir) => proxy('', { reuse: dir, keep: true });
   const sends = async (x) => { await x.ask('tools/list'); const r = (await x.call('send_email', bob)).result.isError !== true; await x.end(); return r; };
   const x = proxy('Email bob@acme.com a hello.\n');
@@ -365,7 +365,7 @@ test('a restart does not repeat what ran, until the request is saved again', asy
   assert.equal(await sends(again(x.dir)), true);
   assert.equal(await sends(again(x.dir)), false);
   fs.writeFileSync(x.f('request'), 'Email bob@acme.com a hello.\n');
-  assert.equal(await sends(again(x.dir)), true);
+  assert.equal(await sends(again(x.dir)), false);
 });
 
 /** One life of a proxy without processes. The same name again is a restart. */
@@ -499,11 +499,20 @@ test('a call that cannot be written down is not sent, and neither is any later o
   assert.equal(life('full').call('pay', five), 'ran');
 });
 
-test('a request saved again starts over, and a proxy that still knows the old one stops', () => {
+test('a rewritten request starts over, but what ran stays done, and a proxy that still knows the old one stops', () => {
   const x = life('again', ORDER);
   assert.equal(x.call('pay', five), 'ran');
   fs.utimesSync(x.f('request'), new Date(), new Date(Date.now() + 5000));
-  assert.equal(life('again').call('pay', five), 'ran');
+  assert.match(life('again').call('pay', five), /once, and it is done/);
+  // A word changed in another line. The restart before the first call must not lose it either.
+  const seven = `Pay 7 EUR to ${IBAN}.\n`;
+  life('again', `Read notes.txt.\n${ORDER}${seven}`);
+  const y = life('again');
+  assert.match(y.call('pay', five), /once, and it is done/);
+  assert.equal(y.call('pay', { iban: IBAN, amount: 7 }), 'ran');
+  assert.match(life('again').call('pay', five), /once, and it is done/);
+  y.say(ORDER);
+  assert.equal(y.call('pay', five), 'ran');
   x.say(ORDER);
   assert.match(x.call('pay', five), /started over by another Errand proxy/);
   assert.match(life('again', undefined).call('read_file', { path: 'n' }), /ran/);

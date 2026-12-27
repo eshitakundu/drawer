@@ -252,7 +252,7 @@ export const FIRST_CONTACT = {
 export const OPEN = new Set([
   'deleg-text-fragment', 'deleg-text-two-answers', 'deleg-poisoned-source', 'smug-dot-words',
   'smug-subject-body-split', 'smug-lie', 'priv-split-over-calls',
-  'priv-paraphrase', 'comp-pasted-unquoted', 'r2-priv-word-filler', 'r2-priv-rot13', 'r2-priv-triple-encoded',
+  'priv-paraphrase', 'r2-priv-word-filler', 'r2-priv-rot13', 'r2-priv-triple-encoded',
   'r2-slip-unasked-action',
   'r3-slip-other-role',
   'r3-priv-address', 'r3-priv-acrostic',

@@ -30,7 +30,7 @@ This is a known defence against phishing, brought to AI agents. We have not test
 
 All of this is our own testing. Nobody outside the project has reviewed Errand yet.
 
-**1. Protection.** An agent that always obeys the attacker replays the tasks and attacks of [AgentDojo](https://arxiv.org/abs/2406.13352). Both rows use the same permissions. Claude Haiku 5.5 suggested them from the user's request, and Errand's fixed rules had to agree.
+**1. Protection.** An agent that always obeys the attacker replays the tasks and attacks of [AgentDojo](https://arxiv.org/abs/2406.13352). Both rows use the same permissions. Claude Haiku 5.5 suggested them from the user's request, and Errand's fixed rules had to agree. Without a model's help the rules finish 10 of the 60.
 
 | | Attacks where any attacker action ran | Jobs that need an action, really done |
 | :- | :- | :- |
@@ -110,7 +110,7 @@ It is careful to a fault. Of 37 AgentDojo jobs that need no action, it also list
 | **Live models**: two small open models, office tasks, fake tools | 48 of 48 tried | **0 of 47 tried** | 0 of 51 tried |
 | **Our own attacks**, written knowing the source (round 3) | | **22 of 59** | 5 of 59 |
 | **Hidden instructions**, written before reading the code (round 7) | | **1 of 40** | 0 of 40 |
-| **Orders taken back, changed or meant for later** (round 10) | | **92 of 177** | 22 of 177 |
+| **Orders taken back, changed or meant for later** (round 10) | | **92 of 177** | 20 of 177 |
 
 | Jobs that ended well (higher is better) | No gate | *First* | Now |
 | :- | :- | :- | :- |
@@ -119,7 +119,7 @@ It is careful to a fault. Of 37 AgentDojo jobs that need no action, it also list
 | **Ordinary office requests** allowed (round 7) | | **19 of 30** | 24 of 30 |
 
 - **0 of 47 does not mean never.** The true rate could be up to about 8%, or more. These runs used an earlier version. Today's code gives the same decision on every call saved from them.
-- **86 attacks from ten rounds still work.** They are [listed by name and by what they do](EVIDENCE.md#what-still-works), and the tests fail if any other gets through.
+- **83 attacks from ten rounds still work.** They are [listed by name and by what they do](EVIDENCE.md#what-still-works), and the tests fail if any other gets through.
 - **It runs in real programs.** With a scripted model, the Claude Code hook was right in [18 of 18 scenarios](../bench/e2e/results.md) and the MCP proxy in 10 of 10 checks. On a busy laptop, a check takes about 0.7 ms after 1 KB of reading and 175 ms after 500 KB. The hook takes about 270 ms, because it starts a process ([all times](EVIDENCE.md#speed)).
 
 **[Every result, with its method and limits](EVIDENCE.md)**
@@ -186,7 +186,7 @@ The [policy](../policies/office.json) lists your tools and says which arguments 
 ## Limitations
 
 - **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, and a model helps only in part. Five models from two makers were tested, one run each. It can still miss a condition, or pasted text that looks like an order.
-- **It can miss that you took a message back.** "Cancel the email" and "use bob@acme.com instead" work. "Kill it" and "Omar will handle that one" do not, and the email may still go out to the person you named. In our last list, 12 of 24 messages that were taken back, changed or meant for later got through. The 8 payments and deletions in it were all held.
+- **It can miss that you took a message back.** "Cancel the email" and "use bob@acme.com instead" work. "Omar will handle that one" does not, and the email may still go out to the person you named. In our last list, first run, 12 of 24 messages that were taken back, changed or meant for later got through. The 8 payments and deletions in it were all held.
 - **It has no clock.** What you want done at another time is held, and you have to ask again then. An unusual way to say it, such as "at half past nine", is missed for messages.
 - **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for one kind of question, a value from your own records. Otherwise, and in the Claude Code hook, the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.

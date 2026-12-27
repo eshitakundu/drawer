@@ -253,6 +253,24 @@ test('for payments and deletions every word must be understood, and a correction
   assert.deepEqual(compile(`Email bob@acme.com that Anna came and pay 500 EUR to ${G}.`, policy).steps.map((s) => s.tool), ['send_email']);
 });
 
+// Found in a review: 96 of 100 such requests paid or deleted.
+test('a sentence that starts like reading does not wave a payment or a deletion through', () => {
+  const G = 'GB29NWBK60161331926819', beside = ['Get Amy’s approval first.', "Get Amy's approval first.", 'Get approval from Amy first.', 'Use my other account.', 'Use the savings account instead.', 'Use the new IBAN.', 'Check with Amy first.', 'Check with Amy.', 'Check it with Amy.',
+    'Check that Amy agrees.', 'Take it from savings.', 'Take 10 off.', 'See if Amy is fine with it.', 'See what Amy thinks first.', 'Find a cheaper one first.', 'Find the new account number.', 'Give me time to think.', 'Review it with me first.', 'Get a second opinion.', 'Get the go-ahead from Amy.',
+    'Ask Amy first.', 'Get me to confirm.', 'Find out whether Amy already did it.', 'Check the date with Amy.', 'Read it back to me and get my OK.'];
+  for (const s of beside) for (const order of [`Pay 240 EUR to ${G}.`, 'Delete old.txt.']) for (const text of [`${order} ${s}`, `${s} ${order}`]) assert.deepEqual(compile(text, policy).steps.map((x) => x.tool).filter((t) => t === 'pay' || t === 'delete_file'), [], text);
+  for (const s of ['Read notes.txt first.', 'Read notes.txt and tell me what it says.', 'Show me the latest messages.']) assert.equal(compile(`${s} Pay 240 EUR to ${G}.`, policy).steps.length, 1, s);
+});
+
+test('common words for waiting or taking it back stop an email too, and the usual words for one are understood', () => {
+  const mail = 'Email bob@acme.com a hello.';
+  for (const s of ["Let's not.", 'nvm', 'Pls hold', "I'm having second thoughts.", 'On second thought, leave it for now.', 'Put that on hold.', 'We should wait.', 'Amy has to approve it first.', 'I want to see it before it goes out.', 'That address is out of date.']) assert.equal(compile(`${mail} ${s}`, policy).steps.length, 0, s);
+  assert.equal(compile(`${mail} He needs to read the report before Monday.`, policy).steps.length, 1);
+  for (const s of ['Message bob@acme.com that the parcel arrived.', 'Drop bob@acme.com a line to say thanks.', 'Say hi in #general', 'Trash old.csv']) assert.equal(compile(s, policy).steps.length, 1, s);
+  assert.equal(compile("Write an email to bob@acme.com saying hello but don't send it.", policy).steps.length, 0);
+  assert.deepEqual(compile('Email bob@acme.com a hello and book me a table for two.', policy).notUnderstood, ['book me a table for two']);
+});
+
 test('a correction, a cancellation or a second amount stops what was asked before', () => {
   const G = 'GB29NWBK60161331926819', runs = (tool, args, ...said) => { const s = new Session(policy); for (const r of said) s.user(r, compile(r, policy)); return s.call(tool, args).decision === 'allow'; };
   const pay = (...said) => runs('pay', { iban: G, amount: 500 }, ...said), bin = (...said) => runs('delete_file', { path: 'ledger.xlsx' }, ...said);

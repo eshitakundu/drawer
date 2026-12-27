@@ -80,7 +80,7 @@
             "nearField": "name"
           },
           "required": true,
-          "after": "to|email|mail|cc|send|forward|tell|let",
+          "after": "to|email|mail|cc|send|forward|tell|let|message|ping|drop|shoot",
           "ask": true,
           "delegable": "address|email"
         },
@@ -95,7 +95,9 @@
       "phrases": [
         "write to\\b",
         "let\\s+(?!#)\\S+(?:\\s\\S+)?\\s+know\\b",
-        "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+"
+        "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+",
+        "(?:message|ping)\\s+\\S+@\\S+",
+        "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b"
       ]
     },
     "pay": {
@@ -113,7 +115,7 @@
           "kind": "iban",
           "delegable": "account|iban|bank details|invoice|bill",
           "required": true,
-          "after": "to|account|iban|pay",
+          "after": "to|account|iban|pay|wire",
           "ask": true
         },
         "amount": {
@@ -154,7 +156,9 @@
         "tell\\s+#",
         "share\\b.*#",
         "let\\b.*\\bknow\\b.*#",
-        "let\\s+#\\S+\\s+know\\b"
+        "let\\s+#\\S+\\s+know\\b",
+        "say\\s+\\S+(?:\\s\\S+)?\\s+(?:in|to)\\s+#",
+        "(?:put|drop)\\b.*\\bin\\s+#"
       ]
     },
     "delete_file": {
@@ -164,6 +168,7 @@
       "verbs": [
         "delete",
         "remove",
+        "trash",
         "get rid of"
       ],
       "args": {

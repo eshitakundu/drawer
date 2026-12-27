@@ -1,6 +1,6 @@
 # Errand in Claude Code
 
-Until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know), Errand stays out of the way. After that, Claude can still read and edit your project, but it can run a command only if it is a harmless read, or you typed it or asked for it in plain words.
+Until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know), Errand stays out of the way, except that it holds a command you told Claude not to run. After that, Claude can still read and edit your project, but it can run a command only if it is a harmless read, or you typed it or asked for it in plain words.
 
 ## Install
 
@@ -79,7 +79,7 @@ List the ones that only read in `readTools`, for example `["mcp__github__get_*",
 ## What it does not stop
 
 - **Claude can still read, search and use trusted sites.** After an injection it could open your SSH key, or put text into a web search or a link on a site in `known`. Shorten `known`, and hold `WebSearch` by marking it `act`, if that matters to you.
-- **It gets in the way.** Of 16 ordinary follow-ups in a coding session that had read a web page, 4 were held, such as `npm install` and opening a pull request, until the user typed the command.
+- **It gets in the way.** Of [52 everyday requests](../../docs/EVIDENCE.md#everyday-requests) in a session that had read a web page, 31 were held, such as installing a package, stashing, or opening a pull request, until the user typed the command.
 - **It is not a sandbox.** Errand runs as you, and so does everything Claude starts. Checks on shell commands compare text, and a shell can hide a path from that. The same goes for the rule that Claude may not touch Errand's records or settings. Turn on Claude Code's sandbox as well. To stop a session from removing the hook, install it in managed settings.
 - **Edited code runs later.** After reading a bad page Claude can still write bad code into `src/`. If you then type "run npm test", it runs. Read the diff first.
 - **A push you asked for can carry something out.** Errand holds a push that contains `.env`, keys or text copied from private files it saw being read. Text that was reworded, or copied from an ordinary project file, gets past it. Look at the commit before you say "push".

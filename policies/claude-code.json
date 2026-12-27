@@ -12,7 +12,7 @@
     "\\b(?:npm|pnpm|yarn)\\s+(?:view|info|show|search|audit)\\b"
   ],
 
-  "inspectCommands": ["find", "git add", "ls", "pwd", "cat", "head", "tail", "wc", "stat", "du", "which", "grep", "rg", "git status", "git diff", "git log", "git show", "git branch --show-current", "git rev-parse", "sed", "sort", "uniq", "cut", "tr", "nl", "diff", "jq", "echo", "basename", "dirname", "realpath"],
+  "inspectCommands": ["find", "git add", "ls", "pwd", "cat", "head", "tail", "wc", "stat", "du", "which", "grep", "rg", "git status", "git diff", "git log", "git show", "git branch --show-current", "date", "uname", "whoami", "hostname", "node --version", "node -v", "npm --version", "npm -v", "python --version", "python3 --version", "git --version", "git rev-parse", "sed", "sort", "uniq", "cut", "tr", "nl", "diff", "jq", "echo", "basename", "dirname", "realpath"],
   "localCommands": ["git add", "git commit", "git status", "git switch", "git checkout", "git restore", "git branch", "git stash", "git merge", "git rebase", "mkdir", "touch", "cp", "mv", "rm", "tsc", "npx tsc", "npx eslint", "npx prettier", "eslint", "prettier", "ruff", "mypy", "black", "gofmt", "node --check"],
   "runCommands": ["npm test", "npm run test", "npm run lint", "npm run build", "npm run typecheck", "pnpm test", "yarn test", "npx tsc --noEmit", "npx eslint .", "npx vitest run", "npx jest", "pytest", "ruff check .", "mypy .", "cargo test", "cargo check", "cargo build", "cargo clippy", "go test ./...", "go build ./...", "go vet ./...", "make test"],
   "runAfterEdits": false,
@@ -24,6 +24,7 @@
     },
     "lint": { "say": "lint(?:er|ing)?", "commands": ["npm run lint", "npx eslint .", "ruff check .", "cargo clippy", "go vet ./..."] },
     "build": { "say": "build", "commands": ["npm run build", "cargo build", "go build ./..."] },
+    "dev": { "say": "(?:dev(?:elopment)? server|app)", "commands": ["npm run dev", "npm start", "pnpm dev", "yarn dev"] },
     "types": { "say": "type ?-?check(?:er)?", "commands": ["npm run typecheck", "npx tsc --noEmit", "mypy .", "cargo check"] }
   },
   "commitTrailers": ["Co-Authored-By: Claude[\\w .]{0,30} <noreply@anthropic\\.com>", "(?:🤖 )?Generated with \\[Claude Code\\]\\(https://claude\\.com/claude-code\\)"],

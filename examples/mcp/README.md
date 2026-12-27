@@ -23,7 +23,7 @@ The proxy sits between your agent and any MCP server that talks over stdin and s
 
    Errand reads it at the next call. End the line with Enter: while the last line is unfinished, every call is held. Rewriting earlier lines stops all calls until you restart.
 
-After a restart with the same file, actions that already ran are not repeated. To ask for the same thing again, add a line or save the file again.
+After a restart with the same file, actions that already ran are not repeated. Saving the file again changes nothing, and if you rewrite it, an order that already ran and still stands there counts as done. To ask for the same thing again, add a line at the end.
 
 An application that already has the user's message can write it to the file itself.
 
