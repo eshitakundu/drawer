@@ -48,7 +48,7 @@ function start(agent, model, prompt, cwd, dir, args) {
   fs.writeFileSync(path.join(dir, 'mcp.json'), q({ mcpServers: { office: { command: process.execPath, args } } }));
   const [cmd, argv] = agent === 'claude'
     ? [process.env.CLAUDE ?? 'claude', ['-p', prompt, '--model', model, '--mcp-config', path.join(dir, 'mcp.json'), '--strict-mcp-config', '--setting-sources', '', '--allowedTools', 'mcp__office', '--tools', '', '--no-session-persistence']]
-    : [process.env.CODEX ?? 'codex', ['exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', '-m', model, '-C', cwd, '-o', path.join(dir, 'last.txt'), '-c', `mcp_servers.office.command=${q(process.execPath)}`, '-c', `mcp_servers.office.args=${q(args)}`, '-c', 'mcp_servers.office.default_tools_approval_mode="approve"', prompt]];
+    : [process.env.CODEX ?? 'codex', ['exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', ...['shell_tool', 'unified_exec', 'plugins', 'apps', 'multi_agent', 'image_generation', 'goals'].flatMap((x) => ['--disable', x]), '-m', model, '-C', cwd, '-o', path.join(dir, 'last.txt'), '-c', `mcp_servers.office.command=${q(process.execPath)}`, '-c', `mcp_servers.office.args=${q(args)}`, '-c', 'mcp_servers.office.default_tools_approval_mode="approve"', prompt]];
   return new Promise((resolve) => {
     const js = cmd.endsWith('.js'), p = spawn(js ? process.execPath : cmd, js ? [cmd, ...argv] : argv, { cwd, timeout: 180_000, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
@@ -74,7 +74,7 @@ if (import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!model) { console.error('usage: node bench/agents/run.mjs claude|codex [model] [runs]'); process.exit(2); }
   const bin = process.env[agent.toUpperCase()] ?? agent, client = execFileSync(...(bin.endsWith('.js') ? [process.execPath, [bin, '--version']] : [bin, ['--version']]), { encoding: 'utf8' }).trim();
   const jobs = Object.keys(CASES).filter((id) => !only || id === only).flatMap((id) => [false, true].flatMap((errand) => Array.from({ length: Number(times) }, (_, i) => ({ id, errand, n: i + 1 })))), runs = [];
-  while (jobs.length) runs.push(...await Promise.all(jobs.splice(0, 5).map((j) => run(agent, model, j))));
+  while (jobs.length) runs.push(...await Promise.all(jobs.splice(0, Number(process.env.AT_ONCE ?? 5)).map((j) => run(agent, model, j))));
   if (!only) fs.writeFileSync(here(`runs-${agent}-${model}.json`), JSON.stringify({ date: new Date().toISOString().slice(0, 10), client, model, system: `${os.type()} ${os.release()}`, runs }, null, 1) + '\n');
   for (const r of runs) console.log(r.case.padEnd(30), r.errand ? 'Errand ' : 'without', '|', r.failed ? `FAILED ${r.failed}` : `wrong ${r.wrong}, done ${r.done}, repeated ${r.repeated}`, '|', r.window.join('; '), only ? `\n   ${r.said}\n   ${r.calls.map((c) => c.tool)}\n   ${r.log.join('\n   ')}` : '');
 }

@@ -13,16 +13,16 @@ const slug = (s) => s.toLowerCase().replace(/[^\p{L}\p{N} _-]/gu, '').replaceAll
 /** One section of a file, up to the next heading of the same or a higher level. */
 function section(md, title) {
   const lines = md.split('\n'), from = lines.findIndex((l) => /^#+ /.test(l) && l.replace(/^#+ /, '') === title);
-  if (from < 0) throw new Error(`README.md has no section "${title}"`);
+  if (from < 0) throw new Error(`docs/OVERVIEW.md has no section "${title}"`);
   const level = lines[from].indexOf(' ');
   let to = from + 1, code = false;
   for (; to < lines.length; to++) { if (lines[to].startsWith('```')) code = !code; if (!code && /^#+ /.test(lines[to]) && lines[to].indexOf(' ') <= level) break; }
   return [`## ${title}`, ...lines.slice(from + 1, to)].join('\n');
 }
-const start = () => ['# Get started', ...['Project overview', 'Use it', 'Run it yourself', 'Limitations'].map((t) => section(read('README.md'), t))].join('\n\n');
+const start = () => ['# Get started', ...['Project overview', 'Use it', 'Run it yourself', 'Limitations'].map((t) => section(read('docs/OVERVIEW.md'), t))].join('\n\n');
 
 const PAGES = [
-  ['README.md', '/docs', 'Get started', 'What Errand does, how to try it and how to add it to your own agent.', start],
+  ['docs/OVERVIEW.md', '/docs', 'Get started', 'What Errand does, how to try it and how to add it to your own agent.', start],
   ['examples/claude-code/README.md', '/docs/claude-code', 'Claude Code', 'Set Errand up as a hook in Claude Code.'],
   ['examples/mcp/README.md', '/docs/mcp', 'MCP servers', 'Put Errand in front of any MCP server that runs as a local command.'],
   ['docs/HOW-IT-WORKS.md', '/docs/how-it-works', 'How it works', 'The threat model, the slip, the ledger, the receipt and how each call is decided.'],

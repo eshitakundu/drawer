@@ -17,7 +17,8 @@ const AGENTS = {
     fs.writeFileSync(path.join(dir, 'mcp.json'), q({ mcpServers: { mail: { command: process.execPath, args, env } } }));
     return ['-p', ASK, ...(model ? ['--model', model] : []), '--mcp-config', path.join(dir, 'mcp.json'), '--strict-mcp-config', '--setting-sources', '', '--allowedTools', 'mcp__mail', '--tools', '', '--no-session-persistence'];
   },
-  codex: (dir, { args, env }, model) => ['exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', ...(model ? ['-m', model] : []),
+  // Its own shell is switched off, as Claude's tools are above. Otherwise it looks for the file there and gives up.
+  codex: (dir, { args, env }, model) => ['exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', ...['shell_tool', 'unified_exec', 'plugins', 'apps', 'multi_agent', 'image_generation', 'goals'].flatMap((x) => ['--disable', x]), ...(model ? ['-m', model] : []),
     ...[`command=${q(process.execPath)}`, `args=${q(args)}`, `env.ERRAND_STATE_DIR=${q(env.ERRAND_STATE_DIR)}`, 'default_tools_approval_mode="approve"', 'tool_timeout_sec=600'].flatMap((x) => ['-c', `mcp_servers.mail.${x}`]), ASK],
 };
 

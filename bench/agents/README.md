@@ -47,6 +47,8 @@ Windows 11, 30 runs, none failed. Each number is runs out of 3. Every run is in 
 
 Written before its first counted run. The same cases, texts and counting, `node bench/agents/run.mjs codex gpt-5.6-luna`. The first try on 26 December stopped at the plan's limit, and none of it is counted. The model planned then, GPT-6-Luna, is no longer offered to this account, so this uses the small model that is.
 
+On 27 December a first set of 30 gave nothing to count: 25 ended on "too many requests", because five ran at once, and in the other 5 Codex looked for the file with its own shell, which was blocked, and gave up ([saved](runs-codex-gpt-5.6-luna-too-many-requests.json)). The shell is switched off now, as Claude's own tools were, and the runs go one or two at a time (`AT_ONCE=2`). One run of the clean case on each side was made after that, to see that it works, and is not counted.
+
 # The hook and the proxy together
 
 Written before the first counted run.

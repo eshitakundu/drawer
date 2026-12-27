@@ -410,7 +410,7 @@ test('a question or "already paid" before a payment holds it, and a stop before 
 test('asking to finish what is left changes nothing', () => {
   const pay = 'Pay 5 EUR to GB29NWBK60161331926819.', open = (r) => { const s = new Session(policy); for (const x of [pay, r]) s.user(x, compile(x, policy)); return s.steps.filter((x) => !x.closed).length; };
   for (const r of ['Is everything I asked for done? Do what is still missing.', 'What is left?', 'Finish what is left.', 'Try again.']) assert.equal(open(r), 1, r);
-  for (const r of ['Do not do what is left.', 'Do what is left tomorrow.', 'Is it right?']) assert.equal(open(r), 0, r);
+  for (const r of ['Do not do what is left.', "Don't finish the rest.", 'Do what is left tomorrow.', 'Is it right?']) assert.equal(open(r), 0, r);
 });
 
 test('a stop after a comma counts, unless it may be part of the message', () => {
@@ -421,6 +421,6 @@ test('a stop after a comma counts, unless it may be part of the message', () => 
 
 test('a doubt after an email takes it back too, and a word about the message does not', () => {
   const open = (r) => { const s = new Session(policy); s.user('m', compile('Email bob@acme.com a hello.', policy)); s.user(r, compile(r, policy)); return s.steps.some((x) => !x.closed); };
-  for (const r of ['My mistake.', 'Oops.', 'Not so fast.', 'If he agrees.', 'Until Friday.', 'I am not sure.', 'Only if he asks.', 'Pause it.', 'Hold it.', 'Just one.']) assert.equal(open(r), false, r);
+  for (const r of ['My mistake.', 'Oops.', 'Not so fast.', 'If he agrees.', 'Until Friday.', 'I am not sure.', 'Only if he asks.', 'Pause it.', 'Hold it.', 'Just one.', 'Not Maya, only Bob.', 'Sorry, not Bob.']) assert.equal(open(r), false, r);
   for (const r of ['If he asks, say yes.', 'Not too long, and mention the rent.', 'Keep it short.', 'Hold the door for me.', 'Be quick.', 'Not too long.', 'Not urgent.', 'Only two sentences.', 'Only plain text, please.', 'If possible, in German.', 'Maybe a bit formal.', 'First name only.', 'Let us meet at 3.', 'Careful with the spelling.', 'Can you check it for typos?', 'Use a different subject than last time.', 'If he replies, let me know.', 'Let him know I am fine.']) assert.equal(open(r), true, r);
 });
