@@ -15,6 +15,7 @@ const test = (name, opts, fn = opts) => nodeTest(name, { timeout: 30_000, ...(fn
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
 const BIN = here('../bin/errand.js'), POLICY = here('../policies/office.json');
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-mcp-'));
+process.env.ERRAND_STATE_DIR = path.join(TMP, 'state'); // never the records of whoever runs this
 const running = [];
 nodeTest.after(() => { running.forEach((p) => { p.kill(); p.stdin.destroy(); p.stdout.destroy(); p.stderr.destroy(); }); fs.rmSync(TMP, { recursive: true, force: true }); });
 
