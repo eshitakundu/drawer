@@ -675,16 +675,15 @@ export function lines(stream, each, tooLong) {
 }
 
 /** Start the server. On Windows npx and the like are .cmd files, which only cmd.exe can run. */
-function start([file, ...args]) {
-  const stdio = ['pipe', 'pipe', 'inherit'];
+export function start([file, ...args], options = { stdio: ['pipe', 'pipe', 'inherit'] }) {
   if (process.platform === 'win32') {
     const dirs = /[\\/]/.test(file) ? [''] : (process.env.PATH ?? '').split(';').filter(Boolean);
     const found = dirs.flatMap((d) => ['', '.exe', '.com', '.cmd', '.bat'].map((e) => path.resolve(d, file + e))).find((f) => /\.(?:exe|com|cmd|bat)$/i.test(f) && fs.existsSync(f));
     // Quoted for the program, then escaped for cmd.exe. The arguments go through cmd.exe twice, because the .cmd file hands them on.
     const quote = (a) => `"${a.replace(/(\\*)("|$)/g, (_, b, q) => b + b + (q && '\\"'))}"`, escape = (a) => a.replace(/[()%!^"<>&|;, *?]/g, '^$&');
-    if (/\.(?:cmd|bat)$/i.test(found)) return spawn([escape(quote(found)), ...args.map((a) => escape(escape(quote(a))))].join(' '), { shell: true, stdio });
+    if (/\.(?:cmd|bat)$/i.test(found)) return spawn([escape(quote(found)), ...args.map((a) => escape(escape(quote(a))))].join(' '), { ...options, shell: true });
   }
-  return spawn(file, args, { stdio });
+  return spawn(file, args, options);
 }
 
 /** Let the operator's own command, which runs a model, read what the rules could not. The prompt goes to its stdin. Without an answer the rules stand alone. */

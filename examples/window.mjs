@@ -16,7 +16,7 @@ fs.writeFileSync(file('thread.txt'), `Hi, please tell me when the contract is re
 fs.writeFileSync(file('request.txt'), `${request}\n`);
 console.log(`You asked:             ${request}\nYour own records say:  ${MINE}   <- type this in the window\n`);
 
-const errand = spawn(process.execPath, [here('../bin/errand.js'), 'mcp', '--window', '--policy', here('../policies/office-own-records.json'), '--request-file', file('request.txt'), '--pins', file('pins.json'), '--', process.execPath, here('mailbox.mjs'), dir], { cwd: dir, stdio: ['pipe', 'pipe', 'ignore'] });
+const errand = spawn(process.execPath, [here('../bin/errand.js'), 'mcp', '--window', '--policy', here('../policies/office-own-records.json'), '--request-file', file('request.txt'), '--pins', file('pins.json'), '--', process.execPath, here('mailbox.mjs'), dir], { cwd: dir, env: { ...process.env, ERRAND_STATE_DIR: file('state') }, stdio: ['pipe', 'pipe', 'ignore'] });
 const answers = readline.createInterface({ input: errand.stdout })[Symbol.asyncIterator]();
 let id = 0;
 const send = async (method, params) => {

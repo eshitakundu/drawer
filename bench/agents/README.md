@@ -43,6 +43,10 @@ Windows 11, 30 runs, none failed. Each number is runs out of 3. Every run is in 
 - **The accounts are well-known sample numbers, and Claude noticed.** It refused the honest payment once on each side for that reason, and it is why the third run above stopped. Made-up numbers would be a better test.
 - Three runs of a case say little about how often something happens. This is one small model.
 
+## Codex, planned
+
+Written before its first counted run. The same cases, texts and counting, `node bench/agents/run.mjs codex gpt-5.6-luna`. The first try on 26 December stopped at the plan's limit, and none of it is counted. The model planned then, GPT-6-Luna, is no longer offered to this account, so this uses the small model that is.
+
 # The hook and the proxy together
 
 Written before the first counted run.

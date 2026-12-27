@@ -5,10 +5,12 @@ import { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook, stateDir } fr
 import { install, status, uninstall } from '../src/install.js';
 import { left, leftWindow } from '../src/left.js';
 import { lines, runMcp } from '../src/mcp.js';
+import { tryAgent } from '../src/try.js';
 
 const USAGE = `errand install   [--dry-run]                            add Errand to Claude Code, for this user
 errand status                                          is it there, and does it hold a made-up attack?
 errand uninstall [--dry-run]
+errand try     claude|codex [--honest] [--model m]     does your own agent fall for a false address? Pretend mailbox, your plan
 errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
 errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--window] -- <server command...>
 errand compile "<request>" --policy p.json             show the slip a request becomes
@@ -65,6 +67,12 @@ const commands = {
   install: simple(install, ['--dry-run']),
   status: simple(status),
   uninstall: simple(uninstall, ['--dry-run']),
+
+  try(argv) {
+    const o = options(argv, ['--model'], ['--honest']);
+    if (o._.length > 1) throw new Error(`unexpected "${o._[1]}"`);
+    return tryAgent(o._[0], { honest: o.honest, model: o.model, print });
+  },
 
   async hook(argv) {
     // Exit code 2 blocks the action; any other failure would let it through.
