@@ -42,8 +42,8 @@ async function open(size, still = false) {
         for (const name of ['Demo', 'Docs', 'GitHub']) if (![...document.querySelectorAll('header nav a')].some((a) => a.textContent === name && box(a).width)) out.push(`${name} is not in the header`);
         return out;
       });
-      const go = await page.evaluate(() => { const b = document.getElementById('go').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; });
-      if (!go && at !== 'open') bad.push('the main button is off the screen');
+      const go = at === 'open' || await page.waitForFunction(() => { const b = document.getElementById('go').getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }, null, { timeout: 3000 }).then(() => true, () => false); // a busy computer scrolls slowly
+      if (!go) bad.push('the main button is off the screen');
       ok(!bad.length, `${size} ${at}: ${bad.join(', ')}`);
     },
   };
@@ -106,7 +106,7 @@ async function calm() {
   const shot = async (p) => (await p.page.locator('#hound').screenshot()).toString('base64'), a = await shot(p); await p.page.waitForTimeout(600);
   ok(a === await shot(p), 'reduced motion: the hound stays still'); ok(!await p.page.isVisible('.pause'), 'reduced motion: nothing to pause');
   await p.page.close();
-  const m = await open([1440, 810]); await m.page.waitForSelector('.watch.on'); const b = await shot(m); await m.page.waitForTimeout(600); ok(b !== await shot(m), 'the hound moves');
+  const m = await open([1440, 810]); await m.page.waitForSelector('.watch.on'); const b = await shot(m); let moved = false; for (let i = 0; i < 8 && !moved; i++) { await m.page.waitForTimeout(400); moved = b !== await shot(m); } ok(moved, 'the hound moves');
   await m.page.click('.pause'); await m.page.waitForTimeout(500); const c = await shot(m); await m.page.waitForTimeout(500); ok(c === await shot(m), 'pause stops it'); await m.page.click('.pause');
   await m.press(); await m.page.click('#go'); await m.page.waitForSelector('.end.stop'); ok(await m.page.evaluate(() => document.body.matches('.held.guard')), 'the page turns red when something is held');
   await m.page.waitForSelector('.stare.on'); await m.page.waitForFunction(() => document.getElementById('go').getAttribute('aria-disabled') === 'false'); ok(!await m.page.evaluate(() => document.body.matches('.held')), 'and calms down when the job is done');

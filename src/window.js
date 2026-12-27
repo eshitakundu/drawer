@@ -36,7 +36,7 @@ export function askInWindow(question, answer, failed, { open = openBrowser, wait
     if (req.method === 'GET' && ticket && req.url === `/${ticket}`) {
       ticket = null; // the address can be seen in the list of running programs, so it works once
       // The view of what is left has the same look, and only a body of its own.
-      const base = file('./window.html').toString(), page = (live ? base.slice(0, base.indexOf('<script')) + file('./left.html') : base).replaceAll('NONCE', nonce).replace('PAGEKEY', key).replace('/*FONT*/', () => file('../demo/fonts/host-grotesk.woff2').toString('base64')).replace('/*ASK*/null', () => JSON.stringify(question).replace(/</g, '\\u003c'));
+      const base = file('./window.html').toString(), page = (live ? base.slice(0, base.indexOf('<script')) + file('./left.html') : base).replaceAll('NONCE', nonce).replace('PAGEKEY', key).replace('/*FONT*/', () => file('../demo/fonts/host-grotesk.woff2').toString('base64')).replace('/*DISPLAY*/', () => file('../demo/fonts/gloock.woff2').toString('base64')).replace('/*ASK*/null', () => JSON.stringify(question).replace(/</g, '\\u003c'));
       return say(200, page, { 'content-type': 'text/html; charset=utf-8',
         'content-security-policy': `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; font-src data:; connect-src 'self'; img-src data:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'` });
     }
