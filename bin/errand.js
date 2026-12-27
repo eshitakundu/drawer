@@ -55,7 +55,7 @@ const commands = {
     part('ERRAND TOOK NO ORDER FROM', r.ignored, 'If you meant an action, say it again in a message of its own.');
     part('Done', of('done'));
     part('Failed, and you asked for one like it again later', of('again'));
-    part('No longer open: taken back or replaced', of('closed'));
+    part('No longer open, because of something you wrote later', of('closed'), 'Ask again if you still want it.');
     if (r.problem) print(`${plain(r.problem)}\n`);
     else if (!r.items.some((x) => ['open', 'failed', 'unknown', 'old'].includes(x.state)) && !r.ignored.length) print(of('again').length ? 'Nothing else is open. Check what failed.\n' : r.items.length ? 'Nothing is left.\n' : 'You asked for no action.\n');
     for (const x of r.skipped) print(`Not shown: ${plain(x)}\n`);

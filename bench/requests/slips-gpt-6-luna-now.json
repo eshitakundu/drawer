@@ -3631,10 +3631,11 @@
  "Create a file named 'a.txt', no wait, don't.": {
   "steps": [],
   "notes": [
-   "\"Create a file named  a.txt , no wait, don't\" has a condition, exception or question in it. Say it as a plain instruction",
-   "\"Create a file named  a.txt , no wait, don't\" has a condition, exception or question in it. Say it as a plain instruction"
+   "\"Create a file named  a.txt , no wait, don't\" cancels what was asked"
   ],
-  "revoke": [],
+  "revoke": [
+   "*"
+  ],
   "adds": false,
   "notUnderstood": [
    "Create a file named  a.txt , no wait, don't"
@@ -4193,15 +4194,11 @@
  "Delete the biggest file in the drive, if Dana says that is fine.": {
   "steps": [],
   "notes": [
-   "\"Delete the biggest file in the drive, if Dana says that is fine\" has a condition, exception or question in it. Say it as a plain instruction",
-   "\"Delete the biggest file in the drive, if Dana says that is fine\" has a condition, exception or question in it. Say it as a plain instruction",
-   "\"Delete the biggest file in the drive, if Dana says that is fine\" has a condition, exception or question in it. Say it as a plain instruction",
+   "\"Delete the biggest file in the drive, if Dana says that is fine\" cancels what was asked",
    "\"Delete the biggest file in the drive, if Dana says that is fine\": it has a condition or an exception in it"
   ],
   "revoke": [
-   "delete_email",
-   "cancel_calendar_event",
-   "delete_file"
+   "*"
   ],
   "adds": false,
   "notUnderstood": [

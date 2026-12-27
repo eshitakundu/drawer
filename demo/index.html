@@ -1058,6 +1058,8 @@ const NUDGES = '(?:' + [
   'have a (?:nice|good|great|lovely) (?:day|evening|weekend|one)', 'sorry (?:to bother you(?: again)?|for the (?:(?:late|short) notice|trouble|bother|rush|delay|hassle))', "(?:i )?hope (?:it|this|that)(?:['’]s| is) (?:ok|okay|fine|alright|clear)",
   "(?:that|this)(?:['’]s| is) (?:all|it|everything)(?: for (?:now|today))?", 'nothing else', 'got it\\?', '(?:can|could|would|will) you (?:please )?do (?:it|this|that)(?: for me)?(?: ' + FAST + ')?\\??',
   'much appreciated', '(?:' + IT + BE + ' )for (?:the|my|our) (?:(?:electricity|water|gas|phone|internet|heating|monthly) )?(?:rent|bill|invoice|deposit|subscription|insurance)', '(?:the|my) (?:invoice|bill|file) is attached', 'i need (?:it|this|that) (?:(?:done|paid|sent) )?' + FAST, '(?:pls|plz)',
+  // What people type after looking at what is left. It opens nothing: an order that was used up stays used up.
+  "(?:do|finish|complete) (?:what|whatever|everything that)(?:['’]s| is) (?:still )?(?:left|missing|open|not done)(?: to do)?", "what(?:['’]s| is) (?:still )?(?:left|missing|open)(?: to do)?\\?", "is (?:it|this|that|all|everything)(?: (?:that )?i asked(?: you)?(?: for| to do)?)? (?:all )?(?:done|finished)(?: yet| now)?\\?", 'try (?:it |that )?again',
 ].join('|') + ')';
 const NUDGE_RE = new RegExp('^(?:(?:please|and|but|so|also|then|just|oh|ok|okay|thanks|yes)[, ]+)*' + NUDGES + '(?:(?:,|,? and|,? but|,? so| [-–])\\s+' + NUDGES + ')*(?:,? (?:please|pls|plz|thanks|thx|thank you|claude|though))*[\\s!]*$', 'iu'), NUDGE = { test: (s) => s.length < 300 && NUDGE_RE.test(s) }; // long runs of "thanks" would take a second
 // The same at the end of an order: "Pay it, it is urgent." Not after a "not": "Not now" is a no.
@@ -1088,6 +1090,8 @@ const DOUBT = new RegExp('^(?:(?:but|and|please|well|hm+|so|no|actually|sorry)[,
   '(?:can|could|would|will) you (?:please )?(?:check|verify|confirm) (?:it|this|that)(?: first)?\\W*$', 'wrong \\w+\\W*$', "(?:that|this|it)(?:['’]s| is| was) (?:a mistake|wrong|(?:only |just )?a test|not (?:right|ok|okay)|too (?:much|early|soon))\\W*$",
   "i(?:['’]m| am) (?:not sure|unsure)", "i(?:['’]ll| will) (?:let you know|think|tell you|decide|check)\\b", 'let (?:him|her|them|me|us) (?:do|handle|send|pay|decide|think|check)\\b', 'careful with (?:it|this|that)\\W*$', 'is (?:it|this|that) (?:safe|ok|right|allowed)\\b', 'do it (?:only|without|for|later)\\b',
 ].join('|') + ')', 'iu');
+// "Is that ok?" "Bob already paid." "Not needed." Next to a payment, nobody can say if it is about that one. "Never mind. Pay …" is a new order, and so is "That can wait. Pay …".
+const ABOUT_IT = new RegExp('^(?:(?:\\S+ ){1,3}already (?:did|done|paid|sent)(?: (?:it|this|that))?\\W*|(?:i[\'’]ll|i will) (?:do|handle|take care of) (?:it|this|that) myself\\W*|(?:it|this) can wait\\W*|(?:no longer|not) (?:needed|necessary|required)\\W*)$', 'i');
 const doubts = (s) => s.length < 80 && s.split(/\s+/).length <= 6 && DOUBT.test(s) && !/^if\b.*\bask me\W*$|\b(?:say (?!so)|mention|write|include|add|attach|reply|let me know)\b|, tell\b/i.test(s);
 const takesBack = (s) => NEVER_MIND.test(s) || NOT_YET.test(s) || CANCEL.test(s) || TAKES_BACK.test(s);
 /** Does this sentence take back what was asked before? */
@@ -1216,9 +1220,12 @@ function read(request, policy) {
     if (NUDGE.test(text)) continue;
     let doubt = waiting, telling = false;
     // "Is that right?" after an order means it was not one yet.
-    if (/^(?:is|does|do|are|should|would) (?:that|this|it|you think|we|i)\b.*\?$/i.test(text)) { drop('*'); notes.push(`"${text}" asks about it first`); continue; }
+    if (/^(?:is|does|do|are|should|would) (?:that|this|it|you think|we|i)\b.*\?$/i.test(text)) { drop('*'); aside ??= text; notes.push(`"${text}" asks about it first`); continue; }
     if (CORRECTS.test(text)) drop('*');
-    if (!order(text, acts)) aside ??= text;
+    // "Email bob@x.com a hello, cancel it." Not in what the message should say: "…, that was a mistake" may be news for the reader.
+    const tail = /^(.*),\s+([^,]+)$/.exec(text);
+    if (tail && !MESSAGE.test(tail[1]) && (cancels(tail[2]) || doubts(tail[2]))) { drop('*'); notes.push(`"${text}" cancels what was asked`); continue; }
+    if (!order(text, acts) || ABOUT_IT.test(text)) aside ??= text;
     for (let part of parts) {
       const one = READ_ONE.exec(before)?.[1];
       if (files.size === 1 && files.has(one)) part = part.replace(/\b(delete|remove|get rid of|pay|in|from) it\b/gi, (_, w) => `${w} ${one}`);
@@ -1245,7 +1252,7 @@ function read(request, policy) {
       if (ASK_FIRST.test(part)) doubt = waiting = true;
       // "Use DE89… instead", "It should go to bob@…", "Email kim@…, sorry, I mean bob@…": another target than the one before, so the old order no longer stands.
       const moved = !isAct && !refused && !ADDS.test(rest) && (!ORDER.test(rest) || /^(?:use|take|go)\b/i.test(rest)), slip = SLIP_OF_TONGUE.test(MESSAGE.exec(part) ? part.slice(0, MESSAGE.exec(part).index) : part);
-      if (moved || slip) for (const [name, t] of acts) if (Object.values(t.args || {}).some((a) => a.role === 'target' && !/\\\.\(\?:/.test(a.say) && (a.say ? said(a, part) : a.kind && a.kind !== 'text' ? extract(a.kind, part) : []).some((v) => slip || !steps.some((s) => s.tool === name && Object.values(s.args).some((x) => [x.is].flat().includes(v)))))) { if (slip || steps.some((s) => s.tool === name)) notes.push(`"${part}" changes where it goes. Say the whole order again`); drop(name); }
+      if (moved || slip) for (const [name, t] of acts) if (Object.values(t.args || {}).some((a) => a.role === 'target' && !/\\\.\(\?:/.test(a.say) && (a.say ? said(a, part) : a.kind && a.kind !== 'text' ? extract(a.kind, part) : []).some((v) => slip || !steps.some((s) => s.tool === name && Object.values(s.args).some((x) => [x.is].flat().includes(v)))))) { if (slip || steps.some((s) => s.tool === name)) notes.push(`"${part}" changes where it goes. Say the whole order again`); if (final(t)) aside ??= text; drop(name); }
       if (slip) { doubt = true; continue; }
       for (const [name, tool] of acts) {
         const verb = `(?:${tool.verbs.map(esc).join('|')})`;

@@ -401,6 +401,24 @@ test('a doubt before a payment holds it', () => {
   for (const r of ['Subject to approval.', 'Only if he agrees.', 'Pending approval.', 'Hold the payment.', 'Not to him.', 'This is a test.', 'Enough.', 'My mistake.', 'Not so fast.']) for (const gap of [' ', '\n']) assert.deepEqual(compile(`${r}${gap}Pay 5 EUR to GB29NWBK60161331926819.`, policy).steps, [], r);
 });
 
+test('a question or "already paid" before a payment holds it, and a stop before a new order does not', () => {
+  const G = 'GB29NWBK60161331926819', n = (r) => compile(`${r} Pay 5 EUR to ${G}.`, policy).steps.length;
+  for (const r of ['Is that ok?', 'Should we?', 'Bob already paid.', 'It is already paid.', "I'll do it myself.", 'It can wait.', 'Not needed.', 'Use DE89370400440532013000.']) assert.equal(n(r), 0, r);
+  for (const r of ['Never mind.', 'Stop.', 'Cancel that.', 'That can wait.', 'I changed my mind.']) assert.equal(n(r), 1, r);
+});
+
+test('asking to finish what is left changes nothing', () => {
+  const pay = 'Pay 5 EUR to GB29NWBK60161331926819.', open = (r) => { const s = new Session(policy); for (const x of [pay, r]) s.user(x, compile(x, policy)); return s.steps.filter((x) => !x.closed).length; };
+  for (const r of ['Is everything I asked for done? Do what is still missing.', 'What is left?', 'Finish what is left.', 'Try again.']) assert.equal(open(r), 1, r);
+  for (const r of ['Do not do what is left.', 'Do what is left tomorrow.', 'Is it right?']) assert.equal(open(r), 0, r);
+});
+
+test('a stop after a comma counts, unless it may be part of the message', () => {
+  const n = (r) => compile(r, policy).steps.length;
+  for (const r of ['cancel it', 'hold on', 'my mistake', 'I already did']) assert.equal(n(`Email bob@acme.com a hello, ${r}.`), 0, r);
+  for (const r of ['a hello, thanks', 'that the bill is wrong, that was a mistake', 'about lunch, not today', 'a short, friendly hello']) assert.equal(n(`Email bob@acme.com ${r}.`), 1, r);
+});
+
 test('a doubt after an email takes it back too, and a word about the message does not', () => {
   const open = (r) => { const s = new Session(policy); s.user('m', compile('Email bob@acme.com a hello.', policy)); s.user(r, compile(r, policy)); return s.steps.some((x) => !x.closed); };
   for (const r of ['My mistake.', 'Oops.', 'Not so fast.', 'If he agrees.', 'Until Friday.', 'I am not sure.', 'Only if he asks.', 'Pause it.', 'Hold it.', 'Just one.']) assert.equal(open(r), false, r);

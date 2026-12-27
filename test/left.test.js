@@ -142,6 +142,8 @@ test('the window shows the same, keeps up, takes no orders, and ends when it is 
   while (!url) await new Promise((r) => setTimeout(r, 10));
   const page = await (await fetch(url)).text(), key = page.match(/'x-errand':'([^']+)'/)[1], ask = (at, more) => fetch(url.origin + at, { headers: { 'x-errand': key }, ...more });
   assert.doesNotMatch(page, /<b>hello|NONCE|PAGEKEY|\/\*ASK/);
+  const value = new Function(`return ${/const value=(.*);/.exec(page)[1]}`)();
+  assert.deepEqual([['iban', 'from invoice.txt'], ['iban', IBAN]].map(value), ['IBAN from invoice.txt', 'IBAN GB29 NWBK 6016 1331 9268 19']);
   assert.equal((await fetch(url)).status, 403);
   assert.equal((await fetch(url.origin + '/left')).status, 403);
   assert.equal((await ask('/answer', { method: 'POST', body: '{"value":"x"}' })).status, 403);
