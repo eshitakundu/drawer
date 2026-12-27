@@ -55,9 +55,9 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 .paper{background:#f0ece1 var(--paper) 0 0/480px;border:1px solid #c9c2b3;box-shadow:0 1px 0 #0002;padding:14px 18px;font-size:16px;line-height:1.5}.paper>b{display:block;font-size:15px;font-weight:600;color:#5b554c;margin-bottom:5px}.paper div{white-space:pre-wrap;overflow-wrap:anywhere}.paper .bad{background:var(--red);padding:0 6px;margin:0 -6px;width:fit-content;max-width:calc(100% + 12px)}
 .paper [contenteditable]{outline:0;caret-color:#b0000e;min-height:1.5em}.paper:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 
-.after{padding:clamp(64px,11svh,120px) var(--edge)}.after.light{background:#f0ece1 var(--paper) 0 0/480px;color:var(--ink)}
+.after:not(.light) h2{word-spacing:.12em}.after{padding:clamp(64px,11svh,120px) var(--edge)}.after.light{background:#f0ece1 var(--paper) 0 0/480px;color:var(--ink)}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,64px);margin-top:clamp(28px,5svh,56px)}.three h3{font-size:clamp(22px,1.9vw,28px);margin-bottom:10px}
-footer{padding:12px var(--edge) 28px;font-size:16px;display:flex;flex-wrap:wrap;gap:0 28px;align-items:center}footer>*{min-height:44px;display:inline-flex;align-items:center;gap:.3em}footer>a{text-decoration:none}
+footer{padding:12px var(--edge) 28px;font-size:16px;display:flex;flex-wrap:wrap;gap:0 28px;align-items:center}footer>*{line-height:44px}footer>a{text-decoration:none}
 .pause{display:none;position:absolute;left:0;bottom:16px;width:44px;height:44px;place-items:center;border-radius:4px;background:var(--ink);color:var(--bone);pointer-events:auto;z-index:2}.film .pause{display:grid}.pause svg{width:16px;height:16px;fill:currentColor}.pause .p{display:none}.off .pause .p{display:block}.off .pause .s{display:none}
 @media(max-width:900px){
  nav{gap:22px}.demo{display:block}.left{position:relative;height:auto;min-height:0;gap:12px;padding-top:4px}h1{font-size:clamp(36px,9.4vw,60px)}.picks button{padding:9px 2px}
