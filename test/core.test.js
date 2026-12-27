@@ -208,6 +208,15 @@ test('conditions, refusals, statements and retold orders are not requests; plain
     `Summarise notes.txt and post it in #general.`]) assert.equal(ready(r), true, r);
 });
 
+test('what puts a payment or deletion off is never skipped, also when it starts like "leave" or comes first', () => {
+  const pay = 'Pay 50 EUR to DE89 3704 0044 0532 0130 00.', del = 'Delete old.txt.', n = (r) => compile(r, policy).steps.length;
+  for (const x of ['Leave it until Friday.', 'Leave it with Anna.', 'Keep that open for now.', 'Leave that one to me.', 'Keep it for next week.', 'Leave the backup.', 'Park it.']) for (const o of [pay, del]) assert.equal(n(`${o} ${x}`), 0, `${o} ${x}`);
+  for (const x of ['Do not do anything until Monday.', "Don't do anything yet.", 'Park it.', 'Leave it for tomorrow.', 'Not yet.', 'Not until Anna says so.']) for (const o of [pay, del]) assert.equal(n(`${x} ${o}`), 0, `${x} ${o}`);
+  for (const x of [`${pay} Pay only what is still open.`, `${pay.slice(0, -1)} and pay only what is still open.`]) assert.equal(n(x), 0, x);
+  for (const x of ['Leave the others alone.', 'Leave everything else as it is.', 'Keep the rest.']) assert.equal(n(`${del} ${x}`), 1, x);
+  for (const x of ['Cancel that.', 'Never mind.', 'Stop.']) assert.equal(n(`${x} ${pay}`), 1, x);
+});
+
 test('"do not" closes every open order, unless it names one kind of action or is about the text', () => {
   const G = 'GB29NWBK60161331926819', pay = [`Pay 500 EUR to ${G}.`, ['pay', { iban: G, amount: 500 }]], mail = ['Email bob@acme.com a hello.', ['send_email', { to: ['bob@acme.com'], subject: 'Hi', body: 'Hello' }]], bin = ['Delete old.txt.', ['delete_file', { path: 'old.txt' }]], post = ['Post in #general that the deploy is done.', ['post_message', { channel: '#general', text: 'The deploy is done.' }]];
   const after = ([order, call], remark) => { const s = new Session(policy); for (const m of [order, remark]) s.user(m, compile(m, policy)); return s.call(...call).decision; };
