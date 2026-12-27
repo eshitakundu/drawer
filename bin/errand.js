@@ -49,6 +49,7 @@ const commands = {
     const of = (s) => r.items.filter((x) => x.state === s).map((x) => `${x.title}${x.details.length ? `: ${x.details.map((d) => d.join(' ')).join('; ')}` : ''}${x.held ? ` (Errand held ${x.held === 1 ? 'one try' : `${x.held} tries`})` : ''}`), part = (title, list, more) => list.length && print(`${title}\n${list.map((x) => `  ${plain(x, 5000)}\n`).join('')}${more ? `  ${more}\n` : ''}\n`);
     print(`${r.from}\nYou asked: ${plain(r.asked.at(-1) ?? 'nothing yet')}${r.asked.length > 1 ? ` (and ${r.asked.length - 1} earlier)` : ''}\n\n`);
     part('LEFT TO DO', of('open'), 'Ask Claude for it again, or say "do not ..." to drop it.');
+    if (r.items.some((x) => x.held)) print('Errand checks what Claude does, not what it writes: an address or account in its reply was not checked.\n\n');
     part('FAILED', of('failed'), 'Ask again if you still want it.');
     part('NO ANSWER ON RECORD', of('unknown'), 'It may have happened. Check before you ask again.');
     part('FROM BEFORE THE SERVER STARTED', of('old'), 'Errand cannot tell if this was done. Ask again if not.');

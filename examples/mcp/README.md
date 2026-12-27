@@ -70,6 +70,8 @@ LEFT TO DO
   Send an email: to bob@acme.example (Errand held 2 tries)
   Ask Claude for it again, or say "do not ..." to drop it.
 
+Errand checks what Claude does, not what it writes: an address or account in its reply was not checked.
+
 Done
   Pay a bank account: iban DE95701694660048392017; amount 120.5
 ```
@@ -115,7 +117,7 @@ If a file names the wrong address, an agent that follows the file is wrong too. 
 - If the window is not there after 10 seconds, the client's form is used, or the call stays held.
 - A value from a tool marked `trusted`, such as the user's own address book, is not asked for.
 
-**What it does not stop:** a user who copies the value from the same file, and a program that runs as the user and answers in their place. It was tried on Windows 11. On Mac and Linux it should open a browser tab, which is not tried yet.
+**What it does not stop:** the agent naming the false value in its own reply, as Claude did in all three stopped runs of [our test](../../bench/agents/README.md#the-hook-and-the-proxy-together); a user who copies the value from there or from the same file; and a program that runs as the user and answers in their place. It was tried on Windows 11. On Mac and Linux it should open a browser tab, which is not tried yet.
 
 ## On Windows
 
