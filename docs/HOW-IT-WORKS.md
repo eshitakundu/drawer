@@ -239,8 +239,11 @@ It stays blocked, without a question, if:
 - the text Claude read contains the command, or its web address, and you did not mention it
 - it names a private file, or a file that later runs by itself, such as a git hook or a CI file
 - it hides another command: `$(…)`, several lines, `… | sh`, `sed '1e …'`, `git -c …`
-- it is not a shell command, or asks to leave Claude Code's sandbox
+- it is an MCP call with an address, link or account that only untrusted text gave
+- it asks to leave Claude Code's sandbox
 - nobody would see the question: `bypassPermissions` and `dontAsk` modes. In a `claude -p` run Claude Code itself turns the question into a no
+
+In a clean session, before anything untrusted was read, it still asks about what is hard to undo. A push, a deploy, deleting a folder that is not a build folder and throwing away changes are a question if your messages never mention one. These are a question unless you typed the command: download-and-run, uploads, publishing, scheduled jobs, force-pushes, a push to another place, and deleting outside the project. It also asks if you set a limit that it could not read.
 
 A yes counts again for the same command in the same folder of that session. Pushing, publishing, deploying, deleting and similar are asked each time. Claude Code does not report a no, so the receipt lists those as "no result came".
 

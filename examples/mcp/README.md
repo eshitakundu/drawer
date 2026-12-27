@@ -15,7 +15,9 @@ The proxy sits between your agent and any MCP server that talks over stdin and s
 
 3. In your agent's MCP settings, replace the server's command with the proxy, and put the original command after `--`. See [`mcp.json`](mcp.json).
 
-4. Start the agent. To ask for more, add a line to the end of the file:
+4. Start the agent. If you wrote something Errand cannot read next to an order, such as "Priya signs off on anything external", it shows you the call and that sentence, and you decide. Without `--window` that comes on the client's own form. If the client has none, the call is held.
+
+   To ask for more, add a line to the end of the file:
 
    ```sh
    echo 'Also email amy@acme.com a hello.' >> ~/errand/request.txt
@@ -59,7 +61,7 @@ What to know:
 ## See what is left
 
 ```sh
-npx errand-guard left
+npx github:eshitakundu/drawer left
 ```
 
 ```

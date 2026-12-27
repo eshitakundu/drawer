@@ -64,7 +64,7 @@ test('what was asked and not done is shown after everything was closed, and look
   assert.match(await q.call('pay', pay), /held/);
   assert.equal(await q.call('send_email', mail('bob@acme.com')), 'ok');
   await q.close();
-  assert.match(w.left(w.session), /Nothing is left, as far as Errand understood/);
+  assert.match(w.left(w.session), /no open order on its list. It can miss part of a request/);
 });
 
 test('a message after which the agent did nothing is shown too', async () => {
@@ -102,7 +102,7 @@ test('failed, unanswered, taken back and not understood each have their own plac
   assert.match(out, /NO ANSWER ON RECORD\n {2}Send an email: to gone@acme\.com/);
   assert.match(out, /No longer open[^\n]*\n[^\n]*old\.txt/);
   assert.match(out, /ERRAND TOOK NO ORDER FROM\n[^\n]*Anna/);
-  assert.doesNotMatch(out, /Nothing is left|LEFT TO DO/);
+  assert.doesNotMatch(out, /no open order|LEFT TO DO/);
 });
 
 test('a request file works as well, and nothing on record is said plainly', async () => {
@@ -193,7 +193,7 @@ test('another session, another policy, a bad file or a killed look does not hide
   assert.equal(await q.call('send_email', mail('bob@acme.com')), 'ok');
   // This one was refused, because the first has the record.
   fs.writeFileSync(path.join(pins, how.replace(/-[0-9a-f]+\.how$/, '-0c.how')), JSON.stringify({ ...about, policy: { ...about.policy, tools: {} } }));
-  assert.match(w.left(), /Done\n {2}Send an email: to bob@acme\.com\n\nNothing is left/);
+  assert.match(w.left(), /Done\n {2}Send an email: to bob@acme\.com\n\nErrand has no open order/);
   await q.close();
 });
 
@@ -203,7 +203,7 @@ test('a failure keeps it from saying that nothing is left, and one bad record or
   await p.call('send_email', mail('fail@acme.com'));
   w.say('Email fail@acme.com about the party.');
   await p.call('send_email', { ...mail('fail@acme.com'), subject: 'party' });
-  assert.doesNotMatch(w.left(), /Nothing is left/);
+  assert.doesNotMatch(w.left(), /no open order/);
   w.say('Email bob@acme.com a hello.');
   const use = { session_id: w.session, cwd: TMP, tool_name: 'mcp__mail__send_email', tool_input: mail('eve@acme.com'), tool_use_id: 'elsewhere' };
   runHook(JSON.stringify({ ...use, hook_event_name: 'PreToolUse' }), { state: w.state, policyFile: HOOK });

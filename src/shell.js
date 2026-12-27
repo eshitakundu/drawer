@@ -44,6 +44,7 @@ const FORMS = {
   uniq: /^(?:-[cdiu]+(?:\0|$))*$/, // a second file name would be written to
   // No -f or -L (a program from a file), and nothing that prints the environment, where keys live.
   jq: /^(?!(?:[^]*[^.\w])?(?:env|import|include)\b|[^]*\$(?:ENV|__prog))(?:(?:-[acCejMnrRsS]+|--(?:arg|argjson|compact-output|exit-status|join-output|null-input|raw-input|raw-output|slurp|sort-keys|tab)|[^-\0][^\0]*)(?:\0|$))+$/,
+  'git remote': /^-v$/, 'git branch': /^(?:-[avr]+|--list)$/, 'git tag': /^(?:-l|--list)$/,
   'git add': /^(?:(?:-[AuvnN]+|--all|--update|--verbose|--dry-run|--|[^-\0][^\0]*)(?:\0|$))+$/, // -e and -p open an editor, which reads the pipe
 };
 

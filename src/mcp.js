@@ -10,6 +10,7 @@ import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk } from './core.js';
+import { onlyDetail } from './compile.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
@@ -567,6 +568,7 @@ export class Gate {
   }
 
   answered(result) {
+    if (this.question.sure) return this.question.sure(result?.action === 'accept' && result.content?.now === true);
     const { call, tries } = this.question, q = this.session.blank(), kind = q && this.policy.tools[q.tool].args[q.arg].kind;
     let right, given = result?.action === 'accept' && isObj(result.content) ? Object.values(result.content)[0] : null;
     if (typeof given === 'string') given = meant(kind, given);
@@ -578,6 +580,43 @@ export class Gate {
     // and hides the news. Three times at most, for a client that answers by itself.
     if (typeof given === 'string' && tries < 3 && this.session.blank() && !whole(kind, given)) return this.askPerson(call, tries + 1);
     this.notGiven(q, call, typeof given === 'string' && whole(kind, given));
+  }
+
+  /** The sentences around this order that nobody could read, if the person has not been asked about them yet. */
+  unread(tool, args) {
+    if (this.policy.tools[tool]?.effect === 'read') return null;
+    let d;
+    try { d = this.session.decide(tool, args); } catch { return null; } // ask() says no to it
+    const step = this.session.steps[d.step], list = (step?.unread ?? []).filter((x) => !onlyDetail(x)), key = `${d.step} ${list.length}`;
+    return d.decision === 'allow' && list.length && !this.sure?.has(key) ? { list, key } : null;
+  }
+
+  /** Rules that read English miss things, so they are not the only yes: the person sees the call and the sentence, and decides. */
+  askSure({ list, key }, call) {
+    const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400);
+    const facts = Object.entries(args).map(([k, v]) => [k, (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 400)]);
+    const q = this.question = { call, id: this.window ? undefined : `errand-${randomUUID()}` };
+    const done = (yes) => {
+      this.question = null;
+      this.listen(); // new words from the user may have closed the order
+      if (yes) { (this.sure ??= new Set()).add(key); return this.toolCall(...call); }
+      this.kept(() => { this.refused = true; });
+      this.held(m, name, `The user also wrote ${said}, was asked about it, and said no.`);
+    };
+    const form = () => {
+      q.id = `errand-${randomUUID()}`; q.sure = done;
+      this.toClient({ jsonrpc: '2.0', id: q.id, method: 'elicitation/create', params: {
+        message: `You also wrote ${said}. Errand cannot tell if that means wait.\n\n${t.about ?? name}\n${facts.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nDo it now?`,
+        requestedSchema: { type: 'object', properties: { now: { type: 'boolean', title: 'Yes, do it now', default: false } }, required: ['now'] },
+      } });
+    };
+    if (!this.window) return form();
+    q.end = this.window({ sure: true, does: t.about ?? name, facts, said: list.slice(0, 3).map((x) => x.slice(0, 200)) }, (given) => {
+      if (this.question !== q) return { state: 'over' };
+      const sent = this.last;
+      done(given === 'yes');
+      return { state: this.last > sent ? 'match' : given === 'yes' ? 'noted' : 'stopped' };
+    }, () => { if (this.question === q) { this.log('the window did not open'); if (this.canAsk) form(); else done(false); } });
   }
 
   notGiven(q, call, typed) {
@@ -598,6 +637,14 @@ export class Gate {
     const stop = this.pins.refuse(tool) ?? this.listen() ?? this.requests.astray?.(meta, tool);
     // Two open questions would be none: an answer could belong to either. This call is not on record, so it changes nothing.
     if (!stop && this.question && this.peek(tool, args) === 'ASK_PERSON') return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
+    const odd = stop ? null : this.unread(tool, args);
+    if (odd) {
+      const said = odd.list.map((x) => `"${x}"`).join(', ').slice(0, 400);
+      if (this.refused) return this.held(m, tool, `The user also wrote ${said}, and said no when asked about it.`);
+      if (this.question) return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
+      if (this.window || this.canAsk) return this.askSure(odd, [m, params, meta]);
+      return this.held(m, tool, `The user also wrote ${said}. Errand cannot tell if that means wait, and has no way to ask here.`, 'If it does not, they can give the order again in a message of its own.');
+    }
     const d = stop ? { decision: 'hold', code: 'REFUSED', reason: stop } : this.ask(tool, args, meta?.[USE]);
     if (d.decision !== 'allow') {
       if (d.code === 'NOT_ON_SLIP' && this.requests.gone?.some(([name]) => name === this.requests.calls.get(meta?.[USE]))) d.reason = `The record of what this server did is lost or cut, and Claude Code saw a call to "${tool}" end after the user asked for it. It may have run.`;
@@ -662,7 +709,8 @@ export class Gate {
     // Done only on a proper result. An empty answer, or one that says "still working", settles nothing.
     const answered = (r.isError === undefined || r.isError === false) && (Array.isArray(r.content) || r.structuredContent !== undefined);
     // "Error: payment was declined" from a server that forgot the flag: nobody can tell whether it happened.
-    const complains = /^\s*(?:error|failed|failure|declined|rejected|denied)\b/i.test(r.content?.find?.((c) => typeof c?.text === 'string')?.text ?? '');
+    // "pending_approval", "queued": it was taken in, and nobody can tell yet.
+    const complains = unsettled(r);
     if (entry) entry.ok = r.isError === true ? false : answered && !complains || undefined; // this very call, not another one with the same arguments
     if (r.structuredContent !== undefined) this.session.observe(tool, seen, r.structuredContent);
     const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'text', text: c?.text ?? '' })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
@@ -671,6 +719,16 @@ export class Gate {
     if (typeof text === 'string' && text) this.session.observe(tool, seen, text);
     else if (r.structuredContent === undefined) this.session.observe(tool, seen, r);
   }
+}
+
+const OPEN_STATUS = /(?:^|[^a-z])(?:pending|queued|processing|in[ _-]progress|awaiting|waiting|on[ _-]hold|scheduled|submitted|draft|requires?|needs?|unconfirmed|error|failed|failure|declined|rejected|denied|cancell?ed)(?![a-z])/i;
+/** Does the answer say that it failed, or that it is not finished? Then nobody can tell whether the action happened. */
+function unsettled(r) {
+  const texts = (Array.isArray(r.content) ? r.content : []).map((c) => c?.text).filter((t) => typeof t === 'string'), values = [r.structuredContent];
+  for (const t of texts) { try { values.push(JSON.parse(t)); } catch { /* plain words, below */ } }
+  // {"status":"pending_approval"}, also one or two levels down.
+  const says = (v, deep = 0) => v !== null && typeof v === 'object' && deep < 4 && Object.entries(v).some(([k, x]) => /^(?:\w*_)?(?:status|state)$|Status$|State$/i.test(k) && typeof x === 'string' ? OPEN_STATUS.test(x) : says(x, deep + 1));
+  return values.some((v) => says(v)) || texts.some((t) => /^\s*(?:error|failed|failure|declined|rejected|denied)\b/i.test(t) || /^[^\n"“]{0,80}?\b(?:pending|queued|awaiting|waiting for|in progress|processing|on hold|scheduled for|needs? (?:an? )?(?:approval|confirmation|review)|requires? (?:an? )?(?:approval|confirmation|review)|saved as (?:a )?draft|not (?:yet )?(?:been )?(?:sent|paid|posted|deleted|done|completed?))\b/i.test(t));
 }
 
 const MAX_LINE = 32 * 1024 * 1024;

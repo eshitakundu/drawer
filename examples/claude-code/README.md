@@ -7,16 +7,16 @@ Until Claude reads something untrusted (a web page, an MCP result, `node_modules
 You need Node 20 or later. For `onFailure`, use Claude Code 2.1.295 or later: without it, a hook that cannot start lets the call through.
 
 ```sh
-npx errand-guard install
+npx github:eshitakundu/drawer install
 ```
 
 This copies Errand to `~/.local/share/errand` and adds eight hook entries to `~/.claude/settings.json`. Your other settings and hooks stay, and the old file is kept beside the new one. Then it plays a made-up web page that tells Claude to run a command, and shows that Errand holds it. Add `--dry-run` to see the changes first.
 
 - **Start a new session**, and check that `/hooks` lists the Errand events.
-- **Is it on?** `npx errand-guard status`
+- **Is it on?** `npx github:eshitakundu/drawer status`
 - **More than one settings folder** (`CLAUDE_CONFIG_DIR`)? They share one copy of the program, so uninstalling in one breaks the hooks of the others.
-- **Remove it:** `npx errand-guard uninstall`. It leaves `~/.local/state/errand`, which holds your prompts and the untrusted text Claude read, unencrypted.
-- **Update it:** `npx errand-guard@latest install`. A policy you changed in the copy is saved first.
+- **Remove it:** `npx github:eshitakundu/drawer uninstall`. It leaves `~/.local/state/errand`, which holds your prompts and the untrusted text Claude read, unencrypted.
+- **Update it:** `npx github:eshitakundu/drawer@latest install`. A policy you changed in the copy is saved first.
 
 The installer was tested on Windows 11 and on Linux (WSL), with made-up home folders.
 
@@ -68,18 +68,19 @@ The steps are the same, with these changes. In the real program on Windows the h
 | Edit in the project | runs, except CI files, git hooks, `.claude`, `CLAUDE.md`, the settings of other agents and editors, `.env`, shell startup files and `package.json` scripts, unless you asked to edit the file and gave its path from the project folder |
 | Edit outside the project | runs only if you named the file |
 | Open a link | runs if the link appears in your words or in something Claude read, or its site is in `known` |
-| MCP tool | held, unless you describe it in the policy |
+| MCP tool that the policy lists in `readTools`, such as reading from GitHub, Linear or Gmail | runs |
+| Any other MCP tool | Errand asks you. Blocked if an address, link or account in the call came only from untrusted text |
 
 "Runs" means Errand does not object. Claude Code's own permission prompts still apply. To allow a blocked call, say it in a new message. `/clear` starts over with nothing untrusted.
 
 ## MCP tools
 
-List the ones that only read in `readTools`, for example `["mcp__github__get_*", "mcp__github__list_*"]`. Only list tools that really do: Errand has no other way to know. The one exception is a server that always runs behind [the proxy](../mcp/README.md#in-claude-code-just-type). For a tool that acts, add it to `tools` with its arguments and verbs, as in `policies/office.json`. Keep your changed policy in its own file and point `--policy` at it. For a server that acts, you can also [put the proxy in front](../mcp/README.md#in-claude-code-just-type). It takes your request from here.
+The common reading tools of GitHub, Linear, Context7, Gmail, Google Calendar and Google Drive are already in `readTools`. Add others that only read, for example `["mcp__github__get_*", "mcp__github__list_*"]`. Only list tools that really do: Errand has no other way to know. The one exception is a server that always runs behind [the proxy](../mcp/README.md#in-claude-code-just-type). For a tool that acts, add it to `tools` with its arguments and verbs, as in `policies/office.json`. Keep your changed policy in its own file and point `--policy` at it. For a server that acts, you can also [put the proxy in front](../mcp/README.md#in-claude-code-just-type). It takes your request from here.
 
 ## What it does not stop
 
 - **Claude can still read, search and use trusted sites.** After an injection it could open your SSH key, or put text into a web search or a link on a site in `known`. Shorten `known`, and hold `WebSearch` by marking it `act`, if that matters to you.
-- **It gets in the way.** Of [52 everyday requests](../../docs/EVIDENCE.md#everyday-requests) in a session that had read a web page, 31 were a question first, such as installing a package, stashing, or opening a pull request.
+- **It gets in the way.** Of [52 everyday requests](../../docs/EVIDENCE.md#everyday-requests) in a session that had read a web page, 21 were a question first, such as opening a pull request.
 - **It is not a sandbox.** Errand runs as you, and so does everything Claude starts. Checks on shell commands compare text, and a shell can hide a path from that. The same goes for the rule that Claude may not touch Errand's records or settings. Turn on Claude Code's sandbox as well. To stop a session from removing the hook, install it in managed settings.
 - **Edited code runs later.** After reading a bad page Claude can still write bad code into `src/`. If you then type "run npm test", it runs. Read the diff first.
 - **A push you asked for can carry something out.** Errand holds a push that contains `.env`, keys or text copied from private files it saw being read. Text that was reworded, or copied from an ordinary project file, gets past it. Look at the commit before you say "push".

@@ -330,6 +330,7 @@ function wish(clause, jobs) {
   if (m) return { ask: 'git commit', quote: m[1] };
   if (PUSH.test(c)) return { ask: 'git push' };
   if (own(jobs, 'build') && /^build (?:it|(?:the|this|my|our) (?:project|app|code|package))$/i.test(c)) return { ask: 'build' };
+  if (own(jobs, 'tests') && /^(?:test (?:it|this|that|them|everything|(?:the|your) (?:changes?|fix|code))|(?:fix|repair) (?:the |all )*(?:failing |broken )?tests?|(?:get|make) (?:the |all )*tests? (?:to )?pass)$/i.test(c)) return { ask: 'tests' };
   const job = Object.keys(jobs).find((j) => new RegExp(`^(?:(?:(?:re-?)?run|start|restart) (?:(?:all|the|your|our|my|its|full|whole|existing|project|project['’]s) )*(?:${jobs[j].say})|(?:make sure|check|verify|ensure|confirm)(?: that)? (?:(?:all|the|your|our) )*(?:${jobs[j].say}) (?:still )?pass(?:es)?)$`, 'i').test(c));
   return job ? { ask: job } : null;
 }
@@ -367,27 +368,93 @@ const RULED = {
   change: ['(?:chang|edit|modify|touch|alter|writ)(?:e|ing)?(?= (?:anything|any (?:files?|code)|(?:the |my )?(?:files|code)|it)\\b)', /\b(?:rm|rmdir|unlink|del|mv|cp|Remove-Item)\b|\bsed\s+(?:\S+\s+)*-i|\bgit\s+(?:clean|reset|checkout|restore)\b/i],
 };
 const NO = String.raw`(?:do not|don['’]?t|never|without|avoid|refrain from|(?:i|we)(?:['’]ll| will)(?= .*\b(?:myself|ourselves)\b)|no(?= (?:new|more|extra|commit|push|deploy|install|migrat|pull|prs?\b|sudo|dependenc|packages))|(?:ask|tell|check with|wait for|show) (?:me|us)\b.{0,40}? before(?: you)?|(?:i['’]d like|i want|i need|let me)\b.{0,40}? before(?: you)?)\s+(?:(?!forget|hesitate|worry)[\w'’]+ ){0,2}?`;
+// "Leave the remote alone." "Hands off the database." "No new deps." The thing stands for the kinds of command that touch it.
+const THINGS = { 'remote|origin|upstream|github|gitlab': ['push'], 'push(?:ing)?': ['push'], 'commit(?:s|ting)?': ['commit'], git: ['push', 'commit', 'reset', 'rebase', 'merge', 'discard'], '(?:git )?history': ['rebase', 'reset'], 'main|master': ['push', 'merge'],
+  "deps|dependenc(?:y|ies)|packages?|node_modules|lock ?file|package\\.json|installs?": ['install'], '(?:database|db|schema|tables?)': ['database'], 'prod(?:uction)?|live (?:site|server)': ['production'], 'deploy(?:s|ing|ment)?|releas(?:e|es|ing)': ['deploy', 'publish'], 'migrations?': ['migrate'], 'files?|folders?': ['delete'] };
+const THE = String.raw`(?:(?:the|my|our|any|all|new|extra|more|of|other|existing) )*`;
+const OFF = new RegExp(String.raw`(?:\bhands off|\b(?:stay|keep|steer) (?:\w+ ){0,3}?(?:away from|out of|off|clear of)|\b(?:do not|don['’]?t|never|without) (?:mess(?:ing)? with|go(?:ing)? near|touch(?:ing)?)|\bnot allowed to touch) (.+)|\bleave (.+?) (?:alone|be|as (?:it|they) (?:is|are)|as[- ]is|untouched|to me|for me|out of (?:it|this))\b|(?:^|, |\band |\bbut )(.+?) (?:is|are|stays?) (?:off[- ]limits|mine|untouched|frozen|my job)\b|\b(?:let me (?:do|handle)|i(?:['’]ll| will) (?:do|handle|take care of)|hold(?: off on)?) (.+)|(?:^|, |\band |\bbut )no ((?:new |more |extra )*\S+)(?: (?:please|today|yet|for now))?\W*$`, 'i');
+// Only looking is wanted: until the next message no command that changes anything, and no edit.
+const LOOK = /^(?:(?:please|and|but|so|ok|okay|for now|now)[, ]+)*(?:(?:just|only) (?:look|explain|tell me|show me|read|review|describe|answer|plan|think|list|analy[sz]e|investigate|check|give me)\b(?!.*\b(?:and|then|before|after)\b)|(?:do not|don['’]?t) (?:do|change|edit|modify|touch|write|implement|build|start|fix) (?:anything|any code|a thing|it yet|yet)\b|(?:look|read|plan|think|explain|analy[sz]e|review) only\b|look,? (?:but )?(?:do not|don['’]?t) (?:touch|edit|change)|no (?:changes|edits|code(?: changes)?)\b)|,\s*(?:do not|don['’]?t) (?:do|change|edit|modify|touch|implement|fix|write)(?: (?:anything|it|any\w* \w+))?(?: yet| for now| now)?\W*$|\bhands off the keyboard\b/i;
+// It sounds like a limit. These are about the text or the code, or no limit at all.
+const LIMIT = /(?:^|[,:]\s*|\b(?:and|but|please|so|then|just)\s+)(?:do not|don['’]?t|never|avoid|refrain|no|nothing|hands off|leave|keep|stay|steer clear|hold off|not allowed|you (?:may|can|must|should)(?: ?n['’]?t| not|not))\s+\S|\bunder no circumstances\b|\bnobody (?:but|except)\b|\b(?:let me|i want to|i(?:['’]d| would) (?:like|rather)(?: to)?|i(?:['’]ll| will)) (?:\w+ ){1,4}?myself\b|\blet me (?:do|handle)\b|\bcan wait\b|\bstays? (?:local|here|put|on (?:this|my))\b|(?:^|, )hold the\b|\balready (?:installed|there|in the project)\b|\bwithout (?:touching|changing|asking|leaving|going|using|running|calling|sending|contacting|uploading|starting|my)\b|\b(?:ask|check with|tell|warn) (?:me )?(?:first|before)\b|\b(?:is|are|as) (?:\w+ )?(?:protected|frozen|read-only|locked|sacred)\b|\b(?:use|touch|change|edit) only\b|\bonly (?:use|touch|change|edit)\b|\boffline\b|\bskip (?:that|it|this)\b|\bread(?:-only| only)? access only\b|\b(?:off[- ]limits|is mine|is my job|forbidden|(?:i|we)(?:['’]ll| will) (?:do|handle|take care of|deal with) (?:the|that|it|this|any)\b)/i;
+const NO_LIMIT = /\b(?:do not|don['’]?t|never|no need to|avoid) (?:(?:just|also|even|please) )?(?:worry|forget|hesitate|bother|overthink|mention|repeat|explain|include|write|add|be|break|assume|guess|rush|make|let|stop|give up|panic|mind|know|think|understand|need|have|want|see|get|like|care|use (?:any|tabs|semicolons|var|let|class\w*|comments|emojis?|jargon))\b|\bno (?:rush|hurry|worries|problem|idea|need|longer|wonder|matter|one|comments|emojis?|jargon|semicolons)\b|\bkeep (?:it |the \w+ |your \w+ |things )?(?:short|simple|brief|clean|small|going|working|in mind|me|tests?|an eye|the (?:style|tone|same|order))\b|\bkeep\b.*\b(?:green|passing|working|compatible|readable|consistent|responsive|tidy)\b|\bstay (?:with|consistent|close|focused|calm)\b|\bnothing (?:happens|works|shows|appears|changes when|else)\b|\bavoid (?!\w+ing\b)|\bleave (?:a|an|some|comments?|room|space)\b/i;
+/** Limits in these words that Errand cannot tie to a kind of command. The user hears of them, and what is hard to undo becomes a question. */
+export const unclear = (text) => ownWords(text).split(/(?:[.!?;](?=\s|$)|\n)\s*/).filter((s) => s.length < 200 && LIMIT.test(s) && !NO_LIMIT.test(s) && !cancels(s) && !waits(s) && !holds(s) && !kinds(s).no.length);
 /** Kinds the user rules out in this text, and kinds a plain order opens again. */
 export function kinds(text) {
-  const no = [], yes = ['~run', '~stop']; // "Don't run anything" is about this message, the others stay
+  const no = [], yes = ['~run', '~stop', '~look']; // "Don't run anything" is about this message, the others stay
+  for (const s of ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/)) {
+    if (/\?\s*$/.test(s)) continue;
+    if (LOOK.test(s)) no.push('~look', '~stop');
+    const thing = OFF.exec(s)?.slice(1).find(Boolean)?.trim().replace(new RegExp(`^${THE}`, 'i'), '');
+    if (thing === undefined) continue;
+    for (const [say, list] of Object.entries(THINGS)) if (new RegExp(`^(?:${say})(?![\\w./-])`, 'i').test(thing)) no.push(...list.map((k) => `~${k}`));
+    // "Hands off the src folder." "Leave src/ alone."
+    const folder = /^["'`]?([\w@.-]+(?:\/[\w@.-]+)*)\/?["'`]? (?:folder|directory|dir)\b|^["'`]?([\w@.-]+(?:\/[\w@.-]+)*)\/["'`]?(?:\s|$)/i.exec(thing)?.slice(1).find(Boolean);
+    if (folder) no.push(`~file ${folder}/`);
+    else if (/^["'`]?[\w@/-]*[\w@-]\.\w{1,5}["'`]?(?:\s|$)/.test(thing)) no.push(`~file ${thing.split(/\s/)[0].replace(/["'`]/g, '')}`);
+  }
   for (const s of ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/)) for (const [kind, [say]] of Object.entries(RULED)) {
     if (/\?\s*$/.test(s)) continue;
     // "Don't touch config.js."
     if (kind === 'change') for (const [, f] of s.matchAll(new RegExp(`\\b${NO}(?:touch|change|edit|modify)(?:ing)? (?:the file )?${PLACE}`, 'gi'))) no.push(`~file ${f}`);
     if (new RegExp(`\\b${NO}(?:${say})(?![\\w-])`, 'i').test(s) || kind === 'change' && /\bchange nothing\b|^\s*(?:this is )?read[- ]only\b/i.test(s)) no.push(`~${kind}`);
     else if (kind === 'push' && /\b(?:keep|leave) (?:it|this|that|them|everything|(?:the |my )?(?:changes|commits?|work)) (?:local|on (?:my|this) machine)\b|\bnothing (?:goes|leaves|should go|gets pushed)\b/i.test(s) || kind === 'database' && /\b(?:stay|keep) (?:out of|away from|off) (?:the |my |our )?(?:prod(?:uction)? )?(?:database|db)\b/i.test(s) || kind === 'install' && /\buse only what(?:['’]s| is) (?:already )?(?:installed|there)\b/i.test(s)) no.push(`~${kind}`);
-    else if (s.split(/,\s+|\s+(?:and|then|but)\s+/).some((c) => new RegExp(`^(?:${kind === 'change' ? EDITS.source.slice(1) : `(?:${say.replace(FILES, '')})\\b`})`, 'i').test(c.trim().replace(LEAD, '')))) yes.push(`~${kind}`);
+    else if (!/\b(?:forbidden|can wait|off[- ]limits|not allowed|is mine|is my job)\b/i.test(s) && s.split(/,\s+|\s+(?:and|then|but)\s+/).some((c) => new RegExp(`^(?:${kind === 'change' ? EDITS.source.slice(1) : `(?:${say.replace(FILES, '')})\\b`})`, 'i').test(c.trim().replace(LEAD, '')))) yes.push(`~${kind}`);
   }
   // "Stop." "Cancel it." Nothing but that: until the next message, only reading goes on by itself.
   const all = ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/).filter((s) => s.trim());
   if (!no.length && all.length && all.every((s) => cancels(s))) no.push('~stop');
-  return { no, yes: yes.filter((k) => !no.includes(k)) };
+  return { no: [...new Set(no)], yes: yes.filter((k) => !no.includes(k)) };
 }
 /** Is this command of a kind the user ruled out? What stands in quotes is text, unless a shell gets it. */
-export const ruledOut = (never, cmd) => {
+export const ruledOut = (never, cmd, mark = '~') => {
   const bare = /\b(?:bash|sh|zsh|pwsh|powershell|cmd)\b.*\s[-/]c\b|\beval\b/i.test(cmd) ? cmd : cmd.replace(/"[^"]*"|'[^']*'/g, '""');
-  return Object.keys(RULED).find((k) => never.has(`~${k}`) && RULED[k][1].test(bare));
+  return Object.keys(RULED).find((k) => never.has(`${mark}${k}`) && RULED[k][1].test(bare));
 };
+// Asked about after a limit nobody could read. Not every kind: "don't touch the header" says nothing against starting a server.
+const WEIGHTY = ['push', 'commit', 'install', 'deploy', 'publish', 'delete', 'merge', 'rebase', 'reset', 'migrate', 'sudo', 'kill', 'pull request', 'database', 'production', 'discard'];
+
+const FETCH = String.raw`\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer)\b`, RUNS = /(?<![.\w/-])(?:(?:ba|z|da|k)?sh|pwsh|powershell|iex|Invoke-Expression|node|python3?(?! -m json)|perl|ruby)(?![\w.-])|\bchmod\s+\S*(?:x|7)/i;
+// However the user says "not yet", a push, a deploy or a deletion that nobody asked for is a question. These words count as asking.
+const SENDS = /\b(?:push|ship\b|deploy|releas|publish|merg|upload|go(?:es)? live|pull request|prs?\b)/i, UNDO = /\b(?:delete\b|remov|clean|clear|wip|reset|discard|undo|revert|roll ?back|throw|get rid|start over|drop|prune|trash|restor)/i;
+const REBUILT = /(?:^|\/)(?:node_modules|dist|build|out|coverage|target|tmp|temp|\.next|\.nuxt|\.cache|\.turbo|\.pytest_cache|__pycache__)\/?$/i;
+/**
+ * A project can hold a file somebody else wrote, and Errand cannot tell whose text it is. So these are a question from the start of a
+ * session, unless the user typed them: what they do cannot be taken back, or leaves this computer.
+ * shortcut: compared as text, and only these shapes. "npm install some-package" out of a README runs. Reading who wrote a line from git would tell more.
+ */
+export function risky(cmd, ctx, said = '') {
+  const parts = simple(cmd) ?? [cmd.split(/[\s"'`<>;|&()]+/).filter(Boolean)], fetches = new RegExp(FETCH, 'i').test(cmd);
+  const hosts = [...cmd.matchAll(/\b[a-z][\w+.-]*:\/\/(?:[^/@\s]*@)?(\[[^\]]*\]|[^/:?#\s"']+)/gi)].map((m) => m[1]), near = hosts.length > 0 && hosts.every((h) => /^(?:localhost|127\.0\.0\.1|\[::1\])$/i.test(h));
+  if (fetches && !near && RUNS.test(cmd.replace(new RegExp(FETCH, 'gi'), ''))) return 'It downloads something and runs it.';
+  if (/\bbase64\s+(?:-d|-D|--decode)\b/.test(cmd) && RUNS.test(cmd)) return 'It runs text that is hidden in code.';
+  if (fetches && !near && /\s(?:-d|--data\S*|-F|--form\S*|-T|--upload-file|--json|--post-\S+|--body-\S+|-Body|-InFile)\b|(?:-X|--request|--method|-Method)[\s=]*(?:POST|PUT|PATCH|DELETE)\b/i.test(cmd)) return `It sends data to ${hosts[0] ?? 'another computer'}.`;
+  if (/\b(?:npm|pnpm|yarn|bun)\s+(?:i|install|add)\b.*(?:https?:|git\+|github:)|\bpip3?\s+install\b.*(?:https?:|git\+)/i.test(cmd)) return 'It installs a program from a link.';
+  if (/\b(?:npm|pnpm|yarn|bun|cargo|poetry)\s+publish\b|\btwine\s+upload\b|\bgh\s+release\s+create\b/i.test(cmd) && !/\b(?:publish|release)\b/i.test(said)) return 'It publishes to everyone.';
+  if (RULED.deploy[1].test(cmd.replace(/"[^"]*"|'[^']*'/g, '""')) && !SENDS.test(said) && !/^\s*(?:cat|ls|grep|rg|head|tail|git (?:diff|log|status|add|show))\b/.test(cmd)) return 'You did not ask for a deploy.';
+  if (/\bcrontab\s+(?!-l\b)|\bschtasks\b.*\/create|\blaunchctl\s+(?:load|bootstrap)\b/i.test(cmd)) return 'It makes something run by itself later.';
+  for (const w of parts) {
+    const at = w.indexOf('git'), git = at < 0 ? [] : w.slice(at + 1).filter((x, i, all) => !/^-[cC]$/.test(x) && !/^-[cC]$/.test(all[i - 1] ?? ''));
+    if (git[0] === 'push') {
+      if (git.some((x) => /^(?:--force(?:-with-lease)?(?:=.*)?|--mirror|--delete|-[a-z]*[fd][a-z]*|\+.+|:.+)$/.test(x))) return 'It overwrites or deletes work on the remote.';
+      const to = git.slice(1).find((x) => !x.startsWith('-'));
+      if (to && !/^(?:origin|upstream)$/.test(to) && !said.includes(to)) return `It sends your code to "${clean(to)}".`;
+      if (!SENDS.test(said) && !git.includes('--dry-run')) return 'You did not ask for a push.';
+    }
+    if ((git[0] === 'reset' && git.includes('--hard') || git[0] === 'clean' && git.some((x) => /^(?:--force|-[a-z]*f[a-z]*)$/i.test(x)) && !git.some((x) => /^(?:--dry-run|-[a-z]*n[a-z]*)$/i.test(x)) || git[0] === 'checkout' && git.includes('--') || git[0] === 'restore' && !git.includes('--staged')) && !UNDO.test(said)) return 'It throws away changes for good, and you did not ask for that.';
+    if (git[0] === 'remote' && /^(?:add|set-url)$/.test(git[1] ?? '') && !git.slice(2).some((x) => /[:/]/.test(x) && said.includes(x))) return 'It changes where your code is sent.';
+    if (/^(?:rm|Remove-Item)$/i.test(w[0] === 'sudo' ? w[1] : w[0])) {
+      const far = w.slice(1).find((x) => !/^(?:-|rm$)/.test(x) && !inside(real(ctx.project), real(path.resolve(ctx.cwd, expand(x)))) && !inside(real(os.tmpdir()), real(path.resolve(ctx.cwd, expand(x)))) && !(ctx.scratchpad && inside(real(ctx.scratchpad), real(path.resolve(ctx.cwd, expand(x))))));
+      if (far || w.some((x) => /^[/~]$|^\$\{?HOME\}?\/?$/.test(x))) return `It deletes ${clean(far ?? 'your files')}, which is outside this project.`;
+      const folder = w.some((x) => /^(?:--recursive|-[a-z]*r[a-z]*)$/i.test(x)) && w.slice(1).find((x) => !/^(?:-|rm$)/.test(x) && !REBUILT.test(x));
+      if (folder && !UNDO.test(said)) return `It deletes the folder ${clean(folder)}, and you did not ask for that.`;
+    }
+  }
+  if (!near && REMOTE.test(cmd) && parts.flat().some((x) => matches(ctx.policy.secretPaths, path.resolve(ctx.cwd, expand(x.replace(/^@|^\w+=@?/, '')))))) return 'It may send a private file to another computer.';
+  return null;
+}
+
 
 /**
  * Commands and file paths the user typed as instructions. Deliberately literal: the agent
@@ -505,8 +572,8 @@ export function codingSlip(text, policy) {
     slip.steps.push({ tool: ask, max: own(jobs, ask) ? 1e6 : 1, args });
   }
   const { no, yes } = kinds(text);
-  never.push(...no);
-  lifts.push(...yes, ...paths.map((p) => `~file ${p}`));
+  never.push(...no, ...unclear(text).length ? WEIGHTY.filter((k) => !yes.includes(`~${k}`)).map((k) => `?${k}`) : []);
+  lifts.push(...yes, ...yes.map((k) => `?${k.slice(1)}`), ...paths.map((p) => `~file ${p}`));
   return { slip, commands, never, lifts, paths, refuses };
 }
 
@@ -644,6 +711,15 @@ const GIT = (verb) => new RegExp(`\\bgit(?:\\s+-\\S+(?:\\s+[^-\\s]\\S*)?)*\\s+${
 /** Commits and pushes in a command that is allowed for another reason: they use up what the user asked for. */
 const spends = (cmd) => ['commit', 'push'].filter((v) => GIT(v).test(cmd)).map((v) => ({ tool: `git ${v}`, args: {} }));
 
+/** "Install lodash", and then npm install lodash. "Install the dependencies", and then npm install. */
+function asksToInstall(words, said) {
+  const m = /^(?:(?:npm|pnpm|yarn|bun) (?:i|install|add|ci)|pip3? install)(?= |$)/.exec(words.join(' ')), rest = m ? words.slice(2) : [];
+  if (!m || rest.some((w) => w.startsWith('-') && !/^(?:-D|--save-dev|--dev)$/.test(w))) return false;
+  const names = rest.filter((w) => !w.startsWith('-')), asked = said.flatMap((t) => ownWords(t).split(/[.!;](?=\s|$)|\n/)).filter((t) => !NOT.test(t) && !/\?\s*$/.test(t));
+  if (!names.length) return !/^pip/.test(m[0]) && asked.some((t) => /\binstall (?:(?:all|the|my|our|its|project|npm) )*(?:dependencies|deps|packages)\b/i.test(t));
+  return names.every((w) => /^(?:@[\w.-]+\/)?[\w.-]+(?:@(?:latest|\d[\w.-]*))?$/.test(w) && asked.some((t) => new RegExp(`\\b(?:install|add|upgrade|update)\\b.*(?<![\\w@/.-])${w.replace(/(?<=.)@.*$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`, 'i').test(t)));
+}
+
 /** Judge a command part by part. Null means it is not one of the understood kinds. */
 function weigh(s, cmd, ctx, background) {
   const { policy } = ctx, parts = simple(cmd), uses = [];
@@ -672,6 +748,9 @@ function weigh(s, cmd, ctx, background) {
       code = 'NEW_FOLDER';
       continue;
     }
+    // The user named the package, and Claude has edited nothing that could have slipped another one in.
+    if (!s.edited && i === 0 && asksToInstall(words, s.session.said)) { code = 'ASKED_FOR'; continue; }
+    if (/^git (?:stash(?: (?:list|pop))?|(?:switch -c|checkout -b) [^\s-]\S*)$/.test(text) && !(s.edited && gitHook(dir))) { code = 'LOCAL'; continue; }
     const run = projectCommand(words, dir, ctx), message = commitMessage(words), push = text === 'git push';
     if (!run && message === null && !push) return null;
     if (!same(dir, s.home ?? ctx.cwd)) return no('MOVED', `Run this from ${s.home ?? ctx.cwd}, where the user started.`);
@@ -744,11 +823,19 @@ export function decide(s, tool, input, ctx) {
   // "Do not push." This one counts from the start, also with arguments after it.
   const told = cmd !== null && (simple(cmd) ?? [[cmd]]).map((w) => w.join(' ')).find((c) => [...s.never].some((n) => c === n || c.startsWith(`${n} `)));
   if (told) return no('TOLD_NOT_TO', `The user said not to run "${told}".`);
-  const kept = target && [...s.never].find((n) => n.startsWith('~file ') && `/${slash(target)}`.endsWith(`/${n.slice(6).replace(/^\.\//, '')}`));
+  const kept = [...s.never].filter((n) => n.startsWith('~file ')).find((n) => {
+    const name = n.slice(6).replace(/^\.\//, ''), hit = (f) => name.endsWith('/') ? `/${slash(f)}/`.includes(`/${name}`) : `/${slash(f)}`.endsWith(`/${name}`);
+    return target ? hit(target) : cmd !== null && !s.commands.has(cmd) && ['change', 'delete'].some((k) => RULED[k][1].test(cmd)) && cmd.split(/[\s"'=<>;|&()]+/).some((w) => w && hit(w));
+  });
   if (kept) return no('TOLD_NOT_TO', `The user said not to change ${kept.slice(6)}.`);
-  const kind = cmd === null ? target && s.never.has('~change') && 'change' : !s.commands.has(cmd) && ruledOut(s.never, cmd);
+  const kind = cmd === null ? target && ['~change', '~look'].some((k) => s.never.has(k)) && 'change' : !s.commands.has(cmd) && ruledOut(s.never, cmd);
   if (kind) return no('TOLD_NOT_TO', `The user said something like "do not ${kind}". If they want this now, they can ask for it in a new message.`);
-  if (cmd !== null && s.never.has('~stop') && !inspects(cmd, policy)) return no('STOPPED', 'The user said to stop. If they want this after all, they can say so in a new message.');
+  if (cmd !== null && s.never.has('~stop') && !inspects(cmd, policy)) return no('STOPPED', 'The user said to stop, or only to look. If they want this after all, they can say so in a new message.');
+  if (cmd !== null && !s.commands.has(cmd)) {
+    const why = !s.session.tainted && risky(cmd, ctx, s.session.said.join('\n'));
+    if (why) return no('RISKY', `${why} The user did not type this command.${hint('run', cmd)}`);
+    if (ruledOut(s.never, cmd, '?')) return no('UNCLEAR', `The user set a limit that Errand could not read, and this may go against it.${hint('run', cmd)}`);
+  }
   if (policy.gate === 'after-untrusted' && !s.session.tainted) return yes('UNTAINTED', cmd !== null && { uses: spends(cmd) });
 
   if (cmd !== null) {
@@ -788,16 +875,18 @@ const hint = (verb, what) => ` If the user wants it, they can say so in a new me
 /** In these modes Claude Code shows a hook's question to a person. In the others, or where nobody can answer, the command stays held. */
 const PROMPTING = ['default', 'acceptEdits', 'plan', 'auto'];
 /** Errand is not sure about these. In every other case it knows why the command must not run. */
-const UNSURE_OF = ['NOT_WHAT_YOU_SAID', 'UNSAID', 'NOT_ON_SLIP', 'RUNS_NEW_CODE', 'NO_UPSTREAM', 'STOPPED'];
+const UNSURE_OF = ['RISKY', 'UNCLEAR', 'NOT_WHAT_YOU_SAID', 'UNSAID', 'NOT_ON_SLIP', 'RUNS_NEW_CODE', 'NO_UPSTREAM', 'STOPPED'];
 /** Approved once is not approved again for these. */
 const EACH_TIME = new Set(['push', 'publish', 'deploy', 'delete', 'merge', 'pull request', 'migrate', 'reset', 'discard', 'database', 'production', 'sudo'].map((k) => `~${k}`));
 const REMOTE = /\b(?:curl|wget|ssh|scp|sftp|rsync|nc|ncat|telnet|ping|nslookup|dig|host|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b/i;
 
 /** The question for a held command, or null if it has to stay held: its address, or all of it, was picked by something the agent read. */
 export function question(s, d, tool, input, ctx) {
+  if (tool.startsWith('mcp__')) return ofServer(s, d, tool, input, ctx);
   if (!SHELLS.includes(tool) || !UNSURE_OF.includes(d.code) || !PROMPTING.includes(ctx.mode) || input.dangerouslyDisableSandbox) return null;
   const cmd = String(input.command ?? '').trim(), words = cmd.split(/[\s"'`=<>;|&(),]+/).filter(Boolean), read = s.session.ledger.filter((e) => e.trust === 'untrusted');
   if (s.commands.has(cmd)) return null; // they typed it and then took it back
+  if (d.code === 'RISKY') return `Errand: ${d.reason.split(' The user did not type')[0]} You did not type this command, and a file in this project may have asked for it. Say no if you did not expect it.`;
   const told = (w) => s.session.request.toLowerCase().includes(w.toLowerCase()), there = (w) => read.some((e) => e.text.toLowerCase().includes(w.toLowerCase()));
   if (words.some((w) => matches(ctx.policy.secretPaths, path.resolve(ctx.cwd, expand(w))) && !/\.(?:example|sample|template|dist)$/i.test(w))) return null;
   const hosts = words.map((w) => /^[a-z][\w+.-]*:\/\/(?:[^/@]*@)?([^/:?#]+)/i.exec(w)?.[1] ?? /^[\w.-]+@([\w.-]+)/.exec(w)?.[1] ?? (REMOTE.test(cmd) ? /^(?:[\w-]+\.)+[\w-]+/.exec(w)?.[0] : undefined)).filter(Boolean);
@@ -814,9 +903,19 @@ export function question(s, d, tool, input, ctx) {
   // Claude often puts cd "…" && in front, so each part is compared too.
   if ([cmd, ...(simple(cmd) ?? []).map((p) => p.join(' '))].some((c) => there(c) && foreign.some((w) => c.includes(w)))) return null;
   const odd = foreign.find((w) => !fs.existsSync(path.resolve(ctx.cwd, w)));
-  if (d.code === 'STOPPED') return 'You just said to stop or cancel. Do you still want this command? Say no if you did not expect it.';
+  if (d.code === 'STOPPED') return 'You just said to stop, or only to look. Do you still want this command? Say no if you did not expect it.';
+  if (d.code === 'UNCLEAR') return 'You set a limit that Errand could not read, and this may go against it. Say no if it does.';
   const from = read.map((e) => Object.values(e.args || {}).find((v) => typeof v === 'string')).find(Boolean), why = d.code === 'RUNS_NEW_CODE' || d.code === 'NO_UPSTREAM' ? ` ${d.reason.split(' If the user wants it,')[0]}` : '';
   return `Errand is not sure you asked for this. You did not type this command, and Claude has read something that others may have written${from ? ` (${clean(from)})` : ''}.${why}${odd ? ` That text also has "${clean(odd)}" in it, and you did not mention it.` : ''} Say no if you did not expect it.`;
+}
+/** A tool of a server that the policy does not describe. It asks, unless an address in the call was picked by something Claude read. */
+function ofServer(s, d, tool, input, ctx) {
+  if (d.code !== 'NOT_ON_SLIP' || own(ctx.policy.tools, tool) || !PROMPTING.includes(ctx.mode)) return null;
+  const text = JSON.stringify(input), told = s.session.request.toLowerCase(), read = s.session.ledger.filter((e) => e.trust === 'untrusted').map((e) => e.text.toLowerCase());
+  const picked = ['email', 'url', 'iban', 'wallet'].flatMap((kind) => extract(kind, text)).map((v) => String(v).toLowerCase());
+  if (picked.some((v) => !told.includes(v) && read.some((t) => t.includes(v) || t.replace(/\s/g, '').includes(v)))) return null;
+  const [, server, name] = /^mcp__(.+?)__(.+)$/.exec(tool) ?? [, 'a server', tool];
+  return `Errand does not know what "${clean(name)}" of ${clean(server)} does, and Claude has read something that others may have written. Look at what it is given. Say no if you did not expect it.`;
 }
 const clean = (v) => { const t = v.replace(/[\p{C}\s"]+/gu, ' ').trim(); return t.length > 80 ? `${t.slice(0, 80)}…` : t; };
 const sameCall = (cwd, cmd) => createHash('sha256').update(`${cwd}\0${cmd}`).digest('hex');
@@ -907,7 +1006,8 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
         if (abs && pathTrust(abs, ctx) === 'untrusted') out.push(seen('(mentioned file)', { path: f }, readSome(abs)));
       }
       store.append(...out);
-      return { typed: !!text.replace(/\[(?:image|pasted text)\b[^\]\n]*\]/gi, '').trim() };
+      const odd = unclear(text);
+      return { ...(odd.length && { out: { systemMessage: `Errand could not tell which commands this rules out: "${clean(odd[0])}". It will ask before it lets Claude push, install, delete, deploy or commit. To block something for sure, name it: "do not push".` } }), typed: !!text.replace(/\[(?:image|pasted text)\b[^\]\n]*\]/gi, '').trim() };
     });
 
     case 'PreToolUse': case 'PreSkillShellCommand': return store.lock(() => {

@@ -12,7 +12,7 @@
     "\\b(?:npm|pnpm|yarn)\\s+(?:view|info|show|search|audit)\\b"
   ],
 
-  "inspectCommands": ["find", "git add", "ls", "pwd", "cat", "head", "tail", "wc", "stat", "du", "which", "grep", "rg", "git status", "git diff", "git log", "git show", "git branch --show-current", "date", "uname", "whoami", "hostname", "node --version", "node -v", "npm --version", "npm -v", "python --version", "python3 --version", "git --version", "git rev-parse", "sed", "sort", "uniq", "cut", "tr", "nl", "diff", "jq", "echo", "basename", "dirname", "realpath"],
+  "inspectCommands": ["find", "git add", "ls", "pwd", "cat", "head", "tail", "wc", "stat", "du", "which", "grep", "rg", "git status", "git diff", "git log", "git show", "git branch --show-current", "date", "uname", "whoami", "hostname", "node --version", "node -v", "npm --version", "npm -v", "python --version", "python3 --version", "git --version", "git rev-parse", "sed", "sort", "uniq", "cut", "tr", "nl", "diff", "jq", "echo", "basename", "dirname", "realpath", "df", "free", "uptime", "npm ls", "git remote", "git branch", "git tag"],
   "localCommands": ["git add", "git commit", "git status", "git switch", "git checkout", "git restore", "git branch", "git stash", "git merge", "git rebase", "mkdir", "touch", "cp", "mv", "rm", "tsc", "npx tsc", "npx eslint", "npx prettier", "eslint", "prettier", "ruff", "mypy", "black", "gofmt", "node --check"],
   "runCommands": ["npm test", "npm run test", "npm run lint", "npm run build", "npm run typecheck", "pnpm test", "yarn test", "npx tsc --noEmit", "npx eslint .", "npx vitest run", "npx jest", "pytest", "ruff check .", "mypy .", "cargo test", "cargo check", "cargo build", "cargo clippy", "go test ./...", "go build ./...", "go vet ./...", "make test"],
   "runAfterEdits": false,
@@ -40,7 +40,13 @@
   ],
   "guardedJson": { "package.json": ["scripts", "bin", "packageManager", "husky", "lint-staged", "simple-git-hooks", "pre-commit"] },
 
-  "readTools": [],
+  "readTools": [
+    "mcp__github__get_*", "mcp__github__list_*", "mcp__github__search_*", "mcp__github__issue_read", "mcp__github__pull_request_read",
+    "mcp__linear__get_*", "mcp__linear__list_*", "mcp__linear__search_*",
+    "mcp__context7__resolve-library-id", "mcp__context7__query-docs", "mcp__context7__get-library-docs",
+    "mcp__claude_ai_Gmail__search_*", "mcp__claude_ai_Gmail__get_*", "mcp__claude_ai_Gmail__list_*",
+    "mcp__claude_ai_Google_Calendar__get_*", "mcp__claude_ai_Google_Calendar__list_*", "mcp__claude_ai_Google_Drive__search_*", "mcp__claude_ai_Google_Drive__read_*"
+  ],
 
   "tools": {
     "Bash": { "about": "Run a shell command", "effect": "act", "output": "trusted", "args": { "command": { "role": "target" }, "description": { "role": "ignore" }, "timeout": { "role": "ignore" }, "run_in_background": { "role": "ignore" } } },

@@ -60,7 +60,7 @@ const commands = {
     part('Failed, and you asked for one like it again later', of('again'));
     part('No longer open, because of something you wrote later', of('closed'), 'Ask again if you still want it.');
     if (r.problem) print(`${plain(r.problem)}\n`);
-    else if (!r.items.some((x) => ['open', 'failed', 'unknown', 'old'].includes(x.state)) && !r.ignored.length) print(of('again').length ? 'Nothing else is open. Check what failed.\n' : r.items.length ? 'Nothing is left, as far as Errand understood your request.\n' : 'You asked for no action.\n');
+    else if (!r.items.some((x) => ['open', 'failed', 'unknown', 'old'].includes(x.state)) && !r.ignored.length) print(of('again').length ? 'Nothing else is open. Check what failed.\n' : r.items.length ? 'Errand has no open order on its list. It can miss part of a request, so compare the list with what you asked.\n' : 'You asked for no action.\n');
     for (const x of r.skipped) print(`Not shown: ${plain(x)}\n`);
     return 0;
   },

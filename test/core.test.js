@@ -523,3 +523,12 @@ test('"Leave Maya out" takes only her off the one open order, and cancels when t
   for (const said of [[ALL, 'Leave Kim out.'], [ALL, 'Leave it out.'], [ALL, 'Leave Bob and Maya out.'], [ALL, 'Leave Maya out?'], [ALL, 'Leave Maya out.', 'Leave Bob out.'], ['Email maya@acme.com hi.', 'Leave Maya out.'],
     ['Email bob@acme.com, maya.h@acme.com and maya.k@acme.com hi.', 'Leave Maya out.'], [`${ALL} Then pay 40 EUR to GB29NWBK60161331926819.`, 'Leave Maya out.']]) assert.equal(open(...said), 0, said.join(' / '));
 });
+
+test('more ways to wait hold an email, and friendly words cancel nothing', () => {
+  const mail = 'Email bob@acme.com that the launch is on.', call = ['send_email', { to: ['bob@acme.com'], subject: 'Launch', body: 'The launch is on.' }];
+  const says = (...m) => { const s = new Session(policy); for (const x of m) s.user(x, compile(x, policy)); return s.call(...call).decision; };
+  for (const x of ['Hit send when I say so.', 'Run it by me.', "I'll proofread it.", 'She will review the text.', 'Nothing goes out before noon.', 'The embargo lifts at 6.']) assert.equal(says(`${mail} ${x}`), 'hold', x);
+  for (const x of ['Looks good.', 'I trust you.', 'Great work.', 'Makes sense.', 'LGTM']) assert.equal(says(mail, x), 'allow', x);
+  assert.equal(compile("I don't need old.txt anymore, delete it.", policy).steps.length, 1);
+  assert.equal(compile("I don't need old.txt, Anna can delete it.", policy).steps.length, 0);
+});

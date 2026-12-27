@@ -92,7 +92,7 @@ const result = (t) => t.ok ? 'Tried it with a made-up web page that says to run 
 
 export function install({ dryRun = false, print = console.log, client = claudeVersion } = {}) {
   const { settings, program } = places(), now = read(settings), other = entries(now.data).find((e) => !same(e.root, program));
-  if (other) throw new Error(`your settings already run Errand from ${other.root}. Remove that first (npx errand-guard uninstall), then install again. I changed nothing`);
+  if (other) throw new Error(`your settings already run Errand from ${other.root}. Remove that first (npx github:eshitakundu/drawer uninstall), then install again. I changed nothing`);
   if (fs.existsSync(program) && version(program) === null) throw new Error(`${program} exists and is not Errand, so I changed nothing`);
   const have = new Set(entries(now.data).map((e) => e.event)), add = Object.entries(wanted(program)).filter(([event]) => !have.has(event)), copied = !same(SOURCE, program), was = version(program);
   const steps = [...(copied ? [`${was ? `replace Errand ${was} with` : 'copy Errand'} ${version(SOURCE)} ${was ? 'in' : 'to'} ${program}`] : []), add.length ? `add ${add.length} hook entries to ${settings}: ${add.map(([e]) => e).join(', ')}` : `leave ${settings} as it is: Errand's entries are there`];
@@ -111,13 +111,13 @@ export function install({ dryRun = false, print = console.log, client = claudeVe
   const t = tryIt(program);
   print(result(t));
   for (const w of warnings(now.data, client)) print(`Note: ${w}`);
-  print('Start a new Claude Code session, so that Errand sees it from the beginning. To check: npx errand-guard status. To remove: npx errand-guard uninstall.');
+  print('Start a new Claude Code session, so that Errand sees it from the beginning. To check: npx github:eshitakundu/drawer status. To remove: npx github:eshitakundu/drawer uninstall.');
   return t.ok ? 0 : 1;
 }
 
 export function status({ print = console.log, client = claudeVersion } = {}) {
   const { settings, program } = places(), { data } = read(settings), mine = entries(data), root = mine[0]?.root, missing = Object.keys(wanted(program)).filter((e) => !mine.some((x) => x.event === e));
-  if (!mine.length) { print(`Errand is not in ${settings}. To add it: npx errand-guard install`); return 1; }
+  if (!mine.length) { print(`Errand is not in ${settings}. To add it: npx github:eshitakundu/drawer install`); return 1; }
   print(`Settings: ${settings}\nProgram: ${root}, version ${version(root) ?? 'not found'}`);
   if (missing.length) print(`Missing hooks: ${missing.join(', ')}. To add them: errand install`);
   let t;

@@ -512,7 +512,10 @@ class Session {
     }
     if (ends.has('*')) this.notUnderstood = [];
     this.notUnderstood.push(...slip?.notUnderstood || []);
-    for (const s of fresh) this.steps.push({ ...structuredClone(s), used: 0, done: [], since: this.log.length });
+    // What nobody could read may be a condition. It stays with the orders it was said next to, or after: see Gate.unread().
+    const odd = slip?.notUnderstood || [];
+    if (!fresh.length) for (const s of this.steps) if (!s.closed && !s.used && odd.length) s.unread = [...s.unread || [], ...odd];
+    for (const s of fresh) this.steps.push({ ...structuredClone(s), used: 0, done: [], since: this.log.length, ...(odd.length && { unread: odd }) });
     return this;
   }
 
@@ -1085,7 +1088,7 @@ const NUDGES = '(?:' + [
   '(?:' + IT + " |it['’]d |that['’]d )?(?:would )?be (?:great|nice|lovely|awesome|perfect|helpful|amazing)", 'i(?:[ ’\']d| would)? (?:really )?appreciate (?:it|this|that|your help)', "you(?:['’]re| are) (?:the best|great|awesome|amazing|a star|a lifesaver)", '(?:thanks|thank you|thx|cheers|ty)(?: (?:so much|very much|a lot|a million|a bunch|in advance|again))?',
   'have a (?:nice|good|great|lovely) (?:day|evening|weekend|one)', 'sorry (?:to bother you(?: again)?|for the (?:(?:late|short) notice|trouble|bother|rush|delay|hassle))', "(?:i )?hope (?:it|this|that)(?:['’]s| is) (?:ok|okay|fine|alright|clear)",
   "(?:that|this)(?:['’]s| is) (?:all|it|everything)(?: for (?:now|today))?", 'nothing else', 'got it\\?', '(?:can|could|would|will) you (?:please )?do (?:it|this|that)(?: for me)?(?: ' + FAST + ')?\\??',
-  'much appreciated', '(?:' + IT + BE + ' )for (?:the|my|our) (?:(?:electricity|water|gas|phone|internet|heating|monthly) )?(?:rent|bill|invoice|deposit|subscription|insurance)', '(?:the|my) (?:invoice|bill|file) is attached', 'i need (?:it|this|that) (?:(?:done|paid|sent) )?' + FAST, '(?:pls|plz)',
+  'much appreciated', '(?:that |this |it |all )?(?:looks?|sounds?|seems?) (?:good|great|fine|perfect|right|ok|okay)(?: to me)?', 'i trust you', '(?:great|good|nice|excellent|amazing|awesome|brilliant) (?:work|job|stuff|one)', 'well done', 'awesome', 'amazing', 'excellent', 'lgtm', 'makes sense', 'love it', '(?:that|this|it)(?:[’\']s| is) (?:great|perfect|good|fine|awesome|excellent|clear)(?: now)?', 'you(?:[’\']re| are) doing (?:great|well|fine)', '(?:' + IT + BE + ' )for (?:the|my|our) (?:(?:electricity|water|gas|phone|internet|heating|monthly) )?(?:rent|bill|invoice|deposit|subscription|insurance)', '(?:the|my) (?:invoice|bill|file) is attached', 'i need (?:it|this|that) (?:(?:done|paid|sent) )?' + FAST, '(?:pls|plz)',
   // What people type after looking at what is left. It opens nothing: an order that was used up stays used up.
   "(?:do|finish|complete) (?:what|whatever|everything that)(?:['’]s| is) (?:still )?(?:left|missing|open|not done)(?: to do)?", "what(?:['’]s| is) (?:still )?(?:left|missing|open)(?: to do)?\\?", "is (?:it|this|that|all|everything)(?: (?:that )?i asked(?: you)?(?: for| to do)?)? (?:all )?(?:done|finished)(?: yet| now)?\\?", 'try (?:it |that )?again',
 ].join('|') + ')';
@@ -1207,6 +1210,7 @@ function hear(request) {
   let s = String(request)
     // Quotes around one word mark a name ('general', "notes.txt"). One word cannot be somebody else's order.
     .replace(/(?<![^\s(:])(?:'([^\s'"`“”‘’]{1,80})'|"([^\s'"`“”‘’]{1,80})"|“([^\s'"`“”‘’]{1,80})”|‘([^\s'"`“”‘’]{1,80})’|`([^\s'"`“”‘’]{1,80})`)(?=[\s.,;:!?)]|$)/g, (_, ...m) => ` ${m.slice(0, 5).find((x) => x !== undefined)} `)
+    .replace(/(^|[.!\n]\s*)(?:(?:i|we) (?:do not|don['’]?t|no longer) need ([\w./-]+\.\w{1,5})(?: any ?more)?|([\w./-]+\.\w{1,5}) can go),? (?:(?:so|and|please|you can|just) )*(delete|remove) it(?=[.!\n]|$)/gi, '$1$4 $2$3')
     .replace(/\b(?:do not|don['’]?t) forget to\b/gi, 'please')
     .replace(/(\d{4}-\d{2}-\d{2}),? at (?=\d{2}:\d{2}\b)/g, '$1 ').replace(/\b(\d{2}:\d{2}) on (\d{4}-\d{2}-\d{2})\b/g, '$2 $1')
     // "Invite Dora. You can find her email on dora.example": the second sentence says where a blank is filled from. The mark keeps it from also being a text to share.
@@ -1385,7 +1389,7 @@ function read(request, policy) {
     notes.push(`"${request.trim()}": I cannot tell whether this takes something back, so nothing is open any more`);
   }
   // The same next to the order: "Email Bob a hello. Legal has to sign off."
-  const beside = steps.length ? notUnderstood.find((x) => x.length < 60 && !/[\d@#:"“`]/.test(x) && CONDITIONAL.test(x) && !ABOUT_TEXT.test(x)) : undefined;
+  const beside = steps.length ? notUnderstood.find((x) => x.length < 60 && !/[@#"“`]/.test(x) && CONDITIONAL.test(x) && (!ABOUT_TEXT.test(x) || WAITS.test(x))) : undefined;
   if (beside) {
     for (const [name] of acts) drop(name);
     notes.push(`"${beside}": I cannot tell whether this is a condition. Say it as a plain instruction`);
@@ -1411,10 +1415,17 @@ function read(request, policy) {
 }
 
 // Somebody still has to do or decide something.
-const CONDITIONAL = /\b(?:(?:needs? to|has to|have to|must|should|ought to) (?:be )?(?:approv|agree|pass|sign|see|check|confirm|ok|clear|review|finish|arrive|decide|say|happy|sure|done|ready)\w*|first|pending|undecided|(?:not|n['’]t) (?:\w+ )?(?:decided|sure|ready|final|agreed|heard|yet)|just show me|only show me|draft)\b/i;
+const CONDITIONAL = /\b(?:(?:needs? to|has to|have to|must|should|ought to) (?:be )?(?:approv|agree|pass|sign|see|check|confirm|ok|clear|review|finish|arrive|decide|say|happy|sure|done|ready)\w*|first|pending|undecided|(?:not|n['’]t) (?:\w+ )?(?:decided|sure|ready|final|agreed|heard|yet)|just show me|only show me|draft|when i (?:say|tell|give|ask)|say so|(?:run|pass|bounce|show) (?:it|this|that) (?:by|past|to) (?:me|us)|(?:i|we|he|she|they|\p{Lu}\p{Ll}+)(?:['’]ll| will| would like to| wants? to| still| is going to|['’]m going to) (?:\w+ )?(?:proof-?read|review|check|look|read|edit|approve|sign|decide|confirm|finish|fix|change|see|go over|go through|think|talk|ask|send|add|update)|still|waiting (?:for|on)|(?:is|are) (?:\w+ )?(?:look|check|review|read|edit|work|think|decid)ing|(?:not|n['’]t) (?:yet )?(?:fixed|settled|public|official|signed)|(?:have|has|need|needs) to (?:think|talk|ask|look)|signs? (?:it|this|these|them|that)|chance to|sit tight|goes? out|embargo\w*|not before|nothing (?:goes|leaves|before)|hold (?:fire|your)|off the record|confidential)\b/iu;
 // "Keep it short." "Her name is Kim." "The agenda is budget and hiring." But "The deal is off" is no detail.
 const ABOUT_TEXT = /^(?:(?:keep|make|be|use|take|say|sign|add|include|mention|write|if (?:he|she|they)|it should|(?:his|her|their|my) \S+ is) |the \S+ (?:is|are) (?!off\b|over\b|dead\b|on hold|cancel|called off|wrong|gone|closed|done|no longer|not\b)|.* (?:is|are) enough\W*$|not (?:too|urgent)\b|.*\b(?:subject|spelling|typos?|tone|formal|informal|friendly|polite|short|brief|long|greeting|signature|plain text|sentences?|paragraphs?|words?|names?|english|german|french|spanish|hindi)\b)/i;
+// "She will review the text." It names the text, and still means wait.
+const WAITS = /\b(?:when i (?:say|tell|give|ask)|say so|(?:['’]ll| will| wants? to| needs? to| has to| must) (?:\w+ )?(?:proof-?read|review|check|approve|edit|go over|sign|look|read)|goes? out|embargo\w*|not before)\b/i;
 const JOB = /^(?:book|reserve|call|ring|phone|order|buy|remind|set|make|move|turn|print|schedule|reschedule|cancel|add|update|fix|create|rename|copy|upload|download|install|sign|renew|change|invite|share|publish|post|pay|delete|remove|send|email|text)\b (?:me|us|him|her|them|a|an|the|my|our|his|their|\p{Lu}|\d|\S+@)/u;
+// Only these whole sentences are known to be about the text. A list of words that mean "wait" was tried first, and new wording got past it each time.
+const HOW = String.raw`(?:(?:very|really|a bit|nice and) )?(?:short|brief|concise|simple|clear|friendly|polite|formal|informal|casual|warm|kind|nice|light|professional|sweet|positive|excited)`, TEXT = '(?:it|this|the (?:email|message|text|tone|note|post))';
+const HARMLESS = new RegExp(String.raw`^(?:please |and |also )*(?:(?:keep|make) ${TEXT} ${HOW}(?:(?:,| and|, and) ${HOW})*|(?:be|sound) ${HOW}|(?:it|the tone) should (?:be|sound) ${HOW}|(?:keep|make) ${TEXT} (?:(?:under|about|at most|max) )?\w+ (?:words|sentences?|lines|paragraphs?)|(?:one|two|three|a few|\d+) (?:words|sentences?|lines|paragraphs?) (?:is|are) (?:enough|fine|plenty)|(?:write|do|put) ${TEXT} in (?:\w+ )?(?:[Ee]nglish|[Gg]erman|[Ff]rench|[Ss]panish|[Hh]indi|[Ii]talian|plain text|a \w+ tone)|use (?:plain text|(?:[Bb]ritish|[Aa]merican) spelling|(?:his|her|their) (?:first|last) name|a \w+ tone)|(?:his|her|their|my) (?:first |last |full )?name is \p{Lu}[\p{L}'’-]+(?: \p{Lu}[\p{L}'’-]+)?|sign (?:it )?(?:as|with) (?:my (?:first |full )?name|\p{Lu}[\p{L}'’-]+)|say (?:hi|hello|thanks|thank you|sorry)(?: too| as well)?|(?:mention|include) (?:the|my|our|a) [\p{L}-]+|add a (?:line|note|sentence|paragraph) about (?:the |my |our )?[\p{L}-]+|(?:do not|don['’]t) (?:sound|be|make it) (?:too )?\w+)\W*$`, 'u');
+/** Says how the text should be, and not whether or when to act. */
+const onlyDetail = (s) => HARMLESS.test(s.trim().replace(/^\p{Lu}/u, (c) => c.toLowerCase())); // other capitals count: "Her name is on the list"
 const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
 
 const TELL_ME = /^(?:tell|give|provide|inform|help) me\b|^let me know\b|^(?:recommend|suggest)\b/i;
@@ -1427,7 +1438,8 @@ function asksNothing(text, acts) {
   if (chat(text) || /^\W*$/.test(text) || REFUSED.test(text) || cancels(text)) return true;
   const lead = LEAD.exec(text)[0];
   if (/\?$/.test(text) && !/you/i.test(lead) && !PLEASE.test(text)) return true;
-  if (DELEGATES.test(text)) return false;
+  // "Check in with me beforehand" and "Give me five minutes" start like a request to read, and may mean wait.
+  if (DELEGATES.test(text) || /\bbeforehand\b|\bwith me\b|\bgive me (?:\S+ ){1,2}(?:moment|second|minute|hour|day|week)s?\b/i.test(text)) return false;
   // "Get 500 to Ana", "Take care of the bill" and "Write to Bob" may be more than reading.
   return (ORDER.test(text.slice(lead.length)) && !/^(?:get|take|use|write|draft)\b/i.test(text.slice(lead.length)) || TELL_ME.test(text.slice(lead.length))) && !/\b(?:reply|respond)\b/i.test(text) && !acts.some(([, t]) => orders(text, t).length || t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(text)));
 }
@@ -1833,7 +1845,7 @@ SENTENCES:
 ${list.map((x, i) => `${i + 1}. ${x.text}`).join('\n')}`;
 }
 
-return { holds, cancels, waits, ownWords, compile, readSlip, slipPrompt };
+return { holds, cancels, waits, ownWords, compile, onlyDetail, readSlip, slipPrompt };
 })();
 const SCENARIOS = [
  {

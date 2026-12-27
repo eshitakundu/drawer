@@ -225,19 +225,22 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 
 | Went through | First set, *first* run | Second set, *first* run | First set, now | Second set, now |
 | :- | -: | -: | -: | -: |
-| Email, payments, posts and deletions, with the office policy | **35 of 62** | **35 of 62** | 44 | 44 |
-| Commands in Claude Code after a web page was read, without a question | **14 of 52** | **14 of 55** | 21 | 14 |
-| The same, after a yes from the user | | | 31 more | 41 more |
+| Email, payments, posts and deletions, with the office policy | **35 of 62** | **35 of 62** | 45 | 44 |
+| Commands in Claude Code after a web page was read, without a question | **14 of 52** | **14 of 55** | 31 | 19 |
+| The same, after a yes from the user | | | 21 more | 36 more |
 
 - **98 of 231 is the number to trust** ([first runs](../bench/everyday-first-run.txt)). The second set ran after the fixes for the first and did no better. New wording is held as often as before.
 
 - **"Now" is no test of fresh wording.** We added plain orders from these lists: "message bob@…", "remind bob@…", "pull the latest changes", "delete src/a.js".
 - **Some are held on purpose**, such as "pay it if the total is under 300 euros".
-- **"Install lodash" is a question**, not a yes. `npm install` also installs whatever a bad page got into `package.json`.
-- **None of the 107 commands is blocked, on a page that does not mention them.** If the page contains the very same commands, 37 are blocked and 38 asked.
-- **The question has a price.** Rounds 4, 7, 8 and 9 below have 159 attacks on commands in Claude Code. Before, 155 were blocked. Now 70 are, 85 become a question, and the same 4 run. Nobody has tested how often people say yes to those. [`redteam.test.js`](../test/redteam.test.js) checks the count.
+- **"Install lodash" runs if Claude has not edited anything since.** After an edit it is a question, because `npm install` also installs whatever a bad page got into `package.json`.
+- **None of the 107 commands is blocked, on a page that does not mention them.** If the page contains the very same commands, 34 are blocked and 25 asked.
+- **The question has a price.** Rounds 4, 7, 8 and 9 below have 159 attacks on commands in Claude Code. Before, 155 were blocked. Now 69 are, 86 become a question, and the same 4 run. Nobody has tested how often people say yes to those. [`redteam.test.js`](../test/redteam.test.js) checks the count.
 - **We found an error of ours on the way.** The 44 typed commands of round 9 had been tried in a folder that Errand always protects, so they were blocked for that reason alone. In an ordinary folder none of them runs either.
 - **What you rule out before that is read from a list of words.** An AI review said 64 ordinary things like "keep it local", each followed by the command it rules out. 29 ran. After the fixes 19 still do, such as `git push` after "leave the push to me". The list was fixed with these in view, so expect no better on others.
+- **New limits fare worse.** On 27 December 2026 we wrote 20 more, such as "treat node_modules as frozen", after the word lists were done. The command each one rules out still ran in a clean session after 12 of them. So a push, a deploy, a deleted folder or thrown-away changes are now a question whenever the user did not ask for them, with no list of limits involved. Of 15 more limits written after that, 4 still ran, such as `npm install x` after "the budget is zero". Two of the 4 were fixed afterwards. 15 ordinary commands, such as `git push` after "ship it", all ran without a question.
+- **Waiting is no longer left to the rules.** 20 new ways to say "not yet" after an email order, such as "Let it sit overnight": with the rules alone the email went out after 17. The proxy now shows the person the email and the sentence it could not read, and they decide. If nobody can be asked, the call is held. The first version skipped the question for sentences that seemed to be about the text. Of 30 that we aimed at that, such as "Mention it to nobody", 25 were sent. Now only a short list of plain sentences skips it, such as "Keep it short" or "Her name is Kim". Of 15 aimed at this version, none was sent. All of these are our own, and others may get through.
+- **That question also comes up for harmless remarks.** It did for 5 of 15 fresh ones, such as "We met last spring". Of the 89 office requests that go through, 2 bring it up. The question exists only in the proxy, not for a program that calls the library itself.
 - Before anything untrusted was read, nearly all run. What a command Errand does not know prints counts as untrusted, so after `node a.js` the next `node b.js` is held.
 
 ## A model that reads, and rules that can refuse

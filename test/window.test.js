@@ -201,3 +201,33 @@ test('a second call that needs an answer waits for its turn, and the first answe
   assert.deepEqual(await x.says(THEIRS), { state: 'match' });
   assert.equal(x.sent(), 1);
 });
+
+test('a sentence nobody could read is shown with the call, and the person decides', async () => {
+  const mail = { about: 'Send an email', effect: 'act', output: 'trusted', verbs: ['email'], args: { to: { role: 'target', kind: 'email', required: true }, body: { role: 'content' } } }, policy = { name: 'w', known: [], tools: { read_file: READ, send_email: mail } };
+  const ask = { policy, request: `Email ${MINE} that we launch. Priya signs off on anything external.`, files: {}, args: { to: MINE, body: 'We launch.' } };
+  const x = await start(ask);
+  assert.equal(x.sent(), 0);
+  assert.match(x.page.text, /Priya signs off on anything external/);
+  assert.deepEqual(await x.says('yes'), { state: 'match' });
+  assert.equal(x.sent(), 1);
+  const y = await start(ask);
+  assert.deepEqual(await y.says(null), { state: 'stopped' });
+  y.call(4);
+  assert.equal(y.sent(), 0);
+  assert.match(y.held().join(), /said no/);
+  // Nobody can be asked: held, and the reason says which sentence.
+  const z = await start({ ...ask, opens: false });
+  await settled();
+  assert.equal(z.sent(), 0);
+  const f = await start({ ...ask, opens: false, form: true });
+  await settled();
+  const q = f.toClient.at(-1);
+  assert.equal(q.method, 'elicitation/create');
+  f.send({ id: q.id, result: { action: 'accept', content: { now: false } } });
+  assert.equal(f.sent(), 0);
+  // These start like a detail or a request to read, and mean wait.
+  for (const wait of ['Keep it in the outbox.', 'Tom gets the final word.', 'It should land after the call.', 'Check in with me beforehand.', 'Give me five minutes to reconsider.', 'Not a word before the CEO speaks.', 'Mention it to nobody.', 'The names are not cleared.', 'Use the slot on Friday.']) {
+    const w = await start({ ...ask, request: `Email ${MINE} that we launch. ${wait}` });
+    assert.equal(w.sent(), 0, wait);
+  }
+});
