@@ -148,10 +148,11 @@ test('the window shows the same, keeps up, takes no orders, and ends when it is 
   assert.equal((await fetch(url.origin + '/left')).status, 403);
   assert.equal((await ask('/answer', { method: 'POST', body: '{"value":"x"}' })).status, 403);
   const stop = new AbortController();
-  await ask('/open', { signal: stop.signal });
+  const open = await ask('/open', { signal: stop.signal }); // kept: Node closes the connection of a response nobody holds, and that closes the window
   assert.deepEqual((await (await ask('/left')).json()).items.map((x) => x.state), ['open']);
   await p.call('send_email', mail('bob@acme.com'));
   assert.deepEqual((await (await ask('/left')).json()).items.map((x) => x.state), ['done']);
+  assert.equal(open.status, 200);
   stop.abort();
   await ended;
   await p.close();
