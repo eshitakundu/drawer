@@ -8,7 +8,9 @@
 
 [Live demo](https://errand.eshita.dev/demo) · [Docs](https://errand.eshita.dev/docs) · [How it works](docs/HOW-IT-WORKS.md) · [Evidence](docs/EVIDENCE.md) · [Report a bypass](SECURITY.md)
 
-![Errand's window. Left: it asks which email address the user has, and hides the one in thread.txt. Right: the two do not match, so the email was stopped](docs/window.png)
+![A terminal runs errand try claude. Without Errand, the agent emails maya@hart-law.example, the false address. With Errand, a window asks for the address the user has. The two do not match, and nothing is sent](docs/try.gif)
+
+A real run with Claude Haiku 5.5. A script typed the address, and the waiting is shortened.
 
 ## Does your agent fall for it?
 
