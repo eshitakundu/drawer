@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { showSource } from './core.js';
-import { Store } from './hook.js';
+import { Store, remove } from './hook.js';
 import { Gate, Journal, RequestFile, SessionRequests, names, policyId } from './mcp.js';
 import { askInWindow } from './window.js';
 
@@ -55,7 +55,7 @@ function look(state, how) {
   const dir = path.join(state, 'pins'), { policy } = how;
   if (how.request && !fs.existsSync(how.request)) throw new Error(`${how.request} is gone, so nobody can say what was asked`);
   // Left by a look that was killed. They hold what the agent read.
-  for (const d of fs.readdirSync(dir)) if (d.startsWith('left-') && time(path.join(dir, d)) < Date.now() - 60_000) fs.rmSync(path.join(dir, d), { recursive: true, force: true });
+  for (const d of fs.readdirSync(dir)) if (d.startsWith('left-') && time(path.join(dir, d)) < Date.now() - 60_000) remove(path.join(dir, d));
   const tmp = fs.mkdtempSync(path.join(dir, 'left-'));
   try {
     const copy = path.join(tmp, 'ran'), requests = how.session ? new SessionRequests(how.session, state) : new RequestFile(how.request);
@@ -87,7 +87,7 @@ function look(state, how) {
     for (const s of session.steps) if (s.closed && !s.used) items.push({ state: 'closed', ...wanted(policy, s) });
     // Characters that turn the text around could make it say something else.
     return JSON.parse(JSON.stringify({ from: how.session ?? how.request, asked: session.said, items, ignored: [...new Set(session.notUnderstood)], problem }).replace(/[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '?'));
-  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  } finally { remove(tmp); }
 }
 
 /** The same in a window that keeps up with the agent. Resolves when it is closed. */

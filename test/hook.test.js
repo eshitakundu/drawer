@@ -298,13 +298,18 @@ test('"do not" counts from the first message, before anything untrusted was read
 
 test('"do not" covers the usual kinds of command, until the user asks for one', () => {
   for (const [say, ...held] of [["Don't install anything.", 'npm install lodash', 'pip install x'], ["Fix it without installing new packages.", 'yarn add x'], ["Don't delete anything.", 'rm a.txt', 'git clean -fd'], ["Don't push.", 'git -C . push', 'bash -c "git push"'],
-    ['Ask me before you push.', 'git push'], ["Don't deploy.", 'npm run deploy', 'vercel --prod'], ["Don't use sudo.", 'sudo ls'], ["Don't open a PR.", 'gh pr create --fill'], ["Please don't reset my work.", 'git reset --hard'], ["Just explain, don't change anything.", 'rm a.txt', 'sed -i s/a/b/ x']]) {
+    ['Ask me before you push.', 'git push'], ["Don't deploy.", 'npm run deploy', 'vercel --prod'], ["Don't use sudo.", 'sudo ls'], ["Don't open a PR.", 'gh pr create --fill'], ["Please don't reset my work.", 'git reset --hard'], ["Don't run anything, just explain.", 'npm install x', 'ls'], ['No new dependencies, please.', 'npm i x'], ["Don't touch the database.", 'psql -c "drop table a"'], ["Don't touch production.", 'kubectl delete pod x -n production'], ["Don't discard my changes.", 'git checkout -- .'], ["Don't start the server.", 'npm run dev'], ['I will push it myself.', 'git push'],
+    ["Just explain, don't change anything.", 'rm a.txt', 'sed -i s/a/b/ x']]) {
     const { no } = kinds(say);
     assert.equal(no.length, 1, say);
     for (const c of held) assert.equal(ruledOut(new Set(no), c), no[0].slice(1), `${say} ${c}`);
   }
   for (const say of ["Don't delete the comments.", "Don't forget to push.", 'Why do we not deploy?', "Don't worry about the deploy script.", 'Fix the bug.']) assert.deepEqual(kinds(say).no, [], say);
   assert.equal(ruledOut(new Set(['~push']), 'git commit -m "push the button"'), undefined);
+  const x = world(); x.user("Don't run anything, just explain.");
+  assert.equal(x.bash('npm test'), 'deny');
+  x.user('Now fix the bug.');
+  assert.equal(x.bash('npm test'), 'pass');
   const w = world(); w.user("Don't push, and don't touch src/config.js.");
   assert.equal(w.bash('git -C . push'), 'deny');
   assert.equal(w.write('src/config.js'), 'deny');

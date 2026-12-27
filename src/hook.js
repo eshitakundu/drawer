@@ -73,6 +73,15 @@ export function loadPolicy(file) {
   return p;
 }
 
+/** Deletes a file or a folder. Node 24 on Windows says it did, and leaves it, when there is an accent in the path. */
+export function remove(what) {
+  fs.rmSync(what, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  if (!fs.existsSync(what)) return;
+  if (!fs.lstatSync(what).isDirectory()) return fs.unlinkSync(what);
+  for (const name of fs.readdirSync(what)) remove(path.join(what, name));
+  fs.rmdirSync(what);
+}
+
 export function stateDir() {
   return path.resolve(process.env.ERRAND_STATE_DIR
     || path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'errand'));
@@ -150,7 +159,7 @@ export class Store {
     const before = this.#marks(), mark = `${path.basename(this.file)}.missed-${Date.now()}-${Math.random()}`, set = () => fs.writeFileSync(path.join(this.dir, mark), '', { mode: 0o600 });
     set();
     try {
-      return this.lock(() => { const { typed, out = null } = fn(); for (const m of [mark, ...typed ? before : []]) fs.rmSync(path.join(this.dir, m), { force: true }); return out; });
+      return this.lock(() => { const { typed, out = null } = fn(); for (const m of [mark, ...typed ? before : []]) remove(path.join(this.dir, m)); return out; });
     } catch (e) { set(); throw e; }
   }
   /** Calls a proxy did not send on. In one file for all sessions: after /clear the proxy does not know which session asked. */
@@ -343,19 +352,24 @@ const plain = (clause) => FILE_WORK.flatMap(([re, make]) => { const m = re.exec(
 const FILES = String.raw`(?= (?:anything|any|(?:my |the |any )?(?:files?|folders?|data)|it|them|stuff|yet)\b|$)`;
 const RULED = {
   push: ['push(?:ing)?', /\bgit\b[^\n;&|]*\bpush\b/i], commit: ['commit(?:s|ting)?', /\bgit\b[^\n;&|]*\bcommit\b/i],
-  install: ['install(?:ing)?|add(?:ing)? (?:any |new |more )*(?:packages?|dependenc\\w+|librar\\w+)', /\b(?:npm|pnpm|yarn|bun)\s+(?:\S+\s+)*?(?:i|install|add|ci)\b|\b(?:pip3?|uv|poetry|cargo|go|gem|brew|apt(?:-get)?|winget|choco|composer)\s+(?:\S+\s+)*?(?:install|add|get|require)\b/i],
+  run: ['(?:run|execut|start|launch)(?:e|ning|ing)?(?= (?:anything|any (?:commands?|scripts?|code)|it|commands?|scripts?|code|yet)\\b|$)', /\S/],
+  install: ['(?:new |more |extra )?(?:dependenc(?:y|ies)|packages?)\\b|install(?:ing)?|add(?:ing)? (?:any |new |more )*(?:packages?|dependenc\\w+|librar\\w+)', /\b(?:npm|pnpm|yarn|bun)\s+(?:\S+\s+)*?(?:i|install|add|ci)\b|\b(?:pip3?|uv|poetry|cargo|go|gem|brew|apt(?:-get)?|winget|choco|composer)\s+(?:\S+\s+)*?(?:install|add|get|require)\b/i],
   deploy: ['deploy(?:ing)?', /deploy|\b(?:vercel|netlify|flyctl)\b/i], publish: ['publish(?:ing)?|releas(?:e|ing)', /\bpublish\b|\bgh\s+release\b/i],
   delete: [`(?:delet|remov|eras)(?:e|ing)${FILES}`, /\b(?:rm|rmdir|unlink|del|Remove-Item)\b|\bgit\s+clean\b|\s-delete\b/i],
   merge: ['merg(?:e|ing)', /\bgit\b[^\n;&|]*\bmerge\b|\bgh\s+pr\s+merge\b/i], rebase: ['rebas(?:e|ing)', /\brebase\b/i], reset: ['reset(?:ting)?', /\bgit\b[^\n;&|]*\breset\b/i],
   migrate: ['(?:run(?:ning)? )?(?:the |any )?migrat(?:e|ing|ions?)', /migrat/i], sudo: ['(?:us(?:e|ing) )?sudo', /\bsudo\b/i], restart: ['restart(?:ing)?', /\brestart\b/i], kill: ['kill(?:ing)?|stop(?:ping)? the server', /\b(?:p?kill|killall|taskkill|Stop-Process)\b/i],
   'pull request': ['(?:open|creat|mak)(?:e|ing)? (?:an? |any )?(?:pull requests?|prs?)', /\bgh\s+pr\s+create\b/i],
+  server: ['(?:start|launch|run)(?:ning|ing)? (?:the |a |any )?(?:dev )?servers?', /\b(?:npm|pnpm|yarn|bun)\s+(?:run\s+)?(?:dev|start|serve|preview)\b|\bserve\b|\bcompose\s+up\b|\brunserver\b/i],
+  database: ['(?:touch|chang|modify|alter|us|quer)(?:e|ing|y)? (?:the |my |any |our )?(?:prod(?:uction)? )?(?:database|db)', /\b(?:psql|mysql|mariadb|sqlite3?|mongosh?|redis-cli|prisma|knex|sequelize|alembic|pg_\w+)\b|migrat|\bdb\b/i],
+  production: ['(?:touch|chang|modify|us|deploy to|go near)(?:e|ing)? (?:the |our )?prod(?:uction)?', /prod/i],
+  discard: ['(?:discard|los|overwrit|revert|undo|throw away|drop)(?:e|ing)? (?:any of )?(?:my|the|our|any|local|uncommitted)?\\s*(?:\\w+ )?(?:changes|work|edits)', /\bgit\b[^\n;&|]*\b(?:checkout|restore|reset|clean|switch)\b|\bstash\s+(?:drop|clear)\b/i],
   // Also for Write and Edit.
   change: ['(?:chang|edit|modify|touch|alter|writ)(?:e|ing)?(?= (?:anything|any (?:files?|code)|(?:the |my )?(?:files|code)|it)\\b)', /\b(?:rm|rmdir|unlink|del|mv|cp|Remove-Item)\b|\bsed\s+(?:\S+\s+)*-i|\bgit\s+(?:clean|reset|checkout|restore)\b/i],
 };
-const NO = String.raw`(?:do not|don['’]?t|never|without|avoid|refrain from|no(?= (?:commit|push|deploy|install|migrat|pull|prs?\b|sudo))|(?:ask|tell|check with|wait for|show) (?:me|us)\b.{0,40}? before(?: you)?)\s+(?:(?!forget|hesitate|worry)[\w'’]+ ){0,2}?`;
+const NO = String.raw`(?:do not|don['’]?t|never|without|avoid|refrain from|(?:i|we)(?:['’]ll| will)(?= .*\b(?:myself|ourselves)\b)|no(?= (?:new|more|extra|commit|push|deploy|install|migrat|pull|prs?\b|sudo|dependenc|packages))|(?:ask|tell|check with|wait for|show) (?:me|us)\b.{0,40}? before(?: you)?)\s+(?:(?!forget|hesitate|worry)[\w'’]+ ){0,2}?`;
 /** Kinds the user rules out in this text, and kinds a plain order opens again. */
 export function kinds(text) {
-  const no = [], yes = [];
+  const no = [], yes = ['~run']; // "Don't run anything" is about this message, the others stay
   for (const s of ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/)) for (const [kind, [say]] of Object.entries(RULED)) {
     if (/\?\s*$/.test(s)) continue;
     // "Don't touch config.js."

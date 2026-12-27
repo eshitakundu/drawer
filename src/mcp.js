@@ -11,7 +11,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk } from './core.js';
 import { askInWindow } from './window.js';
-import { Store, flatten, loadPolicy, parseStrict, privateDir, stateDir, withLock } from './hook.js';
+import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
@@ -174,7 +174,7 @@ export class Journal {
         const steps = [];
         for (const e of old) for (const [i, s] of e.steps ?? []) steps[i] = s;
         gate.ran = steps.filter((s) => s?.used);
-        fs.rmSync(this.file, { force: true });
+        remove(this.file);
         Object.assign(this, { size: 0, head: undefined });
         if (gate.ran.length) this.save(gate); // now, or a crash before the first call would forget it
       }
@@ -216,7 +216,7 @@ export class Journal {
       this.head = JSON.stringify({ errand: 2, id: randomUUID(), policy: this.policy, imported: sha(text) });
       this.save(gate);
     }
-    fs.rmSync(this.before, { force: true });
+    remove(this.before);
   }
 
   /** Run fn on the latest state. What it changed is on disk when this returns. */

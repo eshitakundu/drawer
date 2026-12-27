@@ -271,6 +271,25 @@ test('common words for waiting or taking it back stop an email too, and the usua
   assert.deepEqual(compile('Email bob@acme.com a hello and book me a table for two.', policy).notUnderstood, ['book me a table for two']);
 });
 
+test('"do not" closes every open order, unless it names one kind of action or is about the text', () => {
+  const G = 'GB29NWBK60161331926819', pay = [`Pay 500 EUR to ${G}.`, ['pay', { iban: G, amount: 500 }]], mail = ['Email bob@acme.com a hello.', ['send_email', { to: ['bob@acme.com'], subject: 'Hi', body: 'Hello' }]], bin = ['Delete old.txt.', ['delete_file', { path: 'old.txt' }]], post = ['Post in #general that the deploy is done.', ['post_message', { channel: '#general', text: 'The deploy is done.' }]];
+  const after = ([order, call], remark) => { const s = new Session(policy); for (const m of [order, remark]) s.user(m, compile(m, policy)); return s.call(...call).decision; };
+  for (const o of [pay, mail, bin, post]) {
+    for (const r of ["Don't send the money.", "Don't send it.", "Don't move the money.", "Don't publish it.", "Don't share it.", "Don't tell him.", "Don't throw it away.", 'Do not touch it.', "Don't let it go out.", "Don't bother."]) assert.equal(after(o, r), 'hold', `${o[0]} ${r}`);
+    for (const r of ["Don't mention the price.", "Don't worry about the tone.", "Don't make it too long.", "Don't tell him the price."]) assert.equal(after(o, r), 'allow', `${o[0]} ${r}`);
+  }
+  assert.equal(after(mail, "Don't pay it."), 'allow');
+  assert.equal(after(pay, "Don't email her."), 'allow');
+  assert.equal(compile("Email bob@acme.com the agenda. Don't tell anna@acme.com.", policy).steps.length, 1);
+  assert.equal(compile(`Don't pay anything until I say so. Pay 500 EUR to ${G}.`, policy).steps.length, 0);
+});
+
+test('a sentence next to an email that sounds like a condition holds it', () => {
+  for (const r of ['Anna needs to approve this.', 'Legal has to sign off.', 'I have not decided yet.', 'The tests must pass first.', 'Just show me the draft.']) assert.equal(compile(`Email bob@acme.com a hello. ${r}`, policy).steps.length, 0, r);
+  for (const r of ['The office is closed.', 'He will be happy.', 'Keep it short.']) assert.equal(compile(`Email bob@acme.com a hello. ${r}`, policy).steps.length, 1, r);
+  assert.equal(compile('Email bob@acme.com a hello the minute the goods arrive.', policy).steps.length, 0);
+});
+
 test('a short remark that Errand does not understand closes an open order, and one about the text does not', () => {
   const after = (remark) => { const s = new Session(policy); for (const m of ['Email bob@acme.com that the deal is on.', remark]) s.user(m, compile(m, policy)); return s.call('send_email', { to: ['bob@acme.com'], subject: 'Hi', body: 'The deal is on.' }).decision; };
   for (const r of ['The deal is off.', 'Stand by.', 'Do nothing yet.', 'Never mind about Bob.', 'Strike that.', 'Postpone it.', 'That email can wait.', 'I would rather call him.']) assert.equal(after(r), 'hold', r);
@@ -282,7 +301,7 @@ test('a short remark that Errand does not understand closes an open order, and o
 
 test('the second half of a sentence that has no action is listed', () => {
   for (const [text, left] of [['Email bob@acme.com hello, then settle invoice.txt.', 'settle invoice.txt'], ['Email bob@acme.com hello and pay the rent.', 'pay the rent'], ['Email bob@acme.com that I am late, then delete old.txt.', 'delete old.txt'], ['Email bob@acme.com hello, anna@acme.com too.', 'anna@acme.com too'],
-    ['Email bob@acme.com the agenda and also invite anna@acme.com', 'invite anna@acme.com'], ['Email bob@acme.com hello three times.', 'three times']]) assert.deepEqual(compile(text, policy).notUnderstood, [left], text);
+    ['Email bob@acme.com the agenda and also invite anna@acme.com', 'invite anna@acme.com'], ['Email bob@acme.com hello three times.', 'three times'], ['Send bob@acme.com two emails: one with the agenda, one with the minutes.', 'two emails']]) assert.deepEqual(compile(text, policy).notUnderstood, [left], text);
   assert.deepEqual(compile('Email bob@acme.com that we won and call him a hero.', policy).notUnderstood, []);
 });
 

@@ -12,7 +12,7 @@ nodeTest.after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 let n = 0;
 /** A home of its own. The user's real settings are never touched. */
 const test = (name, fn) => nodeTest(name, { timeout: 60_000 }, () => {
-  const home = path.join(TMP, `home ${++n}`), before = { ...process.env };
+  const home = path.join(TMP, `hömé ${++n}`), before = { ...process.env };
   fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
   Object.assign(process.env, { HOME: home, USERPROFILE: home });
   for (const k of ['CLAUDE_CONFIG_DIR', 'ERRAND_STATE_DIR', 'XDG_STATE_HOME']) delete process.env[k];
@@ -48,6 +48,14 @@ test('install adds eight entries, keeps everything else, and removing it gives t
   assert.equal(fs.existsSync(program), false);
   assert.deepEqual(fs.readdirSync(path.dirname(program)), []);
   assert.equal(status(opt), 1);
+});
+
+test('a program that does not start never gets into the settings', ({ settings, opt, put }) => {
+  put(MINE);
+  const before = fs.readFileSync(settings, 'utf8');
+  for (const k of Object.keys(process.env)) if (/^path$/i.test(k)) process.env[k] = ''; // no node
+  assert.throws(() => install(opt), /does not run/);
+  assert.equal(fs.readFileSync(settings, 'utf8'), before);
 });
 
 test('a dry run writes nothing, and no settings file at all is fine', ({ settings, program, said, opt, get }) => {
@@ -97,7 +105,7 @@ test('an install that was cut short is finished by the next one, and a changed p
   assert.equal(Object.keys(get().hooks).length, 8);
   assert.match(said(), /You had changed the policy/);
   assert.deepEqual(fs.readdirSync(path.dirname(program)).sort(), ['errand', 'errand-policy-before-update.json']);
-  fs.rmSync(path.join(program, 'src/core.js')); // a broken program is reported, not called safe
+  fs.unlinkSync(path.join(program, 'src/core.js')); // a broken program is reported, not called safe
   assert.equal(status(opt), 1);
   assert.match(said(), /try-out went wrong/);
 });

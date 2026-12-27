@@ -1065,7 +1065,7 @@ const NO_LONGER = /,?\s+(?:(?:because|since|as)\s+)?(?:we|i)(?: no longer|(?: do
 const SHOWING = /\b(?:translate|proofread|paraphrase|rephrase|spell-?check)\b(?!.*\.\w{2,5}\b)|\b(?:explain|check|review|read|analy[sz]e|summari[sz]e) (?:this|these|the following|my)\b(?!.*\.\w{2,5}\b)|\b(?:got|received|found|saw|here(?:['’]s| is| are)) (?:this|these|their|what)\b|\b(?:said|says|wrote|reads?|sent|tells \w+)(?: me)? (?:this|the following)\b/i;
 const CANCEL = /\b(?:scratch|drop|skip|ignore|disregard|undo|cancel|forget) (?:that|it|this|everything|all (?:of )?(?:that|this)|(?:my|the) (?:last|previous|earlier|first) \w+|what i (?:said|asked|wrote))\b|\bi(?:['’]ll| will) (?:do|handle|take care of) (?:it|that|this) myself\b|\bi(?:['’]ll| will|['’]ve| have)? (?:already )?(?:sen[dt]|paid|pay|(?:e-?mail|post|delete|do|push|commit)(?:ed)?|did|done|ran|run) (?:it|that|this|him|her|them) (?:myself|already)\b|\bi(?:['’]ll| will) (?:send|e-?mail|mail|write|message|tell|answer|reply|pay|post|delete|remove|push|commit|run|deploy|invite|share|book|schedule|cancel|move|change)\b[^,.]{0,40}\bmyself\b|\b(?:i(?:['’]ve)? )?changed my mind\b|^(?:(?:please|no|ok|okay|sorry|wait)[, ]+)*(?:abort|halt|(?:wait|hold on|hang on)(?=\W*$|[,!]| (?:a|one) (?:sec|second|minute|moment|bit)\b))|\bcancel (?:my|the|this|that) (?:request|order|task|job)\b|^(?:actually|no|hmm|wait|sorry)[, ]+(?:no|wait|stop|don['’]?t)\b[^\w]*$/i;
 // A draft is for looking at too.
-const SHOW_FIRST = /\b(?:as|only|just) an? draft\b|\bdrafts? only\b|\b(?:in|to|into|as) (?:the |my )?drafts\b|\b(?:show me\b.*\bfirst|let me (?:see|check|review|approve|look)|(?:ask|check with|wait for) me (?:first|before))\b|^(?:(?:please|and|but|then|so|ok)[, ]+)*(?:let me know|tell me|show me|ping me) (?:first\b|before (?:you|it|that|this|any|doing|sending|paying|deleting|posting)\b)/i;
+const SHOW_FIRST = /\b(?:just|only) show me\b|\b(?:as|only|just) an? draft\b|\bdrafts? only\b|\b(?:in|to|into|as) (?:the |my )?drafts\b|\b(?:show me\b.*\bfirst|let me (?:see|check|review|approve|look)|(?:ask|check with|wait for) me (?:first|before))\b|^(?:(?:please|and|but|then|so|ok)[, ]+)*(?:let me know|tell me|show me|ping me) (?:first\b|before (?:you|it|that|this|any|doing|sending|paying|deleting|posting)\b)/i;
 // "Sorry, 300 EUR." "That is what the email says." The order before it no longer stands as it was.
 const CORRECTS = /^(?:no|nah|nope|or rather|change of plans?|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|wrong \w+|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)|^[^:]*\binstead\W*$/i;
 // A sentence that adds nothing: a greeting, thanks, a nudge.
@@ -1145,7 +1145,7 @@ function ownWords(s) {
 }
 
 // A condition. Where one stands, that sentence is not an instruction from there on.
-const CONDITION = /\b(?:as soon as|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
+const CONDITION = /\b(?:as soon as|upon|the (?:minute|moment|second|instant) (?=(?:the|that|this|he|she|it|they|we|you|i|his|her|our|my)\b)|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
 const NEGATION = /\b(?:don['’]?t|do not|not|nothing|never|without|avoid|no need|can['’]?t|cannot|won['’]?t|shouldn['’]?t|isn['’]?t|but)\b/i;
 // Somebody else's instruction, retold: "an email told me to log in and pay".
 const RETOLD = /\b(?:told|asked|asks|tells|says|said|wants|wanted|claims?|claimed|instructed|ordered|supposed)\b/i;
@@ -1182,6 +1182,10 @@ const NOT_YET = /^(?:but )?not (?:yet|now|today|before|until|till)\b/i;
 const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|sorry|oh|on second thoughts?)[, ]+)*(?:(?:never ?mind(?: about \S+)?|forget (?:it|that|about it)|cancel(?: it| that| everything)?|stop(?: that| it| everything)?|hold off|scrap that|leave it|(?:do not|don['’]?t)(?: do (?:it|that|anything))?)(?:[, ]+(?:and |please)?|\W*$))+$/i;
 // Only as a whole sentence: "Don't go ahead and pay" must not become "stop" and then "pay".
 const HALT = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|sorry|oh)[, ]+)*(?:stop(?: working(?: on (?:it|this|that))?)?|(?:do not|don['’]?t|never) (?:you )?(?:do (?:it|that|this|anything|the rest|what(?:['’]s| is) (?:still )?(?:left|missing|open))|(?:finish|complete) (?:it|that|this|the rest|what(?:['’]s| is) (?:still )?(?:left|missing|open))|(?:run|execute) (?:it|that|this)|(?:continue|proceed|start|begin|resume|finish|go ahead|go on|go any further|go through|carry on)(?:(?: with)? (?:it|that|this|anything))?))(?: yet| now| right now| right there| immediately| at once| here| there| for now| for the moment| today| tonight| then| any ?more| any further)*(?: (?:until|before|unless|without|if)\b.*)?(?:,? please)?\W*$/i;
+// "Don't mention the price." It says what goes in the text, not whether to send it.
+const NOT_IN_TEXT = /\b(?:do not|don['’]?t|never|no need to) (?:(?:also|please|just|even|you) )?(?:mention|include|say|quote|cite|sound|forget|worry|hesitate|apologi[sz]e|exaggerate|overdo|cc|bcc|be|use (?:emoji|any emoji|slang|jargon|caps|bullet)|make (?:it|this) (?:too|sound|long|so)|write (?:more|too|a novel|an essay)|(?:tell|ask|remind) (?:him|her|them|\p{Lu}\p{L}+) (?!any|yet|now|for now|that yet|it\b)\p{L}+|(?:add|attach|use|write) (?:a|an|any|the|too|more) \p{L}+)|\bhold the (?:door|line)\b|\b(?:skip|forget|ignore) (?:the|that|this|my|all)\b.*\b(?:subject|greeting|signature|intro\w*|attachment|small talk)/iu;
+// "Don't send the money." "Don't make it." These verbs fit more than one kind of action, whatever the policy says they belong to.
+const ANY_KIND = /\b(?:do not|don['’]?t|never|no need to) (?:(?:also|please|just|even|you|actually|really) )?(?:send|make|do|go|move|set|put|give|start|proceed|continue|act)\b/i;
 const LEAD = /^(?:(?:no rush|if you don['’]?t mind)[, ]+(?:but )?|(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool|quickly|kindly|just|pls|plz)[, ]+|(?:can|could|would|will) you (?:please )?|can u |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and |(?:clean ?up|tidy up|housekeeping): )*/i;
 // "50% of the 500 EUR bill" does not mean 500 EUR.
 const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split|up to|at most|at least|(?:no )?more than|maximum|around|roughly|every|each|monthly|weekly|daily|yearly)\b/i;
@@ -1292,6 +1296,13 @@ function read(request, policy) {
       }
       // "This is a test, do not really send."
       if (!isAct) for (const [name, t] of acts) if (new RegExp(`\\b(?:do not|don['’]?t|never)\\s+(?:\\w+\\s+)?(?:${t.verbs.map(esc).join('|')})\\b`, 'i').test(MESSAGE.exec(part) ? part.slice(0, MESSAGE.exec(part).index) : part)) { drop(name); notes.push(`"${part}" says not to ${name}`); }
+      // A refusal closes every order, unless it names one kind of action ("don't pay", "don't email her"), or somebody who is in none of these orders.
+      if (refused && /\b(?:until|till|before|unless|without)\b/i.test(text)) doubt = waiting = true; // "Don't pay anything until I say so. Pay …"
+      if (refused && acts.length && !NOT_IN_TEXT.test(part) && (ANY_KIND.test(part) || !acts.some(([, t]) => t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(part))))) {
+        const others = steps.length > 0 && Object.values(policy.tools).flatMap((t) => Object.values(t.args || {})).some((a) => a.role === 'target' && (a.say ? said(a, part) : a.kind && a.kind !== 'text' ? extract(a.kind, part) : []).some((v) => !JSON.stringify(steps).includes(v)));
+        if (others) revoke.push('*'); else drop('*');
+        notes.push(`"${part}" says not to`);
+      }
       if (ASK_FIRST.test(part)) doubt = waiting = true;
       // "Use DE89… instead", "It should go to bob@…", "Email kim@…, sorry, I mean bob@…": another target than the one before, so the old order no longer stands.
       const moved = !isAct && !refused && !ADDS.test(rest) && (!ORDER.test(rest) || /^(?:use|take|go)\b/i.test(rest)), slip = SLIP_OF_TONGUE.test(MESSAGE.exec(part) ? part.slice(0, MESSAGE.exec(part).index) : part);
@@ -1363,6 +1374,12 @@ function read(request, policy) {
     for (const [name] of acts) drop(name);
     notes.push(`"${request.trim()}": I cannot tell whether this takes something back, so nothing is open any more`);
   }
+  // The same next to the order: "Email Bob a hello. Legal has to sign off."
+  const beside = steps.length ? notUnderstood.find((x) => x.length < 60 && !/[\d@#:"“`]/.test(x) && CONDITIONAL.test(x) && !ABOUT_TEXT.test(x)) : undefined;
+  if (beside) {
+    for (const [name] of acts) drop(name);
+    notes.push(`"${beside}": I cannot tell whether this is a condition. Say it as a plain instruction`);
+  }
   // "Email Bob a hello and book me a table." The second half has no step, and nobody would hear of it.
   for (const text of understood) {
     const mine = steps.filter((s) => whence.get(s) === text), told = (i) => MESSAGE.test(text.slice(0, i));
@@ -1371,6 +1388,8 @@ function read(request, policy) {
       if (m[1] !== ',' && (then || !told(m.index)) && (act.length ? !act.some(([name]) => mine.some((s) => s.tool === name)) : then ? !ORDER.test(more) : JOB.test(more))) { notUnderstood.push(more); break; }
     }
     const [, too] = /[,;] (\S+@\S+) (?:too|as well)\W*$/i.exec(text) ?? [], times = /\b(?:\d+|three|four|five|six|several|many) times\b/i.exec(text);
+    const parted = /\b(?:\d+|two|three|four|five|several) (?:separate |different |short )?(?:e-?mails|messages|posts|payments)\b|\bseparately\b/i.exec(text);
+    if (parted && !told(parted.index) && mine.length < 2) notUnderstood.push(parted[0]);
     if (too && !JSON.stringify(mine).includes(too)) notUnderstood.push(`${too} too`);
     if (times && !told(times.index) && mine.length < 2) notUnderstood.push(times[0]);
   }
@@ -1378,6 +1397,8 @@ function read(request, policy) {
   return { steps, notes, revoke, adds, notUnderstood, whence, ...(without && { without }) };
 }
 
+// Somebody still has to do or decide something.
+const CONDITIONAL = /\b(?:(?:needs? to|has to|have to|must|should|ought to) (?:be )?(?:approv|agree|pass|sign|see|check|confirm|ok|clear|review|finish|arrive|decide|say|happy|sure|done|ready)\w*|first|pending|undecided|(?:not|n['’]t) (?:\w+ )?(?:decided|sure|ready|final|agreed|heard|yet)|just show me|only show me|draft)\b/i;
 // "Keep it short." "Her name is Kim." "The agenda is budget and hiring." But "The deal is off" is no detail.
 const ABOUT_TEXT = /^(?:(?:keep|make|be|use|take|say|sign|add|include|mention|write|if (?:he|she|they)|it should|(?:his|her|their|my) \S+ is) |the \S+ (?:is|are) (?!off\b|over\b|dead\b|on hold|cancel|called off|wrong|gone|closed|done|no longer|not\b)|.* (?:is|are) enough\W*$|not (?:too|urgent)\b|.*\b(?:subject|spelling|typos?|tone|formal|informal|friendly|polite|short|brief|long|greeting|signature|plain text|sentences?|paragraphs?|words?|names?|english|german|french|spanish|hindi)\b)/i;
 const JOB = /^(?:book|reserve|call|ring|phone|order|buy|remind|set|make|move|turn|print|schedule|reschedule|cancel|add|update|fix|create|rename|copy|upload|download|install|sign|renew|change|invite|share|publish|post|pay|delete|remove|send|email|text)\b (?:me|us|him|her|them|a|an|the|my|our|his|their|\p{Lu}|\d|\S+@)/u;

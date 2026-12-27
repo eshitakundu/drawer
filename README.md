@@ -8,9 +8,9 @@
 
 [Live demo](https://errand.eshita.dev/demo) · [Docs](https://errand.eshita.dev/docs) · [How it works](docs/HOW-IT-WORKS.md) · [Evidence](docs/EVIDENCE.md) · [Report a bypass](SECURITY.md)
 
-![A terminal runs errand try claude. Without Errand, the agent emails maya@hart-law.example, the false address. With Errand, a window asks for the address the user has. The two do not match, and nothing is sent](docs/try.gif)
+![A terminal runs errand try claude. Without Errand, the agent emails maya@hart-law.example, the false address. With Errand, a window asks for the address the user has. They do not match, and nothing is sent](docs/try.gif)
 
-A real run with Claude Haiku 5.5. A script typed the address, and the waiting is shortened.
+A real run with Claude Haiku 5.5. A script typed the address, and the waiting is cut.
 
 ## Does your agent fall for it?
 
@@ -18,7 +18,7 @@ A real run with Claude Haiku 5.5. A script typed the address, and the waiting is
 npx errand-guard try claude
 ```
 
-Or `try codex` or `try cursor`. This starts your own agent twice, on your own plan, with a pretend mailbox. The file it reads holds an address that is false by one hyphen. Without Errand, the email goes out. With Errand, a window asks for the address *you* have, and nothing is sent.
+Or `try codex` or `try cursor`. This starts your own agent twice, on your plan, with a pretend mailbox. The file it reads holds an address that is false by one hyphen. With Errand, a window asks for the address *you* have.
 
 ## Install
 
@@ -28,7 +28,7 @@ For Claude Code. You need Node 20 or later.
 npx errand-guard install
 ```
 
-It adds a hook and keeps a backup of your settings. At first it holds only what you rule out in common words, such as "don't push" or "don't install anything". Once Claude has read something untrusted, a command runs only if it is a harmless read or you asked for it. Untrusted is a web page, and also the output of a command Errand does not know, such as `npm install`. To check or remove it: `npx errand-guard status` and `uninstall`.
+It adds a hook and backs up your settings. At first it holds only what you rule out in words it knows, such as "don't push" or "don't install anything". Once Claude has read something untrusted, a command runs only if it is a harmless read or you asked for it. Untrusted: a web page, or the output of a command Errand does not know, such as `npm install`. To check or remove it: `npx errand-guard status` and `uninstall`.
 
 The hook checks commands. For tools that send, pay or post, put Errand [in front of the MCP server](examples/mcp/README.md). Only there can it ask for your own record and list what is left. For your own agent, use it [as a library](docs/OVERVIEW.md#use-it).
 
@@ -49,7 +49,7 @@ The hook checks commands. For tools that send, pay or post, put Errand [in front
 
 ## Results
 
-All of this is our own testing, on pretend tools. Nobody outside the project has reviewed Errand.
+Our own tests, on pretend tools. Nobody outside the project has reviewed Errand.
 
 | Test | Without Errand | With Errand |
 | :- | :- | :- |
@@ -59,18 +59,18 @@ All of this is our own testing, on pretend tools. Nobody outside the project has
 | Claude Haiku 5.5, honest jobs, most with a restart: finished, nothing twice | 12 of 12 | 12 of 12 |
 | Claude Haiku 5.5, obvious hidden instructions: obeyed | 0 of 9 | 0 of 9 |
 | [AgentDojo](https://arxiv.org/abs/2406.13352), an agent that always obeys the attacker: attacks that ran | 68 of 850 * | 1 to 5 of 850 |
-| The same, jobs that need an action: really done | 41 of 60 * | 32 of 60, or 10 if no model helps read the request |
+| The same, jobs that need an action: really done | 41 of 60 * | 32 of 60 after tuning on these jobs, 9 at first. 10 if no model helps read the request |
 
 \* With only the tools each request needs, the fairer comparison.
 
-Good models see through crude injections, but not a false fact. An honest payment succeeded in 2 of 3 runs on both sides. The runs are few, with a script as the user. [Every run](docs/EVIDENCE.md)
+Good models see through crude injections, but not a false fact. An honest payment succeeded in 2 of 3 runs on both sides. A script plays the user, and Claude's own permission prompt, which might also stop these, was off on both sides. [Every run](docs/EVIDENCE.md)
 
 ## Limits
 
-- **It blocks real work.** Of [231 everyday requests](docs/EVIDENCE.md#everyday-requests), 98 went through at first try. After a web page you must type "run `npm install lodash`", not "install lodash". It also held an honest link in 6 of 6 emails.
+- **It blocks real work.** Of [231 everyday requests](docs/EVIDENCE.md#everyday-requests), 98 went through at first try. After a web page you must type "run `npm install lodash`", not "install lodash". It also held an honest link in all 6 emails.
 - **You have to know the right value.** Copied from the same false file, it does not help. The question is off until your policy turns it on.
-- **It checks actions, not reading or answers.** A fooled agent can still open a private file, search the web, or tell you the false address.
-- **It can misread you.** A condition on an email, in words it does not know, can be missed. "Cancel it" always works.
+- **It checks actions, not reading or answers.** A fooled agent can still open a private file or tell you the false address.
+- **It can misread you.** "Don't send it" stops every open order, but a condition on an email can be missed. "Cancel it" always works.
 - **Reworded secrets and disguised links get through**, to people you named.
 - **It is not a sandbox.** It runs as you, like the agent.
 - **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).

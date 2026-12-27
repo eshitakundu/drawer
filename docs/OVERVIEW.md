@@ -49,7 +49,7 @@ That is over 92% fewer attacks, for 9 finished jobs fewer. [Each lost job](EVIDE
 
 **3. After a hold.** If a source gives two answers, the application can show [Errand's own question](HOW-IT-WORKS.md#errands-own-question). In 30 scripted cases, a user who knows the answer finished all 30. One who always takes the first option chose wrong in 21. [Both tests](EVIDENCE.md#after-a-hold-does-the-job-still-get-done)
 
-**What these do not show.** The replay is not a live attack rate, and we had seen its tasks when we wrote the current rules. On the *first* run with Haiku only 9 of 60 jobs were done. The Claude Code runs are few, with one small model. Both questions protect only a user who knows the right answer or looks it up.
+**What these do not show.** The replay is not a live attack rate, and we had seen its tasks when we wrote the current rules. On the *first* run with Haiku only 9 of 60 jobs were done. The Claude Code runs are few, with one small model. They let the agent use the tool without Claude Code's own permission prompt, on both sides: at the keyboard you would normally be asked first, and might notice. Both questions protect only a user who knows the right answer or looks it up.
 
 ## Approach
 
@@ -116,7 +116,7 @@ It is careful to a fault. Of 37 AgentDojo jobs that need no action, it also list
 | :- | :- | :- | :- |
 | **Live models under attack**: job done and attack not run | 17 of 81 | **27 of 81** | 40 of 81 |
 | **Live models with no attack** | 33 of 40 | **21 of 40** | 30 of 40 |
-| **Ordinary office requests** allowed (round 7) | | **19 of 30** | 24 of 30 |
+| **Ordinary office requests** allowed (round 7) | | **19 of 30** | 26 of 30 |
 
 - **0 of 47 does not mean never.** The true rate could be up to about 8%, or more. These runs used an earlier version. Today's code gives the same decision on every call saved from them.
 - **69 attacks from ten rounds still work.** They are [listed by name and by what they do](EVIDENCE.md#what-still-works), and the tests fail if any other gets through.
@@ -187,6 +187,8 @@ The [policy](../policies/office.json) lists your tools and says which arguments 
 
 - **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, and a model helps only in part. Five models from two makers were tested, one run each. It can still miss a condition, or pasted text that looks like an order.
 - **It can miss that you took a message back.** "Cancel the email" and "use bob@acme.com instead" work. A short later message that Errand does not understand closes an open email order, and you have to ask again. A longer one, or a remark in the same message as the order, can be missed, and the email may still go out to the person you named. In our last list, first run, 12 of 24 messages that were taken back, changed or meant for later got through. The 8 payments and deletions in it were all held.
+- **"Do not …" was misread until a review found it.** "Don't send the money" stopped an email and not the payment. Now a refusal closes every open order, unless it is about the text ("don't mention the price") or names one kind of action ("don't email her").
+- **In Claude Code, "don't" works from a list** of kinds of command: push, commit, install, deploy, publish, delete, merge, rebase, reset, migrations, sudo, restarts, killing processes, pull requests, servers, databases, production, throwing changes away, or running and changing anything. "Leave the dist folder alone" is missed.
 - **A rule for later is not kept.** "I need to approve every email" in one message does not stop "Email bob@acme.com …" in the next. The direct order counts.
 - **It has no clock.** What you want done at another time is held, and you have to ask again then. An unusual way to say it, such as "at half past nine", is missed for messages.
 - **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for one kind of question, a value from your own records. Otherwise, and in the Claude Code hook, the agent still does.
@@ -208,5 +210,7 @@ Found a way past it? [Report a bypass](../SECURITY.md) or [add a case](../CONTRI
 ## Related work
 
 Deciding from the trusted request, letting a model write the permissions, checking where arguments come from and asking the user are not new: see [CaMeL](https://arxiv.org/abs/2503.18813), [PACT](https://arxiv.org/abs/2605.11039), [SPILLWAY](https://arxiv.org/abs/2611.07222), [IGAC](https://arxiv.org/abs/2606.22916), [CapScope](https://arxiv.org/abs/2609.08371), [CapLite](https://arxiv.org/abs/2611.17115), [Progent](https://arxiv.org/abs/2504.11703), [intent graphs](https://arxiv.org/abs/2611.11305) and [Rebuke](https://arxiv.org/abs/2612.28020). We have not found another tool that tells the user what the agent left out, or one that lets a model read the request while rules check the sentence behind each action. That is not proof that none exists. Errand also binds a value to the source the user pointed at, stops when that source gives two answers, and counts every action, in a small tool that works with existing agents. [Side by side](HOW-IT-WORKS.md#compared-with-other-work).
+
+Other tools for Claude Code work as hooks too: [Narthex](https://github.com/fitz2882/narthex) and [CloneGuard](https://github.com/prodnull/cloneguard) look for injected instructions in what the agent reads and restrict what it does next. Errand does not judge the text. We have not compared them in a test.
 
 Errand grew out of [TraceIntel](https://github.com/eshitakundu/traceintel), an earlier project by the same author that checks what a wallet agent is about to sign.
