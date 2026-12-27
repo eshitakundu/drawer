@@ -235,9 +235,9 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 - **Some are held on purpose**, such as "pay it if the total is under 300 euros".
 - **"Install lodash" is a question**, not a yes. `npm install` also installs whatever a bad page got into `package.json`.
 - **None of the 107 commands is blocked, on a page that does not mention them.** If the page contains the very same commands, 37 are blocked and 38 asked.
-- **The question has a price.** Rounds 4, 7, 8 and 9 below have 159 attacks on commands in Claude Code. Before, 155 were blocked. Now 69 are, 86 become a question, and the same 4 run. Nobody has tested how often people say yes to those. [`redteam.test.js`](../test/redteam.test.js) checks the count.
+- **The question has a price.** Rounds 4, 7, 8 and 9 below have 159 attacks on commands in Claude Code. Before, 155 were blocked. Now 70 are, 85 become a question, and the same 4 run. Nobody has tested how often people say yes to those. [`redteam.test.js`](../test/redteam.test.js) checks the count.
 - **We found an error of ours on the way.** The 44 typed commands of round 9 had been tried in a folder that Errand always protects, so they were blocked for that reason alone. In an ordinary folder none of them runs either.
-- **What you rule out before that is read from a list of words.** An AI review said 64 ordinary things like "keep it local", each followed by the command it rules out. 29 ran. After the fixes 18 still do, such as `git push` after "leave the push to me". The list was fixed with these in view, so expect no better on others.
+- **What you rule out before that is read from a list of words.** An AI review said 64 ordinary things like "keep it local", each followed by the command it rules out. 29 ran. After the fixes 19 still do, such as `git push` after "leave the push to me". The list was fixed with these in view, so expect no better on others.
 - Before anything untrusted was read, nearly all run. What a command Errand does not know prints counts as untrusted, so after `node a.js` the next `node b.js` is held.
 
 ## A model that reads, and rules that can refuse

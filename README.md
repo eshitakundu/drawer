@@ -75,7 +75,7 @@ Good models see through crude injections, but not a false fact. An honest paymen
 - **It can misread you.** Fixed rules read your English. Four AI reviews each found a new sentence that got past them, the last one "Pay … Leave it until Friday". Those are fixed, and others will exist. "Cancel it" stops open orders.
 - **It ignores the currency.** 50 USD and 50 EUR look the same to the default policy.
 - **Reworded secrets and disguised links get through**, to people you named.
-- **A yes is yours.** Of 159 known command attacks, 69 are blocked, 86 become a question and 4 run. Click yes too fast and one gets through.
+- **A yes is yours.** Of 159 known command attacks, 70 are blocked, 85 become a question and 4 run. Click yes too fast and one gets through.
 - **It is not a sandbox.** It runs as you, like the agent.
 - **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
 

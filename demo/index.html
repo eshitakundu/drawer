@@ -1103,7 +1103,7 @@ const HANDS_OFF = /^(?:(?:no|actually|please|wait|but|so|ok|oh|sorry)[, ]+)*(?:l
 // "Keep b.txt", "leave the others alone". Any other "leave" or "keep" may be about the order itself: "Leave it until Friday", "keep that open".
 const OTHER_THINGS = /\b(?:leave|keep) (?:(?:the|my|our|all|any|every|of|both) )*(?:(?:others?|rest|remaining|everything else|anything else)\b[\p{L}\s]*|[^\s,]+\.\p{L}\w{0,5}(?:(?:,? and|,) [^\s,]+\.\p{L}\w{0,5})*)(?: (?:alone|untouched|intact|unchanged|there|in place|as (?:it is|they are|is)))*\W*$/iu;
 // Said before an order, these are about when to do it, not only about an earlier order.
-const PUTS_OFF = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh)[, ]+)*(?:(?:park|shelve|postpone|delay|pause|hold (?:it|that|this|off))\b|not (?:yet|now)\b|(?:leave|keep) (?:it|this|that|these|those|them)(?: one)?\b.*\b(?:until|till|for (?:now|later|to(?:morrow|night|day)|next|(?:mon|tues|wednes|thurs|fri|satur|sun)day|the (?:weekend|moment)))\b)/i;
+const PUTS_OFF = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh)[, ]+)*(?:(?:park|shelve|postpone|delay|pause|hold (?:it|that|this|off))\b|not (?:yet|now|until|till|before)\b|(?:leave|keep) (?:it|this|that|these|those|them)(?: one)?\b.*\b(?:until|till|for (?:now|later|to(?:morrow|night|day)|next|(?:mon|tues|wednes|thurs|fri|satur|sun)day|the (?:weekend|moment)))\b)/i;
 
 // Said after an order, these take it back without a word like "cancel" or "stop".
 const TAKES_BACK = new RegExp([
