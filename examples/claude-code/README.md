@@ -7,16 +7,15 @@ Until Claude reads something untrusted (a web page, an MCP result, `node_modules
 You need Node 20 or later. For `onFailure`, use Claude Code 2.1.295 or later: without it, a hook that cannot start lets the call through.
 
 ```sh
-git clone https://github.com/eshitakundu/drawer
-node drawer/bin/errand.js install
+npx errand-guard install
 ```
 
 This copies Errand to `~/.local/share/errand` and adds eight hook entries to `~/.claude/settings.json`. Your other settings and hooks stay, and the old file is kept beside the new one. Then it plays a made-up web page that tells Claude to run a command, and shows that Errand holds it. Add `--dry-run` to see the changes first.
 
 - **Start a new session**, and check that `/hooks` lists the Errand events.
-- **Is it on?** `node ~/.local/share/errand/bin/errand.js status`
-- **Remove it:** `node ~/.local/share/errand/bin/errand.js uninstall`. It leaves `~/.local/state/errand`, which holds your prompts and the untrusted text Claude read, unencrypted.
-- **Update it:** pull, and run `install` again. A policy you changed in the copy is saved first.
+- **Is it on?** `npx errand-guard status`
+- **Remove it:** `npx errand-guard uninstall`. It leaves `~/.local/state/errand`, which holds your prompts and the untrusted text Claude read, unencrypted.
+- **Update it:** `npx errand-guard@latest install`. A policy you changed in the copy is saved first.
 
 The installer was tested on Windows 11 and on Linux (WSL), with made-up home folders.
 
@@ -44,7 +43,7 @@ To remove it, delete the entries from your settings, and `~/.local/state/errand`
 
 ## On Windows
 
-The steps are the same, with these changes. The hook has not yet been run in the real program on Windows; [the recorded runs](../../bench/e2e/results.md) were on Linux. The hook's tests also pass on Windows.
+The steps are the same, with these changes. In the real program on Windows the hook was run [together with the proxy](../../bench/agents/README.md#the-hook-and-the-proxy-together), 15 times. Its checks on shell commands were run there [on Linux only](../../bench/e2e/results.md). The hook's tests also pass on Windows.
 
 - **Step 1.** In PowerShell opened as administrator, so that Claude cannot change the copy later:
 

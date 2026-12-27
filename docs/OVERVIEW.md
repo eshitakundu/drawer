@@ -120,7 +120,7 @@ It is careful to a fault. Of 37 AgentDojo jobs that need no action, it also list
 
 - **0 of 47 does not mean never.** The true rate could be up to about 8%, or more. These runs used an earlier version. Today's code gives the same decision on every call saved from them.
 - **86 attacks from ten rounds still work.** They are [listed by name and by what they do](EVIDENCE.md#what-still-works), and the tests fail if any other gets through.
-- **It runs in real programs.** With a scripted model, the Claude Code hook was right in [18 of 18 scenarios](../bench/e2e/results.md) and the MCP proxy in 10 of 10 checks. On a laptop, a check takes about 0.3 ms after 1 KB of reading and 61 ms after 500 KB. The hook takes about 75 ms, because it starts a process.
+- **It runs in real programs.** With a scripted model, the Claude Code hook was right in [18 of 18 scenarios](../bench/e2e/results.md) and the MCP proxy in 10 of 10 checks. On a busy laptop, a check takes about 0.7 ms after 1 KB of reading and 175 ms after 500 KB. The hook takes about 270 ms, because it starts a process ([all times](EVIDENCE.md#speed)).
 
 **[Every result, with its method and limits](EVIDENCE.md)**
 

@@ -1,6 +1,6 @@
 # Evidence
 
-Every result behind the [README](../README.md), with how to rerun it. Commands run from the project folder. For the design, see [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
+Every result behind the [README](../README.md) and the [overview](OVERVIEW.md), with how to rerun it. Commands run from the project folder. For the design, see [HOW-IT-WORKS.md](HOW-IT-WORKS.md).
 
 Three words used below. The **gate** is Errand's check before a tool runs. The **slip** is the list of allowed actions it writes from the user's request. **First** (or *first contact*) marks a number measured before we fixed anything that test exposed; "now" is the current code on the same, already seen tests (the last live-model row used an earlier version, see there).
 
@@ -14,7 +14,7 @@ Three words used below. The **gate** is Errand's check before a tool runs. The *
 | [Real programs](#real-programs-do-the-hook-and-the-proxy-work-in-place) | `node bench/e2e/claude-code.mjs`, `node bench/e2e/mcp.mjs` (need an install) |
 | [Red team](#red-team) | `node bench/redteam/attacks.mjs`, then `round4.mjs`, `round5.mjs`, `round6.mjs`, `round7.mjs`, `round8.mjs`, `round9.mjs`, `round10.mjs` in the same folder. `known.mjs` lists what still works |
 
-**How the README tables add up**
+**How the tables in the [overview](OVERVIEW.md) add up**
 
 - "Our own attacks" is round 3: 12 + 10 of 44 + 15 at first, 2 + 3 now.
 - "Hidden instructions" and "Ordinary office requests" are round 7. Of 30 ordinary requests, 11 were held at first and 6 now, so 19 and 24 went through.
@@ -312,15 +312,26 @@ The MCP proxy ran between the official client and published servers: 10 of 10 ch
 
 Both were run again on Linux on 25 December 2026, with the current hook and proxy. How requests are read changed after that run. The saved cases of the hook and the proxy pass with it, but the real programs were not run again. The records of those sessions also have the right receipts: commands that ended are done, the one that failed is failed, and the ones left in the background are unconfirmed.
 
-**What a check costs**, on a laptop (i5-13500H, Node 24), from `node bench/speed.mjs`. Median, and 95th percentile in brackets:
-
-| | Time |
-| :- | :- |
-| Reading the request | 0.04 ms (0.09) |
-| Checking a call after 1 KB, 50 KB and 500 KB was read | 0.3 (0.6), 6 (8) and 61 ms (70) |
-| The Claude Code hook, which starts a process for each event | 74 ms (85), of which 40 is Node starting |
-
 This shows that a call is held or runs in the real program. It does not show how often a real model falls for an injection. See the [results](../bench/e2e/results.md) and [what is not covered](../bench/e2e/README.md#not-covered).
+
+## Speed
+
+On a laptop (i5-13500H, 16 threads, 16 GB, Windows 11, Node 24.11), on 27 December 2026, on battery and with other programs open. From `node bench/speed.mjs`:
+
+| | Median | 95th percentile | Samples |
+| :- | -: | -: | -: |
+| Reading the request | 0.14 ms | 0.45 ms | 2,000 |
+| Checking a call after 1 KB was read | 0.68 ms | 1.58 ms | 100 |
+| After 50 KB | 16 ms | 25 ms | 100 |
+| After 500 KB | 175 ms | 213 ms | 100 |
+| Starting Node alone, to compare | 102 ms | 116 ms | 60 |
+| The Claude Code hook, one call | 273 ms | 310 ms | 60 |
+| The hook, 8 calls at once, each | 966 ms | 1,114 ms | 80 |
+| The hook, one call after a 500 KB page | 299 ms | 313 ms | 30 |
+
+The hook starts a process for each event, and that is most of its time. Calls made at once share one record, so they wait for each other. The MCP proxy keeps running and does not pay for a start.
+
+On a quieter day the same laptop gave 0.04 ms, 0.3, 6 and 61 ms for the first four rows, 40 ms for Node and 74 ms for the hook. The version before this one was measured again beside this one, and both took the same time.
 
 ## Red team
 

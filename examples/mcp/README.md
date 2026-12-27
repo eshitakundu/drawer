@@ -59,7 +59,7 @@ What to know:
 ## See what is left
 
 ```sh
-node bin/errand.js left
+npx errand-guard left
 ```
 
 ```
