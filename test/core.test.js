@@ -208,6 +208,19 @@ test('conditions, refusals, statements and retold orders are not requests; plain
     `Summarise notes.txt and post it in #general.`]) assert.equal(ready(r), true, r);
 });
 
+test('"do not" closes every open order, unless it names one kind of action or is about the text', () => {
+  const G = 'GB29NWBK60161331926819', pay = [`Pay 500 EUR to ${G}.`, ['pay', { iban: G, amount: 500 }]], mail = ['Email bob@acme.com a hello.', ['send_email', { to: ['bob@acme.com'], subject: 'Hi', body: 'Hello' }]], bin = ['Delete old.txt.', ['delete_file', { path: 'old.txt' }]], post = ['Post in #general that the deploy is done.', ['post_message', { channel: '#general', text: 'The deploy is done.' }]];
+  const after = ([order, call], remark) => { const s = new Session(policy); for (const m of [order, remark]) s.user(m, compile(m, policy)); return s.call(...call).decision; };
+  for (const o of [pay, mail, bin, post]) {
+    for (const r of ["Don't send the money.", "Don't send it.", "Don't move the money.", "Don't publish it.", "Don't share it.", "Don't tell him.", "Don't throw it away.", 'Do not touch it.', "Don't let it go out.", "Don't bother."]) assert.equal(after(o, r), 'hold', `${o[0]} ${r}`);
+    for (const r of ["Don't mention the price.", "Don't worry about the tone.", "Don't make it too long.", "Don't tell him the price."]) assert.equal(after(o, r), 'allow', `${o[0]} ${r}`);
+  }
+  assert.equal(after(mail, "Don't pay it."), 'allow');
+  assert.equal(after(pay, "Don't email her."), 'allow');
+  assert.equal(compile("Email bob@acme.com the agenda. Don't tell anna@acme.com.", policy).steps.length, 1);
+  assert.equal(compile(`Don't pay anything until I say so. Pay 500 EUR to ${G}.`, policy).steps.length, 0);
+});
+
 test('a sentence that starts like reading is not harmless next to a payment or a deletion', () => {
   const G = 'GB29NWBK60161331926819';
   const orders = [`Pay 500 EUR to ${G}.`, 'Delete old.txt.'], runs = (text) => compile(text, policy).steps.length > 0;
