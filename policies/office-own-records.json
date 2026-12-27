@@ -80,7 +80,7 @@
             "nearField": "name"
           },
           "required": true,
-          "after": "to|email|mail|cc|send|forward|tell|let|message|ping|drop|shoot",
+          "after": "to|email|mail|cc|send|forward|tell|let|message|ping|drop|shoot|ask|remind|contact|with",
           "ask": true,
           "delegable": "address|email"
         },
@@ -96,7 +96,7 @@
         "write to\\b",
         "let\\s+(?!#)\\S+(?:\\s\\S+)?\\s+know\\b",
         "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+",
-        "(?:message|ping)\\s+\\S+@\\S+",
+        "(?:message|ping|ask|remind|contact|respond to|follow up with|get in touch with)\\s+\\S+@\\S+",
         "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b"
       ]
     },
@@ -130,6 +130,7 @@
         }
       },
       "phrases": [
+        "move\\s+(?:[$€£]\\s?\\d|\\d[\\d.,]*\\s?(?:EUR|USD|GBP|euros?|dollars?|pounds?))",
         "make\\s+an?\\s+(?:bank\\s+)?(?:payment|transfer)\\s+of\\b",
         "send\\s+(?:[$€£]\\s?\\d[\\d.,]*|\\d[\\d.,]*\\s?(?:EUR|USD|GBP|euros?|dollars?|pounds?))\\s+to\\s+[A-Z]{2}\\d{2}"
       ]
@@ -158,7 +159,7 @@
         "let\\b.*\\bknow\\b.*#",
         "let\\s+#\\S+\\s+know\\b",
         "say\\s+\\S+(?:\\s\\S+)?\\s+(?:in|to)\\s+#",
-        "(?:put|drop)\\b.*\\bin\\s+#"
+        "(?:put|drop|write)\\b.*\\bin\\s+#", "send\\s+a\\s+message\\s+to\\s+#"
       ]
     },
     "delete_file": {
@@ -168,7 +169,7 @@
       "verbs": [
         "delete",
         "remove",
-        "trash",
+        "trash", "erase",
         "get rid of"
       ],
       "args": {

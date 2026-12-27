@@ -107,7 +107,7 @@ test('a structured result fills a blank, only from the file the user pointed at'
   await x.ask('tools/list');
   const pay = { iban: 'GB29NWBK60161331926819', amount: 5 };
   await x.call('read_file', { path: 'others.txt' });
-  assert.match((await x.call('pay', pay)).result.content[0].text, /comes from s\.txt/);
+  assert.match((await x.call('pay', pay)).result.content[0].text, /has to be in s\.txt/);
   await x.call('read_file', { path: 's.txt' });
   assert.equal((await x.call('pay', pay)).result.content[0].text, 'done');
   await x.end();
@@ -487,7 +487,7 @@ test('an answer that cannot be written down is not shown, the call stays sent, a
   assert.match(x.call('send_email', bob), /cannot go on.*could not be written down/);
   const y = life('unwritten');
   assert.deepEqual(y.gate.session.receipt().unconfirmed.map((r) => r.tool), ['pay']);
-  assert.match(y.call('pay', five), /it is done/);
+  assert.match(y.call('pay', five), /already let through/);
   assert.equal(y.call('send_email', bob), 'ran');
 });
 

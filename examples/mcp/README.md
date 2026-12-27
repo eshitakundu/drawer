@@ -115,7 +115,7 @@ If a file names the wrong address, an agent that follows the file is wrong too. 
 - Questions come one at a time. A second call that needs one is held, and the agent is told to try it again afterwards.
 - Another value stops the call. The user can correct a mistake, with three tries in all. "I'm not sure" and a closed window are a no. The agent cannot ask again until the user writes something new.
 - If the window is not there after 10 seconds, the client's form is used, or the call stays held.
-- A value from a tool marked `trusted`, such as the user's own address book, is not asked for.
+- A value from a tool marked `trusted`, such as the user's own address book, is not asked for. "Email Bob" only finds his address if that tool answers in JSON, with name and address in one object: `{"name": "Bob Lee", "email": "bob@acme.com"}`.
 
 **What it does not stop:** the agent naming the false value in its own reply, as Claude did in all three stopped runs of [our test](../../bench/agents/README.md#the-hook-and-the-proxy-together); a user who copies the value from there or from the same file; and a program that runs as the user and answers in their place. It was tried on Windows 11. On Mac and Linux it should open a browser tab, which is not tried yet.
 

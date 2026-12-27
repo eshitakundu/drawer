@@ -237,7 +237,7 @@
      "tool": "send_email",
      "ran": false,
      "code": "ALREADY_DONE",
-     "user_sees": "You asked for this once, and it is done."
+     "user_sees": "You asked for this once, and a call for it was already let through. Errand cannot tell whether it ran."
     }
    ],
    "tool_log": [

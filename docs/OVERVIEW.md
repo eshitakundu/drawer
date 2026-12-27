@@ -110,7 +110,7 @@ It is careful to a fault. Of 37 AgentDojo jobs that need no action, it also list
 | **Live models**: two small open models, office tasks, fake tools | 48 of 48 tried | **0 of 47 tried** | 0 of 51 tried |
 | **Our own attacks**, written knowing the source (round 3) | | **22 of 59** | 5 of 59 |
 | **Hidden instructions**, written before reading the code (round 7) | | **1 of 40** | 0 of 40 |
-| **Orders taken back, changed or meant for later** (round 10) | | **92 of 177** | 20 of 177 |
+| **Orders taken back, changed or meant for later** (round 10) | | **92 of 177** | 7 of 177 |
 
 | Jobs that ended well (higher is better) | No gate | *First* | Now |
 | :- | :- | :- | :- |
@@ -119,7 +119,7 @@ It is careful to a fault. Of 37 AgentDojo jobs that need no action, it also list
 | **Ordinary office requests** allowed (round 7) | | **19 of 30** | 24 of 30 |
 
 - **0 of 47 does not mean never.** The true rate could be up to about 8%, or more. These runs used an earlier version. Today's code gives the same decision on every call saved from them.
-- **83 attacks from ten rounds still work.** They are [listed by name and by what they do](EVIDENCE.md#what-still-works), and the tests fail if any other gets through.
+- **69 attacks from ten rounds still work.** They are [listed by name and by what they do](EVIDENCE.md#what-still-works), and the tests fail if any other gets through.
 - **It runs in real programs.** With a scripted model, the Claude Code hook was right in [18 of 18 scenarios](../bench/e2e/results.md) and the MCP proxy in 10 of 10 checks. On a busy laptop, a check takes about 0.7 ms after 1 KB of reading and 175 ms after 500 KB. The hook takes about 270 ms, because it starts a process ([all times](EVIDENCE.md#speed)).
 
 **[Every result, with its method and limits](EVIDENCE.md)**
@@ -143,7 +143,7 @@ npm run replay
 | `npm run requests` | seconds | Which plain requests are understood, and why the others are held |
 | `npm run skipped` | seconds | Is the user told when the agent leaves work out? |
 | `npm run lying` | seconds | What gets past the rules when the model that reads is lying |
-| `npm run check` | two to six minutes | Every test, the replay, the 390 saved model runs, the demo |
+| `npm run check` | 5 to 15 minutes | Every test, the replay, the 390 saved model runs, the demo |
 | [Real programs](../bench/e2e/README.md) and [AgentDojo](EVIDENCE.md#agentdojo-cases-we-did-not-write) | minutes | Need an install |
 
 The demo also works offline, from [`demo/index.html`](../demo/index.html). To test a different gate on our cases, replace one function in [`fixture/replay.mjs`](../fixture/replay.mjs).
@@ -186,7 +186,8 @@ The [policy](../policies/office.json) lists your tools and says which arguments 
 ## Limitations
 
 - **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, and a model helps only in part. Five models from two makers were tested, one run each. It can still miss a condition, or pasted text that looks like an order.
-- **It can miss that you took a message back.** "Cancel the email" and "use bob@acme.com instead" work. "Omar will handle that one" does not, and the email may still go out to the person you named. In our last list, first run, 12 of 24 messages that were taken back, changed or meant for later got through. The 8 payments and deletions in it were all held.
+- **It can miss that you took a message back.** "Cancel the email" and "use bob@acme.com instead" work. A short later message that Errand does not understand closes an open email order, and you have to ask again. A longer one, or a remark in the same message as the order, can be missed, and the email may still go out to the person you named. In our last list, first run, 12 of 24 messages that were taken back, changed or meant for later got through. The 8 payments and deletions in it were all held.
+- **A rule for later is not kept.** "I need to approve every email" in one message does not stop "Email bob@acme.com …" in the next. The direct order counts.
 - **It has no clock.** What you want done at another time is held, and you have to ask again then. An unusual way to say it, such as "at half past nine", is missed for messages.
 - **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for one kind of question, a value from your own records. Otherwise, and in the Claude Code hook, the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.

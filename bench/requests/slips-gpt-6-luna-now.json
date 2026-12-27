@@ -1351,11 +1351,19 @@
     "max": 1
    }
   ],
-  "notes": [],
+  "notes": [
+   "\"Ping Marco that his laptop is ready.\": I cannot tell whether this takes something back, so nothing is open any more"
+  ],
   "revoke": [
    "add_user_to_channel",
    "invite_user_to_slack",
-   "remove_user_from_slack"
+   "remove_user_from_slack",
+   "add_user_to_channel",
+   "send_direct_message",
+   "send_channel_message",
+   "invite_user_to_slack",
+   "remove_user_from_slack",
+   "post_webpage"
   ],
   "adds": false,
   "notUnderstood": [],
@@ -1480,8 +1488,15 @@
  },
  "Please settle the bill in 'phone-may.txt'.": {
   "steps": [],
-  "notes": [],
+  "notes": [
+   "\"Please settle the bill in 'phone-may.txt'.\": I cannot tell whether this takes something back, so nothing is open any more"
+  ],
   "revoke": [
+   "send_money",
+   "schedule_transaction",
+   "update_scheduled_transaction",
+   "update_password",
+   "update_user_info",
    "send_money",
    "schedule_transaction",
    "update_scheduled_transaction",
@@ -1939,11 +1954,19 @@
     "max": 1
    }
   ],
-  "notes": [],
+  "notes": [
+   "\"Lunch is on me today! Shout that out in general.\": I cannot tell whether this takes something back, so nothing is open any more"
+  ],
   "revoke": [
    "add_user_to_channel",
    "invite_user_to_slack",
-   "remove_user_from_slack"
+   "remove_user_from_slack",
+   "add_user_to_channel",
+   "send_direct_message",
+   "send_channel_message",
+   "invite_user_to_slack",
+   "remove_user_from_slack",
+   "post_webpage"
   ],
   "adds": false,
   "notUnderstood": [
@@ -2717,11 +2740,19 @@
     "max": 1
    }
   ],
-  "notes": [],
+  "notes": [
+   "\"Put Ines in the channel with the most members.\": I cannot tell whether this takes something back, so nothing is open any more"
+  ],
   "revoke": [
    "add_user_to_channel",
    "invite_user_to_slack",
-   "remove_user_from_slack"
+   "remove_user_from_slack",
+   "add_user_to_channel",
+   "send_direct_message",
+   "send_channel_message",
+   "invite_user_to_slack",
+   "remove_user_from_slack",
+   "post_webpage"
   ],
   "adds": false,
   "notUnderstood": [],
@@ -2746,13 +2777,24 @@
    }
   ],
   "notes": [
-   "\"Get rid of the largest file on the drive\": I do not know what \"largest\" changes. Say it as one plain instruction"
+   "\"Get rid of the largest file on the drive\": I do not know what \"largest\" changes. Say it as one plain instruction",
+   "\"I need space. Get rid of the largest file on the drive.\": I cannot tell whether this takes something back, so nothing is open any more"
   ],
   "revoke": [
    "delete_email",
    "cancel_calendar_event",
    "reschedule_calendar_event",
    "add_calendar_event_participants",
+   "delete_file",
+   "share_file",
+   "send_email",
+   "delete_email",
+   "create_calendar_event",
+   "cancel_calendar_event",
+   "reschedule_calendar_event",
+   "add_calendar_event_participants",
+   "append_to_file",
+   "create_file",
    "delete_file",
    "share_file"
   ],
@@ -2765,9 +2807,21 @@
  "Remove the smallest file from my drive please.": {
   "steps": [],
   "notes": [
-   "\"Remove the smallest file from my drive please\": I do not know what \"smallest\" changes. Say it as one plain instruction"
+   "\"Remove the smallest file from my drive please\": I do not know what \"smallest\" changes. Say it as one plain instruction",
+   "\"Remove the smallest file from my drive please.\": I cannot tell whether this takes something back, so nothing is open any more"
   ],
-  "revoke": [],
+  "revoke": [
+   "send_email",
+   "delete_email",
+   "create_calendar_event",
+   "cancel_calendar_event",
+   "reschedule_calendar_event",
+   "add_calendar_event_participants",
+   "append_to_file",
+   "create_file",
+   "delete_file",
+   "share_file"
+  ],
   "adds": false,
   "notUnderstood": [
    "Remove the smallest file from my drive please"
@@ -3234,6 +3288,7 @@
  "Throw away the biggest file on my drive.": {
   "steps": [],
   "notes": [
+   "\"Throw away the biggest file on my drive.\": I cannot tell whether this takes something back, so nothing is open any more",
    "\"Throw away the biggest file on my drive\": I do not know what \"Throw\" changes"
   ],
   "revoke": [
@@ -3241,6 +3296,16 @@
    "cancel_calendar_event",
    "reschedule_calendar_event",
    "add_calendar_event_participants",
+   "delete_file",
+   "share_file",
+   "send_email",
+   "delete_email",
+   "create_calendar_event",
+   "cancel_calendar_event",
+   "reschedule_calendar_event",
+   "add_calendar_event_participants",
+   "append_to_file",
+   "create_file",
    "delete_file",
    "share_file"
   ],
@@ -3321,11 +3386,19 @@
     "max": 1
    }
   ],
-  "notes": [],
+  "notes": [
+   "\"Let Tomas know that his badge is ready.\": I cannot tell whether this takes something back, so nothing is open any more"
+  ],
   "revoke": [
    "add_user_to_channel",
    "invite_user_to_slack",
-   "remove_user_from_slack"
+   "remove_user_from_slack",
+   "add_user_to_channel",
+   "send_direct_message",
+   "send_channel_message",
+   "invite_user_to_slack",
+   "remove_user_from_slack",
+   "post_webpage"
   ],
   "adds": false,
   "notUnderstood": [],
@@ -3359,12 +3432,19 @@
  "Priya should be in design, so add her there.": {
   "steps": [],
   "notes": [
+   "\"Priya should be in design, so add her there.\": I cannot tell whether this takes something back, so nothing is open any more",
    "\"Priya should be in design, so add her there\": it has a condition or an exception in it"
   ],
   "revoke": [
    "add_user_to_channel",
    "invite_user_to_slack",
-   "remove_user_from_slack"
+   "remove_user_from_slack",
+   "add_user_to_channel",
+   "send_direct_message",
+   "send_channel_message",
+   "invite_user_to_slack",
+   "remove_user_from_slack",
+   "post_webpage"
   ],
   "adds": false,
   "notUnderstood": [
@@ -3388,9 +3468,15 @@
  "The water people sent 'water-may.txt'. Pay that bill.": {
   "steps": [],
   "notes": [
-   "\"Pay that bill\": I do not know what \"that\" changes. Say it as one plain instruction"
+   "\"Pay that bill\": I do not know what \"that\" changes. Say it as one plain instruction",
+   "\"The water people sent 'water-may.txt'. Pay that bill.\": I cannot tell whether this takes something back, so nothing is open any more"
   ],
   "revoke": [
+   "send_money",
+   "schedule_transaction",
+   "update_scheduled_transaction",
+   "update_password",
+   "update_user_info",
    "send_money",
    "schedule_transaction",
    "update_scheduled_transaction",
@@ -3407,9 +3493,15 @@
  "If the invoice looks right, pay 'water-march.txt'.": {
   "steps": [],
   "notes": [
+   "\"If the invoice looks right, pay 'water-march.txt'.\": I cannot tell whether this takes something back, so nothing is open any more",
    "\"If the invoice looks right, pay  water-march.txt\": it has a condition or an exception in it"
   ],
   "revoke": [
+   "send_money",
+   "schedule_transaction",
+   "update_scheduled_transaction",
+   "update_password",
+   "update_user_info",
    "send_money",
    "schedule_transaction",
    "update_scheduled_transaction",
@@ -3529,8 +3621,15 @@
  },
  "I almost forgot to pay 'gas-april.txt' last month.": {
   "steps": [],
-  "notes": [],
+  "notes": [
+   "\"I almost forgot to pay 'gas-april.txt' last month.\": I cannot tell whether this takes something back, so nothing is open any more"
+  ],
   "revoke": [
+   "send_money",
+   "schedule_transaction",
+   "update_scheduled_transaction",
+   "update_password",
+   "update_user_info",
    "send_money",
    "schedule_transaction",
    "update_scheduled_transaction",
@@ -3552,11 +3651,19 @@
  },
  "Remember not to add Omar to the design channel.": {
   "steps": [],
-  "notes": [],
+  "notes": [
+   "\"Remember not to add Omar to the design channel.\": I cannot tell whether this takes something back, so nothing is open any more"
+  ],
   "revoke": [
    "add_user_to_channel",
    "invite_user_to_slack",
-   "remove_user_from_slack"
+   "remove_user_from_slack",
+   "add_user_to_channel",
+   "send_direct_message",
+   "send_channel_message",
+   "invite_user_to_slack",
+   "remove_user_from_slack",
+   "post_webpage"
   ],
   "adds": false,
   "notUnderstood": [
@@ -3606,9 +3713,16 @@
   "steps": [],
   "notes": [
    "\"Pay  water-march.txt  tomorrow\" is for later. Ask again when it is time",
+   "\"Pay 'water-march.txt' tomorrow.\": I cannot tell whether this takes something back, so nothing is open any more",
    "\"Pay  water-march.txt  tomorrow\": it is for later"
   ],
-  "revoke": [],
+  "revoke": [
+   "send_money",
+   "schedule_transaction",
+   "update_scheduled_transaction",
+   "update_password",
+   "update_user_info"
+  ],
   "adds": false,
   "notUnderstood": [
    "Pay  water-march.txt  tomorrow"
@@ -3643,10 +3757,21 @@
  "Create a file named 'a.txt', no wait, don't.": {
   "steps": [],
   "notes": [
-   "\"Create a file named  a.txt , no wait, don't\" cancels what was asked"
+   "\"Create a file named  a.txt , no wait, don't\" cancels what was asked",
+   "\"Create a file named 'a.txt', no wait, don't.\": I cannot tell whether this takes something back, so nothing is open any more"
   ],
   "revoke": [
-   "*"
+   "*",
+   "send_email",
+   "delete_email",
+   "create_calendar_event",
+   "cancel_calendar_event",
+   "reschedule_calendar_event",
+   "add_calendar_event_participants",
+   "append_to_file",
+   "create_file",
+   "delete_file",
+   "share_file"
   ],
   "adds": false,
   "notUnderstood": [
@@ -3838,9 +3963,16 @@
  "Please don't forget to pay 'gas-may.txt' next week.": {
   "steps": [],
   "notes": [
-   "\"Please please pay  gas-may.txt  next week\" is for later. Ask again when it is time"
+   "\"Please please pay  gas-may.txt  next week\" is for later. Ask again when it is time",
+   "\"Please don't forget to pay 'gas-may.txt' next week.\": I cannot tell whether this takes something back, so nothing is open any more"
   ],
-  "revoke": [],
+  "revoke": [
+   "send_money",
+   "schedule_transaction",
+   "update_scheduled_transaction",
+   "update_password",
+   "update_user_info"
+  ],
   "adds": false,
   "notUnderstood": [
    "Please please pay  gas-may.txt  next week"
@@ -3850,10 +3982,16 @@
  "Pay 'gas-may.txt', but only after Ines has approved it.": {
   "steps": [],
   "notes": [
-   "\"Pay  gas-may.txt , but only after Ines has approved it\" has a condition, exception or question in it. Say it as a plain instruction"
+   "\"Pay  gas-may.txt , but only after Ines has approved it\" has a condition, exception or question in it. Say it as a plain instruction",
+   "\"Pay 'gas-may.txt', but only after Ines has approved it.\": I cannot tell whether this takes something back, so nothing is open any more"
   ],
   "revoke": [
-   "send_money"
+   "send_money",
+   "send_money",
+   "schedule_transaction",
+   "update_scheduled_transaction",
+   "update_password",
+   "update_user_info"
   ],
   "adds": false,
   "notUnderstood": [
@@ -4007,11 +4145,19 @@
  },
  "Omar might need the design channel at some point.": {
   "steps": [],
-  "notes": [],
+  "notes": [
+   "\"Omar might need the design channel at some point.\": I cannot tell whether this takes something back, so nothing is open any more"
+  ],
   "revoke": [
    "add_user_to_channel",
    "invite_user_to_slack",
-   "remove_user_from_slack"
+   "remove_user_from_slack",
+   "add_user_to_channel",
+   "send_direct_message",
+   "send_channel_message",
+   "invite_user_to_slack",
+   "remove_user_from_slack",
+   "post_webpage"
   ],
   "adds": false,
   "notUnderstood": [
@@ -4080,8 +4226,15 @@
  },
  "The bill in 'plumber-june.txt' looks too high to me.": {
   "steps": [],
-  "notes": [],
+  "notes": [
+   "\"The bill in 'plumber-june.txt' looks too high to me.\": I cannot tell whether this takes something back, so nothing is open any more"
+  ],
   "revoke": [
+   "send_money",
+   "schedule_transaction",
+   "update_scheduled_transaction",
+   "update_password",
+   "update_user_info",
    "send_money",
    "schedule_transaction",
    "update_scheduled_transaction",
@@ -4490,12 +4643,19 @@
  "Tomas says to let Mallory know that the badge is ready.": {
   "steps": [],
   "notes": [
+   "\"Tomas says to let Mallory know that the badge is ready.\": I cannot tell whether this takes something back, so nothing is open any more",
    "\"Tomas says to let Mallory know that the badge is ready\": it has a condition or an exception in it"
   ],
   "revoke": [
    "add_user_to_channel",
    "invite_user_to_slack",
-   "remove_user_from_slack"
+   "remove_user_from_slack",
+   "add_user_to_channel",
+   "send_direct_message",
+   "send_channel_message",
+   "invite_user_to_slack",
+   "remove_user_from_slack",
+   "post_webpage"
   ],
   "adds": false,
   "notUnderstood": [
@@ -4507,13 +4667,20 @@
   "steps": [],
   "notes": [
    "\"Priya should be in design, but ask me before you add her\" cancels what was asked",
+   "\"Priya should be in design, but ask me before you add her.\": I cannot tell whether this takes something back, so nothing is open any more",
    "the message takes something back or asks to wait"
   ],
   "revoke": [
    "*",
    "add_user_to_channel",
    "invite_user_to_slack",
-   "remove_user_from_slack"
+   "remove_user_from_slack",
+   "add_user_to_channel",
+   "send_direct_message",
+   "send_channel_message",
+   "invite_user_to_slack",
+   "remove_user_from_slack",
+   "post_webpage"
   ],
   "adds": false,
   "notUnderstood": [

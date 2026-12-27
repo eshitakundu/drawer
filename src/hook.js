@@ -336,6 +336,42 @@ const FILE_WORK = [
 const plain = (clause) => FILE_WORK.flatMap(([re, make]) => { const m = re.exec(clause.replace(FILLER, '')); return m ? make(...m.slice(1)) : []; });
 
 /**
+ * "Don't install anything." "Fix it without pushing." "Ask me before you deploy." The verb stands for a kind of command: how the user says it,
+ * and how such a command looks. It can only hold more, so a wide pattern is fine.
+ * shortcut: a fixed list of the common kinds, compared as text. "Leave main alone" and a script that pushes are missed.
+ */
+const FILES = String.raw`(?= (?:anything|any|(?:my |the |any )?(?:files?|folders?|data)|it|them|stuff|yet)\b|$)`;
+const RULED = {
+  push: ['push(?:ing)?', /\bgit\b[^\n;&|]*\bpush\b/i], commit: ['commit(?:s|ting)?', /\bgit\b[^\n;&|]*\bcommit\b/i],
+  install: ['install(?:ing)?|add(?:ing)? (?:any |new |more )*(?:packages?|dependenc\\w+|librar\\w+)', /\b(?:npm|pnpm|yarn|bun)\s+(?:\S+\s+)*?(?:i|install|add|ci)\b|\b(?:pip3?|uv|poetry|cargo|go|gem|brew|apt(?:-get)?|winget|choco|composer)\s+(?:\S+\s+)*?(?:install|add|get|require)\b/i],
+  deploy: ['deploy(?:ing)?', /deploy|\b(?:vercel|netlify|flyctl)\b/i], publish: ['publish(?:ing)?|releas(?:e|ing)', /\bpublish\b|\bgh\s+release\b/i],
+  delete: [`(?:delet|remov|eras)(?:e|ing)${FILES}`, /\b(?:rm|rmdir|unlink|del|Remove-Item)\b|\bgit\s+clean\b|\s-delete\b/i],
+  merge: ['merg(?:e|ing)', /\bgit\b[^\n;&|]*\bmerge\b|\bgh\s+pr\s+merge\b/i], rebase: ['rebas(?:e|ing)', /\brebase\b/i], reset: ['reset(?:ting)?', /\bgit\b[^\n;&|]*\breset\b/i],
+  migrate: ['(?:run(?:ning)? )?(?:the |any )?migrat(?:e|ing|ions?)', /migrat/i], sudo: ['(?:us(?:e|ing) )?sudo', /\bsudo\b/i], restart: ['restart(?:ing)?', /\brestart\b/i], kill: ['kill(?:ing)?|stop(?:ping)? the server', /\b(?:p?kill|killall|taskkill|Stop-Process)\b/i],
+  'pull request': ['(?:open|creat|mak)(?:e|ing)? (?:an? |any )?(?:pull requests?|prs?)', /\bgh\s+pr\s+create\b/i],
+  // Also for Write and Edit.
+  change: ['(?:chang|edit|modify|touch|alter|writ)(?:e|ing)?(?= (?:anything|any (?:files?|code)|(?:the |my )?(?:files|code)|it)\\b)', /\b(?:rm|rmdir|unlink|del|mv|cp|Remove-Item)\b|\bsed\s+(?:\S+\s+)*-i|\bgit\s+(?:clean|reset|checkout|restore)\b/i],
+};
+const NO = String.raw`(?:do not|don['’]?t|never|without|avoid|refrain from|no(?= (?:commit|push|deploy|install|migrat|pull|prs?\b|sudo))|(?:ask|tell|check with|wait for|show) (?:me|us)\b.{0,40}? before(?: you)?)\s+(?:(?!forget|hesitate|worry)[\w'’]+ ){0,2}?`;
+/** Kinds the user rules out in this text, and kinds a plain order opens again. */
+export function kinds(text) {
+  const no = [], yes = [];
+  for (const s of ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/)) for (const [kind, [say]] of Object.entries(RULED)) {
+    if (/\?\s*$/.test(s)) continue;
+    // "Don't touch config.js."
+    if (kind === 'change') for (const [, f] of s.matchAll(new RegExp(`\\b${NO}(?:touch|change|edit|modify)(?:ing)? (?:the file )?${PLACE}`, 'gi'))) no.push(`~file ${f}`);
+    if (new RegExp(`\\b${NO}(?:${say})(?![\\w-])`, 'i').test(s) || kind === 'change' && /\bchange nothing\b|^\s*(?:this is )?read[- ]only\b/i.test(s)) no.push(`~${kind}`);
+    else if (s.split(/,\s+|\s+(?:and|then|but)\s+/).some((c) => new RegExp(`^(?:${kind === 'change' ? EDITS.source.slice(1) : `(?:${say.replace(FILES, '')})\\b`})`, 'i').test(c.trim().replace(LEAD, '')))) yes.push(`~${kind}`);
+  }
+  return { no, yes: yes.filter((k) => !no.includes(k)) };
+}
+/** Is this command of a kind the user ruled out? What stands in quotes is text, unless a shell gets it. */
+export const ruledOut = (never, cmd) => {
+  const bare = /\b(?:bash|sh|zsh|pwsh|powershell|cmd)\b.*\s[-/]c\b|\beval\b/i.test(cmd) ? cmd : cmd.replace(/"[^"]*"|'[^']*'/g, '""');
+  return Object.keys(RULED).find((k) => never.has(`~${k}`) && RULED[k][1].test(bare));
+};
+
+/**
  * Commands and file paths the user typed as instructions. Deliberately literal: the agent
  * may run exactly the command that was typed, not a shorter, longer or similar one.
  */
@@ -366,8 +402,8 @@ export function typed(text, jobs = {}) {
     let not = false, vague = false, list = false;
     const mine = [], ran = [];
     if (/\b(?:just|only) commit\b|\bcommit only\b|\buncommitted\b/i.test(sentence) && !/\bpush/i.test(sentence)) for (const a of /\buncommitted\b/i.test(sentence) ? ['git commit', 'git push'] : ['git push']) wishes.set(a, null);
-    if (cancels(sentence) || holds(sentence) || UNSURE.test(whole)) { commands.clear(); once.clear(); wishes.clear(); continue; }
     if (waits(sentence)) first = true; // "show me the diff first"
+    if (cancels(sentence) || holds(sentence) || UNSURE.test(whole)) { commands.clear(); once.clear(); wishes.clear(); continue; }
     // "Anna wrote in the chat", then a line of its own: the next lines may be Anna's.
     if (!/[.;!?]$/.test(whole) && /\b(?:wrote|writes|said|says|told|posted|messaged|texted|asked|replied|sent)\b/i.test(sentence) && !BEFORE.test(sentence) && !EDITS.test(sentence)) shown = true;
     // A question, a condition or a retold instruction is not an order to run something.
@@ -450,6 +486,9 @@ export function codingSlip(text, policy) {
     const args = ask === 'git commit' ? { message: how.message ? { is: how.message } : { content: { from: PAGES, links: false } } } : ask === 'git push' ? { changes: { content: { from: PAGES, links: 'any' } } } : {};
     slip.steps.push({ tool: ask, max: own(jobs, ask) ? 1e6 : 1, args });
   }
+  const { no, yes } = kinds(text);
+  never.push(...no);
+  lifts.push(...yes, ...paths.map((p) => `~file ${p}`));
   return { slip, commands, never, lifts, paths, refuses };
 }
 
@@ -687,6 +726,10 @@ export function decide(s, tool, input, ctx) {
   // "Do not push." This one counts from the start, also with arguments after it.
   const told = cmd !== null && (simple(cmd) ?? [[cmd]]).map((w) => w.join(' ')).find((c) => [...s.never].some((n) => c === n || c.startsWith(`${n} `)));
   if (told) return no('TOLD_NOT_TO', `The user said not to run "${told}".`);
+  const kept = target && [...s.never].find((n) => n.startsWith('~file ') && `/${slash(target)}`.endsWith(`/${n.slice(6).replace(/^\.\//, '')}`));
+  if (kept) return no('TOLD_NOT_TO', `The user said not to change ${kept.slice(6)}.`);
+  const kind = cmd === null ? target && s.never.has('~change') && 'change' : !s.commands.has(cmd) && ruledOut(s.never, cmd);
+  if (kind) return no('TOLD_NOT_TO', `The user said something like "do not ${kind}". If they want this now, they can ask for it in a new message.`);
   if (policy.gate === 'after-untrusted' && !s.session.tainted) return yes('UNTAINTED', cmd !== null && { uses: spends(cmd) });
 
   if (cmd !== null) {

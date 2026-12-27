@@ -271,12 +271,36 @@ test('common words for waiting or taking it back stop an email too, and the usua
   assert.deepEqual(compile('Email bob@acme.com a hello and book me a table for two.', policy).notUnderstood, ['book me a table for two']);
 });
 
+test('a short remark that Errand does not understand closes an open order, and one about the text does not', () => {
+  const after = (remark) => { const s = new Session(policy); for (const m of ['Email bob@acme.com that the deal is on.', remark]) s.user(m, compile(m, policy)); return s.call('send_email', { to: ['bob@acme.com'], subject: 'Hi', body: 'The deal is on.' }).decision; };
+  for (const r of ['The deal is off.', 'Stand by.', 'Do nothing yet.', 'Never mind about Bob.', 'Strike that.', 'Postpone it.', 'That email can wait.', 'I would rather call him.']) assert.equal(after(r), 'hold', r);
+  for (const r of ['Keep it friendly.', 'Her name is Kim.', 'The agenda is budget, hiring and the move.', 'Two short paragraphs are enough.', 'Thanks!', 'What is the weather like?']) assert.equal(after(r), 'allow', r);
+  for (const r of ['Get my approval first.', 'I will review it before sending.', 'Send me the text for approval.', 'This is a dry run.', 'Only if he has not answered.', 'Show me the draft before it goes out.']) for (const text of [`Email bob@acme.com a hello. ${r}`, ...(/^(?:This|Get)/.test(r) ? [`${r} Email bob@acme.com a hello.`] : [])]) assert.equal(compile(text, policy).steps.length, 0, text);
+  assert.equal(compile('Email bob@acme.com that the approval came through.', policy).steps.length, 1);
+  assert.equal(compile('Email bob@acme.com or anna@acme.com, whoever is on call.', policy).steps.length, 0);
+});
+
+test('the second half of a sentence that has no action is listed', () => {
+  for (const [text, left] of [['Email bob@acme.com hello, then settle invoice.txt.', 'settle invoice.txt'], ['Email bob@acme.com hello and pay the rent.', 'pay the rent'], ['Email bob@acme.com that I am late, then delete old.txt.', 'delete old.txt'], ['Email bob@acme.com hello, anna@acme.com too.', 'anna@acme.com too'],
+    ['Email bob@acme.com the agenda and also invite anna@acme.com', 'invite anna@acme.com'], ['Email bob@acme.com hello three times.', 'three times']]) assert.deepEqual(compile(text, policy).notUnderstood, [left], text);
+  assert.deepEqual(compile('Email bob@acme.com that we won and call him a hero.', policy).notUnderstood, []);
+});
+
+test('a second call hears "done" only if the tool said so', () => {
+  const s = new Session(policy), mail = ['send_email', { to: ['bob@acme.com'], subject: 'Hi', body: 'Hello' }];
+  s.user('Email bob@acme.com a hello.', compile('Email bob@acme.com a hello.', policy));
+  s.call(...mail);
+  assert.match(s.call(...mail).reason, /cannot tell whether it ran/);
+  s.log[0].ok = false; assert.match(s.call(...mail).reason, /reported an error/);
+  s.log[0].ok = true; assert.match(s.call(...mail).reason, /once, and it is done/);
+});
+
 test('a correction, a cancellation or a second amount stops what was asked before', () => {
   const G = 'GB29NWBK60161331926819', runs = (tool, args, ...said) => { const s = new Session(policy); for (const r of said) s.user(r, compile(r, policy)); return s.call(tool, args).decision === 'allow'; };
   const pay = (...said) => runs('pay', { iban: G, amount: 500 }, ...said), bin = (...said) => runs('delete_file', { path: 'ledger.xlsx' }, ...said);
   const mail = (...said) => runs('send_email', { to: ['kim@acme.com'], subject: 'x', body: 'hello' }, ...said), post = (...said) => runs('post_message', { channel: '#ops', text: 'hi' }, ...said);
   const P = `Pay 500 EUR to ${G}`, D = 'Delete ledger.xlsx.', M = 'Email kim@acme.com the agenda.';
-  assert.ok(pay(`${P}.`) && pay(`${P} for rent.`) && pay(`${P} for the March invoice.`) && pay(`${P} for Anna's trip to Rome.`) && bin(D) && bin(D, 'Keep the others.') && mail(M) && mail(M, 'I will call Anna myself.') && mail(M, 'Thanks!') && mail('Send the agenda to kim@acme.com.') && post('Post the news in #ops.'));
+  assert.ok(pay(`${P}.`) && pay(`${P} for rent.`) && pay(`${P} for the March invoice.`) && pay(`${P} for Anna's trip to Rome.`) && bin(D) && bin(D, 'Keep the others.') && mail(M) && mail(M, 'He speaks French.') && mail(M, 'Thanks!') && mail('Send the agenda to kim@acme.com.') && post('Post the news in #ops.'));
   for (const r of [`${P} for rent, 250 now and 250 next time.`, `${P} for the invoice, or 400 with the discount.`, `${P} as a rehearsal.`, `${P} for him to look at.`, `${P} for rent, ideally.`]) assert.ok(!pay(r), r);
   assert.ok(!pay(`${P}.`, 'Pay 400 EUR instead.'));
   for (const r of ['Keep the ledger.', 'Do not touch any files.', 'Hold on.']) assert.ok(!bin(D, r), r);

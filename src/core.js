@@ -699,7 +699,10 @@ export class Session {
   #covers(s, t, args) {
     const max = s.max ?? 1;
     const at = (d, r) => ({ ...r, depth: d });
-    if (max !== 'each' && s.used >= max) return at(0, hold('ALREADY_DONE', `You asked for this ${max === 1 ? 'once' : max + ' times'}, and it is done.`));
+    if (max !== 'each' && s.used >= max) {
+      const calls = this.log.filter((l) => l.decision === 'allow' && l.step === this.steps.indexOf(s)), open = calls.find((l) => l.ok !== true);
+      return at(0, hold('ALREADY_DONE', `You asked for this ${max === 1 ? 'once' : max + ' times'}, and ${!open ? 'it is done' : `a call for it was already let through. ${open.ok === false ? 'The tool reported an error' : 'Errand cannot tell whether it ran'}`}.`));
+    }
     if (max === 'each' && this.#items(s, args).some((i) => s.done.includes(i))) return at(0, hold('ALREADY_DONE', 'This was already done for that item.'));
     let depth = 1;
     for (const name of new Set([...Object.keys(s.args || {}), ...Object.keys(t.args || {}).filter((k) => t.args[k].required)])) {
@@ -765,7 +768,7 @@ export class Session {
     for (const v of vals) {
       if (v === null || typeof v === 'object') return hold('WRONG_SOURCE', `"${name}" is not a plain value.`, { arg: name });
       const pool = sources(rule.from).flatMap((src) => this.#candidates(src, kind, v));
-      if (!pool.some((c) => same(kind, c, v))) return hold('WRONG_SOURCE', `You said ${name} comes from ${where}. ${this.#say(v, kind)}`, { arg: name, value: v, blame: this.trace(v, kind) });
+      if (!pool.some((c) => same(kind, c, v))) return hold('WRONG_SOURCE', `The value for "${name}" has to be in ${where}. ${this.#say(v, kind)}`, { arg: name, value: v, blame: this.trace(v, kind) });
       const distinct = [...new Map(pool.map((c) => [canon(kind, c), c])).values()];
       // The user may have named one of the things on the list after all, in words the slip writer did not take for a name.
       const named = !rule.pick ? [] : sources(rule.from).flatMap((src) => this.ledger.filter((e) => this.#isFrom(e, src)).flatMap((e) => typeof e.data === 'string' ? e.text.split(/[\n,]+/) : leaves(e.data).filter((l, i, all) => src.field ? l.key === src.field : all.some((m) => m.key === l.key && same(kind, m.value, v))).map((l) => String(l.value))))
