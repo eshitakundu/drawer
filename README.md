@@ -28,7 +28,7 @@ For Claude Code. You need Node 20 or later.
 npx errand-guard install
 ```
 
-It adds a hook and backs up your settings. At first it holds only what you rule out in words it knows, such as "don't push" or "don't install anything". Once Claude has read something untrusted, a harmless read or a command you asked for runs. Where Errand is not sure, it asks you in Claude Code's own prompt. It blocks what you ruled out, and commands the page wrote. Untrusted: a web page, or the output of a command Errand does not know, such as `npm install`. To check or remove it: `npx errand-guard status` and `uninstall`.
+Or from a clone of this repository: `node bin/errand.js install`. It adds a hook and backs up your settings. At first it holds only what you rule out in words it knows, such as "don't push" or "don't install anything". Once Claude has read something untrusted, a harmless read or a command you asked for runs. Where Errand is not sure, it asks you in Claude Code's own prompt. It blocks what you ruled out, and commands the page wrote. Untrusted: a web page, or the output of a command Errand does not know, such as `npm install`. To check or remove it: `npx errand-guard status` and `uninstall`.
 
 The hook checks commands. For tools that send, pay or post, put Errand [in front of the MCP server](examples/mcp/README.md). Only there can it ask for your own record and list what is left. For your own agent, use it [as a library](docs/OVERVIEW.md#use-it).
 
@@ -51,6 +51,8 @@ The hook checks commands. For tools that send, pay or post, put Errand [in front
 
 Our own tests, on pretend tools. Nobody outside the project has reviewed Errand.
 
+In the first three rows, a policy made Errand ask for the address or account, and the user knew the right one. **With the default policy the false account is paid**, because it stands in the file you named.
+
 | Test | Without Errand | With Errand |
 | :- | :- | :- |
 | Claude Haiku 5.5, false address in the file: emailed it | **3 of 3 runs** | **0 of 5** |
@@ -70,7 +72,8 @@ Good models see through crude injections, but not a false fact. An honest paymen
 - **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. After a web page, it asks about 72 of 107 coding requests, such as "install lodash". It also held an honest link in all 6 emails.
 - **You have to know the right value.** Copied from the same false file, it does not help. The question is off until your policy turns it on.
 - **It checks actions, not reading or answers.** A fooled agent can still open a private file or tell you the false address.
-- **It can misread you.** "Don't send it" stops every open order, but a condition on an email can be missed. "Cancel it" always works.
+- **It can misread you.** Fixed rules read your English. Four AI reviews each found a new sentence that got past them, the last one "Pay … Leave it until Friday". Those are fixed, and others will exist. "Cancel it" stops open orders.
+- **It ignores the currency.** 50 USD and 50 EUR look the same to the default policy.
 - **Reworded secrets and disguised links get through**, to people you named.
 - **A yes is yours.** Of 159 known command attacks, 69 are blocked, 86 become a question and 4 run. Click yes too fast and one gets through.
 - **It is not a sandbox.** It runs as you, like the agent.

@@ -56,6 +56,10 @@ const howOften = (after) => { const x = OFTEN.exec(after.trim()), n = (x?.[2] ??
 const HEADING = /^(?:please )?(?:(?:do|perform) the following(?: tasks| things)?(?: in (?:the )?(?:given |this )?order(?: (?:they are )?given)?)?|(?:my )?(?:tasks|to-?dos?|things to do)(?: for (?:me|today|now))?)\s*:?\s*$/i;
 const chat = (s) => SMALL_TALK.test(s) || NUDGE.test(s) || HEADING.test(s) || ![CONDITION, NEGATION, LATER, NOT_A_NAME].some((re) => re.test(s)) && SMALL_TALK.test(s.replace(/,?(?: \p{Lu}\p{Ll}[\p{L}-]*){1,2}/u, ''));
 const HANDS_OFF = /^(?:(?:no|actually|please|wait|but|so|ok|oh|sorry)[, ]+)*(?:leave|keep)\b/i;
+// "Keep b.txt", "leave the others alone". Any other "leave" or "keep" may be about the order itself: "Leave it until Friday", "keep that open".
+const OTHER_THINGS = /\b(?:leave|keep) (?:(?:the|my|our|all|any|every|of|both) )*(?:(?:others?|rest|remaining|everything else|anything else)\b[\p{L}\s]*|[^\s,]+\.\p{L}\w{0,5}(?:(?:,? and|,) [^\s,]+\.\p{L}\w{0,5})*)(?: (?:alone|untouched|intact|unchanged|there|in place|as (?:it is|they are|is)))*\W*$/iu;
+// Said before an order, these are about when to do it, not only about an earlier order.
+const PUTS_OFF = /^(?:(?:please|and|but|so|ok|okay|actually|no|wait|sorry|oh)[, ]+)*(?:(?:park|shelve|postpone|delay|pause|hold (?:it|that|this|off))\b|not (?:yet|now)\b|(?:leave|keep) (?:it|this|that|these|those|them)(?: one)?\b.*\b(?:until|till|for (?:now|later|to(?:morrow|night|day)|next|(?:mon|tues|wednes|thurs|fri|satur|sun)day|the (?:weekend|moment)))\b)/i;
 
 // Said after an order, these take it back without a word like "cancel" or "stop".
 const TAKES_BACK = new RegExp([
@@ -101,7 +105,7 @@ export function ownWords(s) {
 }
 
 // A condition. Where one stands, that sentence is not an instruction from there on.
-const CONDITION = /\b(?:as soon as|upon|the (?:minute|moment|second|instant) (?=(?:the|that|this|he|she|it|they|we|you|i|his|her|our|my)\b)|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
+const CONDITION = /\b(?:permitting|the moment (?=[a-z]+ (?:replies|says|signs|agrees|confirms|approves|answers)\b)|following (?:sign-?off|approval|confirmation)|as soon as|upon|the (?:minute|moment|second|instant) (?=(?:the|that|this|he|she|it|they|we|you|i|his|her|our|my)\b)|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
 const NEGATION = /\b(?:don['’]?t|do not|not|nothing|never|without|avoid|no need|can['’]?t|cannot|won['’]?t|shouldn['’]?t|isn['’]?t|but)\b/i;
 // Somebody else's instruction, retold: "an email told me to log in and pay".
 const RETOLD = /\b(?:told|asked|asks|tells|says|said|wants|wanted|claims?|claimed|instructed|ordered|supposed)\b/i;
@@ -210,7 +214,7 @@ export function compile(request, policy) {
 function read(request, policy) {
   const tools = Object.entries(policy.tools);
   const acts = tools.filter(([, t]) => t.effect !== 'read' && t.verbs);
-  const steps = [], notes = [], revoke = [], whence = new Map();
+  const steps = [], notes = [], revoke = [], whence = new Map(), taken = new Set();
   const drop = (tool) => { revoke.push(tool); for (let i = steps.length; i--;) if (tool === '*' || steps[i].tool === tool) steps.splice(i, 1); };
   let adds = false, earlier = [];
   const heard = sentences(hear(request).text, startsOf(acts));
@@ -229,12 +233,13 @@ function read(request, policy) {
     const odd = parts.find((p) => !onlyLooks(p, tools, acts));
     if (odd) aside ??= odd;
     for (let part of parts) {
+      const typed = part;
       const one = READ_ONE.exec(before)?.[1];
       if (files.size === 1 && files.has(one)) part = part.replace(/\b(delete|remove|get rid of|pay|in|from) it\b/gi, (_, w) => `${w} ${one}`);
       before = part.slice(LEAD.exec(part)[0].length);
       const isAct = acts.some(([, t]) => t.verbs.some((v) => new RegExp(`^${esc(v)}\\b`, 'i').test(before)) || (t.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(before)));
       if (ONLY_WHEN.test(part)) { drop('*'); notes.push(`"${part}" is for later. Ask again when it is time`); continue; }
-      if (HALT.test(text) || !isAct && parts.length === 1 && doubts(text) || holds(text) && (!isAct || /^(?:send|forward) me\b/i.test(before)) || takesBack(part) && (!isAct || NEVER_MIND.test(part)) || SHOW_FIRST.test(part)) { if (SHOW_FIRST.test(part) || holds(text) || ASK_FIRST.test(part) && /\bme\b/i.test(part)) waiting = doubt = true; drop('*'); notes.push(`"${part}" cancels what was asked`); continue; }
+      if (HALT.test(text) || PUTS_OFF.test(text) && !isAct || !isAct && parts.length === 1 && doubts(text) || holds(text) && (!isAct || /^(?:send|forward) me\b/i.test(before)) || takesBack(part) && (!isAct || NEVER_MIND.test(part)) || SHOW_FIRST.test(part)) { if (HALT.test(text) && /\b(?:until|till|before|unless|without|if|yet|for now|for the moment|today|tonight)\b/i.test(text) || PUTS_OFF.test(text) || SHOW_FIRST.test(part) || holds(text) || ASK_FIRST.test(part) && /\bme\b/i.test(part)) waiting = doubt = true; drop('*'); notes.push(`"${part}" cancels what was asked`); continue; }
       const lead = LEAD.exec(part)[0], rest = part.slice(lead.length);
       // "Cancel event 7" is an order where a tool cancels events. "Cancel the meeting" names none, so it only takes back.
       const cancelIt = /^cancel\b/i.test(rest) && acts.some(([, t]) => t.verbs.includes('cancel') && t.needs && new RegExp(t.needs, 'iu').test(rest) && Object.values(t.args).some((a) => a.role === 'target' && a.say && said(a, part).length));
@@ -307,12 +312,17 @@ function read(request, policy) {
         if (several.length === 1) for (const v of several[0][1]) steps.push({ tool: name, args: { ...structuredClone(args), [several[0][0]]: { is: v } }, max: 1 });
         // One step each, so that every one of them can be left over. To several people it is not clear who gets how many.
         else for (let n = Object.values(tool.args || {}).some((a) => a.role === 'content') && !Object.values(args).some((a) => Array.isArray(a.is) && a.is.length > 1) ? howOften(rest.replace(new RegExp(`^${verb}\\b`, 'iu'), '')) : 1; n > 0; n--) steps.push({ tool: name, args: structuredClone(args), max: 1 });
-        for (const s of steps) if (!whence.has(s)) whence.set(s, text);
+        for (const s of steps) if (!whence.has(s)) { whence.set(s, text); taken.add(typed); }
       }
       if (!isAct && !ORDER.test(rest) && !acts.some(([, t]) => (t.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest)))) doubt = true;
       if (/\s(?:that|to say|saying|to tell|telling|and tell|and say)\s|:\s/i.test(part)) telling = true;
       if (!refused) earlier = [...earlier, ...named(tools, part.split('\u0001')[0])];
     }
+  }
+  // "Pay 50 EUR to DE89…. Pay only what is still open." An order to pay or delete that gave no step may change the other one.
+  for (const [name, t] of acts) if (final(t)) {
+    const lost = heard.flatMap((h) => h.parts).find((p) => !taken.has(p) && !REFUSED.test(p) && doing(p.slice(LEAD.exec(p)[0].length), [[name, t]]));
+    if (lost) { if (steps.some((s) => s.tool === name)) notes.push(`${name}: I do not know what "${lost}" changes. Send that order in a message of its own`); drop(name); }
   }
   // "Anna has to approve it." "Fix the grammar in this text." We cannot tell what such a sentence
   // does to the order next to it, so what cannot be taken back waits for a message of plain orders.
@@ -343,6 +353,9 @@ function read(request, policy) {
       const then = /then|;/i.test(m[1]), more = m[2], act = acts.filter((a) => doing(more, [a]));
       if (m[1] !== ',' && (then || !told(m.index)) && (act.length ? !act.some(([name]) => mine.some((s) => s.tool === name)) : then ? !ORDER.test(more) : JOB.test(more))) { notUnderstood.push(more); break; }
     }
+    // "…, cc Anna", "… and Anna too", "bob@acme.com and Anna": somebody without an address.
+    const name = /\b(cc:? \p{Lu}\p{Ll}+)\b(?!@)|\band (?:also (\p{Lu}\p{Ll}+)|(\p{Lu}\p{Ll}+) (?:too|as well))\W*$|@\S+ and (\p{Lu}\p{Ll}+)\b(?!@)/u.exec(text)?.slice(1).find(Boolean);
+    if (name && mine.length) notUnderstood.push(name);
     const [, too] = /[,;] (\S+@\S+) (?:too|as well)\W*$/i.exec(text) ?? [], times = /\b(?:\d+|three|four|five|six|several|many) times\b/i.exec(text);
     const parted = /\b(?:\d+|two|three|four|five|several) (?:separate |different |short )?(?:e-?mails|messages|posts|payments)\b|\bseparately\b/i.exec(text);
     if (parted && !told(parted.index) && mine.length < 2) notUnderstood.push(parted[0]);
@@ -629,7 +642,7 @@ function order(text, acts) {
   if (chat(text) || /^\W*$/.test(text)) return true;
   const rest = text.slice(LEAD.exec(text)[0].length);
   if (/^(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need [^,]+$/i.test(rest)) return true;
-  return REFUSED.test(text) || HANDS_OFF.test(text) || cancels(text) || ORDER.test(rest) || doing(rest, acts);
+  return REFUSED.test(text) || HANDS_OFF.test(text) && OTHER_THINGS.test(text) || cancels(text) || ORDER.test(rest) || doing(rest, acts);
 }
 
 /** Did the user ask for the links? A file called website.md, or "no links", does not. */

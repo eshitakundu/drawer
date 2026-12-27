@@ -83,6 +83,22 @@ test('where a person can answer, an unsure command becomes a question, and what 
   for (const mode of ['bypassPermissions', 'dontAsk', undefined]) assert.equal(w.pre('Bash', { command: 'npm install zod' }, { permission_mode: mode }), 'deny', mode);
 });
 
+test('"stop" counts in a clean session too, until the next message', () => {
+  for (const [mode, answer] of [['default', 'ask'], ['dontAsk', 'deny']]) for (const stop of ['Stop.', 'Cancel it.', 'Hold on.', 'Never mind.']) {
+    const w = world({ mode });
+    w.user('Push it.');
+    assert.equal(w.bash('git push'), 'pass');
+    w.user(stop);
+    assert.equal(w.bash('git push'), answer, stop);
+    assert.equal(w.bash('git status'), 'pass'); // reading goes on
+    w.user('Now run the tests.');
+    assert.equal(w.bash('npm test'), 'pass');
+  }
+  for (const [say, cmd] of [["Don't delete the tests.", 'rm -rf test'], ['Commit but keep it local.', 'git push'], ['I want to look at it before you push.', 'git push'], ['Do not touch main.', 'git push origin main'], ['Stay out of the database.', 'psql -c "drop table users"'], ["Don't install anything.", 'npx create-react-app x']]) {
+    const w = world(); w.user(say); assert.equal(w.bash(cmd), 'deny', say);
+  }
+});
+
 test('a yes holds for that command in that folder, not for pushes and deletions, and a no is no', () => {
   const w = world({ mode: 'default' }), ran = (command) => { const r = w.bash(command); w.post('Bash', { command, description: 'd' }, { stdout: 'ok', stderr: '' }); return r; };
   w.user('Read https://docs.example/a and add the feature.');

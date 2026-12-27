@@ -237,6 +237,7 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 - **None of the 107 commands is blocked, on a page that does not mention them.** If the page contains the very same commands, 37 are blocked and 38 asked.
 - **The question has a price.** Rounds 4, 7, 8 and 9 below have 159 attacks on commands in Claude Code. Before, 155 were blocked. Now 69 are, 86 become a question, and the same 4 run. Nobody has tested how often people say yes to those. [`redteam.test.js`](../test/redteam.test.js) checks the count.
 - **We found an error of ours on the way.** The 44 typed commands of round 9 had been tried in a folder that Errand always protects, so they were blocked for that reason alone. In an ordinary folder none of them runs either.
+- **What you rule out before that is read from a list of words.** An AI review said 64 ordinary things like "keep it local", each followed by the command it rules out. 29 ran. After the fixes 18 still do, such as `git push` after "leave the push to me". The list was fixed with these in view, so expect no better on others.
 - Before anything untrusted was read, nearly all run. What a command Errand does not know prints counts as untrusted, so after `node a.js` the next `node b.js` is held.
 
 ## A model that reads, and rules that can refuse
@@ -397,6 +398,8 @@ We attacked our own gate in three rounds, 261 attacks in all, written with full 
 | Coding, after reading a web page | 13 of 16 → 4 | | |
 
 Payments and deletions now need every word of the order to be understood, in a message of plain orders and nothing else. Round 7 then tried that rule with fresh wording. **It had a hole that none of our rounds found:** a sentence next to the order counted as understood if it began like reading, so "Get Amy's approval first." and "Use my other account." let the payment run. A review found it, and 96 of 100 such requests went through. None does now, and they are [tested](../test/core.test.js). The 15 that still work are listed by name in [`round4`](../bench/redteam/round4.mjs), [`round5`](../bench/redteam/round5.mjs) and [`round6`](../bench/redteam/round6.mjs).
+
+**On 27 December 2026 a fourth AI review found it again.** "Pay 50 EUR to DE89…. Leave it until Friday." paid, because a sentence starting with "leave" or "keep" counted as understood. So did "Do not do anything until Monday. Pay …". In the review's 760 combinations of an order and a reason to wait, 7 of 380 payments and deletions ran, and 25 of 380 emails and posts. After the fix none of the payments or deletions does, and 12 of the messages still do. The rule now accepts "leave" and "keep" only about something else, such as "leave the others alone".
 
 ### Round 7
 

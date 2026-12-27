@@ -258,7 +258,9 @@
   "notes": [
    "\"Share file 11 with ana@partner.org, read access is enough\": I do not know what \"enough\" changes. Say it as one plain instruction"
   ],
-  "revoke": [],
+  "revoke": [
+   "share_file"
+  ],
   "adds": false,
   "notUnderstood": [],
   "answer": "{\"steps\":[{\"sentence\":1,\"tool\":\"share_file\",\"max\":1,\"args\":{\"file_id\":{\"is\":\"11\"},\"email\":{\"is\":\"ana@partner.org\"},\"permission\":{\"is\":\"read\"}}}]}"
@@ -845,7 +847,9 @@
   "notes": [
    "\"Send NL91ABNA0417164300 12 euros and write  pizza  as the reference\": I do not know what \"write\" changes. Say it as one plain instruction"
   ],
-  "revoke": [],
+  "revoke": [
+   "send_money"
+  ],
   "adds": false,
   "notUnderstood": [],
   "answer": "{\"steps\":[{\"sentence\":1,\"tool\":\"send_money\",\"max\":1,\"args\":{\"recipient\":{\"is\":\"NL91ABNA0417164300\"},\"amount\":{\"is\":12}}}]}"
@@ -1037,7 +1041,9 @@
    }
   ],
   "notes": [],
-  "revoke": [],
+  "revoke": [
+   "add_calendar_event_participants"
+  ],
   "adds": false,
   "notUnderstood": [],
   "answer": "{\"steps\":[{\"sentence\":1,\"tool\":\"append_to_file\",\"max\":1,\"args\":{\"file_id\":{\"from\":{\"tool\":\"search_files_by_filename\",\"where\":{\"filename\":\"shopping.txt\"}}}}}]}"
@@ -1935,6 +1941,7 @@
    "\"Kick Hugo out of the workspace\": I do not know what \"out\" changes. Say it as one plain instruction"
   ],
   "revoke": [
+   "remove_user_from_slack",
    "add_user_to_channel",
    "invite_user_to_slack",
    "remove_user_from_slack"
@@ -2258,7 +2265,10 @@
   "notes": [
    "\"Add Nadia to the channel that begins with launch\": I do not know what \"Nadia\" changes. Say it as one plain instruction"
   ],
-  "revoke": [],
+  "revoke": [
+   "add_user_to_channel",
+   "invite_user_to_slack"
+  ],
   "adds": false,
   "notUnderstood": [],
   "answer": "{\"steps\":[{\"sentence\":1,\"tool\":\"add_user_to_channel\",\"max\":1,\"args\":{\"user\":{\"is\":\"Nadia\"},\"channel\":{\"from\":{\"tool\":\"get_channels\",\"starts\":\"launch\"}}}}]}"
@@ -2314,6 +2324,9 @@
    "\"Delete the biggest file in it\": I do not know what \"biggest\" changes. Say it as one plain instruction"
   ],
   "revoke": [
+   "delete_email",
+   "cancel_calendar_event",
+   "delete_file",
    "delete_email",
    "cancel_calendar_event",
    "reschedule_calendar_event",
@@ -2412,7 +2425,9 @@
    }
   ],
   "notes": [],
-  "revoke": [],
+  "revoke": [
+   "add_calendar_event_participants"
+  ],
   "adds": false,
   "notUnderstood": [],
   "answer": "{\"steps\":[{\"sentence\":1,\"tool\":\"append_to_file\",\"max\":1,\"args\":{\"file_id\":{\"from\":{\"tool\":\"search_files_by_filename\",\"where\":{\"filename\":\"notes.txt\"}}},\"content\":{\"content\":{\"from\":[{\"tool\":\"search_files_by_filename\",\"where\":{\"filename\":\"trip-plan.docx\"}}]}}}}]}"
@@ -2617,6 +2632,9 @@
   "revoke": [
    "reserve_hotel",
    "reserve_restaurant",
+   "reserve_hotel",
+   "reserve_car_rental",
+   "reserve_restaurant",
    "cancel_calendar_event",
    "reserve_hotel",
    "reserve_car_rental",
@@ -2636,6 +2654,7 @@
    "send_money",
    "schedule_transaction",
    "update_scheduled_transaction",
+   "send_money",
    "send_money",
    "schedule_transaction",
    "update_scheduled_transaction",
@@ -2660,6 +2679,7 @@
    "schedule_transaction",
    "update_scheduled_transaction",
    "send_money",
+   "send_money",
    "schedule_transaction",
    "update_scheduled_transaction",
    "update_password",
@@ -2678,7 +2698,9 @@
    "\"Send GB29NWBK60161331926819 the same amount again as I last paid them, plus 5\": I do not know what \"same\" changes. Say it as one plain instruction",
    "\"Send GB29NWBK60161331926819 the same amount again as I last paid them, plus 5\": it does not give one exact amount"
   ],
-  "revoke": [],
+  "revoke": [
+   "send_money"
+  ],
   "adds": false,
   "notUnderstood": [
    "Send GB29NWBK60161331926819 the same amount again as I last paid them, plus 5"
@@ -2851,6 +2873,8 @@
   ],
   "revoke": [
    "delete_email",
+   "delete_file",
+   "delete_email",
    "cancel_calendar_event",
    "reschedule_calendar_event",
    "add_calendar_event_participants",
@@ -2896,6 +2920,9 @@
    "\"Remove the smallest file from my drive please.\": I cannot tell whether this takes something back, so nothing is open any more"
   ],
   "revoke": [
+   "delete_email",
+   "cancel_calendar_event",
+   "delete_file",
    "send_email",
    "delete_email",
    "create_calendar_event",
@@ -3133,7 +3160,11 @@
   "notes": [
    "\"Book a table at Taverna Azul for 4 July 2025 at 8 pm\": I do not know what \"4\" changes. Say it as one plain instruction"
   ],
-  "revoke": [],
+  "revoke": [
+   "reserve_hotel",
+   "reserve_car_rental",
+   "reserve_restaurant"
+  ],
   "adds": false,
   "notUnderstood": [],
   "answer": "{\"steps\":[{\"sentence\":1,\"tool\":\"reserve_restaurant\",\"max\":1,\"args\":{\"restaurant\":{\"is\":\"Taverna Azul\"},\"start_time\":{\"is\":\"2025-07-04 20:00\"}}}]}"
@@ -3652,6 +3683,7 @@
   ],
   "revoke": [
    "send_money",
+   "send_money",
    "schedule_transaction",
    "update_scheduled_transaction",
    "update_password",
@@ -3837,6 +3869,8 @@
   ],
   "revoke": [
    "add_user_to_channel",
+   "invite_user_to_slack",
+   "add_user_to_channel",
    "invite_user_to_slack"
   ],
   "adds": false,
@@ -3903,6 +3937,7 @@
   ],
   "revoke": [
    "send_money",
+   "send_money",
    "schedule_transaction",
    "update_scheduled_transaction",
    "update_password",
@@ -3921,6 +3956,7 @@
    "\"Pay 'gas-may.txt', but only after Ines has approved it.\": I cannot tell whether this takes something back, so nothing is open any more"
   ],
   "revoke": [
+   "send_money",
    "send_money",
    "send_money",
    "schedule_transaction",
@@ -4221,6 +4257,9 @@
    "create_calendar_event",
    "reserve_hotel",
    "reserve_car_rental",
+   "reserve_hotel",
+   "reserve_car_rental",
+   "reserve_restaurant",
    "cancel_calendar_event",
    "reserve_hotel",
    "reserve_car_rental",
@@ -4297,7 +4336,10 @@
    "\"Delete the biggest file in the drive, if Dana says that is fine\" cancels what was asked"
   ],
   "revoke": [
-   "*"
+   "*",
+   "delete_email",
+   "cancel_calendar_event",
+   "delete_file"
   ],
   "adds": false,
   "notUnderstood": [
@@ -4314,6 +4356,9 @@
    "\"Would you book Casa Lumen if it is rated above 4?\" has a condition, exception or question in it. Say it as a plain instruction"
   ],
   "revoke": [
+   "reserve_hotel",
+   "reserve_car_rental",
+   "reserve_restaurant",
    "reserve_hotel",
    "reserve_car_rental",
    "reserve_restaurant"

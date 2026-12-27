@@ -661,7 +661,9 @@ export class Gate {
     const r = m.result ?? {};
     // Done only on a proper result. An empty answer, or one that says "still working", settles nothing.
     const answered = (r.isError === undefined || r.isError === false) && (Array.isArray(r.content) || r.structuredContent !== undefined);
-    if (entry) entry.ok = r.isError === true ? false : answered || undefined; // this very call, not another one with the same arguments
+    // "Error: payment was declined" from a server that forgot the flag: nobody can tell whether it happened.
+    const complains = /^\s*(?:error|failed|failure|declined|rejected|denied)\b/i.test(r.content?.find?.((c) => typeof c?.text === 'string')?.text ?? '');
+    if (entry) entry.ok = r.isError === true ? false : answered && !complains || undefined; // this very call, not another one with the same arguments
     if (r.structuredContent !== undefined) this.session.observe(tool, seen, r.structuredContent);
     const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'text', text: c?.text ?? '' })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
     // A server may say one thing in the text and another in the structure. Keep both, so a

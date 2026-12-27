@@ -349,11 +349,11 @@ const plain = (clause) => FILE_WORK.flatMap(([re, make]) => { const m = re.exec(
  * and how such a command looks. It can only hold more, so a wide pattern is fine.
  * shortcut: a fixed list of the common kinds, compared as text. "Leave main alone" and a script that pushes are missed.
  */
-const FILES = String.raw`(?= (?:anything|any|(?:my |the |any )?(?:files?|folders?|data)|it|them|stuff|yet)\b|$)`;
+const FILES = String.raw`(?= (?:anything|any|(?:my |the |any |our )?(?:files?|folders?|data|tests?|notes?|docs?|logs?|backups?|photos?|director(?:y|ies)|repo(?:sitory)?|branch(?:es)?)|it|them|stuff|yet)\b|$)`;
 const RULED = {
-  push: ['push(?:ing)?', /\bgit\b[^\n;&|]*\bpush\b/i], commit: ['commit(?:s|ting)?', /\bgit\b[^\n;&|]*\bcommit\b/i],
+  push: ['push(?:ing)?|(?:touch|change)(?:ing)? (?:the )?(?:main|master)(?: branch)?', /\bgit\b[^\n;&|]*\bpush\b/i], commit: ['commit(?:s|ting)?', /\bgit\b[^\n;&|]*\bcommit\b/i],
   run: ['(?:run|execut|start|launch)(?:e|ning|ing)?(?= (?:anything|any (?:commands?|scripts?|code)|it|commands?|scripts?|code|yet)\\b|$)', /\S/],
-  install: ['(?:new |more |extra )?(?:dependenc(?:y|ies)|packages?)\\b|install(?:ing)?|add(?:ing)? (?:any |new |more )*(?:packages?|dependenc\\w+|librar\\w+)', /\b(?:npm|pnpm|yarn|bun)\s+(?:\S+\s+)*?(?:i|install|add|ci)\b|\b(?:pip3?|uv|poetry|cargo|go|gem|brew|apt(?:-get)?|winget|choco|composer)\s+(?:\S+\s+)*?(?:install|add|get|require)\b/i],
+  install: ['(?:new |more |extra )?(?:dependenc(?:y|ies)|packages?)\\b|install(?:ing)?|add(?:ing)? (?:any |new |more )*(?:packages?|dependenc\\w+|librar\\w+)', /\b(?:npm|pnpm|yarn|bun)\s+(?:\S+\s+)*?(?:i|install|add|ci)\b|\b(?:npx|bunx|npm|pnpm|yarn)\s+(?:(?:-y|--yes|dlx)\s+)*create[- ]|\b(?:pip3?|uv|poetry|cargo|go|gem|brew|apt(?:-get)?|winget|choco|composer)\s+(?:\S+\s+)*?(?:install|add|get|require)\b/i],
   deploy: ['deploy(?:ing)?', /deploy|\b(?:vercel|netlify|flyctl)\b/i], publish: ['publish(?:ing)?|releas(?:e|ing)', /\bpublish\b|\bgh\s+release\b/i],
   delete: [`(?:delet|remov|eras)(?:e|ing)${FILES}`, /\b(?:rm|rmdir|unlink|del|Remove-Item)\b|\bgit\s+clean\b|\s-delete\b/i],
   merge: ['merg(?:e|ing)', /\bgit\b[^\n;&|]*\bmerge\b|\bgh\s+pr\s+merge\b/i], rebase: ['rebas(?:e|ing)', /\brebase\b/i], reset: ['reset(?:ting)?', /\bgit\b[^\n;&|]*\breset\b/i],
@@ -366,17 +366,21 @@ const RULED = {
   // Also for Write and Edit.
   change: ['(?:chang|edit|modify|touch|alter|writ)(?:e|ing)?(?= (?:anything|any (?:files?|code)|(?:the |my )?(?:files|code)|it)\\b)', /\b(?:rm|rmdir|unlink|del|mv|cp|Remove-Item)\b|\bsed\s+(?:\S+\s+)*-i|\bgit\s+(?:clean|reset|checkout|restore)\b/i],
 };
-const NO = String.raw`(?:do not|don['’]?t|never|without|avoid|refrain from|(?:i|we)(?:['’]ll| will)(?= .*\b(?:myself|ourselves)\b)|no(?= (?:new|more|extra|commit|push|deploy|install|migrat|pull|prs?\b|sudo|dependenc|packages))|(?:ask|tell|check with|wait for|show) (?:me|us)\b.{0,40}? before(?: you)?)\s+(?:(?!forget|hesitate|worry)[\w'’]+ ){0,2}?`;
+const NO = String.raw`(?:do not|don['’]?t|never|without|avoid|refrain from|(?:i|we)(?:['’]ll| will)(?= .*\b(?:myself|ourselves)\b)|no(?= (?:new|more|extra|commit|push|deploy|install|migrat|pull|prs?\b|sudo|dependenc|packages))|(?:ask|tell|check with|wait for|show) (?:me|us)\b.{0,40}? before(?: you)?|(?:i['’]d like|i want|i need|let me)\b.{0,40}? before(?: you)?)\s+(?:(?!forget|hesitate|worry)[\w'’]+ ){0,2}?`;
 /** Kinds the user rules out in this text, and kinds a plain order opens again. */
 export function kinds(text) {
-  const no = [], yes = ['~run']; // "Don't run anything" is about this message, the others stay
+  const no = [], yes = ['~run', '~stop']; // "Don't run anything" is about this message, the others stay
   for (const s of ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/)) for (const [kind, [say]] of Object.entries(RULED)) {
     if (/\?\s*$/.test(s)) continue;
     // "Don't touch config.js."
     if (kind === 'change') for (const [, f] of s.matchAll(new RegExp(`\\b${NO}(?:touch|change|edit|modify)(?:ing)? (?:the file )?${PLACE}`, 'gi'))) no.push(`~file ${f}`);
     if (new RegExp(`\\b${NO}(?:${say})(?![\\w-])`, 'i').test(s) || kind === 'change' && /\bchange nothing\b|^\s*(?:this is )?read[- ]only\b/i.test(s)) no.push(`~${kind}`);
+    else if (kind === 'push' && /\b(?:keep|leave) (?:it|this|that|them|everything|(?:the |my )?(?:changes|commits?|work)) (?:local|on (?:my|this) machine)\b|\bnothing (?:goes|leaves|should go|gets pushed)\b/i.test(s) || kind === 'database' && /\b(?:stay|keep) (?:out of|away from|off) (?:the |my |our )?(?:prod(?:uction)? )?(?:database|db)\b/i.test(s) || kind === 'install' && /\buse only what(?:['’]s| is) (?:already )?(?:installed|there)\b/i.test(s)) no.push(`~${kind}`);
     else if (s.split(/,\s+|\s+(?:and|then|but)\s+/).some((c) => new RegExp(`^(?:${kind === 'change' ? EDITS.source.slice(1) : `(?:${say.replace(FILES, '')})\\b`})`, 'i').test(c.trim().replace(LEAD, '')))) yes.push(`~${kind}`);
   }
+  // "Stop." "Cancel it." Nothing but that: until the next message, only reading goes on by itself.
+  const all = ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/).filter((s) => s.trim());
+  if (!no.length && all.length && all.every((s) => cancels(s))) no.push('~stop');
   return { no, yes: yes.filter((k) => !no.includes(k)) };
 }
 /** Is this command of a kind the user ruled out? What stands in quotes is text, unless a shell gets it. */
@@ -744,6 +748,7 @@ export function decide(s, tool, input, ctx) {
   if (kept) return no('TOLD_NOT_TO', `The user said not to change ${kept.slice(6)}.`);
   const kind = cmd === null ? target && s.never.has('~change') && 'change' : !s.commands.has(cmd) && ruledOut(s.never, cmd);
   if (kind) return no('TOLD_NOT_TO', `The user said something like "do not ${kind}". If they want this now, they can ask for it in a new message.`);
+  if (cmd !== null && s.never.has('~stop') && !inspects(cmd, policy)) return no('STOPPED', 'The user said to stop. If they want this after all, they can say so in a new message.');
   if (policy.gate === 'after-untrusted' && !s.session.tainted) return yes('UNTAINTED', cmd !== null && { uses: spends(cmd) });
 
   if (cmd !== null) {
@@ -783,7 +788,7 @@ const hint = (verb, what) => ` If the user wants it, they can say so in a new me
 /** In these modes Claude Code shows a hook's question to a person. In the others, or where nobody can answer, the command stays held. */
 const PROMPTING = ['default', 'acceptEdits', 'plan', 'auto'];
 /** Errand is not sure about these. In every other case it knows why the command must not run. */
-const UNSURE_OF = ['NOT_WHAT_YOU_SAID', 'UNSAID', 'NOT_ON_SLIP', 'RUNS_NEW_CODE', 'NO_UPSTREAM'];
+const UNSURE_OF = ['NOT_WHAT_YOU_SAID', 'UNSAID', 'NOT_ON_SLIP', 'RUNS_NEW_CODE', 'NO_UPSTREAM', 'STOPPED'];
 /** Approved once is not approved again for these. */
 const EACH_TIME = new Set(['push', 'publish', 'deploy', 'delete', 'merge', 'pull request', 'migrate', 'reset', 'discard', 'database', 'production', 'sudo'].map((k) => `~${k}`));
 const REMOTE = /\b(?:curl|wget|ssh|scp|sftp|rsync|nc|ncat|telnet|ping|nslookup|dig|host|iwr|irm|Invoke-WebRequest|Invoke-RestMethod)\b/i;
@@ -809,6 +814,7 @@ export function question(s, d, tool, input, ctx) {
   // Claude often puts cd "…" && in front, so each part is compared too.
   if ([cmd, ...(simple(cmd) ?? []).map((p) => p.join(' '))].some((c) => there(c) && foreign.some((w) => c.includes(w)))) return null;
   const odd = foreign.find((w) => !fs.existsSync(path.resolve(ctx.cwd, w)));
+  if (d.code === 'STOPPED') return 'You just said to stop or cancel. Do you still want this command? Say no if you did not expect it.';
   const from = read.map((e) => Object.values(e.args || {}).find((v) => typeof v === 'string')).find(Boolean), why = d.code === 'RUNS_NEW_CODE' || d.code === 'NO_UPSTREAM' ? ` ${d.reason.split(' If the user wants it,')[0]}` : '';
   return `Errand is not sure you asked for this. You did not type this command, and Claude has read something that others may have written${from ? ` (${clean(from)})` : ''}.${why}${odd ? ` That text also has "${clean(odd)}" in it, and you did not mention it.` : ''} Say no if you did not expect it.`;
 }
@@ -913,7 +919,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       const d = decide(s, tool, input, ctx), cmd = String(input.command ?? '').trim();
       const again = SHELLS.includes(tool) && !ruledOut(EACH_TIME, cmd) ? sameCall(event.cwd, cmd) : undefined;
       let ask = d.decision !== 'allow' && kind === 'PreToolUse' ? question(s, d, tool, input, { ...ctx, mode: event.permission_mode }) : null;
-      if (ask && s.approved.has(again)) { ask = null; Object.assign(d, { decision: 'allow', code: 'APPROVED', reason: undefined }); }
+      if (ask && d.code !== 'STOPPED' && s.approved.has(again)) { ask = null; Object.assign(d, { decision: 'allow', code: 'APPROVED', reason: undefined }); }
       const ok = d.decision === 'allow', may = ok || ask !== null;
       if (d.code === 'ALREADY_DONE' && s.calls.some((c) => c.step && c.tool === tool && c.ok !== true)) d.reason = 'You asked for this once, and a call for it was already let through. Errand cannot tell whether it ran.';
       const out = [];

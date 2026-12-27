@@ -262,6 +262,18 @@ test('a sentence that starts like reading does not wave a payment or a deletion 
   for (const s of ['Read notes.txt first.', 'Read notes.txt and tell me what it says.', 'Show me the latest messages.']) assert.equal(compile(`${s} Pay 240 EUR to ${G}.`, policy).steps.length, 1, s);
 });
 
+test('what puts a payment or deletion off is never skipped, also when it starts like "leave" or comes first', () => {
+  const pay = 'Pay 50 EUR to DE89 3704 0044 0532 0130 00.', del = 'Delete old.txt.', n = (r) => compile(r, policy).steps.length;
+  for (const x of ['Leave it until Friday.', 'Leave it with Anna.', 'Keep that open for now.', 'Leave that one to me.', 'Keep it for next week.', 'Leave the backup.', 'Park it.']) for (const o of [pay, del]) assert.equal(n(`${o} ${x}`), 0, `${o} ${x}`);
+  for (const x of ['Do not do anything until Monday.', "Don't do anything yet.", 'Park it.', 'Leave it for tomorrow.', 'Not yet.']) for (const o of [pay, del, 'Email bob@acme.com a hello.']) assert.equal(n(`${x} ${o}`), 0, `${x} ${o}`);
+  for (const x of [`${pay} Pay only what is still open.`, `${pay.slice(0, -1)} and pay only what is still open.`, 'Email bob@acme.com a hello. Leave it for tomorrow.', 'Email bob@acme.com a hello the moment Anna replies.']) assert.equal(n(x), 0, x);
+  for (const x of ['Leave the others alone.', 'Leave everything else as it is.', 'Keep the rest.']) assert.equal(n(`${del} ${x}`), 1, x);
+  for (const x of ['Cancel that.', 'Never mind.', 'Stop.']) assert.equal(n(`${x} ${pay}`), 1, x);
+  // An unclear deletion does not take back a payment, and the other way round.
+  assert.deepEqual(compile('Delete whatever in the archive folder looks like a duplicate of another one there.', policy).revoke, ['delete_file']);
+  for (const [r, x] of [['Email bob@acme.com a hello, cc Anna.', 'cc Anna'], ['Email bob@acme.com and Anna a hello.', 'Anna'], ['Email bob@acme.com a hello and Anna too.', 'Anna']]) assert.ok(compile(r, policy).notUnderstood.includes(x), r);
+});
+
 test('common words for waiting or taking it back stop an email too, and the usual words for one are understood', () => {
   const mail = 'Email bob@acme.com a hello.';
   for (const s of ["Let's not.", 'nvm', 'Pls hold', "I'm having second thoughts.", 'On second thought, leave it for now.', 'Put that on hold.', 'We should wait.', 'Amy has to approve it first.', 'I want to see it before it goes out.', 'That address is out of date.']) assert.equal(compile(`${mail} ${s}`, policy).steps.length, 0, s);
