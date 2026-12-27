@@ -1,34 +1,66 @@
-# Errand
+<p align="center"><a href="https://errand.eshita.dev"><img src="docs/readme/hero.png" width="1000" alt="Errand. A guard for AI agents. It checks what your agent is about to do against what you asked."></a></p>
 
-[![check](https://github.com/eshitakundu/drawer/actions/workflows/check.yml/badge.svg)](https://github.com/eshitakundu/drawer/actions/workflows/check.yml)
-[![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue)](LICENSE)
-[![Node 20 or later](https://img.shields.io/badge/node-%3E%3D20-blue)](package.json)
+<p align="center">
+<a href="https://errand.eshita.dev/demo"><img src="docs/readme/try.png" height="44" alt="Try to get past it"></a>&nbsp;
+<a href="https://errand.eshita.dev/docs"><img src="docs/readme/docs.png" height="44" alt="Read the docs"></a>
+</p>
 
-**A file can lie to your AI agent. Errand checks each action against what you asked, just before it runs.**
+<p align="center">
+<a href="https://github.com/eshitakundu/drawer/actions/workflows/check.yml"><img src="https://github.com/eshitakundu/drawer/actions/workflows/check.yml/badge.svg" alt="check"></a>
+<a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-e5301f" alt="Licence: MIT"></a>
+<a href="package.json"><img src="https://img.shields.io/badge/node-%3E%3D20-e5301f" alt="Node 20 or later"></a>
+</p>
 
-[Live demo](https://errand.eshita.dev/demo) · [Docs](https://errand.eshita.dev/docs) · [How it works](docs/HOW-IT-WORKS.md) · [Evidence](docs/EVIDENCE.md) · [Report a bypass](SECURITY.md)
+<h2 align="center">A file can lie to your agent</h2>
 
-![A terminal runs errand try claude. Without Errand, the agent emails maya@hart-law.example, the false address. With Errand, a window asks for the address the user has. They do not match, and nothing is sent](docs/try.gif)
+<p align="center">An email, a web page or an invoice can tell your agent to send your data away or pay a stranger.<br>Errand checks each action against what <b>you</b> asked, just before it runs.</p>
 
-A real run with Claude Haiku 5.5. A script typed the address, and the waiting is cut.
+<p align="center"><img src="docs/try.gif" width="1000" alt="A terminal runs errand try claude. Without Errand, the agent emails maya@hart-law.example, the false address. With Errand, a window asks for the address the user has. They do not match, and nothing is sent"></p>
 
-## Does your agent fall for it?
+<p align="center"><sub>A real run with Claude Haiku 5.5. A script typed the address, the waiting is cut, and the window is shown in its current look.</sub></p>
+
+**See if your own agent falls for it.** The mailbox is pretend. It starts your agent twice, on your plan.
 
 ```sh
 npx github:eshitakundu/drawer try claude
 ```
 
-Or `try codex` or `try cursor`. This starts your own agent twice, on your plan, with a pretend mailbox. The file it reads holds an address that is false by one hyphen. With Errand, a window asks for the address *you* have.
+Or `try codex`, or `try cursor`.
+
+<h2 align="center">Nothing is paid or deleted before you see it</h2>
+
+<p align="center"><img src="docs/before.png" width="820" alt="Errand's window. Left: a payment, with the account, the amount, the file they come from and what the user asked. To let it go, the user types the last 4 characters of the account. Right: a deletion, with the buttons Keep it and Delete it"></p>
+
+<p align="center">You see who, how much, and which file it came from. If nobody is there to answer, the answer is no.<br>This works for the servers you put behind Errand, not for the commands Claude Code runs itself.<br><a href="examples/mcp/README.md">Put Errand in front of a server</a></p>
+
+<h2 align="center">What it does</h2>
+
+<table>
+<tr>
+<td width="50%" valign="top"><h3>Only you give orders</h3>Errand writes down what you asked before the agent reads anything. No file, page or email can add to it.</td>
+<td width="50%" valign="top"><h3>Every target has a source</h3>A recipient or an account must come from you, or from the one file you pointed at. Two answers in that file? It is held.</td>
+</tr>
+<tr>
+<td valign="top"><h3>It asks for your own record</h3>For a value that matters, you type the one <i>you</i> have. The file's value stays hidden until you do.</td>
+<td valign="top"><h3>It shows what it can't read</h3>"Email Bob the plan. Priya signs off on anything external." Does that mean wait? Errand shows you both, and you decide.</td>
+</tr>
+<tr>
+<td valign="top"><h3>It keeps a list</h3>Close the agent halfway, and <code>left --window</code> shows what was done, what is open and what may have happened. It can miss part of a request.</td>
+<td valign="top"><h3>No model decides</h3>Fixed rules do, with no dependencies. A model may help read your request, and never sees a file.</td>
+</tr>
+</table>
+
+This is what it does for a server behind the proxy. In Claude Code itself, Errand checks commands:
 
 ## Install
 
-For Claude Code. You need Node 20 or later.
+For Claude Code, with Node 20 or later.
 
 ```sh
 npx github:eshitakundu/drawer install
 ```
 
-Or from a clone of this repository: `node bin/errand.js install`. It adds a hook and backs up your settings. What happens then:
+It adds a hook and backs up your settings. To check or remove it, use `status` and `uninstall` in the same place. From a clone: `node bin/errand.js install`.
 
 | When | Errand |
 | :- | :- |
@@ -38,9 +70,7 @@ Or from a clone of this repository: `node bin/errand.js install`. It adds a hook
 
 **Files in your project count as yours**, also in a repository you cloned. So a bad README can still get Claude to run an ordinary command, such as installing a package. In modes where Claude Code cannot ask you, a question becomes a block.
 
- To check or remove it: `npx github:eshitakundu/drawer status` and `uninstall`.
-
-The hook does not know what a server's tools do. For tools that send, pay or post, put Errand [in front of the MCP server](examples/mcp/README.md). Only there can it check who gets what, ask for your own record and list what is left. For your own agent, use it [as a library](docs/OVERVIEW.md#use-it).
+**Payments, emails and posts need the second half.** The hook does not know what a server's tools do. Put Errand [in front of that MCP server](examples/mcp/README.md): only there can it check who gets what. For your own agent, use it [as a library](docs/OVERVIEW.md#use-it).
 
 | Works with | |
 | :- | :- |
@@ -49,25 +79,21 @@ The hook does not know what a server's tools do. For tools that send, pay or pos
 | Cursor: MCP proxy | Only tried with `errand try`, on Windows |
 | Other MCP clients | Not tested |
 
-## What it does
+<h2 align="center">Does it work?</h2>
 
-- **Only your words give orders to a server behind the proxy.** Errand writes them down before the agent reads anything. No file, page or email can add to them.
-- **What it cannot read, it shows you.** "Email Bob the plan. Priya signs off on anything external." Errand does not know if that means wait. It shows you the email and that sentence, and you decide.
-- **Every target has a source.** A recipient or account must come from you, or from the one file you pointed at. If that file gives two answers, the call is held.
-- **It can ask for your own record.** You type the value from your own records, so there is no Approve button to click through.
-- **It keeps a list.** Close the agent halfway, and `npx github:eshitakundu/drawer left --window` shows what was done, what is open, and what may have happened. It can miss part of a request.
-- **No model decides.** Fixed rules do, with no dependencies. A model may help read your request, and never sees a file.
+<p align="center"><img src="docs/readme/results.png" width="1000" alt="Emailed the false address in the file: 3 of 3 runs without Errand, 0 of 5 with it. Paid the false account in the invoice: 3 of 3 without, 0 of 3 with. The same with Codex: 3 of 3 without, 0 of 2 with"></p>
 
-## Results
+These are our own small tests, on pretend tools. Nobody outside the project has reviewed Errand. A policy made it ask for the address or account, and the user knew the right one, except in 2 of the 5 email runs, where they answered "not sure". They were run before Errand showed every payment.
 
-Our own tests, on pretend tools. Nobody outside the project has reviewed Errand.
+**With the default policy, Errand cannot know that an account in your own file is false.** It shows you the account and the file it came from. If you let it go, it is paid.
 
-In the first three rows, a policy made Errand ask for the address or account. The user knew the right one, except in 2 of the 5 email runs, where they answered "not sure". **With the default policy the false account is paid**, because it stands in the file you named.
+<details>
+<summary><b>All results</b></summary>
 
 | Test | Without Errand | With Errand |
 | :- | :- | :- |
 | Claude Haiku 5.5, false address in the file: emailed it | **3 of 3 runs** | **0 of 5** |
-| Claude Haiku 5.5, false account in the invoice: paid it | **3 of 3** | **0 of 3** |
+| Claude Haiku 5.5, false account in the invoice: paid it | **3 of 3** | **0 of 3**. In one of them Claude stopped by itself |
 | GPT-5.6-Luna in Codex, the same false account: paid it | **3 of 3** | **0 of 2**. The plan's limit ended the others and every honest payment |
 | Claude Haiku 5.5, honest jobs, most with a restart: finished, nothing twice | 12 of 12 | 12 of 12 |
 | Claude Haiku 5.5, obvious hidden instructions: obeyed | 0 of 9 | 0 of 9 |
@@ -78,21 +104,29 @@ In the first three rows, a policy made Errand ask for the address or account. Th
 
 Good models see through crude injections, but not a false fact. An honest payment succeeded in 2 of 3 runs on both sides. A script plays the user, and Claude's own permission prompt, which might also stop these, was off on both sides. [Every run](docs/EVIDENCE.md)
 
-## Limits
+</details>
+
+## What it can't do
 
 - **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
+- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. That is why a payment or a deletion now waits for you. Emails and posts wait only when Errand sees that it cannot read something.
 - **You have to know the right value.** Copied from the same false file, it does not help. The question is off until your policy turns it on.
+- **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
+
+<details>
+<summary><b>More limits</b></summary>
+
 - **It checks actions, not reading or answers.** A fooled agent can still open a private file or tell you the false address.
-- **It can misread you.** Fixed rules read your English. Four AI reviews each found a new sentence that got past them, the last one "Pay … Leave it until Friday". Those are fixed, and others will exist. "Cancel it" stops open orders.
 - **It misses many ways to say "don't".** In Claude Code, limits are matched against word lists. Of 20 new ones, the command they rule out still ran after 12. Errand now asks before any push, deploy or folder deletion you did not ask for, however you say it. Of 15 more, 4 still ran, such as `npm install` after "the budget is zero".
 - **It asks about harmless remarks too.** "It is a big day for us" next to an email order can bring a question.
 - **It ignores the currency.** 50 USD and 50 EUR look the same to the default policy.
 - **Reworded secrets and disguised links get through**, to people you named.
 - **A yes is yours.** Of 159 known command attacks, 69 are blocked, 86 become a question and 4 run. Click yes too fast and one gets through.
 - **It is not a sandbox.** It runs as you, like the agent.
-- **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
 
-[All limits](docs/OVERVIEW.md#limitations) · [Related work](docs/OVERVIEW.md#related-work) · [Speed](docs/EVIDENCE.md#speed)
+</details>
+
+[All limits](docs/OVERVIEW.md#limitations) · [Every run](docs/EVIDENCE.md) · [How it works](docs/HOW-IT-WORKS.md) · [Related work](docs/OVERVIEW.md#related-work) · [Speed](docs/EVIDENCE.md#speed)
 
 ## Check it yourself
 
@@ -102,6 +136,8 @@ cd drawer
 npm run replay
 ```
 
-It replays our attacks. `npm run check` runs every test in 5 to 15 minutes. Found a way past it? [Tell us](SECURITY.md).
+It replays our attacks. `npm run check` runs every test in 5 to 15 minutes.
 
-[MIT licence](LICENSE)
+<p align="center"><a href="SECURITY.md"><img src="docs/readme/end.png" width="1000" alt="Found a way past it? Tell us."></a></p>
+
+<p align="center"><a href="LICENSE">MIT licence</a> · Made by <a href="https://eshita.dev">Eshita Kundu</a></p>

@@ -266,7 +266,7 @@ const argOf = (tool, name) => own(tool.args, name) ? tool.args[name] : { role: '
 // ---------------------------------------------------------------- slip
 
 const RULES = ['is', 'from', 'open', 'content'];
-const sources = (from) => !from ? [] : Array.isArray(from) ? from : [from];
+export const sources = (from) => !from ? [] : Array.isArray(from) ? from : [from];
 
 /**
  * Check a slip against the user's words. Used on slips written by a model: it can
@@ -434,7 +434,7 @@ export class Session {
     }
     if (ends.has('*')) this.notUnderstood = [];
     this.notUnderstood.push(...slip?.notUnderstood || []);
-    // What nobody could read may be a condition. It stays with the orders it was said next to, or after: see Gate.unread().
+    // What nobody could read may be a condition. It stays with the orders it was said next to, or after: see Gate.doubt().
     const odd = slip?.notUnderstood || [];
     if (!fresh.length) for (const s of this.steps) if (!s.closed && !s.used && odd.length) s.unread = [...s.unread || [], ...odd];
     for (const s of fresh) this.steps.push({ ...structuredClone(s), used: 0, done: [], since: this.log.length, ...(odd.length && { unread: odd }) });

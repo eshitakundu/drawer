@@ -9,7 +9,7 @@ import path from 'node:path';
 import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
-import { canon, extract, ibanOk } from './core.js';
+import { canon, extract, ibanOk, showSource, sources } from './core.js';
 import { onlyDetail } from './compile.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
@@ -48,6 +48,19 @@ const fromHere = (tool, args) => Object.fromEntries(Object.entries(args ?? {}).m
   const rel = path.relative(process.cwd(), v);
   return [k, !rel || rel.startsWith('..') || path.isAbsolute(rel) ? v : rel.split(path.sep).join('/')];
 }));
+const PAYS = /^(?:pay|payments?|payout|transfer|wire|refund|charge|withdraw|donate|purchase|buy)$/, DELETES = /^(?:delete|remove|erase|trash|destroy|purge|wipe|drop)$/;
+/** Does this tool move money or delete something? Then the person sees every call first. A policy says otherwise with "confirm": true or false on the tool. */
+export function confirms(name, t) {
+  const words = [...name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/), ...(t.verbs ?? [])], pays = Object.values(t.args ?? {}).some((a) => a.role === 'target' && ['iban', 'wallet', 'money'].includes(a.kind)) || words.some((w) => PAYS.test(w));
+  return t.confirm === false ? null : pays ? 'pay' : words.some((w) => DELETES.test(w)) ? 'delete' : t.confirm === true ? 'act' : null;
+}
+/** What the person types to show that they read a payment: the end of the account, or else the amount. */
+function proofOf(t, args) {
+  const of = (...kinds) => Object.entries(args).find(([k, v]) => t.args?.[k]?.role === 'target' && kinds.includes(t.args[k].kind) && ['string', 'number'].includes(typeof v)), bare = (v) => String(v).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
+  const to = of('iban', 'wallet'), sum = of('money');
+  if (to && bare(to[1]).length >= 8) return { arg: to[0], what: 'last 4 characters of the account', is: (v) => [bare(to[1]).slice(-4), bare(to[1])].includes(bare(v)) };
+  return sum && { arg: sum[0], what: 'amount', is: (v) => /\d/.test(v) && canon('money', String(v).trim()) === canon('money', String(sum[1])) };
+}
 /** Did the person type a whole value, and not a slip of the finger? An IBAN has check digits that tell. */
 const whole = (kind, v) => kind === 'iban' ? ibanOk(canon(kind, v)) : AMOUNT.has(kind) ? /^[\d.,\s]+$/.test(v) && extract('number', v).length === 1 : extract(kind, v).length > 0;
 // The addresses in these answers may be followed later.
@@ -264,16 +277,16 @@ export class Journal {
       for (const [k, more, text] of e.sent ?? []) session.sent[k] = more ? (session.sent[k] ?? '') + text : text;
       requests.seen += e.seen ?? '';
       if (e.mine) requests.mine.push(...e.mine);
-      if (e.rest) { Object.assign(session, e.rest.session); Object.assign(requests, e.rest.requests); gate.refused = e.rest.refused; gate.ran = e.rest.ran; }
+      if (e.rest) { Object.assign(session, e.rest.session); Object.assign(requests, e.rest.requests); gate.refused = e.rest.refused; gate.no = e.rest.no && new Set(e.rest.no); gate.ran = e.rest.ran; }
     }
     if (requests.seen) requests.first = false;
     this.was = this.look(gate);
   }
 
-  look({ session, requests, refused, ran }) {
+  look({ session, requests, refused, no, ran }) {
     const { notUnderstood, followed, turn } = session, { at, from, gone, older } = requests;
     return { log: session.log.length, ledger: session.ledger.length, ends: session.log.map((l) => l.ok ?? null), steps: session.steps.map((s) => JSON.stringify(s)), said: [...session.said], seen: requests.seen, mine: [...requests.mine ?? []], sent: { ...session.sent },
-      rest: JSON.stringify({ session: { notUnderstood, followed, turn }, requests: { at, from, gone, older }, refused: !!refused, ran: ran?.length ? ran : undefined }) };
+      rest: JSON.stringify({ session: { notUnderstood, followed, turn }, requests: { at, from, gone, older }, refused: !!refused, no: no?.size ? [...no] : undefined, ran: ran?.length ? ran : undefined }) };
   }
 
   /** Only what changed, so that the file grows with what happens and not with its square. */
@@ -393,6 +406,7 @@ export class Gate {
           if (again) Object.assign(again, { used: was.used, done: was.done });
         }
         this.refused = false;
+        this.no = undefined;
         if (requests.store) {
           this.pages();
           requests.older = requests.older.filter((t) => !slip.revoke?.some((r) => r === '*' || r === t));
@@ -552,7 +566,7 @@ export class Gate {
       if (right) {
         const sent = this.last;
         this.question = null;
-        this.toolCall(...call);
+        this.toolCall(...call, this.shown(b, call));
         return { state: this.last > sent ? 'match' : 'noted' }; // the agent may have tried another value than the one just confirmed
       }
       const all = whole(kind, given);
@@ -568,55 +582,80 @@ export class Gate {
   }
 
   answered(result) {
-    if (this.question.sure) return this.question.sure(result?.action === 'accept' && result.content?.now === true);
+    if (this.question.sure) return this.question.sure(result);
     const { call, tries } = this.question, q = this.session.blank(), kind = q && this.policy.tools[q.tool].args[q.arg].kind;
     let right, given = result?.action === 'accept' && isObj(result.content) ? Object.values(result.content)[0] : null;
     if (typeof given === 'string') given = meant(kind, given);
     this.question = null;
     this.listen(); // new words from the user close the question
     if (typeof given === 'string') this.kept(() => { right = this.session.supply(given); });
-    if (right) return this.toolCall(...call);
+    if (right) return this.toolCall(...call, this.shown(q, call));
     // Only a slip is asked again. A whole account that differs is the answer: asking once more looks like a fault,
     // and hides the news. Three times at most, for a client that answers by itself.
     if (typeof given === 'string' && tries < 3 && this.session.blank() && !whole(kind, given)) return this.askPerson(call, tries + 1);
     this.notGiven(q, call, typeof given === 'string' && whole(kind, given));
   }
 
-  /** The sentences around this order that nobody could read, if the person has not been asked about them yet. */
-  unread(tool, args) {
-    if (this.policy.tools[tool]?.effect === 'read') return null;
+  /** Rules that read English miss things, so they are never the only yes for money or a deletion, nor next to a sentence nobody could read. What the person still has to say yes to, or null. */
+  doubt(tool, args, yes) {
+    const t = this.policy.tools[tool];
+    if (!t || t.effect === 'read') return null;
     let d;
     try { d = this.session.decide(tool, args); } catch { return null; } // ask() says no to it
-    const step = this.session.steps[d.step], list = (step?.unread ?? []).filter((x) => !onlyDetail(x)), key = `${d.step} ${list.length}`;
-    return d.decision === 'allow' && list.length && !this.sure?.has(key) ? { list, key } : null;
+    if (d.decision !== 'allow') return null;
+    const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, must = yes ? null : confirms(tool, t);
+    const same = JSON.stringify([tool, d.step, Object.entries(args).filter(([k]) => t.args?.[k]?.role === 'target').sort().map(([k, v]) => [k, [v].flat().map((x) => canon(t.args[k].kind || 'text', x).toLowerCase())])]);
+    return list.length || must ? { list, key, must, same, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
   }
 
-  /** Rules that read English miss things, so they are not the only yes: the person sees the call and the sentence, and decides. */
-  askSure({ list, key }, call) {
-    const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400);
-    const facts = Object.entries(args).map(([k, v]) => [k, (typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 400)]);
-    const q = this.question = { call, id: this.window ? undefined : `errand-${randomUUID()}` };
+  /** The person sees the call itself, with where each value came from, and decides. A payment also takes something typed from it, because people click buttons without reading. */
+  askSure({ list, key, must, same, from }, call) {
+    const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400), proof = must === 'pay' ? proofOf(t, args) : null;
+    const facts = Object.entries(args).filter(([, v]) => v !== null && v !== '').map(([k, v]) => {
+      const { kind, role } = t.args?.[k] ?? {}, text = typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v);
+      return [kind === 'iban' ? 'account' : k, kind === 'iban' ? text.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : role === 'content' && text.length > 400 ? `${text.slice(0, 400)}… (${text.length - 400} more characters)` : text, ...(from[k] ? [from[k]] : [])];
+    });
+    const does = t.about ?? name, asked = this.requests.seen.trim().slice(-300), source = proof && from[proof.arg];
+    const q = this.question = { call };
+    const busy = () => { this.question = null; this.listen(); }; // new words from the user may have closed the order
     const done = (yes) => {
-      this.question = null;
-      this.listen(); // new words from the user may have closed the order
-      if (yes) { (this.sure ??= new Set()).add(key); return this.toolCall(...call); }
-      this.kept(() => { this.refused = true; });
-      this.held(m, name, `The user also wrote ${said}, was asked about it, and said no.`);
+      busy();
+      if (yes) { (this.sure ??= new Set()).add(key); return this.toolCall(...call, true); }
+      this.kept(() => { if (list.length) this.refused = true; (this.no ??= new Set()).add(same); });
+      this.held(m, name, list.length ? `The user also wrote ${said}, was asked about it, and said no.` : 'The user was shown this call and said no.');
     };
-    const form = () => {
-      q.id = `errand-${randomUUID()}`; q.sure = done;
+    const form = (tries = 1) => {
+      q.id = `errand-${randomUUID()}`;
+      q.sure = (r) => {
+        const v = r?.action === 'accept' && isObj(r.content) ? r.content : {}, given = proof ? v.proof : v.now;
+        if (proof && typeof given === 'string' && !proof.is(given) && tries < 3) return form(tries + 1);
+        done(proof ? typeof given === 'string' && proof.is(given) : given === true);
+      };
       this.toClient({ jsonrpc: '2.0', id: q.id, method: 'elicitation/create', params: {
-        message: `You also wrote ${said}. Errand cannot tell if that means wait.\n\n${t.about ?? name}\n${facts.map(([k, v]) => `${k}: ${v}`).join('\n')}\n\nDo it now?`,
-        requestedSchema: { type: 'object', properties: { now: { type: 'boolean', title: 'Yes, do it now', default: false } }, required: ['now'] },
+        message: `${tries > 1 ? `That is not the ${proof.what}. ` : ''}${list.length ? `You also wrote ${said}. Errand cannot tell if that means wait.\n\n` : ''}${does}\n${facts.map(([k, v, f]) => `${k}: ${v}${f ? ` (from ${f})` : ''}`).join('\n')}\n\nYou asked: "${asked}"\n\nDo it now?`,
+        requestedSchema: proof ? { type: 'object', properties: { proof: { type: 'string', title: `To let it go, type the ${proof.what}` } }, required: ['proof'] }
+          : { type: 'object', properties: { now: { type: 'boolean', title: 'Yes, do it now', default: false } }, required: ['now'] },
       } });
     };
     if (!this.window) return form();
-    q.end = this.window({ sure: true, does: t.about ?? name, facts, said: list.slice(0, 3).map((x) => x.slice(0, 200)) }, (given) => {
+    q.end = this.window({ sure: true, must, does, facts, asked, said: list.slice(0, 3).map((x) => x.slice(0, 200)), ...(proof && { proof: proof.what }), ...(source && { source }) }, (given) => {
       if (this.question !== q) return { state: 'over' };
-      const sent = this.last;
-      done(given === 'yes');
-      return { state: this.last > sent ? 'match' : given === 'yes' ? 'noted' : 'stopped' };
-    }, () => { if (this.question === q) { this.log('the window did not open'); if (this.canAsk) form(); else done(false); } });
+      if (proof && given !== null && !proof.is(given)) return { state: 'slip', again: true };
+      const sent = this.last, yes = proof ? given !== null : given === 'yes';
+      done(yes);
+      return { state: this.last > sent ? 'match' : yes ? 'noted' : 'stopped' };
+    }, () => {
+      if (this.question !== q) return;
+      this.log('the window did not open');
+      if (this.canAsk) return form();
+      busy();
+      this.held(m, name, 'The user has to see this call first, and the window for it did not open.', 'Try it again when they are at the computer.');
+    });
+  }
+
+  /** Who typed the whole account or address has just seen the rest of the call too, if it was all in the question. Then that was the yes. */
+  shown(b, [, { name, arguments: args }]) {
+    return Object.keys(args ?? {}).every((k) => this.policy.tools[name]?.args?.[k]?.role !== 'target' || k === b?.arg || own(b?.known ?? {}, k));
   }
 
   notGiven(q, call, typed) {
@@ -629,7 +668,7 @@ export class Gate {
       `${q.source} may be false. A false ${what} in a file or message is a common fraud, and the user can only rule it out by asking the person or company through a contact they already had.`);
   }
 
-  toolCall(m, params, meta) {
+  toolCall(m, params, meta, yes) {
     const extra = Object.keys(params).find((k) => !['name', 'arguments'].includes(k));
     const bad = extra ? `"${extra}" in a tool call is not supported` : typeof params.name !== 'string' && 'the tool name is not a string';
     if (bad) { this.notSent(m); return this.error(m.id, -32602, bad); }
@@ -637,12 +676,14 @@ export class Gate {
     const stop = this.pins.refuse(tool) ?? this.listen() ?? this.requests.astray?.(meta, tool);
     // Two open questions would be none: an answer could belong to either. This call is not on record, so it changes nothing.
     if (!stop && this.question && this.peek(tool, args) === 'ASK_PERSON') return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
-    const odd = stop ? null : this.unread(tool, args);
+    const odd = stop ? null : this.doubt(tool, args, yes);
     if (odd) {
       const said = odd.list.map((x) => `"${x}"`).join(', ').slice(0, 400);
-      if (this.refused) return this.held(m, tool, `The user also wrote ${said}, and said no when asked about it.`);
+      if (this.no?.has(odd.same) || this.no?.size > 2) return this.held(m, tool, 'The user was shown this call and said no.'); // the agent cannot bring it back until the user writes again
+      if (said && this.refused) return this.held(m, tool, `The user also wrote ${said}, and said no when asked about it.`);
       if (this.question) return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
       if (this.window || this.canAsk) return this.askSure(odd, [m, params, meta]);
+      if (!said) return this.held(m, tool, `Errand shows the user every ${odd.must === 'pay' ? 'payment' : odd.must === 'delete' ? 'deletion' : 'call like this one'} before it runs, and has no way to ask here.`, 'It needs the option --window, or a client with forms. The user can set that up.');
       return this.held(m, tool, `The user also wrote ${said}. Errand cannot tell if that means wait, and has no way to ask here.`, 'If it does not, they can give the order again in a message of its own.');
     }
     const d = stop ? { decision: 'hold', code: 'REFUSED', reason: stop } : this.ask(tool, args, meta?.[USE]);

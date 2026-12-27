@@ -6,12 +6,13 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_POLICY, Store, loadPolicy, runHook } from '../src/hook.js';
+import { noQuestion } from '../fixture/no-question.js';
 import { Gate, Journal, SessionRequests } from '../src/mcp.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 30_000 }, fn);
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const BIN = here('../bin/errand.js'), POLICY = here('../policies/office.json');
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-link-'));
+const BIN = here('../bin/errand.js');
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-link-')), POLICY = noQuestion(TMP);
 nodeTest.after(() => fs.rmSync(TMP, { recursive: true, force: true }));
 // The setup of examples/mcp/README.md: the hook lets every call to this server through, and the proxy decides.
 const HOOK = path.join(TMP, 'hook.json');

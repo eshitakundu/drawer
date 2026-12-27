@@ -253,7 +253,7 @@ The hook runs as the same user as Claude, and its checks on shell commands compa
 
 ### A value from the user's own records
 
-If an invoice itself names the wrong account, and the user said to pay that invoice, Errand pays it: the value came from the source the user pointed at. For an argument where that is not good enough, the policy can say `"ask": true`. The source may then suggest a value, but nothing runs until the user gives the same value from somewhere else, such as an earlier statement.
+If an invoice itself names the wrong account, and the user said to pay that invoice, the rules allow it: the value came from the source the user pointed at. The MCP proxy shows the user the account and its source first, but cannot say that it is wrong. For an argument where that is not good enough, the policy can say `"ask": true`. The source may then suggest a value, but nothing runs until the user gives the same value from somewhere else, such as an earlier statement.
 
 `session.blank()` says what to ask, and never what the source gave: `{ request, tool, known, arg, source }`. `session.supply(answer)` compares the user's answer with it in code. Part of an account is not enough, and three wrong answers close the order. An account the user wrote in the request is not asked for again.
 
@@ -272,6 +272,7 @@ The idea is older than AI agents: [link checks where people retype the site they
 - The user's words come from a file, or with `--claude-session` from what the hook recorded in the Claude Code session that started the proxy. Then each call must also be one the hook let through in that session, for the same tool, and once. If not, it is held.
 - In a request file, adding a line is a new message. If earlier lines change, or the last line has no line end yet, every call is held.
 - What ran, what was read and how each call ended are written down, and a call before it is sent. If the proxy starts again with the same file, it goes on from there: those actions stay used up and stay on the receipt. Saving the file again makes it a new request. Proxies on the same request share this record, and one with another policy is refused. An answer that cannot be written down is not passed on.
+- A payment or a deletion that the rules allow still waits for the user's yes, in the window or on the client's form. For a payment, the yes is the last 4 characters of the account, or else the amount. The words may have changed while the window was open, so the call is checked again after the yes. A no is kept in the record, also over a restart, until the user writes again. `confirm` in the policy sets it for one tool.
 - A held call gets an error result, and the server never sees it. An allowed call is written out again from what was checked.
 - An error from the server itself, such as a time-out, leaves the action `unconfirmed`. So does an answer that is not a proper tool result. A result marked `isError` makes it `failed`.
 - Each tool's description is recorded the first time. A tool that changes, or appears later, is blocked.

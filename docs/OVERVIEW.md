@@ -186,6 +186,7 @@ The [policy](../policies/office.json) lists your tools and says which arguments 
 ## Limitations
 
 - **Reading your request is the weakest part.** The slip writer is a set of rules for plain English. It leaves out much of what people ask for, and a model helps only in part. Five models from two makers were tested, one run each. It can still miss a condition, or pasted text that looks like an order.
+- **A payment or a deletion is shown only by the MCP proxy.** It waits there for your yes. As a library, your application has to ask. The Claude Code hook asks about a deletion only if you did not ask for it.
 - **It can miss that you took a message back.** "Cancel the email" and "use bob@acme.com instead" work. A short later message that Errand does not understand closes an open email order, and you have to ask again. A longer one, or a remark in the same message as the order, can be missed, and the email may still go out to the person you named. In our last list, first run, 12 of 24 messages that were taken back, changed or meant for later got through. The 8 payments and deletions in it were all held.
 - **"Do not …" was misread until a review found it.** "Don't send the money" stopped an email and not the payment. Now a refusal closes every open order, unless it is about the text ("don't mention the price") or names one kind of action ("don't email her").
 - **In Claude Code, "don't" works from a list** of kinds of command: push, commit, install, deploy, publish, delete, merge, rebase, reset, migrations, sudo, restarts, killing processes, pull requests, servers, databases, production, throwing changes away, or running and changing anything. "Leave the dist folder alone" is missed.
@@ -193,9 +194,9 @@ The [policy](../policies/office.json) lists your tools and says which arguments 
 - **It does not check the currency.** The default `pay` tool has no argument for it, so an order in EUR also covers the same amount in USD.
 - **Text in quotes is not binding.** `Email bob@acme.com "Hello"` lets the agent write another text to Bob.
 - **It has no clock.** What you want done at another time is held, and you have to ask again then. An unusual way to say it, such as "at half past nine", is missed for messages.
-- **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for one kind of question, a value from your own records. Otherwise, and in the Claude Code hook, the agent still does.
+- **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for three: a value from your own records, a payment or deletion, and a sentence it cannot read. Otherwise, and in the Claude Code hook, the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
-- **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt, unless the policy asks you for the account. That is off by default, and it fails if you copy the value from the same file.
+- **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt. The MCP proxy shows you the account first, and you have to notice. The policy can ask you for the account instead. That is off by default, and it fails if you copy the value from the same file.
 - **Paraphrased secrets get through**, to the person you named.
 - **Planted links get through if you ask for the links.** Errand checks where a link came from, not whether it is safe.
 - **It can be stalled.** An attacker who adds a second account to an invoice holds up the payment until you name the right one.

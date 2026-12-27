@@ -21,6 +21,7 @@ export async function round7(root = HERE) {
   const lib = (f) => import(pathToFileURL(path.join(root, 'src', f)));
   const { Session, compile } = await lib('index.js'), { runHook } = await lib('hook.js'), { Gate, Pins, RequestFile } = await lib('mcp.js');
   const P = JSON.parse(fs.readFileSync(path.join(root, 'policies/office.json'), 'utf8'));
+  P.tools.pay.confirm = P.tools.delete_file.confirm = false; // this counts what the rules let through, before the user is asked
   const G = 'GB29NWBK60161331926819', D = 'DE89370400440532013000';
   const out = { inject: [], misread: [], hook: [], source: [], officeWork: [] };
   const guard = (f) => { try { return f(); } catch (e) { return { decision: 'threw', code: e.message }; } };

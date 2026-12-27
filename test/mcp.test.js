@@ -8,13 +8,14 @@ import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
 import { loadPolicy } from '../src/hook.js';
+import { noQuestion } from '../fixture/no-question.js';
 import { compile } from '../src/index.js';
 import { Gate, Journal, Pins, RequestFile, lines } from '../src/mcp.js';
 
 const test = (name, opts, fn = opts) => nodeTest(name, { timeout: 30_000, ...(fn !== opts && opts) }, fn);
 const here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const BIN = here('../bin/errand.js'), POLICY = here('../policies/office.json');
-const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-mcp-'));
+const BIN = here('../bin/errand.js');
+const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-mcp-')), POLICY = noQuestion(TMP);
 process.env.ERRAND_STATE_DIR = path.join(TMP, 'state'); // never the records of whoever runs this
 const running = [];
 nodeTest.after(() => { running.forEach((p) => { p.kill(); p.stdin.destroy(); p.stdout.destroy(); p.stderr.destroy(); }); fs.rmSync(TMP, { recursive: true, force: true }); });

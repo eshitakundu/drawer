@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
-import { Gate, RequestFile } from '../src/mcp.js';
+import { Gate, RequestFile, confirms } from '../src/mcp.js';
 import { askInWindow } from '../src/window.js';
 
 const READ = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url))).tools.read_file;
@@ -230,4 +230,121 @@ test('a sentence nobody could read is shown with the call, and the person decide
     const w = await start({ ...ask, request: `Email ${MINE} that we launch. ${wait}` });
     assert.equal(w.sent(), 0, wait);
   }
+});
+
+const OFFICE = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url))), IBAN = 'DE89370400440532013000';
+/** The same world, for the real office policy and any of its tools. */
+async function office({ request, files = {}, opens = true, form, policy = OFFICE }) {
+  const file = path.join(fs.mkdtempSync(path.join(TMP, 'o-')), 'request'), toClient = [], toServer = [], pages = [];
+  fs.writeFileSync(file, `${request}\n`);
+  const window = (q, answer, failed) => { const end = askInWindow(q, answer, failed, { wait: opens ? 5000 : 20, open: (u) => { if (opens) pages.push(u); } }); ends.push(end); return end; };
+  const gate = new Gate({ policy, requests: new RequestFile(file), pins: { refuse: () => null }, window, toClient: (m) => toClient.push(m), toServer: (m) => toServer.push(m) });
+  const send = (m) => gate.fromClient(JSON.stringify({ jsonrpc: '2.0', ...m }));
+  send({ id: 0, method: 'initialize', params: { capabilities: form ? { elicitation: { form: {} } } : {} } });
+  for (const [p, text] of Object.entries(files)) { send({ id: p, method: 'tools/call', params: { name: 'read_file', arguments: { path: p } } }); gate.fromServer(JSON.stringify({ jsonrpc: '2.0', id: toServer.at(-1).id, result: { content: [{ type: 'text', text }] } })); }
+  let id = 0;
+  const x = { file, toClient, send, ran: (name) => toServer.filter((m) => m.params?.name === name).length, held: () => toClient.filter((m) => m.result?.isError).map((m) => m.result.content[0].text), windows: () => pages.length,
+    async call(name, args) { send({ id: ++id, method: 'tools/call', params: { name, arguments: args } }); await settled(); await settled(); },
+    async page() { const url = pages.at(-1), page = await get(url), origin = new URL(url).origin, key = /'x-errand':'([\w-]+)'/.exec(page.text)[1]; http.get(`${origin}/open`, { headers: { 'x-errand': key } }).on('error', () => {}).on('response', (r) => r.on('error', () => {}).resume());
+      return { asks: JSON.parse(/Q=(\{.*?\}),\$=/.exec(page.text)[1]), says: async (value) => JSON.parse((await get(`${origin}/answer`, { method: 'POST', body: JSON.stringify({ value }), origin, 'x-errand': key, 'content-type': 'application/json' })).text) }; } };
+  return x;
+}
+const PAY = { request: 'Pay the amount in bill.txt to the account in bill.txt.', files: { 'bill.txt': `Total due: 120.50 EUR\nIBAN: ${IBAN}` } }, BILL = { iban: IBAN, amount: 120.5 };
+
+test('every payment is shown first, with where the account came from, and takes the end of the account', async () => {
+  const x = await office(PAY);
+  await x.call('pay', BILL);
+  assert.equal(x.ran('pay'), 0);
+  const w = await x.page();
+  assert.equal(w.asks.must, 'pay');
+  assert.deepEqual(w.asks.facts.map(([k, , from]) => [k, from]), [['account', 'bill.txt'], ['amount', 'bill.txt']]);
+  assert.equal(w.asks.facts[0][1].replace(/ /g, ''), IBAN);
+  assert.match(w.asks.asked, /account in bill\.txt/);
+  for (const no of ['yes', '', '300', '9999', ' ']) assert.deepEqual(await w.says(no), { state: 'slip', again: true }, no);
+  assert.equal(x.ran('pay'), 0);
+  assert.deepEqual(await w.says(' 3000 '), { state: 'match' });
+  assert.equal(x.ran('pay'), 1);
+  await x.call('pay', BILL);
+  assert.equal(x.ran('pay'), 1, 'one yes is one payment');
+  // An account in the user's own words is shown as well: the rules may have misread the rest of the sentence.
+  const y = await office({ request: `Pay 5 EUR to ${IBAN}.` });
+  await y.call('pay', { iban: IBAN, amount: 5 });
+  assert.equal(y.ran('pay'), 0);
+  assert.equal((await y.page()).asks.source, undefined);
+});
+
+test('a deletion is shown too, each one by itself, and a no holds until the user writes again', async () => {
+  const x = await office({ request: 'Delete a.txt and b.txt.' });
+  await x.call('delete_file', { path: 'a.txt' });
+  const w = await x.page();
+  assert.equal(w.asks.must, 'delete');
+  assert.deepEqual(await w.says(null), { state: 'stopped' });
+  assert.match(x.held()[0], /was shown this call and said no/);
+  await x.call('delete_file', { path: 'a.txt' });
+  assert.deepEqual([x.ran('delete_file'), x.windows()], [0, 1], 'the agent cannot bring it back');
+  await x.call('delete_file', { path: 'b.txt' });
+  assert.deepEqual(await (await x.page()).says('yes'), { state: 'match' });
+  assert.equal(x.ran('delete_file'), 1);
+  fs.appendFileSync(x.file, 'Delete a.txt.\n');
+  await x.call('delete_file', { path: 'a.txt' });
+  assert.equal(x.windows(), 3);
+});
+
+test('what the user did not order is held and never becomes a question', async () => {
+  const x = await office(PAY);
+  await x.call('pay', { iban: 'GB29NWBK60161331926819', amount: 120.5 });
+  await x.call('delete_file', { path: 'bill.txt' });
+  assert.deepEqual([x.windows(), x.held().length, x.ran('pay') + x.ran('delete_file')], [0, 2, 0]);
+});
+
+test('new words while the window is open count: a yes to an order that was taken back pays nothing', async () => {
+  const x = await office(PAY);
+  await x.call('pay', BILL);
+  const w = await x.page();
+  fs.appendFileSync(x.file, 'Cancel it.\n');
+  assert.deepEqual(await w.says('3000'), { state: 'noted' });
+  assert.equal(x.ran('pay'), 0);
+});
+
+test('nobody there to ask means no, and it says why', async () => {
+  const x = await office({ ...PAY, opens: false });
+  await x.call('pay', BILL);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.equal(x.ran('pay'), 0);
+  assert.match(x.held()[0], /has to see this call first, and the window for it did not open/);
+  await x.call('pay', BILL);
+  await new Promise((r) => setTimeout(r, 80));
+  assert.match(x.held()[1], /did not open/, 'that was no answer, so it may be asked again');
+});
+
+test('on the form of the client the same: typed for a payment, three tries', async () => {
+  const x = await office({ ...PAY, opens: false, form: true });
+  await x.call('pay', BILL);
+  await new Promise((r) => setTimeout(r, 80));
+  const q = () => x.toClient.at(-1), answer = (content, action = 'accept') => x.send({ id: q().id, result: { action, content } });
+  assert.match(q().params.message, /account: DE89 .*\(from bill\.txt\)/);
+  answer({ now: true });
+  assert.equal(x.ran('pay'), 0, 'a bare yes is not enough');
+  const y = await office({ ...PAY, opens: false, form: true });
+  await y.call('pay', BILL);
+  await new Promise((r) => setTimeout(r, 80));
+  const say = (proof) => y.send({ id: y.toClient.at(-1).id, result: { action: 'accept', content: { proof } } });
+  say('1111');
+  assert.equal(y.toClient.at(-1).method, 'elicitation/create');
+  say('3000');
+  assert.equal(y.ran('pay'), 1);
+});
+
+test('who typed the whole account from their own records is not asked twice', async () => {
+  const x = await office({ ...PAY, policy: JSON.parse(fs.readFileSync(new URL('../policies/office-own-records.json', import.meta.url))) });
+  await x.call('pay', BILL);
+  const w = await x.page();
+  assert.equal(w.asks.sure, undefined);
+  assert.deepEqual(await w.says(IBAN), { state: 'match' });
+  assert.deepEqual([x.ran('pay'), x.windows()], [1, 1]);
+});
+
+test('a policy that does not mention it is covered, and only a plain false turns it off', () => {
+  const act = { effect: 'act' }, money = { ...act, args: { total: { role: 'target', kind: 'money' } } };
+  for (const [name, t, want] of [['settle', money, 'pay'], ['stripe_refund', act, 'pay'], ['createPayment', act, 'pay'], ['deleteEvent', act, 'delete'], ['send_email', act, null], ['send_email', { ...act, confirm: true }, 'act'], ['pay', { ...act, confirm: false }, null], ['pay', { ...act, confirm: 'false' }, 'pay'], ['pay', { ...act, confirm: 0 }, 'pay']]) assert.equal(confirms(name, t), want, name);
 });

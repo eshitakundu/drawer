@@ -5,6 +5,7 @@
       "args": [
         "/opt/errand/bin/errand.js",
         "mcp",
+        "--window",
         "--policy",
         "/opt/errand/policies/office.json",
         "--request-file",

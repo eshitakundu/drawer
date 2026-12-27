@@ -7,9 +7,10 @@ import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { DEFAULT_POLICY, loadPolicy, runHook } from '../src/hook.js';
+import { noQuestion } from '../fixture/no-question.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 30_000 }, fn), here = (p) => fileURLToPath(new URL(p, import.meta.url));
-const BIN = here('../bin/errand.js'), POLICY = here('../policies/office.json'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-left-'));
+const BIN = here('../bin/errand.js'), TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-left-')), POLICY = noQuestion(TMP);
 const running = new Set(); // a failed test must not leave a proxy behind
 nodeTest.after(async () => { for (const p of running) { p.stdin.end(); await p.ended; } fs.rmSync(TMP, { recursive: true, force: true }); });
 const HOOK = path.join(TMP, 'hook.json'), SERVER = path.join(TMP, 'server.mjs');

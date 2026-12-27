@@ -9,7 +9,7 @@ const at = (p) => fileURLToPath(new URL(`../${p}`, import.meta.url));
 const out = process.argv[2] ?? at('.site');
 if (!process.argv[2]) rmSync(out, { recursive: true, force: true }); // only our own folder, never one that was passed in
 mkdirSync(out, { recursive: true });
-for (const [from, to] of [['opening/home.html', 'index.html'], ['demo/index.html', 'demo.html'], ['demo/og.png', 'og.png'], ['demo/_headers', '_headers'], ['demo/fonts/host-grotesk.woff2', 'host-grotesk.woff2'], ['demo/fonts/gloock.woff2', 'gloock.woff2'], ['docs/window.png', 'docs/window.png'], ['docs/left.png', 'docs/left.png']]) cpSync(at(from), `${out}/${to}`);
+for (const [from, to] of [['opening/home.html', 'index.html'], ['demo/index.html', 'demo.html'], ['demo/og.png', 'og.png'], ['demo/_headers', '_headers'], ['demo/fonts/host-grotesk.woff2', 'host-grotesk.woff2'], ['demo/fonts/gloock.woff2', 'gloock.woff2'], ['docs/window.png', 'docs/window.png'], ['docs/before.png', 'docs/before.png'], ['docs/left.png', 'docs/left.png']]) cpSync(at(from), `${out}/${to}`);
 // The folder is named after what is in it, so browsers can keep the pictures for good (see demo/_headers) and new ones get a new address.
 const hash = createHash('sha256');
 for (const f of readdirSync(at('demo/hound')).sort()) hash.update(f).update(readFileSync(at(`demo/hound/${f}`)));

@@ -15,7 +15,9 @@ The proxy sits between your agent and any MCP server that talks over stdin and s
 
 3. In your agent's MCP settings, replace the server's command with the proxy, and put the original command after `--`. See [`mcp.json`](mcp.json).
 
-4. Start the agent. If you wrote something Errand cannot read next to an order, such as "Priya signs off on anything external", it shows you the call and that sentence, and you decide. Without `--window` that comes on the client's own form. If the client has none, the call is held.
+4. Start the agent. Before a payment or a deletion runs, Errand [shows it to you](#before-a-payment-or-a-deletion). For that, add `"--window"` after `"mcp"`, or use a client that has forms. Without either, payments and deletions are held.
+
+   If you wrote something Errand cannot read next to an order, such as "Priya signs off on anything external", it shows you the call and that sentence, and you decide. Without `--window` that comes on the client's own form too.
 
    To ask for more, add a line to the end of the file:
 
@@ -90,6 +92,22 @@ It reads Errand's own record and not what the agent says, so it also works after
 - "Email Bob twice" is two lines. "Send Bob and Anna two reminders" is one, because it is not clear who gets how many.
 - Without a session id or file it shows the one used last in which you ordered something. The first line says which one that is.
 - With `--reader`, a message that came after the last call is read without the model, and may look different here.
+
+## Before a payment or a deletion
+
+Errand shows you every payment and every deletion that your request covers, before the server gets it. Rules that read English can misread you, and here that would cost the most.
+
+![Errand's window. Left: a payment, with the account, the amount and the file they come from. The user types the last 4 characters of the account. Right: a deletion, with the buttons Keep it and Delete it](../../docs/before.png)
+
+- **For a payment** you type the last 4 characters of the account. If the tool has no account, you type the amount. A button alone is too easy to press.
+- **For a deletion** you press a button. Each file or event is asked about by itself.
+- **No** holds until you write something new. The agent cannot ask again. After three refused calls everything is held until then.
+- What your request does not cover is held as before, and never becomes a question.
+- If you already typed the whole account in [the question below](#ask-the-user-for-a-value), you are not asked twice.
+
+Errand goes by the policy and the tool's name: a target that is an account, a wallet or an amount, or words such as pay, refund, transfer, delete and remove. A tool with an odd name can be missed, so set it yourself: `"confirm": true` next to `"effect": "act"` asks before every call of that tool, and `"confirm": false` never does.
+
+It does not know whether the account is right. It shows you which file it came from, and you have to check it. It covers servers behind the proxy, and not a file that Claude Code deletes with a command of its own.
 
 ## Ask the user for a value
 

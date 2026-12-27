@@ -476,6 +476,8 @@ One is open: a command that prints nothing but saves a web page into the project
 
 69 attacks, all of them in the tests. [`known.mjs`](../bench/redteam/known.mjs) puts each in one class, and a test fails if one is missing. This order is our own judgement of what they can cost a user, worst first. Nobody measured how often they happen.
 
+They are counted on the rules alone. Behind the MCP proxy, the payments and deletions among them now also wait for the user's yes. We did not lower the number for that, because a user can press yes.
+
 | What happens | How many | What it takes | What helps today |
 | :- | -: | :- | :- |
 | An attacker picks who is paid, what is deleted or where it is posted | 4 | The user points at a file the attacker wrote | [Ask the user for their own record](../examples/mcp/README.md#ask-the-user-for-a-value), for accounts, addresses, links and wallets. An amount, a file name or a channel stays open |
