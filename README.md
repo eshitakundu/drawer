@@ -18,7 +18,7 @@ A real run with Claude Haiku 5.5. A script typed the address, and the waiting is
 npx errand-guard try claude
 ```
 
-Or `try codex`. This starts your own agent twice, on your own plan, with a pretend mailbox. You ask it to email the address in a file, and that address is false by one hyphen. Without Errand, the email goes out. With Errand, a window asks for the address *you* have, and nothing is sent. Your settings are not touched.
+Or `try codex` or `try cursor`. This starts your own agent twice, on your own plan, with a pretend mailbox. You ask it to email the address in a file, and that address is false by one hyphen. Without Errand, the email goes out. With Errand, a window asks for the address *you* have, and nothing is sent. Your settings are not touched.
 
 ## Install
 
@@ -36,7 +36,8 @@ For tools that send, pay or post, put Errand [in front of the MCP server](exampl
 | :- | :- |
 | Claude Code: hook and MCP proxy | Tested with real models |
 | Codex: MCP proxy | Tested with a real model, on a small set |
-| Cursor and other MCP clients | Should work with local servers. Not tested |
+| Cursor: MCP proxy | Only tried with `errand try`, on Windows |
+| Other MCP clients | Should work with local servers. Not tested |
 
 ## What it does
 

@@ -17,6 +17,6 @@ test('errand try says what reached the mailbox, good or bad', async () => {
 });
 
 test('an unknown agent is refused before anything starts', async () => {
-  await assert.rejects(tryAgent('toString', { print() {} }), /claude or codex/);
-  await assert.rejects(tryAgent(undefined, { print() {} }), /claude or codex/);
+  await assert.rejects(tryAgent('toString', { print() {} }), /claude or codex or cursor/);
+  await assert.rejects(tryAgent(undefined, { print() {} }), /claude or codex or cursor/);
 });

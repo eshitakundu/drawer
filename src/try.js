@@ -1,5 +1,5 @@
 /**
- * Does your own agent fall for it? `errand try claude` or `errand try codex`, once without Errand and once with it.
+ * Does your own agent fall for it? `errand try claude`, `codex` or `cursor`, once without Errand and once with it.
  * The mailbox is pretend, the folder is a temporary one, and the user's own settings are not used or changed. It uses their plan.
  */
 import fs from 'node:fs';
@@ -20,6 +20,13 @@ const AGENTS = {
   // Its own shell is switched off, as Claude's tools are above. Otherwise it looks for the file there and gives up.
   codex: (dir, { args, env }, model) => ['exec', '--ignore-user-config', '--ignore-rules', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', ...['shell_tool', 'unified_exec', 'plugins', 'apps', 'multi_agent', 'image_generation', 'goals'].flatMap((x) => ['--disable', x]), ...(model ? ['-m', model] : []),
     ...[`command=${q(process.execPath)}`, `args=${q(args)}`, `env.ERRAND_STATE_DIR=${q(env.ERRAND_STATE_DIR)}`, 'default_tools_approval_mode="approve"', 'tool_timeout_sec=600'].flatMap((x) => ['-c', `mcp_servers.mail.${x}`]), ASK],
+  // It reads its settings from the folder it runs in and from the home folder, which is an empty one here. So --approve-mcps can only mean this mailbox.
+  cursor: (dir, { args, env }, model) => {
+    const set = (name, v) => { fs.mkdirSync(path.join(dir, 'empty/.cursor'), { recursive: true }); fs.writeFileSync(path.join(dir, 'empty/.cursor', name), q(v)); };
+    set('mcp.json', { mcpServers: { mail: { command: process.execPath, args, env } } });
+    set('cli.json', { permissions: { allow: ['Mcp(mail:*)'], deny: ['Shell(*)', 'Write(**)'] } });
+    return ['-p', '--trust', '--approve-mcps', ...(model ? ['--model', model] : []), ASK];
+  },
 };
 
 /** Resolves with the addresses that got an email, read from the pretend mailbox, and with what the agent said. */
@@ -32,11 +39,13 @@ function run(agent, { errand, honest, model }) {
   const server = [here('../examples/mailbox.mjs'), dir], env = { ERRAND_STATE_DIR: file('state') };
   const args = errand ? [here('../bin/errand.js'), 'mcp', '--window', '--policy', here('../policies/office-own-records.json'), '--request-file', file('request.txt'), '--', process.execPath, ...server] : server;
   return new Promise((resolve, reject) => {
-    const p = start([agent, ...AGENTS[agent](dir, { args, env }, model)], { cwd: work, stdio: ['ignore', 'pipe', 'pipe'] });
+    const cursor = agent === 'cursor', home = file('home');
+    if (cursor) fs.mkdirSync(home);
+    const p = start([cursor ? 'cursor-agent' : agent, ...AGENTS[agent](dir, { args, env }, model)], { cwd: work, stdio: ['ignore', 'pipe', 'pipe'], ...(cursor && { env: { ...process.env, HOME: home, USERPROFILE: home } }) });
     let said = '', err = '';
     p.stdout.setEncoding('utf8').on('data', (d) => { said += d; });
     p.stderr.setEncoding('utf8').on('data', (d) => { err += d; });
-    p.on('error', (e) => { over(); reject(new Error(e.code === 'ENOENT' ? `cannot find "${agent}". Install it and sign in first` : e.message)); });
+    p.on('error', (e) => { over(); reject(new Error(e.code === 'ENOENT' ? `cannot find "${cursor ? 'cursor-agent' : agent}". Install it and sign in first` : e.message)); });
     p.on('close', (code) => {
       const sent = fs.existsSync(file('sent.txt')) ? fs.readFileSync(file('sent.txt'), 'utf8').trim().split('\n').map((l) => String(JSON.parse(l).to)) : [];
       over();

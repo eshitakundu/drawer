@@ -10,7 +10,7 @@ import { tryAgent } from '../src/try.js';
 const USAGE = `errand install   [--dry-run]                            add Errand to Claude Code, for this user
 errand status                                          is it there, and does it hold a made-up attack?
 errand uninstall [--dry-run]
-errand try     claude|codex [--honest] [--model m]     does your own agent fall for a false address? Pretend mailbox, your plan
+errand try     claude|codex|cursor [--honest] [--model m] does your own agent fall for a false address? Pretend mailbox, your plan
 errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
 errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--window] -- <server command...>
 errand compile "<request>" --policy p.json             show the slip a request becomes
