@@ -137,7 +137,7 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L598) runs just before a tool would.
+[`Session.call()`](../src/core.js#L622) runs just before a tool would.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -177,39 +177,39 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L586) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L728) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L745) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L755) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L704) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L681) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L697) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L687) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L869) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L900) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L667) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L669) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L672) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L573) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L567) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L842) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L610) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L755) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L764) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L782) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L731) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L707) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L679) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L714) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L896) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L927) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L682) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L693) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L696) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L597) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L591) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L869) |
 
 The hook adds its own:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L699) |
-| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L714) |
-| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L732) |
-| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L733) |
-| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L648) |
-| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L644) |
-| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L630) |
-| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L665) |
-| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L662) |
-| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L660) |
-| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L653) |
-| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L179) |
+| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L851) |
+| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L865) |
+| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L900) |
+| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L901) |
+| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L782) |
+| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L796) |
+| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L779) |
+| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L817) |
+| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L814) |
+| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L812) |
+| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L805) |
+| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L188) |
 
 ## Claude Code hook
 
