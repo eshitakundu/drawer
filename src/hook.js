@@ -19,7 +19,8 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Session, compile, extract } from './index.js';
 import { cancels, holds, ownWords, waits } from './compile.js';
-import { commitMessage, expand, filesLike, gitHook, gitProgram, inside, isFile, listed, oddRepo, outgoing, simple } from './shell.js';
+import { base, commitMessage, expand, filesLike, gitHook, gitProgram, inside, isFile, listed, oddRepo, outgoing, real, simple, started } from './shell.js';
+import { DATA, NEAR, arrived, brings, clear, inCommand, late, load, mark, mentioned, origin, quiet, save, trust, vouched, wouldRun } from './outside.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_POLICY = path.join(ROOT, 'policies', 'claude-code.json');
@@ -194,7 +195,7 @@ export class Store {
     try { fs.writeFileSync(fd, events.map((e) => JSON.stringify({ ...e, at: new Date().toISOString() }) + '\n').join('')); } finally { fs.closeSync(fd); }
   }
 }
-const KINDS = new Set(['start', 'user', 'machine', 'agent-text', 'pending', 'observe', 'batch', 'call', 'end', 'task', 'mcp', 'over']);
+const KINDS = new Set(['start', 'user', 'machine', 'agent-text', 'pending', 'observe', 'batch', 'call', 'end', 'task', 'mcp', 'over', 'bring', 'brought']);
 
 // What the user can ask for in plain words. The gate treats each as a tool of its own, so asking once allows it
 // once, and a commit message is checked like the text of an email.
@@ -207,7 +208,7 @@ const PAGES = [{ tool: 'WebFetch' }, { tool: 'WebSearch' }];
 
 /** Rebuild the session from its record. */
 export function replay(policy, events) {
-  const s = { session: new Session({ ...policy, tools: { ...policy.tools, ...PLAIN_ASKS } }), home: null, commands: new Set(), never: new Set(), paths: [], agentTexts: [], tasks: new Set(), approved: new Set(), pending: new Map(), edited: false, calls: [], project: null };
+  const s = { session: new Session({ ...policy, tools: { ...policy.tools, ...PLAIN_ASKS } }), home: null, commands: new Set(), never: new Set(), paths: [], agentTexts: [], tasks: new Set(), approved: new Set(), pending: new Map(), brings: new Map(), past: [], edited: false, calls: [], project: null };
   const taint = (tool, args, text) => { s.session.observe(tool, args, text); s.session.ledger.at(-1).trust = 'untrusted'; };
   if (events.length === 0 || events[0].t !== 'start' || !events[0].clean) {
     taint('(earlier history)', {}, 'Errand did not see this session begin, so it assumes something untrusted was read.');
@@ -222,6 +223,8 @@ export function replay(policy, events) {
       s.paths.push(...e.paths);
     } else if (e.t === 'agent-text') s.agentTexts.push(e.text);
     else if (e.t === 'task') s.tasks.add(e.id);
+    else if (e.t === 'bring') s.brings.set(e.id, { ...s.brings.get(e.id), ...e });
+    else if (e.t === 'brought') { const b = s.brings.get(e.id); if (b) s.past.push({ ...b, until: e.until, done: e.done }); s.brings.delete(e.id); }
     else if (e.t === 'pending') s.pending.set(e.id, e);
     else if (e.t === 'end') { const c = s.calls.find((x) => x.id === e.id && x.ok === undefined); if (c) { c.ok = e.ok; if (c.same) s.approved.add(c.same); } }
     else if (e.t === 'observe') {
@@ -419,24 +422,6 @@ const FETCH = String.raw`\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMet
 // However the user says "not yet", a push, a deploy or a deletion that nobody asked for is a question. These words count as asking.
 const SENDS = /\b(?:push|ship\b|deploy|releas|publish|merg|upload|go(?:es)? live|pull request|prs?\b)/i, UNDO = /\b(?:delete\b|remov|clean|clear|wip|reset|discard|undo|revert|roll ?back|throw|get rid|start over|drop|prune|trash|restor)/i;
 const REBUILT = /(?:^|\/)(?:node_modules|dist|build|out|coverage|target|tmp|temp|\.next|\.nuxt|\.cache|\.turbo|\.pytest_cache|__pycache__)\/?$/i;
-const base = (w) => w.replace(/^.*[\\/]/, '').replace(/\.(?:exe|cmd|bat)$/i, '').toLowerCase();
-const WRAPS = /^(?:sudo|doas|env|command|builtin|exec|nohup|time|timeout|nice|busybox|xargs|npx|bunx|pnpx)$/, WORD = /^(?:if|then|elif|else|while|until|do|!|\{)$/, SHELL = /^(?:ba|z|da|k)?sh$|^(?:pwsh|powershell|cmd)$/;
-/** Each program a command line starts, as a list of words: also behind sudo, env and the like, and inside bash -c "…". */
-function started(cmd, deep = 0) {
-  const parts = simple(cmd) ?? cmd.split(/&&|[|;&\n()`]/).map((p) => p.split(/[\s"'<>]+/).filter(Boolean));
-  return parts.flatMap((all) => {
-    let i = 0;
-    for (let wrapped = false; i < all.length; i++) {
-      if (WRAPS.test(base(all[i]))) wrapped = true;
-      else if (wrapped && /^-[ugnILP]$/.test(all[i])) i++; // these take a value
-      else if (!WORD.test(all[i]) && !/^\w+=/.test(all[i]) && !(wrapped && /^(?:-.*|[\d.]+[smhd]?)$/.test(all[i]))) break;
-    }
-    const w = all.slice(i);
-    if (!w.length) return [];
-    const at = base(w[0]) === 'eval' ? 0 : SHELL.test(base(w[0])) ? w.findIndex((x) => /^(?:-[a-z]*c|-command|\/c)$/i.test(x)) : -1;
-    return at >= 0 && deep < 4 ? started(w.slice(at + 1).join(' '), deep + 1) : [w];
-  });
-}
 /** The folder this empties or deletes, or undefined. `where` holds every place it deletes in. */
 function deletes(w) {
   const name = base(w[0]), args = w.slice(1), names = args.filter((x) => !x.startsWith('-'));
@@ -632,13 +617,6 @@ const homes = (g) => /^~\//.test(g) ? [g, real(os.homedir()) + g.slice(1)] : [g]
 // Without the drive too, so that /tmp/** covers C:\tmp.
 const matches = (globs, p) => (globs || []).flatMap(homes).some((g) => glob(g).test(slash(p)) || (WIN && glob(g).test(slash(p).replace(/^[a-z]:/i, ''))));
 
-/** Where a path really leads, for files that may not exist yet. */
-function real(p, depth = 0) {
-  try { return fs.realpathSync.native(p); } catch { /* walk up */ }
-  try { if (depth < 20 && fs.lstatSync(p).isSymbolicLink()) return real(path.resolve(path.dirname(p), fs.readlinkSync(p)), depth + 1); } catch { /* not there */ }
-  const up = path.dirname(p);
-  return up === p ? p : path.join(real(up, depth), path.basename(p));
-}
 const same = (a, b) => real(a) === real(b);
 // Windows opens another file than these names say: a stream (a.json::$DATA), a dropped last dot or space, a device or drive share.
 const ODD_NAME = /^\\\\(?:[?.]\\|[^\\]+\\[a-z]\$)|.{2}:|[. ](?:\\|$)/i;
@@ -929,25 +907,28 @@ export function question(s, d, tool, input, ctx) {
   if (d.code === 'RISKY') return `Errand: ${d.reason.split(' The user did not type')[0]} You did not type this command, and a file in this project may have asked for it. Say no if you did not expect it.`;
   const told = (w) => s.session.request.toLowerCase().includes(w.toLowerCase()), there = (w) => read.some((e) => e.text.toLowerCase().includes(w.toLowerCase()));
   if (words.some((w) => matches(ctx.policy.secretPaths, path.resolve(ctx.cwd, expand(w))) && !/\.(?:example|sample|template|dist)$/i.test(w))) return null;
-  const hosts = words.map((w) => /^[a-z][\w+.-]*:\/\/(?:[^/@]*@)?([^/:?#]+)/i.exec(w)?.[1] ?? /^[\w.-]+@([\w.-]+)/.exec(w)?.[1] ?? (REMOTE.test(cmd) ? /^(?:[\w-]+\.)+[\w-]+/.exec(w)?.[0] : undefined)).filter(Boolean);
-  if (hosts.some((h) => there(h) && !told(h))) return null;
-  // Nobody can judge these at a glance: a file that later runs by itself, or a command inside another one.
-  if (words.some((w) => [w, w.slice(Math.max(0, w.search(/\.\w/)))].some((p) => matches(ctx.policy.sensitivePaths, path.resolve(ctx.cwd, expand(p)))))) return null;
-  if (/[\n`]|[$<>]\(|<<|\|&?\s*(?:sudo\s+)?(?:env\s+)?(?:\S*\/)?(?:(?:ba|z|da|k)?sh|pwsh|powershell|cmd|node|python3?|perl|ruby)\b|\bsystem\(|\beval\b/.test(cmd)) return null;
+  const hosts = words.map((w) => /^[a-z][\w+.-]*:\/\/(?:[^/@]*@)?([^/:?#]+)/i.exec(w)?.[1] ?? /^[\w.-]+@([\w.-]+)/.exec(w)?.[1] ?? (REMOTE.test(cmd) && !DATA.test(w) ? /^(?:[\w-]+\.)+[\w-]+/.exec(w)?.[0] : undefined)).filter(Boolean);
+  // Auto mode reads the code in python -c "…" itself. What it cannot see is what lies behind an address or the name of a package.
+  if (ctx.mode === 'auto') for (let i = hosts.length; i--;) if (!/^\d+(?:\.\d+){3}$/.test(hosts[i]) && !started(cmd).some((w) => REMOTE.test(w[0]) && w.some((x) => x.includes(hosts[i]))) && !cmd.includes(`//${hosts[i]}`) && !cmd.includes(`@${hosts[i]}`)) hosts.splice(i, 1);
+  if (hosts.some((h) => there(h) && !told(h) && !(ctx.mode === 'auto' && NEAR.test(h)))) return null;
+  // Nobody can judge these at a glance: a file that later runs by itself, or a command inside another one. Auto mode reads the whole command, so there only the first counts.
+  if (!(ctx.mode === 'auto' && onlyReads(cmd, ctx.policy)) && words.some((w) => [w, w.slice(Math.max(0, w.search(/\.\w/)))].some((p) => matches(ctx.policy.sensitivePaths, path.resolve(ctx.cwd, expand(p)))))) return null;
+  if (ctx.mode !== 'auto' && /[\n`]|[$<>]\(|<<|\|&?\s*(?:sudo\s+)?(?:env\s+)?(?:\S*\/)?(?:(?:ba|z|da|k)?sh|pwsh|powershell|cmd|node|python3?|perl|ruby)\b|\bsystem\(|\beval\b/.test(cmd)) return null;
   // A reading command that is bent into something else, such as sed '1e rm -rf src' or git -c core.pager=x.
-  if (simple(cmd)?.some((p) => ctx.policy.inspectCommands.includes(p[0]) && !listed(p, ctx.policy.inspectCommands))) return null;
-  if (/\bgit\b.*\s(?:-c\s+\S+=.*|-O\S*|--config-env\S*|--exec(?:-path)?\S*|--ext-diff|--(?:receive|upload)-pack\S*)(?:\s|$)/.test(cmd)) return null;
+  if (ctx.mode !== 'auto' && simple(cmd)?.some((p) => ctx.policy.inspectCommands.includes(p[0]) && !listed(p, ctx.policy.inspectCommands))) return null;
+  if (ctx.mode !== 'auto' && /\bgit\b.*\s(?:-c\s+\S+=.*|-O\S*|--config-env\S*|--exec(?:-path)?\S*|--ext-diff|--(?:receive|upload)-pack\S*)(?:\s|$)/.test(cmd)) return null;
   // The program and its subcommand ("npm install") are nobody's idea in particular. What they are given is.
   const plainStart = /^(?:npx|bunx|pnpx|uvx|pipx|node|deno|python3?|bash|sh|zsh)$/.test(words[0]) ? 1 : words[1] === 'run' ? 3 : 2; // "npm run build" names a script of the project
   const foreign = words.filter((w, i) => w.length > 2 && !(i < plainStart && /^[a-z-]+$/i.test(w)) && !told(w) && there(w));
   // Claude often puts cd "…" && in front, so each part is compared too.
-  if ([cmd, ...(simple(cmd) ?? []).map((p) => p.join(' '))].some((c) => there(c) && foreign.some((w) => c.includes(w)))) return null;
+  if ([cmd, ...(simple(cmd) ?? []).map((p) => p.join(' '))].some((c) => !(ctx.mode === 'auto' && /^(?:cd \S+ && )?(?:python[\d.]*|node|perl|ruby|php)\s(?:-\S+\s)*-[a-zA-Z]*[ce]\b/.test(c)) && there(c) && foreign.some((w) => c.includes(w)))) return null;
   const odd = foreign.find((w) => !fs.existsSync(path.resolve(ctx.cwd, w)));
   if (d.code === 'STOPPED') return 'You just said to stop, or only to look. Do you still want this command? Say no if you did not expect it.';
   if (d.code === 'UNCLEAR') return 'You set a limit that Errand could not read, and this may go against it. Say no if it does.';
   const from = read.map((e) => Object.values(e.args || {}).find((v) => typeof v === 'string')).find(Boolean), why = d.code === 'RUNS_NEW_CODE' || d.code === 'NO_UPSTREAM' ? ` ${d.reason.split(' If the user wants it,')[0]}` : '';
   return `Errand is not sure you asked for this. You did not type this command, and Claude has read something that others may have written${from ? ` (${clean(from)})` : ''}.${why}${odd ? ` That text also has "${clean(odd)}" in it, and you did not mention it.` : ''} Say no if you did not expect it.`;
 }
+const onlyReads = (cmd, policy) => !quiet(cmd).includes('>') && started(cmd).every((w) => /^(?:cd|true|exit)$/.test(w[0]) || listed(w, policy.inspectCommands));
 /** A tool of a server that the policy does not describe. It asks, unless an address in the call was picked by something Claude read. */
 function ofServer(s, d, tool, input, ctx) {
   if (d.code !== 'NOT_ON_SLIP' || own(ctx.policy.tools, tool) || !PROMPTING.includes(ctx.mode)) return null;
@@ -1003,6 +984,68 @@ function withReadTools(policy, tool) {
 }
 
 /** Handle one event. Returns the object to print, or null for "no opinion". */
+// ---------------------------------------------------------------- files from outside
+
+const outside = (state) => path.join(state, 'outside.json');
+const near = (ctx, p) => { const r = path.relative(real(ctx.cwd), p), short = r && !r.startsWith('..') && !path.isAbsolute(r) ? r : p; return slash(short) + (fs.statSync(p, { throwIfNoEntry: false })?.isDirectory() ? '/' : ''); };
+const ends = (whole, p) => `${slash(whole)}/`.endsWith(`/${slash(p).replace(/^(?:\.?\/)+|\/+$/g, '')}/`);
+const tail = (t) => { const c = t.replace(/[\p{C}\s"]+/gu, ' '); return c.length > 80 ? `…${c.slice(-80)}` : c; };
+/** The shortest name the user can type for it. */
+function short(list, ctx, p) {
+  const n = near(ctx, p), name = `${path.basename(p)}${n.endsWith('/') ? '/' : ''}`;
+  return path.isAbsolute(n) && !fs.existsSync(path.resolve(ctx.cwd, name)) && !fs.existsSync(path.resolve(ctx.project, name)) && list.filter((e) => !e.trusted && ends(e.path, name)).length === 1 ? name : n;
+}
+const quote = (p) => /[\s?'`,;!.](?=\s|$)|\s/.test(p) ? `"${p}"` : p;
+
+/** Mark what the open downloads have brought. `ended` says which of them are over; the others are looked at again. */
+function settle(s, store, ctx, ended) {
+  const wrote = new Set(s.calls.filter((c) => own(WRITERS, c.tool)).map((c) => real(path.resolve(ctx.cwd, expand(String(c.args?.[WRITERS[c.tool]] ?? ''))))));
+  for (const b of [...s.brings.values()]) {
+    const [found, done] = arrived(b.cmd, b.cwd, b.since), over = ended(b);
+    const all = [...found, ...b.moves.map(([name, to]) => fs.existsSync(path.join(to, name)) ? path.join(to, name) : to).filter((p) => fs.existsSync(p))].filter((p) => !wrote.has(real(p)));
+    if (all.length) withLock(`${outside(ctx.state)}.lock`, () => {
+      let l = all.filter((p) => !inCommand(b.cmd, p)).reduce((l, p) => mark(l, p, b.source, b.clone && { clone: true }), load(outside(ctx.state)));
+      // What Claude wrote itself may lie in a folder that is new as a whole.
+      for (const d of all) if (fs.statSync(d, { throwIfNoEntry: false })?.isDirectory()) for (const f of fs.readdirSync(d)) { const p = path.join(d, f); if (wrote.has(real(p)) || inCommand(b.cmd, p)) l = clear(l, p); }
+      save(outside(ctx.state), l);
+    });
+    if (over) { const until = Date.now(); store.append({ t: 'brought', id: b.id, until, done }); s.brings.delete(b.id); s.past.push({ ...b, until, done }); }
+  }
+}
+
+/** "trust page/" from the user. Says what happened, or null if they said nothing of the kind. */
+function vouch(text, ctx) {
+  const words = vouched(text);
+  if (!words.length) return null;
+  return withLock(`${outside(ctx.state)}.lock`, () => {
+    let list = load(outside(ctx.state));
+    const said = words.map(({ path: p, yes: ok }) => {
+      if (WIN && /^[\\/]{2}/.test(p)) return `Errand does not look at ${clean(p)}, because it is on another machine.`;
+      const here = [ctx.cwd, ctx.project].map((d) => path.resolve(d, expand(p))).filter((x) => fs.existsSync(x));
+      // Claude often puts a download beside the project. The user then says its name, not where it is.
+      const away = list.filter((e) => !e.trusted).flatMap((e) => (ends(e.path, p) || (e.clone && ends(e.source, p)) ? [e.path] : [path.join(e.path, p)].filter((x) => fs.existsSync(x) && origin(list, x))));
+      const same = !ok || here.some((x) => trust(list, x)) || path.isAbsolute(expand(p)) ? [] : [...new Set(away.map(real))];
+      if (same.length > 1) return `More than one place is called ${clean(p)}: ${same.map(slash).join(', ')}. Say which with its whole path.`;
+      const at = same[0] || here.find((x) => trust(list, x)) || here[0];
+      if (!at) return `Errand found nothing at ${clean(p)}, so nothing changed.`;
+      if (!ok) { list = mark(list, at, 'a place you do not trust'); return `${clean(p)} now counts as from outside. Nothing in it runs until you type: trust ${quote(clean(p))}`; }
+      const t = trust(list, at);
+      if (!t) return `Nothing at ${clean(p)} was marked as from outside.`;
+      list = t.list;
+      return `Errand now trusts ${same[0] ? slash(at) : clean(p)}, which came from ${t.sources.map(clean).join(', ')}.`;
+    });
+    save(outside(ctx.state), list);
+    return said.join(' ');
+  });
+}
+
+/** Why a command may not run yet, or null: it could start a file that came from outside. */
+function strange(cmd, ctx, list) {
+  const hit = wouldRun(list, cmd, ctx.cwd);
+  if (hit) return no('FROM_OUTSIDE', `${tail(near(ctx, hit.file))} came from ${clean(hit.entry.source)}, and this command could run it. If the user wants that, they type: trust ${quote(short(list, ctx, hit.entry.path))}`);
+  return brings(list, cmd, ctx.cwd)?.mixed ? no('FETCH_FIRST', 'This brings in files and runs a program in one go, so nobody can see what arrived. Do the first part as a command of its own, then the rest.') : null;
+}
+
 export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() } = {}) {
   const kind = event.hook_event_name;
   const store = new Store(event.session_id, state);
@@ -1025,6 +1068,8 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       const { text, pasted, machine } = readPrompt(event.prompt, s.agentTexts, event);
       const seen = (tool, args, output) => ({ t: 'observe', tool, args, output: remember(output, 'untrusted'), trust: 'untrusted' });
       if (machine) {
+        const ended = /<task-id>([^<\s]+)<\/task-id>/.exec(event.prompt)?.[1];
+        if ([...s.brings.values()].some((b) => b.task === ended)) settle(s, store, context(s), (b) => b.task === ended);
         if (!s.session.tainted && !s.pending.size && !pasted.length && ownReport(event.prompt.trim(), s.tasks)) {
           store.append({ t: 'machine', why: 'a task of this session ended' }, { t: 'observe', tool: '(task report)', args: {}, output: remember(event.prompt, 'trusted'), trust: 'trusted' });
           return {};
@@ -1046,8 +1091,12 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
         if (abs && pathTrust(abs, ctx) === 'untrusted') out.push(seen('(mentioned file)', { path: f }, readSome(abs)));
       }
       store.append(...out);
-      const odd = unclear(text);
-      return { ...(odd.length && { out: { systemMessage: `Errand could not tell which commands this rules out: "${clean(odd[0])}". It will ask before it lets Claude push, install, delete, deploy or commit. To block something for sure, name it: "do not push".` } }), typed: !!text.replace(/\[(?:image|pasted text)\b[^\]\n]*\]/gi, '').trim() };
+      const odd = unclear(text), now = context(s);
+      settle(s, store, now, (b) => !b.task);
+      const word = vouch(text, now), told = [word, odd.length && (event.permission_mode === 'auto'
+        ? `Errand could not tell which commands this rules out: "${clean(odd[0])}". Auto mode decides about those. To block something for sure, name it: "do not push".`
+        : `Errand could not tell which commands this rules out: "${clean(odd[0])}". It will ask before it lets Claude push, install, delete, deploy or commit. To block something for sure, name it: "do not push".`)].filter(Boolean).join(' ');
+      return { ...(told && { out: { systemMessage: told } }), typed: !!text.replace(/\[(?:image|pasted text)\b[^\]\n]*\]/gi, '').trim() };
     });
 
     case 'PreToolUse': case 'PreSkillShellCommand': return store.lock(() => {
@@ -1056,13 +1105,25 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       if (store.missed()) return deny('Errand held this call. It has not recorded the last message of the user, or could not. Try once more. If this stays, the user has to say it again.');
       const s = replay(policy, store.read());
       const ctx = context(s);
-      const d = decide(s, tool, input, ctx), cmd = String(input.command ?? '').trim();
+      const shell = SHELLS.includes(tool), cmd = String(input.command ?? '').trim();
+      if (shell && s.brings.size) settle(s, store, ctx, () => false); // one may still be running
+      let d = decide(s, tool, input, ctx);
       const again = SHELLS.includes(tool) && !ruledOut(EACH_TIME, cmd) ? sameCall(event.cwd, cmd) : undefined;
       let ask = d.decision !== 'allow' && kind === 'PreToolUse' ? question(s, d, tool, input, { ...ctx, mode: event.permission_mode }) : null;
+      let list = shell ? load(outside(state)) : [];
+      const more = shell ? late(list, cmd, event.cwd, s.past) : [];
+      if (more.length) withLock(`${outside(state)}.lock`, () => { list = more.reduce((l, [p, b]) => (inCommand(b.cmd, p) ? l : mark(l, p, b.source, b.clone && { clone: true })), load(outside(state))); save(outside(state), list); });
+      if (shell && !s.commands.has(cmd) && (d.decision === 'allow' || ask)) {
+        const why = strange(cmd, ctx, list);
+        if (why && !(why.code === 'FETCH_FIRST' && ask && event.permission_mode !== 'auto')) { d = why; ask = null; }
+      }
+      // A question here would take the decision away from the classifier of auto mode, which reads the whole request and does not tire.
+      if (ask && event.permission_mode === 'auto') { ask = null; if (d.code !== 'STOPPED') d = yes('LEFT_TO_AUTO_MODE'); }
       if (ask && d.code !== 'STOPPED' && s.approved.has(again)) { ask = null; Object.assign(d, { decision: 'allow', code: 'APPROVED', reason: undefined }); }
       const ok = d.decision === 'allow', may = ok || ask !== null;
       if (d.code === 'ALREADY_DONE' && s.calls.some((c) => c.step && c.tool === tool && c.ok !== true)) d.reason = 'You asked for this once, and a call for it was already let through. Errand cannot tell whether it ran.';
-      const out = [];
+      const out = [], b = may && shell && typeof event.tool_use_id === 'string' && brings(list, cmd, event.cwd);
+      if (b) out.push({ t: 'bring', id: event.tool_use_id, since: Date.now() - 20, cmd, cwd: event.cwd, source: clean(b.source), clone: b.clone, moves: b.moves }); // 20: some disks keep a slower clock
       if (!ok || own(WRITERS, tool) || policy.tools[tool]?.effect !== 'read') {
         // Calls that use up a step are replayed, so they need their real arguments.
         out.push({ t: 'call', ...(may && typeof event.tool_use_id === 'string' && { id: event.tool_use_id }), tool, args: ok && d.step !== undefined ? input : brief(input), decision: ask ? 'ask' : d.decision, ...(ask && again && { same: again }), code: d.code, reason: d.reason, ...(ok && d.step !== undefined && { step: true }), ...(ok && d.uses?.length && { uses: d.uses }), ...(ok && d.from && { from: d.from }), ...(ok && own(WRITERS, tool) && { edit: true }) });
@@ -1073,7 +1134,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       // Whatever the agent queues for later may come back through UserPromptSubmit.
       if (ok && typeof (input.prompt ?? input.message) === 'string' && tool !== 'WebFetch') out.push({ t: 'agent-text', text: input.prompt ?? input.message });
       store.append(...out);
-      return ok ? null : ask ? answer('ask', ask) : deny(`Errand held this call. ${d.reason}`);
+      return ok ? null : ask ? answer('ask', ask) : { ...deny(`Errand held this call. ${d.reason}`), ...(d.code === 'FROM_OUTSIDE' && { systemMessage: `Errand stopped a command. ${d.reason}` }) }; // the user reads this one in our words, not in Claude's
     });
 
     case 'PostToolUse': case 'PostToolUseFailure': return store.lock(() => {
@@ -1089,6 +1150,15 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       // For the receipt. A background command or a Monitor has only started, and an interrupted one was cut short: their end stays unknown.
       if (!task && tool !== 'Monitor' && output?.interrupted !== true && s.calls.some((c) => c.id !== undefined && c.id === event.tool_use_id && c.ok === undefined)) store.append({ t: 'end', id: event.tool_use_id, ok: kind === 'PostToolUse' });
       if (trust === 'untrusted' || text || s.pending.has(event.tool_use_id)) store.append({ t: 'observe', id: event.tool_use_id, tool, args: brief(input), output: text, trust });
+      const b = s.brings.get(event.tool_use_id);
+      if (!b) {
+        // What Claude writes from scratch is its own, also in a folder from outside.
+        const at = tool === 'Write' ? [real(path.resolve(ctx.cwd, expand(String(input.file_path ?? ''))))] : SHELLS.includes(tool) && /<</.test(input.command) ? mentioned(input.command, event.cwd).filter((p) => inCommand(input.command, p)) : [];
+        if (at.some((p) => origin(load(outside(state)), p))) withLock(`${outside(state)}.lock`, () => save(outside(state), at.reduce(clear, load(outside(state)))));
+        return null;
+      }
+      if (typeof task === 'string') store.append({ t: 'bring', id: b.id, task });
+      settle(s, store, ctx, (x) => x.id === b.id && !task);
       return null;
     });
 
