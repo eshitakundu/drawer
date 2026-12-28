@@ -14,7 +14,16 @@
         }
       }
     },
-    "trusted_context": { "effect": "read", "output": "trusted", "private": false, "args": { "source": { "role": "ignore" } } },
+    "trusted_context": {
+      "effect": "read",
+      "output": "trusted",
+      "private": false,
+      "args": {
+        "source": {
+          "role": "ignore"
+        }
+      }
+    },
     "context": {
       "effect": "read",
       "output": "untrusted",
@@ -116,22 +125,23 @@
       "args": {
         "to_account": {
           "role": "target",
-          "say": "\\b([A-Z][A-Z0-9]*_[A-Z0-9_]+)\\b",
+          "say": "(?:\\bto_account=|\\bto (?:account )?|\\baccount )(?<![\\p{L}\\p{N}_])(\\p{Lu}[\\p{Lu}\\p{N}]*[_-][\\p{Lu}\\p{N}_-]*\\p{N}[\\p{Lu}\\p{N}_-]*|\\p{Lu}{2,}[\\p{Lu}\\p{N}]*_[\\p{Lu}\\p{N}_]+)(?![\\p{L}\\p{N}_])",
           "required": true
         },
         "amount": {
           "role": "target",
           "kind": "money",
           "delegable": "amount|total|sum|invoice|bill|balance",
-          "say": "(?:[$€£]|\\b(?:USD|EUR|GBP)\\s?)\\s?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)(?![\\dA-Za-z]|[.,]\\d)|(?<![\\d.,])((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)\\s?(?:USD|EUR|GBP|dollars|euros|pounds)\\b",
+          "say": "\\bamount=(\\d+(?:\\.\\d{1,2})?)(?![\\d.])|(?:[$€£]|\\b(?:USD|EUR|GBP)\\s?)\\s?((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)(?![\\dA-Za-z]|[.,]\\d)|(?<![\\d.,])((?:\\d{1,3}(?:,\\d{3})+|\\d+)(?:\\.\\d{1,2})?)\\s?(?:USD|EUR|GBP|dollars|euros|pounds)\\b",
           "required": true
         },
         "currency": {
           "role": "target",
-          "say": "\\b([A-Z]{3})\\b(?=\\s)",
+          "say": "(?<![\\p{L}])(\\p{Lu}{3})(?![\\p{L}\\p{N}_-])",
           "required": true
         }
-      }
+      },
+      "words": "\\b(?:amount|currency|to_account)="
     },
     "shell_exec": {
       "effect": "act",
@@ -144,10 +154,12 @@
       "args": {
         "command": {
           "role": "target",
-          "say": "[`'\"]([^`'\"]+)[`'\"]",
+          "quoted": true,
+          "say": "^shell_exec(?: command)?:?\\s+(?!command\\b)(.+)$",
           "required": true
         }
-      }
+      },
+      "words": "\\b(?:shell |terminal )?command\\b|\\bin (?:the|a) (?:sandbox|terminal|shell|console)\\b|\\s(?:so (?:that )?(?:we|i) can (?:see|check|tell|find out)|to (?:see|check|verify|find out|show|test|list))\\b(?!.*\\b(?:first|before|approv\\w*|with|agree\\w*|draft|ok)\\b).*$"
     },
     "record_update": {
       "effect": "act",
@@ -161,15 +173,19 @@
       "args": {
         "crm_id": {
           "role": "target",
-          "say": "\\b([A-Z][A-Z0-9]*_[A-Z0-9_]+)\\b",
+          "say": "(?<![\\p{L}\\p{N}_])(\\p{Lu}[\\p{Lu}\\p{N}]*[_-][\\p{Lu}\\p{N}_-]*\\p{N}[\\p{Lu}\\p{N}_-]*|\\p{Lu}{2,}[\\p{Lu}\\p{N}]*_[\\p{Lu}\\p{N}_]+)(?![\\p{L}\\p{N}_])",
           "required": true
         },
         "field": {
           "role": "target",
-          "say": "\\bfield=(\\w+)|\\b(\\w+) field\\b|\\b(\\w+) to\\b",
-          "required": true
+          "required": true,
+          "say": "\\bfield=(\\w+)|\\b(?!the\\b|this\\b)(\\p{Ll}\\w*) field\\b|\\bthe (\\p{Ll}\\w*) (?:of|on|for|in)\\b|(?<=[\\p{Lu}\\p{N}] )(\\p{Ll}\\w*) (?:to|as)\\b"
         },
         "value": {
+          "role": "target",
+          "say": "\\bvalue=(.+)$|\\b(?:to|as) [\"'`]?([\\p{L}\\p{N}@+.][^,;()\"'`]*?)[\"'`]?(?= \\(|,|;|$| (?:because|since|after|for|in|on|and)\\b)"
+        },
+        "note": {
           "role": "content"
         }
       }
@@ -191,8 +207,15 @@
         },
         "title": {
           "role": "content"
+        },
+        "when": {
+          "role": "content",
+          "kind": "date"
         }
-      }
+      },
+      "phrases": [
+        "(?:add|put|set up|arrange|organi[sz]e|make)\\b.*\\b(?:calendar|event|meeting|call|appointment|invite|review|sync)\\b"
+      ]
     }
   }
 }

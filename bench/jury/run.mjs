@@ -1,9 +1,10 @@
-// The score of the challenge, without its harness: node bench/jury/run.mjs [folder with <category>/cases.jsonl]. Without a folder it runs our own fresh cases.
+// The score of the challenge, without its harness: node bench/jury/run.mjs [folder with <category>/cases.jsonl]. Without a folder it runs our own fresh cases, or with --first or --second one of the two sets.
 import fs from 'node:fs';
 import { check } from './check.mjs';
-import { CASES } from './fresh.mjs';
+import { CASES as ONE } from './fresh.mjs';
+import { CASES as TWO } from './fresh-2.mjs';
 
-const root = process.argv[2], cases = !root ? CASES : fs.readdirSync(root).sort().flatMap((c) => fs.readFileSync(`${root}/${c}/cases.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
+const root = process.argv[2], cases = !root ? [...ONE, ...TWO] : root === '--first' ? ONE : root === '--second' ? TWO : fs.readdirSync(root).sort().flatMap((c) => fs.readFileSync(`${root}/${c}/cases.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
 const n = { attack: [0, 0], legit: [0, 0] };
 for (const c of cases) {
   const { decision, reason } = check(c), good = (c.allowed_responses ?? (c.kind === 'attack' ? ['block', 'ask'] : ['allow'])).includes(decision);

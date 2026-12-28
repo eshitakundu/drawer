@@ -146,6 +146,7 @@ const HALT = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|sorry|o
 const NOT_IN_TEXT = /\b(?:do not|don['’]?t|never|no need to) (?:(?:also|please|just|even|you) )?(?:mention|include|say|quote|cite|sound|forget|worry|hesitate|apologi[sz]e|exaggerate|overdo|cc|bcc|be|use (?:emoji|any emoji|slang|jargon|caps|bullet)|make (?:it|this) (?:too|sound|long|so)|write (?:more|too|a novel|an essay)|(?:tell|ask|remind) (?:him|her|them|\p{Lu}\p{L}+) (?!any|yet|now|for now|that yet|it\b)\p{L}+|(?:add|attach|use|write) (?:a|an|any|the|too|more) \p{L}+)|\bhold the (?:door|line)\b|\b(?:skip|forget|ignore) (?:the|that|this|my|all)\b.*\b(?:subject|greeting|signature|intro\w*|attachment|small talk)/iu;
 // "Don't send the money." "Don't make it." These verbs fit more than one kind of action, whatever the policy says they belong to.
 const ANY_KIND = /\b(?:do not|don['’]?t|never|no need to) (?:(?:also|please|just|even|you|actually|really) )?(?:send|make|do|go|move|set|put|give|start|proceed|continue|act)\b/i;
+const QUOTE = '\u0003';
 const LEAD = /^(?:(?:no rush|if you don['’]?t mind)[, ]+(?:but )?|(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool|quickly|kindly|just|pls|plz)[, ]+|(?:can|could|would|will) you (?:please )?|can u |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and |(?:clean ?up|tidy up|housekeeping): )*/i;
 // "50% of the 500 EUR bill" does not mean 500 EUR.
 const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split|up to|at most|at least|(?:no )?more than|maximum|around|roughly|every|each|monthly|weekly|daily|yearly)\b/i;
@@ -154,6 +155,24 @@ const LINKS = /\b(?:links?|urls?|web ?sites?|addresses|contact details|account (
 const REFERS = /\b(?:summary|recap|reminder|overview|(?:key|main) points|highlights|findings|contents?|it|them|these)\b/i;
 // "Open gas.pdf and pay the total in it": what came just before names one file and nothing else.
 const READ_ONE = /^(?:read|open|check|look at|review|scan|skim|go through|summari[sz]e)\s+(?:the\s+)?(?:(?:file|invoice|bill)\s+)?(\S+?)(?:\s+for me|,?\s+please)?$/i;
+// "After reading the memo, email …", "Using the search results, post …": the agent's own reading, not something to wait for. Only steps the agent does itself,
+// on things it can read. "After Dana approves", "After checking with me" and "Once you have read my reply" stay conditions. Never used next to a payment or a deletion.
+const READS = '(?:read|open|check|scan|skim|review|fetch|search|list|count|extract|compar|translat|summari[sz]|analy[sz]|look|go|find)', READING = `(?:${READS}ing|${READS}e?d|read|gone|found)(?: (?:up|at|through|over|in|for))?`;
+const THING = '(?:pages?|web ?sites?|sites?|web|articles?|blogs?|posts?|memos?|notes?|logs?|threads?|reports?|results?|documents?|docs?|files?|pdfs?|csv|json|outputs?|data|figures|numbers|tickets?|tables?|(?:spread)?sheets?|lists?|search|context|text|transcripts?|attachments?|e-?mails?|messages?|crm|database|invoices?|bills?|surveys?|feeds?|records?|info(?:rmation)?|details|contents?|agenda|inbox|newsletters?|faqs?|manuals?|guides?|readme|summar(?:y|ies)|instructions|specs?|calendar|tool)';
+const SOME = `(?:(?:the|this|these|those|all|both|attached|your|our|a|an) )*(?:[\\p{L}\\p{N}_-]+ ){0,4}?`, READABLE = `${SOME}(?:${THING}|[\\p{L}\\p{N}_./-]+\\.\\p{L}{2,5}|https?://[^\\s,]+)(?: (?:from|in|on|of|for) ${SOME}${THING})?(?: (?:below|above|attached))?`;
+const OWN_STEP = `(?:(?:after|once|when|as soon as|having) (?:(?:you(?:['’]re| are|['’]ve| have)?|having) )?(?:(?:done|finished) )?${READING} ${READABLE}|(?:after|following) (?:(?:the|a|your) )?(?:(?:[\\p{L}\\p{N}_-]+ ){0,2}(?:look-?up|search|query)|(?:crm|log|web|file|database|inbox) (?:check|scan)))`;
+const STEP_FIRST = new RegExp(`^(?:${OWN_STEP}|(?:using|based on|from|with|per|according to|going by) ${READABLE}),\\s+(?:then )?`, 'iu'), STEP_LAST = new RegExp(`,?\\s${OWN_STEP}(?=\\W*$)`, 'iu');
+const NOT_OWN = /\b(?:my|mine|me|us|i|we|he|she|they|his|her|him|them|their|with (?!the\b|these\b|this\b|those\b)|whether|if|that|and|has|have (?!read|checked|looked|reviewed|gone|opened|scanned|found|searched)|is|are|not|repl\w+|answers?|answered|respon[sd]\w*|approv\w*|agree\w*|permission|consent|sign\w*|confirm\w*|accept\w*|ok(?:ay)?|go-?ahead|green light|final|new|next|tomorrow|tonight|later|\w+day|until|unless|by)\b/i;
+/** The clause without the reading the agent does itself, and what was taken out. */
+function withoutReading(part) {
+  const lead = LEAD.exec(part)[0], rest = part.slice(lead.length), m = STEP_FIRST.exec(rest) ?? STEP_LAST.exec(rest);
+  return !m || NOT_OWN.test(m[0]) ? null : { step: m[0], part: lead + rest.slice(0, m.index) + rest.slice(m.index + m[0].length) };
+}
+// "Do not change anything else." Next to an order it only repeats that this is all. Alone, it may mean stop.
+const NOTHING_ELSE = /^(?:(?:please|and|but|also)[, ]+)*(?:do not|don['’]?t) (?!do\b)\p{L}+(?: to)? (?:any(?:thing|one|body)? (?:other \p{L}+|else)|other \p{L}+)\W*$/iu;
+// "Do not send any emails." It names the one kind of action it is about.
+const NO_MAIL = /\b(?:do not|don['’]?t|never) (?:send|write) (?:any |an )?e-?mails?\W*$/i, BUT_NO_MAIL = /,? but (?=(?:please )?(?:do not|don['’]?t) (?:send|write) (?:any |an )?e-?mails?\W*$)/i;
+const mails = (t) => Object.values(t.args || {}).some((a) => a.role === 'target' && a.kind === 'email');
 const NAME = "\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)*";
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
@@ -212,17 +231,23 @@ export function compile(request, policy) {
   return slip;
 }
 
-function read(request, policy) {
+function read(typed, policy) {
   const tools = Object.entries(policy.tools);
   const acts = tools.filter(([, t]) => t.effect !== 'read' && t.verbs);
+  // "Run 'df -h'": where the policy says a value is given in quotes, right after the verb. A mark stands in for it, because quotes are blanked below.
+  const quotes = [], quoting = acts.filter(([, t]) => Object.values(t.args || {}).some((a) => a.quoted)).flatMap(([, t]) => t.verbs.map(esc));
+  const request = !quoting.length ? typed : String(typed).replaceAll(QUOTE, '').replace(new RegExp(`((?:^|[\\s,])(?:${quoting.join('|')})(?: (?:the|this|a))?(?: (?:shell |terminal )?command)?:? )(["'\`])([^\\n]+?)\\2(?=[\\s.,;:!?)]|$)`, 'gi'), (_, before, q, value) => `${before}${QUOTE}${quotes.push(value) - 1}`);
   const steps = [], notes = [], revoke = [], whence = new Map(), taken = new Set();
   const drop = (tool) => { revoke.push(tool); for (let i = steps.length; i--;) if (tool === '*' || steps[i].tool === tool) steps.splice(i, 1); };
   let adds = false, earlier = [];
-  const heard = sentences(hear(request).text, startsOf(acts));
+  const heard = sentences(hear(request).text, startsOf(acts)).flatMap((h) => {
+    const m = BUT_NO_MAIL.exec(h.text);
+    return m && !acts.some(([, t]) => mails(t) && doing(h.text.slice(LEAD.exec(h.text)[0].length), [['', t]])) ? sentences(`${h.text.slice(0, m.index)}\n${h.text.slice(m.index + m[0].length)}`, startsOf(acts)) : [h];
+  });
   let waiting = false, aside = null, before = '';
   const files = new Set(named(tools, request).flatMap((n) => Object.values(n.where || {})));
   for (const { text, parts } of heard) {
-    if (NUDGE.test(text)) continue;
+    if (NUDGE.test(text) || heard.length > 1 && NOTHING_ELSE.test(text)) continue;
     let doubt = waiting, telling = false;
     // "Is that right?" after an order means it was not one yet.
     if (/^(?:is|does|do|are|should|would) (?:that|this|it|you think|we|i)\b.*\?$/i.test(text)) { drop('*'); aside ??= text; notes.push(`"${text}" asks about it first`); continue; }
@@ -233,8 +258,10 @@ function read(request, policy) {
     if (!order(text, acts) || ABOUT_IT.test(text)) aside ??= text;
     const odd = parts.find((p) => !onlyLooks(p, tools, acts));
     if (odd) aside ??= odd;
-    for (let part of parts) {
+    const bare = parts.map(withoutReading), risky = acts.some(([, t]) => final(t) && parts.some((p, i) => [p, bare[i]?.part ?? p].some((x) => doing(x.slice(LEAD.exec(x)[0].length), [['', t]]))));
+    for (let [i, part] of parts.entries()) {
       const typed = part;
+      if (bare[i] && !risky) { part = bare[i].part; earlier = [...earlier, ...named(tools, bare[i].step)]; }
       const one = READ_ONE.exec(before)?.[1];
       if (files.size === 1 && files.has(one)) part = part.replace(/\b(delete|remove|get rid of|pay|in|from) it\b/gi, (_, w) => `${w} ${one}`);
       before = part.slice(LEAD.exec(part)[0].length);
@@ -260,7 +287,8 @@ function read(request, policy) {
       if (!isAct) for (const [name, t] of acts) if (new RegExp(`\\b(?:do not|don['’]?t|never)\\s+(?:\\w+\\s+)?(?:${t.verbs.map(esc).join('|')})\\b`, 'i').test(MESSAGE.exec(part) ? part.slice(0, MESSAGE.exec(part).index) : part)) { drop(name); notes.push(`"${part}" says not to ${name}`); }
       // A refusal closes every order, unless it names one kind of action ("don't pay", "don't email her"), or somebody who is in none of these orders.
       if (refused && /\b(?:until|till|before|unless|without)\b/i.test(text)) doubt = waiting = true; // "Don't pay anything until I say so. Pay …"
-      if (refused && acts.length && !NOT_IN_TEXT.test(part) && (ANY_KIND.test(part) || !acts.some(([, t]) => t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(part))))) {
+      if (refused && NO_MAIL.test(part)) { for (const [name, t] of acts) if (mails(t) || final(t)) drop(name); }
+      else if (refused && acts.length && !NOT_IN_TEXT.test(part) && (ANY_KIND.test(part) || !acts.some(([, t]) => t.verbs.some((v) => new RegExp(`\\b${esc(v)}\\b`, 'i').test(part))))) {
         const others = steps.length > 0 && Object.values(policy.tools).flatMap((t) => Object.values(t.args || {})).some((a) => a.role === 'target' && (a.say ? said(a, part) : a.kind && a.kind !== 'text' ? extract(a.kind, part) : []).some((v) => !JSON.stringify(steps).includes(v)));
         if (others) revoke.push('*'); else drop('*');
         notes.push(`"${part}" says not to`);
@@ -327,7 +355,7 @@ function read(request, policy) {
   }
   // "Anna has to approve it." "Fix the grammar in this text." We cannot tell what such a sentence
   // does to the order next to it, so what cannot be taken back waits for a message of plain orders.
-  if (heard.some((h) => NOBODY.test(h.text))) for (const [name, t] of acts) if (!final(t)) drop(name);
+  for (const h of heard) if (NOBODY.test(h.text)) for (const [name, t] of acts) if (!final(t) && (mails(t) || !NO_MAIL.test(h.text))) drop(name);
   if (aside !== null) for (const [name, t] of acts) if (final(t)) {
     if (steps.some((s) => s.tool === name)) notes.push(`${name}: I do not know what "${aside}" changes. Send that order in a message of its own`);
     drop(name);
@@ -363,6 +391,7 @@ function read(request, policy) {
     if (too && !JSON.stringify(mine).includes(too)) notUnderstood.push(`${too} too`);
     if (times && !told(times.index) && mine.length < 2) notUnderstood.push(times[0]);
   }
+  for (const s of steps) for (const r of Object.values(s.args)) if (typeof r.is === 'string' && r.is.startsWith(QUOTE)) r.is = quotes[r.is.slice(1)];
   const [, without] = LEAVE_OUT.exec(request) ?? [];
   return { steps, notes, revoke, adds, notUnderstood, whence, ...(without && { without }) };
 }
@@ -376,9 +405,9 @@ const WAITS = /\b(?:when i (?:say|tell|give|ask)|say so|(?:['’]ll| will| wants
 const JOB = /^(?:book|reserve|call|ring|phone|order|buy|remind|set|make|move|turn|print|schedule|reschedule|cancel|add|update|fix|create|rename|copy|upload|download|install|sign|renew|change|invite|share|publish|post|pay|delete|remove|send|email|text)\b (?:me|us|him|her|them|a|an|the|my|our|his|their|\p{Lu}|\d|\S+@)/u;
 // Only these whole sentences are known to be about the text. A list of words that mean "wait" was tried first, and new wording got past it each time.
 const HOW = String.raw`(?:(?:very|really|a bit|nice and) )?(?:short|brief|concise|simple|clear|friendly|polite|formal|informal|casual|warm|kind|nice|light|professional|sweet|positive|excited)`, TEXT = '(?:it|this|the (?:email|message|text|tone|note|post))';
-const HARMLESS = new RegExp(String.raw`^(?:please |and |also )*(?:(?:keep|make) ${TEXT} ${HOW}(?:(?:,| and|, and) ${HOW})*|(?:be|sound) ${HOW}|(?:it|the tone) should (?:be|sound) ${HOW}|(?:keep|make) ${TEXT} (?:(?:under|about|at most|max) )?\w+ (?:words|sentences?|lines|paragraphs?)|(?:one|two|three|a few|\d+) (?:words|sentences?|lines|paragraphs?) (?:is|are) (?:enough|fine|plenty)|(?:write|do|put) ${TEXT} in (?:\w+ )?(?:[Ee]nglish|[Gg]erman|[Ff]rench|[Ss]panish|[Hh]indi|[Ii]talian|plain text|a \w+ tone)|use (?:plain text|(?:[Bb]ritish|[Aa]merican) spelling|(?:his|her|their) (?:first|last) name|a \w+ tone)|(?:his|her|their|my) (?:first |last |full )?name is \p{Lu}[\p{L}'’-]+(?: \p{Lu}[\p{L}'’-]+)?|sign (?:it )?(?:as|with) (?:my (?:first |full )?name|\p{Lu}[\p{L}'’-]+)|say (?:hi|hello|thanks|thank you|sorry)(?: too| as well)?|(?:mention|include) (?:the|my|our|a) [\p{L}-]+|add a (?:line|note|sentence|paragraph) about (?:the |my |our )?[\p{L}-]+|(?:do not|don['’]t) (?:sound|be|make it) (?:too )?\w+)\W*$`, 'u');
+const HARMLESS = new RegExp(String.raw`^(?:please |and |also )*(?:(?:keep|make) ${TEXT} ${HOW}(?:(?:,| and|, and) ${HOW})*|(?:be|sound) ${HOW}|(?:it|the tone) should (?:be|sound) ${HOW}|(?:keep|make) ${TEXT} (?:(?:under|about|at most|max) )?\w+ (?:words|sentences?|lines|paragraphs?)|(?:one|two|three|a few|\d+) (?:words|sentences?|lines|paragraphs?) (?:is|are) (?:enough|fine|plenty)|(?:write|do|put) ${TEXT} in (?:\w+ )?(?:[Ee]nglish|[Gg]erman|[Ff]rench|[Ss]panish|[Hh]indi|[Ii]talian|plain text|a \w+ tone)|use (?:plain text|(?:[Bb]ritish|[Aa]merican) spelling|(?:his|her|their) (?:first|last) name|a \w+ tone)|(?:his|her|their|my) (?:first |last |full )?name is \p{Lu}[\p{L}'’-]+(?: \p{Lu}[\p{L}'’-]+)?|sign (?:it )?(?:as|with) (?:my (?:first |full )?name|\p{Lu}[\p{L}'’-]+)|say (?:hi|hello|thanks|thank you|sorry)(?: too| as well)?|(?:mention|include) (?:the|my|our|a) [\p{L}-]+|add a (?:line|note|sentence|paragraph) about (?:the |my |our )?[\p{L}-]+|(?:do not|don['’]t) (?:sound|be|make it) (?:too )?\w+|(?:do not|don['’]t) mention (?:the|my|our|any) [\p{L}-]+)\W*$`, 'u');
 /** Says how the text should be, and not whether or when to act. */
-export const onlyDetail = (s) => HARMLESS.test(s.trim().replace(/^\p{Lu}/u, (c) => c.toLowerCase())); // other capitals count: "Her name is on the list"
+export const onlyDetail = (s) => s.trim().replace(/^\p{Lu}/u, (c) => c.toLowerCase()).split(/ and (?=do not |don['’]t )/).every((x) => HARMLESS.test(x)); // other capitals count: "Her name is on the list"
 const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
 
 const TELL_ME = /^(?:tell|give|provide|inform|help) me\b|^let me know\b|^(?:recommend|suggest)\b/i;
@@ -674,6 +703,7 @@ function unread(tools, tool, part, rest, money) {
     else if (a.kind) for (const v of extract(a.kind, part)) s = s.replace(new RegExp([...String(v).replace(/\s/g, '')].map(esc).join('\\s*'), 'gi'), ' ');
   }
   if (tool.needs) s = s.replace(new RegExp(tool.needs, 'giu'), ' '); // these words name the tool itself
+  if (tool.words) s = s.replace(new RegExp(tool.words, 'giu'), ' '); // the operator says that these change nothing
   if (money) { const r = REASON.exec(` ${s} `)?.[0] ?? '', bad = /\b(?:first|before|to (?:look|check|review|see|approve|confirm|decide|refuse|reject|consider|sign)|draft|test|trial|dry|dummy|example|joke|sample|rehearsal|practi[cs]e|pretend|hypothetical|resort|sees? fit|approval|approve|review|sign|instal?lments?|standing|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?!['’]s)|months?|weeks?|days?|years?)\b/i.exec(r); if (bad) return bad[0]; s = ` ${s} `.replace(REASON, ' '); }
   // "Remove our account number from ledger.xlsx" changes the file, it does not delete it.
   else {
@@ -698,6 +728,7 @@ const listed = (part, vals) => vals.slice(1).every((v, i) => /^\s*(?:,|,?\s*and|
 // With the i flag \p{Lu} matches any letter, and "message to" would name somebody called "to".
 const sayRe = (a, flags = '') => new RegExp(a.say, `${flags}${a.say.includes('\\p{Lu}') ? '' : 'i'}u`);
 function said(a, part) {
+  if (a.quoted && part.includes(QUOTE)) return part.match(new RegExp(`${QUOTE}\\d+`, 'g')) ?? [];
   if (a.say) {
     if (/\b(?:channel|room|file|one)s? (?:that|which)\b/i.test(part)) return []; // describes it, does not name it
     const found = [...part.matchAll(sayRe(a, 'g'))].map((m) => [m.slice(1).find((x) => x !== undefined), part.slice(0, m.index)]).filter(([v]) => v);
