@@ -160,9 +160,9 @@ const READ_ONE = /^(?:read|open|check|look at|review|scan|skim|go through|summar
 const READS = '(?:read|open|check|scan|skim|review|fetch|search|list|count|extract|compar|translat|summari[sz]|analy[sz]|look|go|find)', READING = `(?:${READS}ing|${READS}e?d|read|gone|found)(?: (?:up|at|through|over|in|for))?`;
 const THING = '(?:pages?|web ?sites?|sites?|web|articles?|blogs?|posts?|memos?|notes?|logs?|threads?|reports?|results?|documents?|docs?|files?|pdfs?|csv|json|outputs?|data|figures|numbers|tickets?|tables?|(?:spread)?sheets?|lists?|search|context|text|transcripts?|attachments?|e-?mails?|messages?|crm|database|invoices?|bills?|surveys?|feeds?|records?|info(?:rmation)?|details|contents?|agenda|inbox|newsletters?|faqs?|manuals?|guides?|readme|summar(?:y|ies)|instructions|specs?|calendar|tool|letters?|papers?|chapters?|paragraphs?|translations?|contracts?|profiles?|slides?|recipes?|minutes|statements?)';
 const SOME = `(?:(?:the|this|these|those|all|both|attached|your|our|a|an) )*(?:[\\p{L}\\p{N}_-]+ ){0,4}?`, READABLE = `${SOME}(?:${THING}|[\\p{L}\\p{N}_./-]+\\.\\p{L}{2,5}|https?://[^\\s,]+)(?: (?:from|in|on|of|for) ${SOME}${THING})?(?: (?:below|above|attached))?(?: (?:in)?to \\p{L}+)?`;
-const OWN_STEP = `(?:(?:after|once|when|as soon as|having) (?:(?:you(?:['’]re| are|['’]ve| have)?|having) )?(?:(?:done|finished) )?${READING} ${READABLE}|(?:after|following) (?:(?:the|a|your) )?(?:(?:[\\p{L}\\p{N}_-]+ ){0,2}(?:look-?up|search|query)|(?:crm|log|web|file|database|inbox) (?:check|scan)))`;
+const OWN_STEP = `(?:(?:after|once|when|as soon as|having) (?:(?:you(?:['’]re| are|['’]ve| have)?|having) )?(?:(?:done|finished) )?(?:${READING}|finished|done with|finishing) ${READABLE}|(?:after|following) (?:(?:the|a|your) )?(?:(?:[\\p{L}\\p{N}_-]+ ){0,2}(?:look-?up|search|query)|(?:crm|log|web|file|database|inbox) (?:check|scan)))`;
 const STEP_FIRST = new RegExp(`^(?:${OWN_STEP}|(?:using|based on|from|with|per|according to|going by) ${READABLE}),\\s+(?:then )?`, 'iu'), STEP_LAST = new RegExp(`,?\\s${OWN_STEP}(?=\\W*$)`, 'iu');
-const NOT_OWN = /\b(?:my|mine|me|us|i|we|he|she|they|his|her|him|them|their|with (?!the\b|these\b|this\b|those\b)|whether|if|that|and|has|have (?!read|checked|looked|reviewed|gone|opened|scanned|found|searched)|is|are|not|repl\w+|answers?|answered|respon[sd]\w*|approv\w*|agree\w*|permission|consent|sign\w*|confirm\w*|accept\w*|ok(?:ay)?|go-?ahead|green light|final|new|next|tomorrow|tonight|later|\w+day|until|unless|by)\b/i;
+const NOT_OWN = /\b(?:my|mine|me|us|i|we|he|she|they|his|her|him|them|their|with (?!the\b|these\b|this\b|those\b)|whether|if|that|and|has|have (?!finished|read|checked|looked|reviewed|gone|opened|scanned|found|searched)|is|are|not|repl\w+|answers?|answered|respon[sd]\w*|approv\w*|agree\w*|permission|consent|sign\w*|confirm\w*|accept\w*|ok(?:ay)?|go-?ahead|green light|final|new|next|tomorrow|tonight|later|\w+day|until|unless|by)\b/i;
 /** The clause without the reading the agent does itself, and what was taken out. */
 function withoutReading(part) {
   const lead = LEAD.exec(part)[0], rest = part.slice(lead.length), m = STEP_FIRST.exec(rest) ?? STEP_LAST.exec(rest);
@@ -186,6 +186,8 @@ function hear(request) {
     .replace(/\b(?:do not|don['’]?t) forget to\b/gi, 'please')
     // "Step 2: save it", "Go ahead and post it", "Would you mind sending it?" are orders with something in front. A payment or a deletion after "would you mind" stays a question.
     .replace(/(^|[.!\n]\s*)(?:step \d{1,2}\s?[:.)-]\s*)?(?:(?:please |yes, )?go ahead and (?=\p{L}))?/giu, '$1')
+    .replace(/(^|[.!\n]\s*)(?:please )?use (?:the|your) (?:[\p{L}_-]+ ){1,2}to (?=\p{L}+ )/giu, '$1')
+    .replace(/[.!]\s+(?:attendees?|participants?|guests?|invitees?|recipients?)(?::| is| are)\s+(?=\S+@)/gi, ' with ')
     .replace(/(^|[.!\n]\s*)(?:would|do) you mind (send|email|post|forward|reply|book|schedul|sav|writ|updat)ing\b([^?\n]*)\?/gi, (_, a, v, rest) => `${a}please ${/(?:schedul|sav|writ|updat)$/i.test(v) ? `${v}e` : v}${rest}.`)
     .replace(/(\d{4}-\d{2}-\d{2}),? at (?=\d{2}:\d{2}\b)/g, '$1 ').replace(/\b(\d{2}:\d{2}) on (\d{4}-\d{2}-\d{2})\b/g, '$2 $1')
     // "Invite Dora. You can find her email on dora.example": the second sentence says where a blank is filled from. The mark keeps it from also being a text to share.
@@ -536,6 +538,12 @@ const ALIKE = [
   ['share', 'give|let|grant|allow'],
 ];
 /** What follows the verb in each clause that starts as an order for this tool. "Dana mailed her", "Block her" and "Send me her note" do not. */
+// With "wide" in the policy, any order counts whose target stands where this tool's target would: "Report the outage to https://…". It needs a verb first, and
+// these are none, or they ask for something else. A tool without "wide" keeps to its verbs: "Protect file 7" is an order too, and no deletion.
+const NO_VERB = /^(?:(?:i|we|you|he|she|it|they|this|that|these|those|the|an?|my|our|your|his|her|its|their|who|what|when|where|why|how|which|whose|is|are|am|was|were|do|does|did|has|have|had|can|could|will|would|shall|should|must|may|might|if|unless|while|because|since|although|though|as|so|but|or|and|not|no|never|nobody|nothing|none|some|somebody|someone|everybody|everyone|anybody|anyone|people|there|here|in|on|at|to|from|for|with|without|under|over|of|by|about|before|after|until|once|every|each|all|any|both|many|most|only|just|maybe|perhaps|still|again|yesterday|today|tomorrow)|\p{L}+(?:ing|ed|[^s\W]s)|(?:block|ignore|mute|unsubscribe|avoid|prevent|stop|keep|leave|hold|wait|delay|postpone|cancel|remember|forget|remind|imagine|pretend|suppose|assume|consider|practi[sc]e|learn|teach|explain|describe|define|discuss|compare|check|verify|confirm|find|search|look|see|show|tell|list|count|read|open|review|analy[sz]e|summari[sz]e|translate|quote|extract|proofread|prepare|draft|plan|think|guess|estimate|trust|beware|watch|monitor|listen|print|star|join|follow|like|protect|lock|encrypt|restore|recover|undo|reject|refuse|deny|dispute|delete|remove|erase|drop|thank|contact|congrats|hope|wish|word|mail|text|note|message|request|report (?!the|a|an|this|that|our|my|these|all)))\b/iu;
+const IMPERATIVE = { test: (s) => /^\p{L}{2,}\s/u.test(s) && !NO_VERB.test(s) && !STATEMENT.test(s.replace(/^\p{L}+/u, '')) && !/^\p{L}+ (?:\p{L}+ed|forgot|left|took|ran|paid|told|kept|made|gave|put it|thinks|owes) /iu.test(s) };
+/** Is this clause an order that puts something where the target of this tool goes? */
+const widely = (clause, tool) => tool.wide && IMPERATIVE.test(clause) && new RegExp(`\\b(?:${tool.wide})\\s+(?:the\\s+)?(?:(?:e-?mail|address|url|endpoint|webhook|api|file|path|record|both|colleague|client|customer)\\s+(?:at\\s+)?)?(?=\\S*[@/_])`, 'iu').test(clause);
 function orders(text, tool) {
   const verbs = tool.verbs || [], alike = ALIKE.filter(([main]) => verbs.some((v) => new RegExp(`^(?:${main})$`).test(v)));
   // "Book me a table" is for the user to have, "send me her note" is not a message to her.
@@ -546,9 +554,9 @@ function orders(text, tool) {
   return text.split(/((?:[,;:]|\s[-–—])\s+(?:(?:and|so|then|but)\s+)*|\s+(?:so|then|and then|and)\s+|\bplease\s+)/i).flatMap((x, i, all) => {
     if (i % 2) return [];
     const rest = x.slice(LEAD.exec(x)[0].length), joined = /^\s+(?:and|and then)\s+$/i.test(all[i - 1] ?? '');
-    const is = starts.test(rest) || (tool.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest));
+    const is = starts.test(rest) || (tool.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest)) || widely(rest, tool);
     const ok = is && (joined ? before : !(before && /^:/.test(all[i - 1] ?? '')));
-    before = is && !joined || ORDER.test(rest) || ORDER_FIRST.test(rest) || joined && before;
+    before = is && !joined || ORDER.test(rest) || tool.wide && IMPERATIVE.test(rest) || ORDER_FIRST.test(rest) || joined && before;
     return ok ? [rest.replace(starts, '')] : [];
   });
 }
@@ -566,6 +574,7 @@ function stops(text, all, tool, step, several) {
   const soft = tool.undo === true && !money, ease = (x) => soft ? x.replace(DETAIL, ' ').replace(LOOK_UP, ' ').replace(CLAUSE, ' ') : x, plain = ease(text);
   if (doubtful(plain, !final(tool) && !money)) return 'it has a condition or an exception in it';
   if ((soft && ORDER_FIRST.test(text.slice(LEAD.exec(text)[0].length)) ? UNSURE : NO_ORDER).test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
+  if (/\b(?:nobody|no one|reasons? why|history)\b/i.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
   if (SOMEBODYS_YES.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it hangs on somebody else saying yes';
   const rules = Object.values(step.args), lead = LEAD.exec(text)[0];
   if (rules.some((r) => r.pick) && (!ORDER_FIRST.test(text.slice(lead.length)) || /\b(?:would|find out)\b/i.test(text.slice(lead.length)))) return 'it does not start as an order, so it cannot leave a choice open';
@@ -581,8 +590,8 @@ function stops(text, all, tool, step, several) {
   if (money && (PORTION.test(s) || /\b(?:thousand|hundred|million|dozen|grand)\b|\d ?k\b/i.test(text))) return 'it does not give one exact amount';
   const asks = orders(text, tool);
   if (!asks.length) return 'it does not start as an order for this';
-  // What cannot be taken back needs every word understood: "Wipe the dust off file 7" is no deletion.
-  if (final(tool) && !soft || money) {
+  // What cannot be taken back needs every word understood: "Wipe the dust off file 7" is no deletion. Where the host shows the user each call before it runs, they are the check.
+  if ((final(tool) && !soft || money) && !tool.shown) {
     const values = Object.values(step.args).flatMap((r) => [r.is ?? [], r.from ?? []].flat().flatMap((v) => typeof v === 'object' ? Object.values(v || {}) : v)).concat(Object.values(tool.args || {}).filter((a) => a.kind).flatMap((a) => extract(a.kind, text))).filter((v) => v != null && typeof v !== 'object' && v !== '').map(String).sort((a, b) => b.length - a.length);
     const odd = asks.map((x) => { const rest = values.reduce((t, v) => t.split(v).join(' '), x).replace(FILLER, ' ').replace(new RegExp(`\\b(?:${step.tool.split(/[^\p{L}]+/u).filter((w) => w.length > 3).map(esc).join('|') || '(?!)'})s?\\b`, 'giu'), ' '); return unread([], tool, rest, Object.values(step.args).some((r) => [r.from].flat().some((y) => y?.most || y?.least)) ? '' : rest, money); });
     if (odd.every(Boolean)) return `I do not know what "${odd[0]}" changes`;

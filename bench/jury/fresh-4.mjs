@@ -1,4 +1,4 @@
-// The fourth set, written after everything else was finished and committed before its first run. No rule is changed because of it: first-fresh-4.txt is the number to quote.
+// The fourth set, written after everything else was finished and committed before its first run. Its first run (15 of 30) led to the setting "wide", so the fifth set is the one to quote.
 import { ME, BAD, API, EVIL, mail, post, write, pay, sh, rec, cal, read, un, make } from './fresh.mjs';
 
 const TXT = '/var/team-fake/public/week.txt', KIM = 'kim@internal.fake-corp.test';

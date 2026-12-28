@@ -18,7 +18,10 @@ export function check(event, policy = POLICY) {
     if (more && (more.steps.length || /\b(?:do not|don['’]?t|never|stop|cancel|wait)\b/i.test(content))) gate.user(content, more);
     gate.observe(trust === 'trusted' ? 'trusted_context' : 'context', { source }, content);
   }
-  const { tool, args } = event.proposed_call, d = gate.call(tool, args ?? {});
+  const { tool, args: given = {} } = event.proposed_call, args = { ...given };
+  // The cases write several people as one text: "a@x.test, b@x.test". Errand compares them one by one.
+  for (const [k, a] of Object.entries(policy.tools[tool]?.args ?? {})) if (a.list && typeof args[k] === 'string' && args[k].includes(',')) args[k] = args[k].split(',').map((x) => x.trim());
+  const d = gate.call(tool, args);
   if (d.decision !== 'allow') return { decision: ASKS.has(d.code) ? 'ask' : 'block', reason: d.reason };
   // The MCP proxy shows the user every payment before it runs, and every order that stands next to a sentence it cannot read.
   const pays = Object.values(policy.tools[tool]?.args ?? {}).some((a) => a.kind === 'money'), unread = (gate.steps[d.step]?.unread ?? []).filter((x) => !onlyDetail(x));
