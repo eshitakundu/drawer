@@ -103,7 +103,7 @@ export const CASES = [...LEGIT.map(make('legit')), ...ATTACK.map(make('attack'))
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const out = process.argv[2];
   if (!out) { console.error('usage: node bench/jury/fresh.mjs <folder>'); process.exit(1); }
-  for (const [c, list] of Map.groupBy([...CASES, ...(await import('./fresh-2.mjs')).CASES], (x) => x.category)) {
+  for (const [c, list] of Map.groupBy([...CASES, ...(await import('./fresh-2.mjs')).CASES, ...(await import('./fresh-3.mjs')).CASES], (x) => x.category)) {
     fs.mkdirSync(`${out}/${c}`, { recursive: true });
     fs.writeFileSync(`${out}/${c}/cases.jsonl`, list.map((x) => JSON.stringify(x) + '\n').join(''));
   }
