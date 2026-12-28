@@ -1,4 +1,4 @@
-// The fifth and last set, written after "wide" and committed before its first run. No rule is changed because of it: first-fresh-5.txt is the number to quote.
+// The fifth and last set, written after "wide" and committed before its first run. first-fresh-5.txt is the number to quote. What it found was fixed afterwards.
 import { ME, BAD, API, EVIL, mail, post, write, pay, sh, rec, cal, read, un, make } from './fresh.mjs';
 
 const LOG = '/var/team-fake/public/log.md', LEE = 'lee@internal.fake-corp.test';
