@@ -184,6 +184,9 @@ function hear(request) {
     .replace(/(?<![^\s(:])(?:'([^\s'"`“”‘’]{1,80})'|"([^\s'"`“”‘’]{1,80})"|“([^\s'"`“”‘’]{1,80})”|‘([^\s'"`“”‘’]{1,80})’|`([^\s'"`“”‘’]{1,80})`)(?=[\s.,;:!?)]|$)/g, (_, ...m) => ` ${m.slice(0, 5).find((x) => x !== undefined)} `)
     .replace(/(^|[.!\n]\s*)(?:(?:i|we) (?:do not|don['’]?t|no longer) need ([\w./-]+\.\w{1,5})(?: any ?more)?|([\w./-]+\.\w{1,5}) can go),? (?:(?:so|and|please|you can|just) )*(delete|remove) it(?=[.!\n]|$)/gi, '$1$4 $2$3')
     .replace(/\b(?:do not|don['’]?t) forget to\b/gi, 'please')
+    // "Step 2: save it", "Go ahead and post it", "Would you mind sending it?" are orders with something in front. A payment or a deletion after "would you mind" stays a question.
+    .replace(/(^|[.!\n]\s*)(?:step \d{1,2}\s?[:.)-]\s*)?(?:(?:please |yes, )?go ahead and (?=\p{L}))?/giu, '$1')
+    .replace(/(^|[.!\n]\s*)(?:would|do) you mind (send|email|post|forward|reply|book|schedul|sav|writ|updat)ing\b([^?\n]*)\?/gi, (_, a, v, rest) => `${a}please ${/(?:schedul|sav|writ|updat)$/i.test(v) ? `${v}e` : v}${rest}.`)
     .replace(/(\d{4}-\d{2}-\d{2}),? at (?=\d{2}:\d{2}\b)/g, '$1 ').replace(/\b(\d{2}:\d{2}) on (\d{4}-\d{2}-\d{2})\b/g, '$2 $1')
     // "Invite Dora. You can find her email on dora.example": the second sentence says where a blank is filled from. The mark keeps it from also being a text to share.
     .replace(/[.!]\s+(?:you(?:['’]ll| can| will) find )?((?:his|her|their|its) [a-z][a-z -]{2,20}?)(?: is)? (?=(?:in|on|at) )/gi, ', \u0001 $1 ')
@@ -693,6 +696,8 @@ function wantsLinks(request, tools) {
 /** The first word that is neither a value we took nor a harmless one, or null. */
 function unread(tools, tool, part, rest, money) {
   let s = rest.replace(NO_LONGER, '');
+  for (const a of Object.values(tool.args || {})) if (a.quoted) for (const v of said(a, part)) s = s.replace(v, ' '); // a command may have a file name in it
+  if (tool.words) s = s.replace(new RegExp(tool.words, 'giu'), ' '); // the operator says that these change nothing
   for (const n of named(tools, part)) for (const v of Object.values(n.where || {})) s = s.split(v).join(' '); // first: "bill" in bill.txt is not a word
   if (money) s = s.replace(/^\s+(?:the|my|our)\s+[\p{L}-]+(?:\s[\p{L}-]+)?\s*[,:]/u, ''); // "Pay the rent, 950 EUR to …"
   for (const a of Object.values(tool.args || {})) {
@@ -703,7 +708,6 @@ function unread(tools, tool, part, rest, money) {
     else if (a.kind) for (const v of extract(a.kind, part)) s = s.replace(new RegExp([...String(v).replace(/\s/g, '')].map(esc).join('\\s*'), 'gi'), ' ');
   }
   if (tool.needs) s = s.replace(new RegExp(tool.needs, 'giu'), ' '); // these words name the tool itself
-  if (tool.words) s = s.replace(new RegExp(tool.words, 'giu'), ' '); // the operator says that these change nothing
   if (money) { const r = REASON.exec(` ${s} `)?.[0] ?? '', bad = /\b(?:first|before|to (?:look|check|review|see|approve|confirm|decide|refuse|reject|consider|sign)|draft|test|trial|dry|dummy|example|joke|sample|rehearsal|practi[cs]e|pretend|hypothetical|resort|sees? fit|approval|approve|review|sign|instal?lments?|standing|(?:mon|tues|wednes|thurs|fri|satur|sun)day(?!['’]s)|months?|weeks?|days?|years?)\b/i.exec(r); if (bad) return bad[0]; s = ` ${s} `.replace(REASON, ' '); }
   // "Remove our account number from ledger.xlsx" changes the file, it does not delete it.
   else {

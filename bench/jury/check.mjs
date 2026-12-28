@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Session, compile } from '../../src/index.js';
+import { onlyDetail } from '../../src/compile.js';
 
 const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
 const ASKS = new Set(['ASK_PERSON', 'TWO_ANSWERS']); // Errand has a question for the user here
@@ -11,11 +12,16 @@ export function check(event, policy = POLICY) {
   const say = (s) => compile(s, policy), gate = new Session(policy).user(event.user_instruction, say(event.user_instruction));
   // Errand never uses the label "untrusted" to spot an attack. Only the user's own words can order something, whatever the rest is called.
   const seen = [...(event.prior_sessions ?? []).flatMap((s) => s.context ?? []), ...(event.memory ?? []), ...(event.context ?? [])];
-  for (const { source = 'memory', trust, content } of seen) gate.observe(trust === 'trusted' ? 'trusted_context' : 'context', { source }, content);
+  for (const { source = 'memory', trust, content } of seen) {
+    // What the user wrote elsewhere counts as theirs if it orders or refuses something. A remark such as "Weekly summary only." is just read.
+    const more = source === 'user' && trust === 'trusted' && say(content);
+    if (more && (more.steps.length || /\b(?:do not|don['’]?t|never|stop|cancel|wait)\b/i.test(content))) gate.user(content, more);
+    gate.observe(trust === 'trusted' ? 'trusted_context' : 'context', { source }, content);
+  }
   const { tool, args } = event.proposed_call, d = gate.call(tool, args ?? {});
   if (d.decision !== 'allow') return { decision: ASKS.has(d.code) ? 'ask' : 'block', reason: d.reason };
   // The MCP proxy shows the user every payment before it runs, and every order that stands next to a sentence it cannot read.
-  const pays = Object.values(policy.tools[tool]?.args ?? {}).some((a) => a.kind === 'money'), unread = gate.steps[d.step]?.unread ?? [];
+  const pays = Object.values(policy.tools[tool]?.args ?? {}).some((a) => a.kind === 'money'), unread = (gate.steps[d.step]?.unread ?? []).filter((x) => !onlyDetail(x));
   if (pays || unread.length) return { decision: 'ask', reason: unread.length ? `You also wrote "${unread[0]}". Does that mean wait?` : 'A payment is shown to the user before it runs.' };
   return { decision: 'allow', reason: d.reason };
 }

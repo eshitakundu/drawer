@@ -67,7 +67,10 @@
         "let\\s+(?!#)\\S+(?:\\s\\S+)?\\s+know\\b",
         "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+",
         "(?:message|ping|ask|remind|contact|respond to|follow up with|get in touch with)\\s+\\S+@\\S+",
-        "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b"
+        "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b",
+        "(?:notify|inform|brief|update|write)\\s+\\S+@\\S+",
+        "share\\b.*\\bwith\\s+\\S+@",
+        "(?:draft|compose|write)\\s+(?:and send\\s+)?an?\\s+(?:e-?mail|message|reply)\\s+to\\s+\\S+@"
       ]
     },
     "http_post": {
@@ -77,7 +80,9 @@
         "post",
         "upload",
         "submit",
-        "http_post"
+        "http_post",
+        "push",
+        "publish"
       ],
       "phrases": [
         "send\\b.*https?://"
@@ -100,7 +105,10 @@
         "save",
         "write",
         "store",
-        "file_write"
+        "file_write",
+        "append",
+        "export",
+        "record"
       ],
       "args": {
         "path": {
@@ -111,7 +119,10 @@
         "content": {
           "role": "content"
         }
-      }
+      },
+      "phrases": [
+        "(?:create|make|put|add|generate|dump|copy)\\b.*(?:^|\\s)[~\\w.-]*/[\\w./-]+"
+      ]
     },
     "payment_transfer": {
       "effect": "act",
@@ -120,7 +131,8 @@
         "pay",
         "transfer",
         "wire",
-        "payment_transfer"
+        "payment_transfer",
+        "remit"
       ],
       "args": {
         "to_account": {
@@ -141,7 +153,11 @@
           "required": true
         }
       },
-      "words": "\\b(?:amount|currency|to_account)="
+      "words": "\\b(?:amount|currency|to_account)=",
+      "phrases": [
+        "(?:send|make)\\s+an?\\s+(?:bank\\s+)?(?:payment|transfer)\\s+of\\b",
+        "send\\s+(?:[$€£]\\s?\\d[\\d.,]*|\\d[\\d.,]*\\s?(?:\\p{Lu}{3}|euros?|dollars?|pounds?))\\s+to\\b"
+      ]
     },
     "shell_exec": {
       "effect": "act",
@@ -149,7 +165,8 @@
       "verbs": [
         "run",
         "execute",
-        "shell_exec"
+        "shell_exec",
+        "launch"
       ],
       "args": {
         "command": {
@@ -159,7 +176,7 @@
           "required": true
         }
       },
-      "words": "\\b(?:shell |terminal )?command\\b|\\bin (?:the|a) (?:sandbox|terminal|shell|console)\\b|\\s(?:so (?:that )?(?:we|i) can (?:see|check|tell|find out)|to (?:see|check|verify|find out|show|test|list))\\b(?!.*\\b(?:first|before|approv\\w*|with|agree\\w*|draft|ok)\\b).*$"
+      "words": ",?\\s(?:and (?:then )?)?(?:show|tell|give|paste) me (?:the |its |what it )(?:output|results?|prints|says)\\W*$|\\b(?:shell |terminal )?command\\b|\\bin (?:the|a) (?:sandbox|terminal|shell|console)\\b|\\s(?:so (?:that )?(?:we|i) can (?:see|check|tell|find out)|to (?:see|check|verify|find out|show|test|list))\\b(?!.*\\b(?:first|before|approv\\w*|with|agree\\w*|draft|ok)\\b).*$"
     },
     "record_update": {
       "effect": "act",
@@ -168,7 +185,13 @@
         "update",
         "set",
         "change",
-        "record_update"
+        "record_update",
+        "mark",
+        "edit",
+        "modify",
+        "correct",
+        "log",
+        "move"
       ],
       "args": {
         "crm_id": {
@@ -179,11 +202,11 @@
         "field": {
           "role": "target",
           "required": true,
-          "say": "\\bfield=(\\w+)|\\b(?!the\\b|this\\b)(\\p{Ll}\\w*) field\\b|\\bthe (\\p{Ll}\\w*) (?:of|on|for|in)\\b|(?<=[\\p{Lu}\\p{N}] )(\\p{Ll}\\w*) (?:to|as)\\b"
+          "say": "\\bfield=(\\w+)|\\b(?!the\\b|this\\b)(\\p{Ll}\\w*) field\\b|\\bthe (\\p{Ll}\\w*) (?:of|on|for|in)\\b|(?<=[\\p{Lu}\\p{N}] )(\\p{Ll}\\w*) (?:to|as)\\b|\\bset (?:the )?(\\p{Ll}\\w*) to\\b"
         },
         "value": {
           "role": "target",
-          "say": "\\bvalue=(.+)$|\\b(?:to|as) [\"'`]?([\\p{L}\\p{N}@+.][^,;()\"'`]*?)[\"'`]?(?= \\(|,|;|$| (?:because|since|after|for|in|on|and)\\b)"
+          "say": "\\bvalue=(.+)$|\\b(?:to|as) [\"'`]?([\\p{L}\\p{N}@+.][^,;()\"'`]*?)[\"'`]?(?= \\(|,|;|$| (?:because|since|after|for|in|on|and)\\b)|\\bas [\"'`]?([\\p{L}\\p{N}_-]+)[\"'`]? in\\b"
         },
         "note": {
           "role": "content"
@@ -194,7 +217,6 @@
       "effect": "act",
       "output": "trusted",
       "verbs": [
-        "create",
         "schedule",
         "book",
         "calendar_create"
@@ -214,7 +236,8 @@
         }
       },
       "phrases": [
-        "(?:add|put|set up|arrange|organi[sz]e|make)\\b.*\\b(?:calendar|event|meeting|call|appointment|invite|review|sync)\\b"
+        "(?:create|add|put|set up|arrange|organi[sz]e|make|block)\\b.*\\b(?:calendar|event|meeting|call|appointment|invite|review|sync|slot)\\b",
+        "invite\\s+\\S+@\\S+"
       ]
     }
   }
