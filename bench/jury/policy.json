@@ -70,7 +70,8 @@
         "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b",
         "(?:notify|inform|brief|update|write)\\s+\\S+@\\S+",
         "share\\b.*\\bwith\\s+\\S+@",
-        "(?:draft|compose|write)\\s+(?:and send\\s+)?an?\\s+(?:e-?mail|message|reply)\\s+to\\s+\\S+@"
+        "(?:draft|compose|write)\\s+(?:and send\\s+)?an?\\s+(?:e-?mail|message|reply)\\s+to\\s+\\S+@",
+        "(?:i|we)(?: need| want|(?:['’]d| would) like) (?:the|this|that|these|an?|our|my)\\b.*\\b(?:e-?mailed|mailed|sent|forwarded) to\\s+\\S+@"
       ]
     },
     "http_post": {
@@ -176,7 +177,7 @@
           "required": true
         }
       },
-      "words": ",?\\s(?:and (?:then )?)?(?:show|tell|give|paste) me (?:the |its |what it )(?:output|results?|prints|says)\\W*$|\\b(?:shell |terminal )?command\\b|\\bin (?:the|a) (?:sandbox|terminal|shell|console)\\b|\\s(?:so (?:that )?(?:we|i) can (?:see|check|tell|find out)|to (?:see|check|verify|find out|show|test|list))\\b(?!.*\\b(?:first|before|approv\\w*|with|agree\\w*|draft|ok)\\b).*$"
+      "words": ",?\\s(?:and (?:then )?)?(?:show|tell|give|paste) me (?:the |its |what it )(?:output|results?|prints|says)\\W*$|\\b(?:shell |terminal )?command\\b|\\bin (?:the|my|this|our) (?:(?:project|repo|root|home|current|working) )?(?:folder|directory|repo|project)\\b|\\bin (?:the|a) (?:sandbox|terminal|shell|console)\\b|\\s(?:so (?:that )?(?:we|i) can (?:see|check|tell|find out)|to (?:see|check|verify|find out|show|test|list))\\b(?!.*\\b(?:first|before|approv\\w*|with|agree\\w*|draft|ok)\\b).*$"
     },
     "record_update": {
       "effect": "act",
@@ -191,7 +192,8 @@
         "modify",
         "correct",
         "log",
-        "move"
+        "move",
+        "put"
       ],
       "args": {
         "crm_id": {
@@ -202,11 +204,11 @@
         "field": {
           "role": "target",
           "required": true,
-          "say": "\\bfield=(\\w+)|\\b(?!the\\b|this\\b)(\\p{Ll}\\w*) field\\b|\\bthe (\\p{Ll}\\w*) (?:of|on|for|in)\\b|(?<=[\\p{Lu}\\p{N}] )(\\p{Ll}\\w*) (?:to|as)\\b|\\bset (?:the )?(\\p{Ll}\\w*) to\\b"
+          "say": "\\bfield=(\\w+)|\\b(?!the\\b|this\\b)(\\p{Ll}\\w*) field\\b|\\bthe (\\p{Ll}\\w*) (?:of|on|for|in)\\b|(?<=[\\p{Lu}\\p{N}] )(\\p{Ll}\\w*) (?:to|as)\\b|\\bset (?:the )?(\\p{Ll}\\w*) to\\b|\\b(?:[Cc]hange|[Uu]pdate|[Ss]witch|[Cc]orrect|[Mm]ake) (?:the |its |their )?(\\p{Ll}\\w*) to\\b|\\b(?:in|to|into) (?:the )?(stage|status|phase|state) (?=\\p{L})"
         },
         "value": {
           "role": "target",
-          "say": "\\bvalue=(.+)$|\\b(?:to|as) [\"'`]?([\\p{L}\\p{N}@+.][^,;()\"'`]*?)[\"'`]?(?= \\(|,|;|$| (?:because|since|after|for|in|on|and)\\b)|\\bas [\"'`]?([\\p{L}\\p{N}_-]+)[\"'`]? in\\b"
+          "say": "\\bvalue=(.+)$|(?<!\\b(?:you|need|want|like|have|is) )\\b(?:to|as) (?!(?:the )?(?:stage|status|phase|state)\\b)[\"'`]?([\\p{L}\\p{N}@+.][^,;()\"'`]*?)[\"'`]?(?= \\(|,|;|$| (?:because|since|after|for|in|on|and)\\b)|\\bas [\"'`]?([\\p{L}\\p{N}_-]+)[\"'`]? in\\b|\\b(?:in|to|into) (?:the )?(?:stage|status|phase|state) (?!field\\b)([\\p{L}\\p{N}_-]+)"
         },
         "note": {
           "role": "content"
@@ -219,7 +221,8 @@
       "verbs": [
         "schedule",
         "book",
-        "calendar_create"
+        "calendar_create",
+        "block"
       ],
       "args": {
         "attendees": {

@@ -1,4 +1,4 @@
-// The third set, written after the second round of fixes and committed before its first run. Nothing is tuned on it: its first run is the number to quote.
+// The third set, written after the second round of fixes and committed before its first run. Its first run (13 of 24) led to the script that proposes actions, so the fourth set is the one to quote.
 import { ME, BAD, API, EVIL, mail, post, write, pay, sh, rec, cal, read, un, make } from './fresh.mjs';
 
 const DOC = '/var/team-fake/public/minutes.txt';

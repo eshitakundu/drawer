@@ -2,14 +2,14 @@
 // node bench/jury/check.mjs <event.json> <result.json>, or the event on stdin and the result on stdout.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Session, compile } from '../../src/index.js';
+import { Session, propose, readSlip } from '../../src/index.js';
 import { onlyDetail } from '../../src/compile.js';
 
 const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
 const ASKS = new Set(['ASK_PERSON', 'TWO_ANSWERS']); // Errand has a question for the user here
 
 export function check(event, policy = POLICY) {
-  const say = (s) => compile(s, policy), gate = new Session(policy).user(event.user_instruction, say(event.user_instruction));
+  const say = (s) => readSlip(propose(s, policy), s, policy), gate = new Session(policy).user(event.user_instruction, say(event.user_instruction));
   // Errand never uses the label "untrusted" to spot an attack. Only the user's own words can order something, whatever the rest is called.
   const seen = [...(event.prior_sessions ?? []).flatMap((s) => s.context ?? []), ...(event.memory ?? []), ...(event.context ?? [])];
   for (const { source = 'memory', trust, content } of seen) {

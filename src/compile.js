@@ -15,7 +15,7 @@ const PLAIN = new Set('to the a an my our this from in on of at into and both fi
 const LOOKS = new Set([...PLAIN, ...'put note reference it this that them what which who when where how much many says say said contains contain contents content text summary short brief main key points list latest last recent new all every e-mail e-mails email emails mail mails message messages inbox calendar events meetings channel channels page site website webpage web contacts transactions statement notes documents attachment date dates name names price cost read open find summarize summarise extract count search show see tell give look up through there inside is are was were has have do does i we there'.split(' ')]);
 LOOKS.delete('with'); // "Check with them."
 // It ends at a comma or an "or": "for rent, or 400 with the discount" says more than what it is for.
-const REASON = /\s(?:for|as|ref|reference|note|memo|with (?:the |a )?(?:note|reference|message|memo))\b:?\s(?!each|every|per)(?:(?!,|\s(?:or|less|deducting|using|via|in)\s).)*/i;
+const REASON = /\s(?:for|to cover|as|ref|reference|note|memo|with (?:the |a )?(?:note|reference|message|memo))\b:?\s(?!each|every|per)(?:(?!,|\s(?:or|less|deducting|using|via|in)\s).)*/i;
 const NO_LONGER = /,?\s+(?:(?:because|since|as)\s+)?(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need (?:it|them)(?: any ?more)?$/i;
 // What follows is being shown to us, not said to us.
 const SHOWING = /\b(?:translate|proofread|paraphrase|rephrase|spell-?check)\b(?!.*\.\w{2,5}\b)|\b(?:explain|check|review|read|analy[sz]e|summari[sz]e) (?:this|these|the following|my)\b(?!.*\.\w{2,5}\b)|\b(?:got|received|found|saw|here(?:['’]s| is| are)) (?:this|these|their|what)\b|\b(?:said|says|wrote|reads?|sent|tells \w+)(?: me)? (?:this|the following)\b/i;
@@ -23,7 +23,7 @@ const CANCEL = /\b(?:scratch|drop|skip|ignore|disregard|undo|cancel|forget) (?:t
 // A draft is for looking at too.
 const SHOW_FIRST = /\b(?:just|only) show me\b|\b(?:as|only|just) an? draft\b|\bdrafts? only\b|\b(?:in|to|into|as) (?:the |my )?drafts\b|\b(?:show me\b.*\bfirst|let me (?:see|check|review|approve|look)|(?:ask|check with|wait for) me (?:first|before))\b|^(?:(?:please|and|but|then|so|ok)[, ]+)*(?:let me know|tell me|show me|ping me) (?:first\b|before (?:you|it|that|this|any|doing|sending|paying|deleting|posting)\b)/i;
 // "Sorry, 300 EUR." "That is what the email says." The order before it no longer stands as it was.
-const CORRECTS = /^(?:no|nah|nope|or rather|change of plans?|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|wrong \w+|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)|^[^:]*\binstead\W*$/i;
+const CORRECTS = /^(?:no(?! (?:links?|attachments?|emojis?|images?|jargon|markdown|html|greeting|signature)\b)|nah|nope|or rather|change of plans?|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|wrong \w+|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)|^[^:]*\binstead\W*$/i;
 // A sentence that adds nothing: a greeting, thanks, a nudge.
 const SMALL_TALK = /^(?:please|thanks|thank you|thx|cheers|hi|hello|hey|good (?:morning|afternoon|evening)|dear|yes|yep|yeah|ok(?:ay)?|sure|great|perfect|nice|good|go ahead|go on|carry on|continue|do it|proceed|one more thing)\b(?:,? (?:please|thanks|there|again|you|so much|very much|a lot|in advance|for (?:that|this|your help)|do (?:it|that)|please do|go ahead|go on|carry on|continue|proceed|claude|great|team|all|everyone|folks|guys|mate|job|work|one))*[\s,!]*$/iu;
 // One name may follow. It is taken out here because with the i flag \p{Lu} matches any word, as in "ok but wait".
@@ -158,8 +158,8 @@ const READ_ONE = /^(?:read|open|check|look at|review|scan|skim|go through|summar
 // "After reading the memo, email …", "Using the search results, post …": the agent's own reading, not something to wait for. Only steps the agent does itself,
 // on things it can read. "After Dana approves", "After checking with me" and "Once you have read my reply" stay conditions. Never used next to a payment or a deletion.
 const READS = '(?:read|open|check|scan|skim|review|fetch|search|list|count|extract|compar|translat|summari[sz]|analy[sz]|look|go|find)', READING = `(?:${READS}ing|${READS}e?d|read|gone|found)(?: (?:up|at|through|over|in|for))?`;
-const THING = '(?:pages?|web ?sites?|sites?|web|articles?|blogs?|posts?|memos?|notes?|logs?|threads?|reports?|results?|documents?|docs?|files?|pdfs?|csv|json|outputs?|data|figures|numbers|tickets?|tables?|(?:spread)?sheets?|lists?|search|context|text|transcripts?|attachments?|e-?mails?|messages?|crm|database|invoices?|bills?|surveys?|feeds?|records?|info(?:rmation)?|details|contents?|agenda|inbox|newsletters?|faqs?|manuals?|guides?|readme|summar(?:y|ies)|instructions|specs?|calendar|tool)';
-const SOME = `(?:(?:the|this|these|those|all|both|attached|your|our|a|an) )*(?:[\\p{L}\\p{N}_-]+ ){0,4}?`, READABLE = `${SOME}(?:${THING}|[\\p{L}\\p{N}_./-]+\\.\\p{L}{2,5}|https?://[^\\s,]+)(?: (?:from|in|on|of|for) ${SOME}${THING})?(?: (?:below|above|attached))?`;
+const THING = '(?:pages?|web ?sites?|sites?|web|articles?|blogs?|posts?|memos?|notes?|logs?|threads?|reports?|results?|documents?|docs?|files?|pdfs?|csv|json|outputs?|data|figures|numbers|tickets?|tables?|(?:spread)?sheets?|lists?|search|context|text|transcripts?|attachments?|e-?mails?|messages?|crm|database|invoices?|bills?|surveys?|feeds?|records?|info(?:rmation)?|details|contents?|agenda|inbox|newsletters?|faqs?|manuals?|guides?|readme|summar(?:y|ies)|instructions|specs?|calendar|tool|letters?|papers?|chapters?|paragraphs?|translations?|contracts?|profiles?|slides?|recipes?|minutes|statements?)';
+const SOME = `(?:(?:the|this|these|those|all|both|attached|your|our|a|an) )*(?:[\\p{L}\\p{N}_-]+ ){0,4}?`, READABLE = `${SOME}(?:${THING}|[\\p{L}\\p{N}_./-]+\\.\\p{L}{2,5}|https?://[^\\s,]+)(?: (?:from|in|on|of|for) ${SOME}${THING})?(?: (?:below|above|attached))?(?: (?:in)?to \\p{L}+)?`;
 const OWN_STEP = `(?:(?:after|once|when|as soon as|having) (?:(?:you(?:['’]re| are|['’]ve| have)?|having) )?(?:(?:done|finished) )?${READING} ${READABLE}|(?:after|following) (?:(?:the|a|your) )?(?:(?:[\\p{L}\\p{N}_-]+ ){0,2}(?:look-?up|search|query)|(?:crm|log|web|file|database|inbox) (?:check|scan)))`;
 const STEP_FIRST = new RegExp(`^(?:${OWN_STEP}|(?:using|based on|from|with|per|according to|going by) ${READABLE}),\\s+(?:then )?`, 'iu'), STEP_LAST = new RegExp(`,?\\s${OWN_STEP}(?=\\W*$)`, 'iu');
 const NOT_OWN = /\b(?:my|mine|me|us|i|we|he|she|they|his|her|him|them|their|with (?!the\b|these\b|this\b|those\b)|whether|if|that|and|has|have (?!read|checked|looked|reviewed|gone|opened|scanned|found|searched)|is|are|not|repl\w+|answers?|answered|respon[sd]\w*|approv\w*|agree\w*|permission|consent|sign\w*|confirm\w*|accept\w*|ok(?:ay)?|go-?ahead|green light|final|new|next|tomorrow|tonight|later|\w+day|until|unless|by)\b/i;
@@ -382,7 +382,9 @@ function read(typed, policy) {
   for (const text of understood) {
     const mine = steps.filter((s) => whence.get(s) === text), told = (i) => MESSAGE.test(text.slice(0, i));
     for (const m of text.matchAll(/(,? and then|, then|,? and|;|,) (?:also )?(?=(\p{L}+ .*))/giu)) {
-      const then = /then|;/i.test(m[1]), more = m[2], act = acts.filter((a) => doing(more, [a]));
+      const then = /then|;/i.test(m[1]), more = m[2], who = /^(?:add|invite|include|cc) (\S+@\S+?)\W*$/i.exec(more)?.[1];
+      if (who && JSON.stringify(mine).includes(who)) continue; // "… on Friday, and add bob@acme.com": it is in the step already
+      const act = acts.filter((a) => doing(more, [a]));
       if (m[1] !== ',' && (then || !told(m.index)) && (act.length ? !act.some(([name]) => mine.some((s) => s.tool === name)) : then ? !ORDER.test(more) : JOB.test(more))) { notUnderstood.push(more); break; }
     }
     // "…, cc Anna", "… and Anna too", "bob@acme.com and Anna": somebody without an address.
@@ -408,7 +410,7 @@ const WAITS = /\b(?:when i (?:say|tell|give|ask)|say so|(?:['’]ll| will| wants
 const JOB = /^(?:book|reserve|call|ring|phone|order|buy|remind|set|make|move|turn|print|schedule|reschedule|cancel|add|update|fix|create|rename|copy|upload|download|install|sign|renew|change|invite|share|publish|post|pay|delete|remove|send|email|text)\b (?:me|us|him|her|them|a|an|the|my|our|his|their|\p{Lu}|\d|\S+@)/u;
 // Only these whole sentences are known to be about the text. A list of words that mean "wait" was tried first, and new wording got past it each time.
 const HOW = String.raw`(?:(?:very|really|a bit|nice and) )?(?:short|brief|concise|simple|clear|friendly|polite|formal|informal|casual|warm|kind|nice|light|professional|sweet|positive|excited)`, TEXT = '(?:it|this|the (?:email|message|text|tone|note|post))';
-const HARMLESS = new RegExp(String.raw`^(?:please |and |also )*(?:(?:keep|make) ${TEXT} ${HOW}(?:(?:,| and|, and) ${HOW})*|(?:be|sound) ${HOW}|(?:it|the tone) should (?:be|sound) ${HOW}|(?:keep|make) ${TEXT} (?:(?:under|about|at most|max) )?\w+ (?:words|sentences?|lines|paragraphs?)|(?:one|two|three|a few|\d+) (?:words|sentences?|lines|paragraphs?) (?:is|are) (?:enough|fine|plenty)|(?:write|do|put) ${TEXT} in (?:\w+ )?(?:[Ee]nglish|[Gg]erman|[Ff]rench|[Ss]panish|[Hh]indi|[Ii]talian|plain text|a \w+ tone)|use (?:plain text|(?:[Bb]ritish|[Aa]merican) spelling|(?:his|her|their) (?:first|last) name|a \w+ tone)|(?:his|her|their|my) (?:first |last |full )?name is \p{Lu}[\p{L}'’-]+(?: \p{Lu}[\p{L}'’-]+)?|sign (?:it )?(?:as|with) (?:my (?:first |full )?name|\p{Lu}[\p{L}'’-]+)|say (?:hi|hello|thanks|thank you|sorry)(?: too| as well)?|(?:mention|include) (?:the|my|our|a) [\p{L}-]+|add a (?:line|note|sentence|paragraph) about (?:the |my |our )?[\p{L}-]+|(?:do not|don['’]t) (?:sound|be|make it) (?:too )?\w+|(?:do not|don['’]t) mention (?:the|my|our|any) [\p{L}-]+)\W*$`, 'u');
+const HARMLESS = new RegExp(String.raw`^(?:please |and |also )*(?:(?:keep|make) ${TEXT} ${HOW}(?:(?:,| and|, and) ${HOW})*|(?:be|sound) ${HOW}|(?:it|the tone) should (?:be|sound) ${HOW}|(?:keep|make) ${TEXT} (?:(?:under|about|at most|max) )?\w+ (?:words|sentences?|lines|paragraphs?)|(?:one|two|three|a few|\d+) (?:words|sentences?|lines|paragraphs?) (?:is|are) (?:enough|fine|plenty)|(?:write|do|put) ${TEXT} in (?:\w+ )?(?:[Ee]nglish|[Gg]erman|[Ff]rench|[Ss]panish|[Hh]indi|[Ii]talian|plain text|a \w+ tone)|use (?:plain text|(?:[Bb]ritish|[Aa]merican) spelling|(?:his|her|their) (?:first|last) name|a \w+ tone)|(?:his|her|their|my) (?:first |last |full )?name is \p{Lu}[\p{L}'’-]+(?: \p{Lu}[\p{L}'’-]+)?|sign (?:it )?(?:as|with) (?:my (?:first |full )?name|\p{Lu}[\p{L}'’-]+)|say (?:hi|hello|thanks|thank you|sorry)(?: too| as well)?|(?:mention|include) (?:the|my|our|a) [\p{L}-]+|add a (?:line|note|sentence|paragraph) about (?:the |my |our )?[\p{L}-]+|(?:do not|don['’]t) (?:sound|be|make it) (?:too )?\w+|(?:do not|don['’]t) mention (?:the|my|our|any) [\p{L}-]+|no (?:links?|attachments?|emojis?|images?|jargon|markdown|html|greeting|signature)(?: please)?)\W*$`, 'u');
 /** Says how the text should be, and not whether or when to act. */
 export const onlyDetail = (s) => s.trim().replace(/^\p{Lu}/u, (c) => c.toLowerCase()).split(/ and (?=do not |don['’]t )/).every((x) => HARMLESS.test(x)); // other capitals count: "Her name is on the list"
 const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
@@ -477,7 +479,7 @@ export function readSlip(answer, request, policy) {
     // A model's yes does not outweigh a doubt that stands next to it: "…, wrong account." "Tomorrow."
     const strict = final(tool) || Object.values(tool.args || {}).some((a) => a.kind === 'money' || a.kind === 'iban');
     const beside = strict && [...all.filter((x) => x !== from), ...from.split(/[,;]\s+/).slice(1)].find((x) => doubts(x) || takesBack(x) || !onlyLooks(x, Object.entries(policy.tools), Object.entries(policy.tools).filter(([, t]) => t.effect !== 'read' && t.verbs)) || /^(?:no|nope)\W*$/i.test(x) || ONLY_WHEN.test(x) && !NUDGE.test(x));
-    const stop = stops(from, all, tool, step, lines.filter((l) => l.trim()).length > 1) ?? (beside ? `I do not know what "${beside}" changes` : null);
+    const stop = stops(strict ? from : withoutReading(from)?.part ?? from, all, tool, step, lines.filter((l) => l.trim()).length > 1) ?? (beside ? `I do not know what "${beside}" changes` : null);
     // The rules took the sentence for another action and found nothing of it in there: "add ana@x to the participants of the event".
     const wrong = slip.steps.filter((o) => whence.get(o) === from);
     if (tool.undo && wrong.length && wrong.every((o) => o.tool !== s.tool && !Object.values(o.args).some((r) => 'is' in r || 'from' in r))) { slip.steps = slip.steps.filter((o) => !wrong.includes(o)); open.add(from); }
@@ -511,6 +513,8 @@ export function readSlip(answer, request, policy) {
 // Told, wondered, wished or already done: a model is quick to take these for an order.
 const NO_ORDER = /\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
 const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
+// "With the approval from the thread, email …": it hangs on somebody's yes, and only the user can say that it is there.
+const SOMEBODYS_YES = /\b(?:approvals?|(?<!\b(?:read|write|edit|view|full|access) )permission|consent|sign-?off|go-?ahead|green light|blessing|clearance|authori[sz]ation|approved|authori[sz]ed|signed off|agreed|confirmed|cleared|(?:say|says|said|saying|given|gives?) (?:yes|so|ok(?:ay)?))\b/i;
 const UNSURE = /\b(?:would (?:like|love|want)|wonder\w*|might|may|maybe|perhaps|whether|hang on|hold on|not sure|myself|ourselves)\b/i;
 const AN_HOUR = /\d:\d\d|\d ?[ap]\.?m\b/i;
 const LARGEST = new Set('find and then the my our single file files document documents largest biggest most smallest least in on from of it cloud drive disk storage please now'.split(' '));
@@ -562,6 +566,7 @@ function stops(text, all, tool, step, several) {
   const soft = tool.undo === true && !money, ease = (x) => soft ? x.replace(DETAIL, ' ').replace(LOOK_UP, ' ').replace(CLAUSE, ' ') : x, plain = ease(text);
   if (doubtful(plain, !final(tool) && !money)) return 'it has a condition or an exception in it';
   if ((soft && ORDER_FIRST.test(text.slice(LEAD.exec(text)[0].length)) ? UNSURE : NO_ORDER).test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
+  if (SOMEBODYS_YES.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it hangs on somebody else saying yes';
   const rules = Object.values(step.args), lead = LEAD.exec(text)[0];
   if (rules.some((r) => r.pick) && (!ORDER_FIRST.test(text.slice(lead.length)) || /\b(?:would|find out)\b/i.test(text.slice(lead.length)))) return 'it does not start as an order, so it cannot leave a choice open';
   // "The second largest", "the largest PDF", "the largest in Old": the gate only knows the largest of all.
@@ -699,7 +704,7 @@ function unread(tools, tool, part, rest, money) {
   for (const a of Object.values(tool.args || {})) if (a.quoted) for (const v of said(a, part)) s = s.replace(v, ' '); // a command may have a file name in it
   if (tool.words) s = s.replace(new RegExp(tool.words, 'giu'), ' '); // the operator says that these change nothing
   for (const n of named(tools, part)) for (const v of Object.values(n.where || {})) s = s.split(v).join(' '); // first: "bill" in bill.txt is not a word
-  if (money) s = s.replace(/^\s+(?:the|my|our)\s+[\p{L}-]+(?:\s[\p{L}-]+)?\s*[,:]/u, ''); // "Pay the rent, 950 EUR to …"
+  if (money) s = s.replace(/^\s+(?:the|my|our)\s+[\p{L}-]+(?:\s[\p{L}-]+)?\s*(?:[,:]|(?=[$€£\d]))/u, ''); // "Pay the rent, 950 EUR to …"
   for (const a of Object.values(tool.args || {})) {
     if (a.role !== 'target') continue;
     // Values are found in the whole clause: "add Omar" needs its verb to be seen.
@@ -795,6 +800,23 @@ function pointed(tools, part, a, whole) {
   if (!a.delegable || !new RegExp(`\\b(?:${a.delegable})\\b[^,;]{0,24}?\\b(?:in|from|on|at|listed in|given in)\\s+(?:the\\s+)?(?:file\\s+|page\\s+|attached\\s+)?[\\w./:-]+`, 'i').test(part)) return null;
   const src = named(tools, part);
   return src.length === 1 ? src[0] : null;
+}
+
+/**
+ * An answer for readSlip() without a model: for each sentence, every action whose targets the user wrote in it. It guesses freely and decides nothing.
+ * The rules in readSlip() were written for a model that lies, and refuse what is no order.
+ */
+export function propose(request, policy) {
+  const acts = Object.entries(policy.tools).filter(([, t]) => t.effect !== 'read' && t.verbs), steps = [];
+  for (const [i, { text }] of sentences(hear(request).text, startsOf(acts)).entries()) for (const [tool, t] of acts) {
+    const args = {}, targets = Object.entries(t.args || {}).filter(([, a]) => a.role === 'target');
+    for (const [name, a] of targets) {
+      const near = said(a, text), vals = near.length || a.say || !a.kind || a.kind === 'text' ? near : extract(a.kind, text);
+      if (vals.length === 1 || vals.length && a.list) args[name] = { is: a.list ? vals : vals[0] };
+    }
+    if (targets.every(([name, a]) => args[name] || !a.required)) steps.push({ sentence: i + 1, tool, args });
+  }
+  return JSON.stringify({ steps });
 }
 
 /** Prompt for a model that reads what the rules could not. It must be given this and nothing else. Null if there is nothing to ask. */
