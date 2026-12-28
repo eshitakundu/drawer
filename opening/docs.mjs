@@ -19,7 +19,7 @@ function section(md, title) {
   for (; to < lines.length; to++) { if (lines[to].startsWith('```')) code = !code; if (!code && /^#+ /.test(lines[to]) && lines[to].indexOf(' ') <= level) break; }
   return [`## ${title}`, ...lines.slice(from + 1, to)].join('\n');
 }
-const start = () => ['# Get started', ...['Project overview', 'Use it', 'Run it yourself', 'Limitations'].map((t) => section(read('docs/OVERVIEW.md'), t))].join('\n\n');
+const start = () => ['# Get started', ...['Use it', 'Project overview', 'Run it yourself', 'Limitations'].map((t) => section(read('docs/OVERVIEW.md'), t))].join('\n\n');
 
 const PAGES = [
   ['docs/OVERVIEW.md', '/docs', 'Get started', 'What Errand does, how to try it and how to add it to your own agent.', start],
@@ -46,6 +46,10 @@ function image(href, from) {
   return `/${file}`;
 }
 
+const FOLD = ['docs/EVIDENCE.md', 'docs/HOW-IT-WORKS.md']; // each is many screens long
+/** Every ## section behind its title. The id moves inside, because a browser opens a closed section only for a link to something in it. */
+const fold = (html) => html.split(/(?=<h2 )/).map((s) => s.replace(/^<h2 id="([^"]+)"><a [^>]*>(.*?)<\/a><\/h2>([^]*)$/, (_, id, title, rest) => `<details><summary><h2>${title}</h2></summary><span class="at" id="${id}"></span>${rest}</details>`)).join('');
+
 function render(md, from) {
   const heads = [];
   const marked = new Marked({
@@ -61,7 +65,7 @@ function render(md, from) {
     },
   });
   const html = marked.parse(md).replaceAll('<table>', '<div class="wide" tabindex="0" role="region" aria-label="Table"><table>').replaceAll('</table>', '</table></div>').replaceAll('<pre>', '<pre tabindex="0">');
-  return { html, heads };
+  return { html: FOLD.includes(from) ? fold(html) : html, heads };
 }
 
 export function docs(out, HOUND) {

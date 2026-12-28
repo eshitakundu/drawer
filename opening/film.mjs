@@ -14,7 +14,7 @@ const js = buildSync({ entryPoints: [at('./film.js')], bundle: true, format: 'ii
 const dir = mkdtempSync(join(tmpdir(), 'film-'));
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 // name, function in film.js, the body it needs, pictures at 30 a second, start time, where the loop begins, quality
-await Promise.all([['walk', 'film', 'stand', 348, -5.6, 5.6, 24], ['held', 'held', 'stand', 228, -1.6, 1.6, 31], ['sit', 'sit', 'sit', 180, 0, 0, 29], ['turn', 'turn', 'sit', 207, -.9, .9, 29]].filter(([name]) => !only || only.includes(name)).map(async ([name, fn, pose, n, from, loop, crf]) => {
+await Promise.all([['walk', 'film', 'stand', 348, -5.6, 5.6, 30], ['held', 'held', 'stand', 228, -1.6, 1.6, 29], ['sit', 'sit', 'sit', 180, 0, 0, 29], ['turn', 'turn', 'sit', 207, -.9, .9, 29]].filter(([name]) => !only || only.includes(name)).map(async ([name, fn, pose, n, from, loop, crf]) => {
   const page = await browser.newPage();
   await page.setContent(`<canvas></canvas><script>window.pose = '${pose}'</script>`);
   await page.addScriptTag({ content: js });
@@ -26,7 +26,7 @@ await Promise.all([['walk', 'film', 'stand', 348, -5.6, 5.6, 24], ['held', 'held
   if (every > 1) return;
   const shape = '[1]format=gbrp[w];[0]format=gbrp,split[b][c];[w][c]blend=all_mode=difference,negate,hue=s=0,format=gbrp[a];', end = 'scale=out_color_matrix=bt709:out_range=tv,format=yuv420p';
   execFileSync('ffmpeg', ['-v', 'error', '-y', ...[0, 1].flatMap((k) => ['-framerate', '30', '-i', join(dir, `${name}${k}-%04d.png`)]),
-    '-filter_complex', name === 'walk' ? `${shape}[b]nullsink;[a]${end}` : `${shape}[b][a]vstack,${end}`, '-c:v', 'libx264', '-preset', 'slow', '-crf', String(crf), '-force_key_frames', String(loop),
+    '-filter_complex', name === 'walk' ? `${shape}[b]nullsink;[a]${end}` : `${shape}[b][a]vstack,scale=1280:1600,${end}`, '-c:v', 'libx264', '-preset', 'slow', '-crf', String(crf), '-force_key_frames', String(loop),
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-movflags', '+faststart', '-an', at(`../demo/hound/${name}.mp4`)]);
 }));
 await browser.close();

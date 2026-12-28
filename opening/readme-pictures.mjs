@@ -15,7 +15,7 @@ async function draw(name, w, h, css, html) {
 }
 
 await draw('hero', 1000, 500, '.b{background:#0a0a0a;color:#fff}.n{position:absolute;left:36px;top:2px;font:400 292px/1.12 G;letter-spacing:-.02em;color:#e5301f}.d{position:absolute;right:6px;bottom:0;width:690px}.s{position:absolute;left:44px;bottom:40px}.s p{margin-top:12px;width:330px;color:#c9c4b9}',
-  `<div class="n">Errand</div><img class="d" src="${dog('hollow')}"><div class="s"><h1>A guard<br>for AI agents</h1><p>It checks what your agent is about to do against what you asked.</p></div>`);
+  `<div class="n">Errand</div><img class="d" src="${dog('hollow')}"><div class="s"><h1>Your agent should take<br>orders only from you</h1><p>Errand stops what you didn’t ask for, before it runs.</p></div>`);
 
 const button = (name, text, w, bg, fg) => draw(name, w, 48, `.b{background:${bg};color:${fg};display:grid;place-content:center;font-weight:600;font-size:18px;border-radius:5px}`, text);
 await button('try', 'Try to get past it', 200, '#e5301f', '#0a0a0a');

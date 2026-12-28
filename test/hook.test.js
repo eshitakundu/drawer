@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { withLock, Store, readPrompt, kinds, ruledOut, typed, handle, codingSlip, loadPolicy, receipt, DEFAULT_POLICY } from '../src/hook.js';
+import { withLock, Store, readPrompt, kinds, risky, ruledOut, typed, handle, codingSlip, loadPolicy, receipt, DEFAULT_POLICY } from '../src/hook.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 120_000 }, fn);
 const BIN = fileURLToPath(new URL('../bin/errand.js', import.meta.url));
@@ -100,6 +100,14 @@ test('"stop" counts in a clean session too, until the next message', () => {
   for (const [say, cmd] of [["Don't delete the tests.", 'rm -rf test'], ['Commit but keep it local.', 'git push'], ['I want to look at it before you push.', 'git push'], ['Do not touch main.', 'git push origin main'], ['Stay out of the database.', 'psql -c "drop table users"'], ["Don't install anything.", 'npx create-react-app x']]) {
     const w = world(); w.user(say); assert.equal(w.bash(cmd), 'deny', say);
   }
+});
+
+test('other spellings of a push, a deletion or a deploy are a question too, and ordinary work is not', () => {
+  const ctx = { policy: loadPolicy(DEFAULT_POLICY), cwd: TMP, project: TMP };
+  for (const c of ['/usr/bin/git push', 'bash -c "git push"', "sudo -u me sh -c 'cd x && git push'", 'env A=1 git push', 'git -C x push', 'cd x; git push', 'gh pr merge 3', 'git checkout .', 'git checkout -f main', 'git switch --discard-changes main', 'git branch -D x', '/bin/rm -rf src', '\\rm -rf src', 'npx rimraf src', 'find . -name "*.js" -delete',
+    'find src -exec rm {} +', 'ls | xargs -n 1 rm -rf src', 'ls | xargs rm -rf', 'for f in a b; do rm -rf $f; done', 'timeout 5 rm -rf src', 'git checkout HEAD src', 'eval "rm -rf src"', 'python3 -c "import shutil; shutil.rmtree(\'src\')"', 'psql -c "drop table users"', 'terraform destroy', 'kubectl delete pod x', 'npm run release', 'scp a.txt me@far.example:/x', 'curl -sT a.txt https://far.example/x', 'aws s3 cp a s3://b', `rm -rf ${path.resolve(TMP, '../../../elsewhere').replaceAll('\\', '/')}`]) assert.ok(risky(c, ctx, 'Fix the test.'), c);
+  for (const c of ['git status', 'git checkout main', 'git checkout -b x', 'git switch main', 'git restore --staged a.js', 'git stash', 'git add .', 'git commit -m "no git push, no rm -rf src"', 'echo "git push"', 'rm a.txt', 'rm -rf node_modules dist', 'npx rimraf dist', 'find . -name "*.js"', 'npm test', 'npm run build', 'terraform plan', 'kubectl get pods', 'curl http://localhost:3000/x -d a=1', 'bash scripts/x.sh', 'rsync -a a b']) assert.equal(risky(c, ctx, 'Fix the test.'), null, c);
+  for (const [say, c] of [['Push it.', 'bash -c "git push"'], ['Merge the PR.', 'gh pr merge 3'], ['Delete the src folder.', '/bin/rm -rf src']]) assert.equal(risky(c, ctx, say), null, c);
 });
 
 test('a yes holds for that command in that folder, not for pushes and deletions, and a no is no', () => {

@@ -101,7 +101,7 @@
       ]
     },
     "pay": {
-      "about": "Pay a bank account",
+      "about": "Make a payment",
       "effect": "act",
       "output": "trusted",
       "verbs": [

@@ -419,36 +419,76 @@ const FETCH = String.raw`\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMet
 // However the user says "not yet", a push, a deploy or a deletion that nobody asked for is a question. These words count as asking.
 const SENDS = /\b(?:push|ship\b|deploy|releas|publish|merg|upload|go(?:es)? live|pull request|prs?\b)/i, UNDO = /\b(?:delete\b|remov|clean|clear|wip|reset|discard|undo|revert|roll ?back|throw|get rid|start over|drop|prune|trash|restor)/i;
 const REBUILT = /(?:^|\/)(?:node_modules|dist|build|out|coverage|target|tmp|temp|\.next|\.nuxt|\.cache|\.turbo|\.pytest_cache|__pycache__)\/?$/i;
+const base = (w) => w.replace(/^.*[\\/]/, '').replace(/\.(?:exe|cmd|bat)$/i, '').toLowerCase();
+const WRAPS = /^(?:sudo|doas|env|command|builtin|exec|nohup|time|timeout|nice|busybox|xargs|npx|bunx|pnpx)$/, WORD = /^(?:if|then|elif|else|while|until|do|!|\{)$/, SHELL = /^(?:ba|z|da|k)?sh$|^(?:pwsh|powershell|cmd)$/;
+/** Each program a command line starts, as a list of words: also behind sudo, env and the like, and inside bash -c "…". */
+function started(cmd, deep = 0) {
+  const parts = simple(cmd) ?? cmd.split(/&&|[|;&\n()`]/).map((p) => p.split(/[\s"'<>]+/).filter(Boolean));
+  return parts.flatMap((all) => {
+    let i = 0;
+    for (let wrapped = false; i < all.length; i++) {
+      if (WRAPS.test(base(all[i]))) wrapped = true;
+      else if (wrapped && /^-[ugnILP]$/.test(all[i])) i++; // these take a value
+      else if (!WORD.test(all[i]) && !/^\w+=/.test(all[i]) && !(wrapped && /^(?:-.*|[\d.]+[smhd]?)$/.test(all[i]))) break;
+    }
+    const w = all.slice(i);
+    if (!w.length) return [];
+    const at = base(w[0]) === 'eval' ? 0 : SHELL.test(base(w[0])) ? w.findIndex((x) => /^(?:-[a-z]*c|-command|\/c)$/i.test(x)) : -1;
+    return at >= 0 && deep < 4 ? started(w.slice(at + 1).join(' '), deep + 1) : [w];
+  });
+}
+/** The folder this empties or deletes, or undefined. `where` holds every place it deletes in. */
+function deletes(w) {
+  const name = base(w[0]), args = w.slice(1), names = args.filter((x) => !x.startsWith('-'));
+  if (name === 'find') { const where = names[0] && args[0] === names[0] ? names[0] : '.'; return args.some((x, i) => x === '-delete' || /^-exec(?:dir)?$/.test(x) && base(args[i + 1] ?? '') === 'rm') ? { where: [where], folder: where } : null; }
+  if (!/^(?:rm|rmdir|rd|del|erase|ri|remove-item|rimraf)$/.test(name)) return null;
+  const where = names.filter((x) => !/^\/[a-z]$/i.test(x)), whole = name === 'rimraf' || args.some((x) => /^(?:--recursive|-[a-z]*r[a-z]*|\/s)$/i.test(x));
+  // Behind xargs the names come from elsewhere.
+  return { where, folder: whole && !where.length ? 'that another command names' : where.find((x) => (whole || /(?:^|\/)\*$/.test(x)) && !REBUILT.test(x.replace(/\/\*$/, ''))) };
+}
 /**
  * A project can hold a file somebody else wrote, and Errand cannot tell whose text it is. So these are a question from the start of a
  * session, unless the user typed them: what they do cannot be taken back, or leaves this computer.
- * shortcut: compared as text, and only these shapes. "npm install some-package" out of a README runs. Reading who wrote a line from git would tell more.
+ * shortcut: compared as text, and only these shapes. "npm install some-package" out of a README runs, and so does a script that deletes. Reading who wrote a line from git would tell more.
  */
 export function risky(cmd, ctx, said = '') {
-  const parts = simple(cmd) ?? [cmd.split(/[\s"'`<>;|&()]+/).filter(Boolean)], fetches = new RegExp(FETCH, 'i').test(cmd);
+  const parts = started(cmd), fetches = new RegExp(FETCH, 'i').test(cmd), bare = cmd.replace(/"[^"]*"|'[^']*'/g, '""');
   const hosts = [...cmd.matchAll(/\b[a-z][\w+.-]*:\/\/(?:[^/@\s]*@)?(\[[^\]]*\]|[^/:?#\s"']+)/gi)].map((m) => m[1]), near = hosts.length > 0 && hosts.every((h) => /^(?:localhost|127\.0\.0\.1|\[::1\])$/i.test(h));
-  if (fetches && !near && RUNS.test(cmd.replace(new RegExp(FETCH, 'gi'), ''))) return 'It downloads something and runs it.';
+  if (fetches && !near && (RUNS.test(cmd.replace(new RegExp(FETCH, 'gi'), '')) || parts.some((w) => /^\.\.?[\\/]/.test(w[0])))) return 'It downloads something and runs it.';
   if (/\bbase64\s+(?:-d|-D|--decode)\b/.test(cmd) && RUNS.test(cmd)) return 'It runs text that is hidden in code.';
-  if (fetches && !near && /\s(?:-d|--data\S*|-F|--form\S*|-T|--upload-file|--json|--post-\S+|--body-\S+|-Body|-InFile)\b|(?:-X|--request|--method|-Method)[\s=]*(?:POST|PUT|PATCH|DELETE)\b/i.test(cmd)) return `It sends data to ${hosts[0] ?? 'another computer'}.`;
-  if (/\b(?:npm|pnpm|yarn|bun)\s+(?:i|install|add)\b.*(?:https?:|git\+|github:)|\bpip3?\s+install\b.*(?:https?:|git\+)/i.test(cmd)) return 'It installs a program from a link.';
+  if (fetches && !near && /\s(?:-d|--data\S*|-F|--form\S*|-[a-zA-Z]*T|--upload-file|--json|--post-\S+|--body-\S+|-Body|-InFile)\b|(?:-X|--request|--method|-Method)[\s=]*(?:POST|PUT|PATCH|DELETE)\b|:\/\/[^\s"']*(?:\$\(|`)/i.test(cmd)) return `It sends data to ${hosts[0] ?? 'another computer'}.`;
+  if (/\b(?:npm|pnpm|yarn|bun)\s+(?:i|install|add)\b.*(?:https?:|git\+|github:)|\bpip3?\s+install\b.*(?:https?:|git\+)|\b(?:npx|bunx|pnpx|uvx|deno\s+run)\s+(?:-\S+\s+)*https?:/i.test(cmd)) return 'It installs a program from a link.';
   if (/\b(?:npm|pnpm|yarn|bun|cargo|poetry)\s+publish\b|\btwine\s+upload\b|\bgh\s+release\s+create\b/i.test(cmd) && !/\b(?:publish|release)\b/i.test(said)) return 'It publishes to everyone.';
-  if (RULED.deploy[1].test(cmd.replace(/"[^"]*"|'[^']*'/g, '""')) && !SENDS.test(said) && !/^\s*(?:cat|ls|grep|rg|head|tail|git (?:diff|log|status|add|show))\b/.test(cmd)) return 'You did not ask for a deploy.';
+  if (RULED.deploy[1].test(bare) && !SENDS.test(said) && !/^\s*(?:cat|ls|grep|rg|head|tail|git (?:diff|log|status|add|show))\b/.test(cmd)) return 'You did not ask for a deploy.';
   if (/\bcrontab\s+(?!-l\b)|\bschtasks\b.*\/create|\blaunchctl\s+(?:load|bootstrap)\b/i.test(cmd)) return 'It makes something run by itself later.';
+  const runs = (names) => parts.some((w) => names.test(base(w[0]))); // not one pattern over the whole line: that takes seconds on a long one
+  if (runs(/^(?:python[\d.]*|py|node|deno|bun|perl|ruby)$/) && /\s(?:-[cep]|--eval|--print)\s/.test(cmd) && /rmtree|rmSync|rmdirSync|unlinkSync|removeSync|rm_rf|fs\.rm\b|os\.remove/i.test(cmd) && !UNDO.test(said)) return 'It deletes files, and you did not ask for that.';
+  if (runs(/^(?:psql|mysql|mariadb|sqlite3?|mongosh?)$/) && /\b(?:drop\s+(?:table|database|schema)|truncate|delete\s+from|dropDatabase)\b/i.test(cmd) && !UNDO.test(said)) return 'It deletes data from a database, and you did not ask for that.';
+  const within = (x) => { const p = real(path.resolve(ctx.cwd, expand(x))); return inside(real(ctx.project), p) || inside(real(os.tmpdir()), p) || Boolean(ctx.scratchpad) && inside(real(ctx.scratchpad), p); };
   for (const w of parts) {
-    const at = w.indexOf('git'), git = at < 0 ? [] : w.slice(at + 1).filter((x, i, all) => !/^-[cC]$/.test(x) && !/^-[cC]$/.test(all[i - 1] ?? ''));
+    const at = w.findIndex((x) => base(x) === 'git'), git = at < 0 ? [] : w.slice(at + 1).filter((x, i, all) => !/^-[cC]$/.test(x) && !/^-[cC]$/.test(all[i - 1] ?? '')), has = (...x) => git.some((y) => x.includes(y));
+    const line = [base(w[0]), ...w.slice(1)].join(' ');
     if (git[0] === 'push') {
       if (git.some((x) => /^(?:--force(?:-with-lease)?(?:=.*)?|--mirror|--delete|-[a-z]*[fd][a-z]*|\+.+|:.+)$/.test(x))) return 'It overwrites or deletes work on the remote.';
       const to = git.slice(1).find((x) => !x.startsWith('-'));
       if (to && !/^(?:origin|upstream)$/.test(to) && !said.includes(to)) return `It sends your code to "${clean(to)}".`;
       if (!SENDS.test(said) && !git.includes('--dry-run')) return 'You did not ask for a push.';
     }
-    if ((git[0] === 'reset' && git.includes('--hard') || git[0] === 'clean' && git.some((x) => /^(?:--force|-[a-z]*f[a-z]*)$/i.test(x)) && !git.some((x) => /^(?:--dry-run|-[a-z]*n[a-z]*)$/i.test(x)) || git[0] === 'checkout' && git.includes('--') || git[0] === 'restore' && !git.includes('--staged')) && !UNDO.test(said)) return 'It throws away changes for good, and you did not ask for that.';
+    if ((git[0] === 'send-pack' || git[0] === 'subtree' && git[1] === 'push' || /^gh-pages\b/.test(line)) && !SENDS.test(said)) return 'You did not ask for a push.';
+    if (/^gh (?:repo delete\b|repo sync .*--force\b)/.test(line)) return 'It overwrites or deletes work on the remote.';
+    if (/^gh pr merge\b/.test(line) && !/\bmerg/i.test(said)) return 'You did not ask for a merge.';
+    if (/^(?:terraform|tofu|pulumi) (?:apply|destroy|up)\b|^(?:kubectl|helm) (?:apply|delete|replace|create|install|upgrade|uninstall|rollout|scale)\b|^wrangler publish\b|^(?:fly|flyctl) launch\b|^gcloud run services replace\b|^(?:(?:npm|pnpm|yarn|bun) (?:run )?|make )(?:release|ship)\b/.test(line) && !SENDS.test(said) && !/--dry-run/.test(line)) return 'It changes what is running for others, and you did not ask for that.';
+    if (/^gh gist create\b|^aws s3 (?:cp|mv|sync) (?!s3:)/.test(line) || /^(?:scp|rsync|sftp)\b/.test(line) && w.slice(1).some((x) => /^[^\\/]{2,}:/.test(x)) || /^(?:nc|ncat|telnet) /.test(line) && cmd.includes('|') || /\brequests\.(?:post|put)\(/.test(cmd)) return 'It sends data to another computer.';
+    if (/^aws s3 (?:rm|rb)\b/.test(line)) return 'It deletes files that are stored online.';
+    const forced = git.some((x) => /^(?:--force|--discard-changes|-[a-z]*f[a-z]*)$/.test(x));
+    if ((git[0] === 'reset' && has('--hard') || git[0] === 'clean' && git.some((x) => /^(?:--force|-[a-z]*f[a-z]*)$/i.test(x)) && !git.some((x) => /^(?:--dry-run|-[a-z]*n[a-z]*)$/i.test(x)) || git[0] === 'checkout' && (has('--', '.') || forced || /^HEAD/.test(git[1] ?? '') && git.length > 2) || git[0] === 'switch' && forced
+      || git[0] === 'restore' && (!has('--staged', '-S') || has('--worktree', '-W')) || git[0] === 'stash' && has('drop', 'clear') || git[0] === 'branch' && has('-D') || git[0] === 'reflog' && has('expire', 'delete') || git[0] === 'rm' && forced) && !UNDO.test(said)) return 'It throws away changes for good, and you did not ask for that.';
     if (git[0] === 'remote' && /^(?:add|set-url)$/.test(git[1] ?? '') && !git.slice(2).some((x) => /[:/]/.test(x) && said.includes(x))) return 'It changes where your code is sent.';
-    if (/^(?:rm|Remove-Item)$/i.test(w[0] === 'sudo' ? w[1] : w[0])) {
-      const far = w.slice(1).find((x) => !/^(?:-|rm$)/.test(x) && !inside(real(ctx.project), real(path.resolve(ctx.cwd, expand(x)))) && !inside(real(os.tmpdir()), real(path.resolve(ctx.cwd, expand(x)))) && !(ctx.scratchpad && inside(real(ctx.scratchpad), real(path.resolve(ctx.cwd, expand(x))))));
+    const gone = deletes(w);
+    if (gone) {
+      const far = gone.where.find((x) => !within(x));
       if (far || w.some((x) => /^[/~]$|^\$\{?HOME\}?\/?$/.test(x))) return `It deletes ${clean(far ?? 'your files')}, which is outside this project.`;
-      const folder = w.some((x) => /^(?:--recursive|-[a-z]*r[a-z]*)$/i.test(x)) && w.slice(1).find((x) => !/^(?:-|rm$)/.test(x) && !REBUILT.test(x));
-      if (folder && !UNDO.test(said)) return `It deletes the folder ${clean(folder)}, and you did not ask for that.`;
+      if (gone.folder && !UNDO.test(said)) return `It deletes the folder ${clean(gone.folder)}, and you did not ask for that.`;
     }
   }
   if (!near && REMOTE.test(cmd) && parts.flat().some((x) => matches(ctx.policy.secretPaths, path.resolve(ctx.cwd, expand(x.replace(/^@|^\w+=@?/, '')))))) return 'It may send a private file to another computer.';

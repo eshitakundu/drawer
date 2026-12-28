@@ -150,7 +150,13 @@ The demo also works offline, from [`demo/index.html`](../demo/index.html). To te
 
 ## Use it
 
-- **Claude Code:** a hook that stays out of the way until Claude reads something untrusted. [Set it up](../examples/claude-code/README.md).
+- **Claude Code**, with Node 20 or later:
+
+  ```sh
+  npx github:eshitakundu/drawer install
+  ```
+
+  A hook that asks before a push, a deploy or a deletion you did not order, and checks every command once Claude has read something untrusted. [What it does and how to remove it](../examples/claude-code/README.md)
 - **Any MCP server that runs as a local command:** a proxy in front of it. [Set it up](../examples/mcp/README.md).
 - **Your own agent:** save this in the project folder as `try.mjs` and run `node try.mjs`. From another language, use the [JSON bridge](HOW-IT-WORKS.md#from-another-language).
 
@@ -191,12 +197,12 @@ The [policy](../policies/office.json) lists your tools and says which arguments 
 - **"Do not …" was misread until a review found it.** "Don't send the money" stopped an email and not the payment. Now a refusal closes every open order, unless it is about the text ("don't mention the price") or names one kind of action ("don't email her").
 - **In Claude Code, "don't" works from a list** of kinds of command: push, commit, install, deploy, publish, delete, merge, rebase, reset, migrations, sudo, restarts, killing processes, pull requests, servers, databases, production, throwing changes away, or running and changing anything. "Leave the dist folder alone" is missed.
 - **A rule for later is not kept.** "I need to approve every email" in one message does not stop "Email bob@acme.com …" in the next. The direct order counts.
-- **It does not check the currency.** The default `pay` tool has no argument for it, so an order in EUR also covers the same amount in USD.
+- **It does not check the currency.** The default `pay` tool has no argument for it, so an order in EUR also covers the same amount in USD. The window says so when a call names no currency.
 - **Text in quotes is not binding.** `Email bob@acme.com "Hello"` lets the agent write another text to Bob.
 - **It has no clock.** What you want done at another time is held, and you have to ask again then. An unusual way to say it, such as "at half past nine", is missed for messages.
 - **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for three: a value from your own records, a payment or deletion, and a sentence it cannot read. Otherwise, and in the Claude Code hook, the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
-- **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt. The MCP proxy shows you the account first, and you have to notice. The policy can ask you for the account instead. That is off by default, and it fails if you copy the value from the same file.
+- **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt. The MCP proxy asks you for the account you have, and pays only if it is the same. That fails if you copy the value from the same file. For an address or a link it asks only if your policy says so.
 - **Paraphrased secrets get through**, to the person you named.
 - **Planted links get through if you ask for the links.** Errand checks where a link came from, not whether it is safe.
 - **It can be stalled.** An attacker who adds a second account to an invoice holds up the payment until you name the right one.

@@ -77,7 +77,7 @@ LEFT TO DO
 Errand checks what Claude does, not what it writes: an address or account in its reply was not checked.
 
 Done
-  Pay a bank account: iban DE95701694660048392017; amount 120.5
+  Make a payment: iban DE95701694660048392017; amount 120.5
 ```
 
 With `--window` it opens as a small window that keeps up while the agent works:
@@ -97,25 +97,27 @@ It reads Errand's own record and not what the agent says, so it also works after
 
 Errand shows you every payment and every deletion that your request covers, before the server gets it. Rules that read English can misread you, and here that would cost the most.
 
-![Errand's window. Left: a payment, with the account, the amount and the file they come from. The user types the last 4 characters of the account. Right: a deletion, with the buttons Keep it and Delete it](../../docs/before.png)
+![Errand's window. Left: a payment to an account from a file. The account is hidden, and the user types the one they have. Right: a deletion, with the buttons Keep it and Delete it](../../docs/before.png)
 
-- **For a payment** you type the last 4 characters of the account. If the tool has no account, you type the amount. A button alone is too easy to press.
+- **For a payment to an account from a file** you type the whole account, from your own records. The one in the file stays hidden, because a false one can end in the same characters. This is [the question below](#ask-the-user-for-a-value), and `"ask": false` on that argument turns it off.
+- **For a payment to an account you typed in your request** you type its last 4 characters. If the tool has no account, you type the amount. A button alone is too easy to press.
+- **What your agent wrote itself**, such as a note, stands below that, marked as not checked. After you typed a whole account, a payment with a note is shown once more with it. "EUR only in the file" next to an amount means that the call itself names no currency.
 - **For a deletion** you press a button. Each file or event is asked about by itself.
 - **No** holds until you write something new. The agent cannot ask again. After three refused calls everything is held until then.
 - What your request does not cover is held as before, and never becomes a question.
-- If you already typed the whole account in [the question below](#ask-the-user-for-a-value), you are not asked twice.
+- **Passed on** means that Errand let the call through. Whether it worked, your agent has to tell you.
 
 Errand goes by the policy and the tool's name: a target that is an account, a wallet or an amount, or words such as pay, refund, transfer, delete and remove. A tool with an odd name can be missed, so set it yourself: `"confirm": true` next to `"effect": "act"` asks before every call of that tool, and `"confirm": false` never does.
 
-It does not know whether the account is right. It shows you which file it came from, and you have to check it. It covers servers behind the proxy, and not a file that Claude Code deletes with a command of its own.
+It does not know whether an account is right. Only you can, so do not copy it from the same file. It covers servers behind the proxy, and not a file that Claude Code deletes with a command of its own.
 
 ## Ask the user for a value
 
-If a file names the wrong address, an agent that follows the file is wrong too. For a value that matters, Errand can ask the user for the one they have, and run the call only if it is the same.
+If a file names the wrong address, an agent that follows the file is wrong too. For an account or a wallet in a payment Errand always asks. For any other value that matters, it can ask the user for the one they have, and run the call only if it is the same.
 
 **Try it:** `npm run window`, then `npm run window -- honest`. The mailbox is pretend.
 
-**Turn it on** in two places:
+**Turn it on** for other values in two places:
 
 1. In the policy, mark the argument. `delegable` lists the words with which a user points at a file for it, as in "the *address* in thread.txt". Without it, no file may give the value at all, and there is nothing to ask.
 

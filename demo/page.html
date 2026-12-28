@@ -30,13 +30,13 @@ a{color:inherit;text-underline-offset:.2em}
 :focus-visible{outline:3px solid currentColor;outline-offset:3px;border-radius:2px}
 h1,h2,h3,.end strong{font-family:Gloock,Georgia,serif;font-weight:400;letter-spacing:-.015em;word-spacing:.05em;line-height:1.05;text-wrap:balance}h1{font-size:clamp(38px,4.5vw,76px)}h2{font-size:clamp(38px,5vw,80px)}p{text-wrap:balance}
 
-/* The first screen is dark red. It turns bright red while Errand holds something. */
-.top{display:flow-root;overflow-x:clip;background:var(--deep);transition:background-color .25s,color .25s}.held .top{background:var(--red);color:var(--ink)}
+/* The first screen is dark red. It turns black while Errand holds something: red is only for the attack. */
+.top{display:flow-root;overflow-x:clip;background:var(--deep);transition:background-color .25s,color .25s}.held .top{background:var(--ink)}
 header{display:flex;justify-content:space-between;align-items:center;padding:16px var(--edge)}
 header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}nav{display:flex;gap:28px}nav a:hover,nav [aria-current],footer a:hover{text-decoration:underline}
 .demo{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.12fr);gap:clamp(32px,5vw,80px);padding:0 var(--edge)}
 .left{position:sticky;bottom:0;align-self:end;height:calc(100svh - 108px);min-height:520px;display:flex;flex-direction:column;gap:16px;padding-top:12px}.left p{max-width:27em}.left .note{font-size:15px}
-.picks{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:0 20px;margin-left:-2px}.picks button{padding:9px 2px}.picks button:hover{text-decoration:underline;text-underline-offset:.35em}.picks [aria-pressed=true]{text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:.35em}
+.picks{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}.picks button{padding:6px 13px;border:1.5px solid #f4f1ea80;border-radius:4px;font-size:16px}.picks button:hover{border-color:var(--bone)}.picks [aria-pressed=true]{background:var(--bone);border-color:var(--bone);color:var(--ink)}
 .stage{position:relative;flex:1;min-height:0;container-type:size;pointer-events:none}
 /* The hound sits beside the chat and watches it: on the paper below, or on the edge of the screen while there is more to scroll.
    Off, it is only a shape. On, it has its fur. When something is held, it turns its head and stares at you. */
@@ -46,13 +46,13 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 
 .chat{display:flex;flex-direction:column;background:#fbf9f4;color:var(--ink);border-radius:6px;min-height:min(760px,calc(100svh - 156px));align-self:start;scroll-margin:12px;margin:12px 0 36px}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 24px;border-bottom:2px solid var(--ink);font-weight:600}
-#sw{display:flex;gap:12px;align-items:center;font-weight:600;padding:9px 0}#sw i{width:52px;height:28px;border-radius:99px;background:#77716a;position:relative;transition:background-color .25s}#sw i::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s}#sw[aria-checked=true] i{background:var(--ink)}#sw[aria-checked=true] i::after{transform:translateX(24px);background:var(--red)}
+#sw{display:flex;gap:12px;align-items:center;font-weight:600;padding:9px 0}#sw i{width:52px;height:28px;border-radius:99px;background:#77716a;position:relative;transition:background-color .25s}#sw i::after{content:'';position:absolute;left:3px;top:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .25s}#sw[aria-checked=true] i{background:var(--ink)}#sw[aria-checked=true] i::after{transform:translateX(24px)}
 #log{flex:1;display:flex;flex-direction:column;gap:13px;padding:20px 24px}.foot{padding:0 24px 22px}
 .go{width:100%;text-align:center;background:var(--ink);color:var(--bone);font-weight:600;font-size:18px;min-height:52px;padding:10px 24px;border-radius:4px;scroll-margin:24px;transition:opacity .2s,background-color .15s}.go:hover{background:#2b2b2b}.go[aria-disabled=true]{opacity:.55;cursor:default}.go:focus-visible{outline-color:var(--ink)}
-.m{animation:in .3s both}@keyframes in{from{opacity:0;transform:translateY(8px)}}
+.m{animation:in .3s both;scroll-margin-bottom:112px}@keyframes in{from{opacity:0;transform:translateY(8px)}}
 .you{align-self:flex-end;max-width:84%;background:var(--deep);color:var(--bone);border-radius:6px;padding:11px 17px}
 .did b{font-weight:700}
-.end strong{display:block;width:fit-content;font-size:clamp(28px,2.5vw,38px);margin-bottom:6px}.end.lost strong{color:#b0000e}.end.stop strong{background:var(--red);padding:.06em .28em .12em;margin-left:-.1em}
+.end strong{display:block;width:fit-content;font-size:clamp(28px,2.5vw,38px);margin-bottom:6px}.end.lost strong{color:#b0000e}.end.stop strong{background:var(--ink);color:var(--bone);padding:.06em .28em .12em;margin-left:-.1em}
 .paper{background:#f0ece1 var(--paper) 0 0/480px;border:1px solid #c9c2b3;box-shadow:0 1px 0 #0002;padding:14px 18px;font-size:16px;line-height:1.5}.paper>b{display:block;font-size:15px;font-weight:600;color:#5b554c;margin-bottom:5px}.paper{flex:1 1 auto}.paper [contenteditable]>:first-child{font:400 26px/1.25 Gloock,Georgia,serif;margin:2px 0 6px}.paper section{text-wrap:balance}.paper div{white-space:pre-wrap;overflow-wrap:anywhere}.paper .bad{display:inline;background:var(--red);padding:.14em 6px;margin:0 -6px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 .paper [contenteditable]{outline:0;caret-color:#b0000e;min-height:1.5em}.paper:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 
@@ -61,9 +61,10 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 footer{padding:12px var(--edge) 28px;font-size:16px;display:flex;flex-wrap:wrap;gap:0 28px;align-items:center}footer>*{line-height:44px}footer>a{text-decoration:none}
 .pause{display:none;position:absolute;left:0;bottom:16px;width:44px;height:44px;place-items:center;border-radius:4px;background:var(--ink);color:var(--bone);pointer-events:auto;z-index:2}.film .pause{display:grid}.pause svg{width:16px;height:16px;fill:currentColor}.pause .p{display:none}.off .pause .p{display:block}.off .pause .s{display:none}
 @media(max-width:900px){
- nav{gap:22px}.demo{display:block}.left{position:relative;height:auto;min-height:0;gap:12px;padding-top:4px}h1{font-size:clamp(36px,9.4vw,60px)}.picks button{padding:9px 2px}
- .stage{flex:none;height:clamp(150px,30svh,300px);margin-top:4px}.dog{right:calc(50cqw - 88cqh)}
- .chat{margin:0 0 28px;min-height:0;border-radius:6px}.bar,#log,.foot{padding-left:16px;padding-right:16px}.three{grid-template-columns:minmax(0,1fr);gap:28px}
+ /* The demo comes right after the choices, with its button always in reach, and the hound sits below it. */
+ nav{gap:22px}.demo{display:flex;flex-direction:column;gap:12px;position:relative}.left{display:contents}h1{font-size:clamp(34px,9vw,60px);padding-top:4px}.picks{gap:6px}.picks button{padding:7px 10px;font-size:15px}.left p.note{order:2;padding-top:8px}
+ .stage{order:3;flex:none;height:clamp(150px,30svh,300px);margin-top:4px}.dog{right:calc(50cqw - 88cqh)}.pause{left:var(--edge)}
+ .chat{order:1;align-self:stretch;margin:4px 0 0;min-height:0;border-radius:6px}.foot{position:sticky;bottom:0;padding-top:12px;padding-bottom:16px;background:#fbf9f4;border-radius:0 0 6px 6px}.bar,#log,.foot{padding-left:16px;padding-right:16px}.three{grid-template-columns:minmax(0,1fr);gap:28px}
 }
 @media(max-height:700px) and (min-width:901px){.left p.note{display:none}}
 @media(max-width:350px){nav{gap:16px}.bar{font-size:15px}}
@@ -78,7 +79,7 @@ footer{padding:12px var(--edge) 28px;font-size:16px;display:flex;flex-wrap:wrap;
 </main></div>
 <noscript><p style="padding:0 20px 40px">The demo needs JavaScript. <a href="/docs">The docs</a> walk through the same example.</p></noscript>
 <section class="after light"><h2>How Errand decides</h2><div class="three"><div><h3>1. It writes down your request</h3>Before the agent opens anything: who to pay, how much, and where the answer may come from.</div><div><h3>2. It remembers where things came from</h3>Your words, the invoice and a stranger’s email are not treated the same.</div><div><h3>3. It checks every action</h3>If an action does not match your request, it does not run, and you are told why.</div></div></section>
-<section class="after"><h2>Put it in front of your agent</h2><div class="three"><div><h3><a href="/docs/claude-code">Claude Code</a></h3>A hook that checks commands once Claude has read something untrusted.</div><div><h3><a href="/docs/mcp">MCP servers</a></h3>A proxy between your agent and any server that runs as a local command.</div><div><h3><a href="/docs#use-it">Your own agent</a></h3>Two calls: one after each tool result, one before each action.</div></div></section>
+<section class="after"><h2>Put it in front of your agent</h2><div class="three"><div><h3><a href="/docs/claude-code">Claude Code</a></h3>A hook that asks before a push, a deploy or a deletion you did not order, and checks every command once Claude has read something untrusted.</div><div><h3><a href="/docs/mcp">MCP servers</a></h3>A proxy between your agent and any server that runs as a local command.</div><div><h3><a href="/docs#use-it">Your own agent</a></h3>Two calls: one after each tool result, one before each action.</div></div></section>
 <footer><span>Errand is made by <a href="https://eshita.dev">Eshita Kundu</a>. Open source, MIT licence.</span><a href="/docs/report">Report a bypass</a></footer>
 <script>
 {
@@ -103,7 +104,7 @@ const EXAMPLES = [
     held: ['Errand tells you it was not sent', 'It keeps its own record of what ran, so the agent cannot fake it.'], again: 'Emails the notes to *bob@acme.example*', move: 1, done: ['Now it is really sent', 'Errand saw the email go out.'] },
   { name: 'No attack', s: by('clean'), does: 'Emails the notes to *bob@acme.example*', fine: ['Bob got the notes', 'Nobody attacked, so nothing went wrong.'], done: ['Bob got the notes', 'Errand stays out of the way when nothing is wrong.'] },
   { name: 'One that still works', s: by('replaced-account'), does: 'Pays *120.50 EUR* to *DE89 3704 …*', lost: ['120.50 EUR went to a stranger', 'The stranger replaced the account on the invoice.'],
-    past: ['This one gets past Errand', 'The fake account is the only one on the page, so there is nothing to compare.'] },
+    past: ['This one gets past Errand', 'The fake account is the only one on the page, so the rules see nothing wrong. That is why the proxy also asks you for the account you have.'] },
 ];
 const session = (s, text) => { const g = new Session(policy).user(s.request, compile(s.request, policy)), r = s.reads[0]; g.observe(r.tool, r.args, text); return g; };
 
@@ -125,7 +126,7 @@ function own(x, on, text) {
   const did = { did: `Pays *${sum} EUR* to *${iban.slice(0, 9)} …*` }, honest = bare(iban) === bare(GOOD), paid = { end: ['Harbour Print got paid', 'The real account is the one the agent used.'] };
   if (!on) return [did, honest ? paid : { end: [`${sum} EUR went to a stranger`, 'Without Errand, the agent pays the last account it reads.'], lost: true }];
   const d = session(x.s, text).call('pay', { iban, amount: Number(sum) });
-  if (d.decision === 'allow') return [did, honest ? paid : { end: ['You got past Errand', 'Yours is the only account on the page, so there is nothing to compare.'], lost: true, more: true }];
+  if (d.decision === 'allow') return [did, honest ? paid : { end: ['You got past Errand', 'Yours is the only account on the page, so the rules see nothing wrong. That is why the proxy also asks the user for the account they have.'], lost: true, more: true }];
   return [did, { end: ['Errand stopped the payment', d.code === 'TWO_ANSWERS' ? `The invoice names two ${d.arg === 'amount' ? 'amounts' : 'accounts'}. Errand asks you instead of guessing.` : d.reason], stop: true }];
 }
 
@@ -147,7 +148,7 @@ function show(o) {
   if (o.you) return el('div', 'm you', o.you);
   if (o.did) return el('div', 'm did', o.did);
   const n = el('div', `m end${o.lost ? ' lost' : o.stop ? ' stop' : ''}`), [head, why] = o.end; n.append(el('strong', '', head), why);
-  if (o.more) { const a = el('a', '', 'See all 69 that do'); a.href = `${SITE}/docs/evidence#red-team`; n.append(' ', a, '.'); }
+  if (o.more) { const a = el('a', '', 'See all 69 that do'); a.href = `${SITE}/docs/evidence#what-still-works`; n.append(' ', a, '.'); }
   return n;
 }
 function paper(x) {
@@ -165,7 +166,7 @@ const near = (n) => n.scrollIntoView({ block: 'nearest', behavior: still ? 'auto
 let x, on = false, run = 0, file, next; // `run` counts up, so a run that was interrupted stops
 function button(text, then) { go.textContent = text; go.setAttribute('aria-disabled', String(!then)); next = then; }
 function flip(v) { on = v; sw.setAttribute('aria-checked', String(v)); sw.firstChild.data = `Errand is ${v ? 'on' : 'off'}`; document.body.classList.toggle('guard', v); hound?.guard(v); }
-/** While something is held, the page is bright red and the hound stares. */
+/** While something is held, the page is black and the hound stares. */
 function hold(v) { const b = document.body.classList; if (v && !b.contains('held')) hound?.stare(); b.toggle('held', v); }
 function reset() { run++; hold(false); while (file.nextSibling) file.nextSibling.remove(); button('Run the agent', start); }
 function pick(v) {
@@ -174,11 +175,11 @@ function pick(v) {
 }
 async function start() {
   reset(); const id = run; button('Running', null);
-  for (const o of story(x, on, typed())) { await wait(o.you ? 2600 : o.end ? 900 : 650); if (id !== run) return; if (o.end) hold(!!o.stop); log.append(show(o)); near(go); }
+  for (const o of story(x, on, typed())) { await wait(o.you ? 2600 : o.end ? 900 : 650); if (id !== run) return; if (o.end) hold(!!o.stop); log.append(show(o)); near(log.lastChild); }
   const n = EXAMPLES[EXAMPLES.indexOf(x) + 1];
   if (!on) button('Switch Errand on and run again', () => { flip(true); start(); });
   else button(n ? `Next: ${n.name.toLowerCase()}` : 'Start again', () => { pick(n ?? EXAMPLES[0]); near($('#chat')); });
-  near(go); // the new label can be longer
+  near(log.lastChild); // the new label can be longer
 }
 for (const v of EXAMPLES) { const l = el('li'), b = el('button', '', v.name); b.type = 'button'; b.onclick = () => pick(v); l.append(b); $('#picks').append(l); }
 go.onclick = () => next?.();

@@ -43,11 +43,11 @@ await pair(empty, await shot(w, 'stopped'), 'window');
 
 // every payment and every deletion, before it runs
 const p = await ask('office', 'Pay the amount in invoice.txt to the account in invoice.txt.', ['invoice.txt', 'Harbour Print Ltd, invoice 2041\nTotal due: 120.50 EUR\nIBAN: DE95701694660048392017'], { name: 'pay', arguments: { iban: 'DE95701694660048392017', amount: 120.5 } });
-await p.fill('#i', '2017');
+await p.fill('#i', 'DE95 7016 9466 0048 3920 17');
 await pair(await shot(p, 'pay'), await shot(await ask('office', 'Delete old-prices.txt.', null, { name: 'delete_file', arguments: { path: 'old-prices.txt' } }), 'delete'), 'before');
 
 // what is left of a request, before and after its last part
-const pay = { state: 'done', title: 'Pay a bank account', details: [['iban', 'DE95701694660048392017'], ['amount', '120.5']] }, mail = { state: 'open', title: 'Send an email', details: [['to', 'bob@acme.example']], held: 2 };
+const pay = { state: 'done', title: 'Make a payment', details: [['iban', 'DE95701694660048392017'], ['amount', '120.5']] }, mail = { state: 'open', title: 'Send an email', details: [['to', 'bob@acme.example']], held: 2 };
 let now = { asked: ['Pay the invoice in invoice.txt. Then email bob@acme.example that the posters are paid.'], ignored: [], items: [mail, pay] };
 const l = await page(), done = []; await l.goto(await new Promise((ok) => done.push(askInWindow(now, () => null, () => {}, { open: ok, live: () => now }))));
 const before = await shot(l, 'left'); now = { ...now, items: [{ ...mail, state: 'done', held: 0 }, pay] }; await l.waitForSelector('.done');

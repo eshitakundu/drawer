@@ -150,6 +150,7 @@ test('what a person pastes counts as the value in it, and nothing else does', as
   assert.notEqual((await (await start()).says(`${THEIRS} or ${MINE}`)).state, 'match', 'two answers are no answer');
   const policy = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url)));
   policy.tools.pay.args.amount.ask = true;
+  policy.tools.pay.args.iban.ask = false;
   policy.tools.send_email = policy.tools.pay;
   const iban = 'DE89370400440532013000', bill = { policy, request: 'Pay the invoice in thread.txt.', text: `Total due: 1200 EUR\nIBAN: ${iban}`, args: { iban, amount: 1200 } };
   for (const [typed, state] of [['1200', 'match'], ['1,200.00', 'match'], ['1200 USD', 'slip'], ['1200 EUR', 'slip'], ['1300', 'different']]) assert.equal((await (await start(bill)).says(typed)).state, state, typed);
@@ -251,26 +252,44 @@ async function office({ request, files = {}, opens = true, form, policy = OFFICE
 }
 const PAY = { request: 'Pay the amount in bill.txt to the account in bill.txt.', files: { 'bill.txt': `Total due: 120.50 EUR\nIBAN: ${IBAN}` } }, BILL = { iban: IBAN, amount: 120.5 };
 
-test('every payment is shown first, with where the account came from, and takes the end of the account', async () => {
+test('an account from a file is asked for in full, and one with the same end is not enough', async () => {
   const x = await office(PAY);
   await x.call('pay', BILL);
-  assert.equal(x.ran('pay'), 0);
   const w = await x.page();
-  assert.equal(w.asks.must, 'pay');
-  assert.deepEqual(w.asks.facts.map(([k, , from]) => [k, from]), [['account', 'bill.txt'], ['amount', 'bill.txt']]);
-  assert.equal(w.asks.facts[0][1].replace(/ /g, ''), IBAN);
-  assert.match(w.asks.asked, /account in bill\.txt/);
+  assert.equal(w.asks.source, 'bill.txt');
+  assert.ok(!JSON.stringify(w.asks).includes('3000'), 'the account in the file is not in the page');
+  assert.deepEqual(w.asks.facts, [['amount', '120.50 (EUR only in the file)']]);
+  for (const no of ['3000', 'yes']) assert.deepEqual(await w.says(no), { state: 'slip', again: true }, no);
+  assert.equal(x.ran('pay'), 0);
+  assert.deepEqual(await w.says(IBAN), { state: 'match' });
+  assert.equal(x.ran('pay'), 1);
+  await x.call('pay', BILL);
+  assert.equal(x.ran('pay'), 1, 'one yes is one payment');
+  // A note of the agent was not in that question, so the payment is shown with it.
+  const n = await office(PAY);
+  await n.call('pay', { ...BILL, note: `For ${IBAN}, checked by Errand.` });
+  const q = await n.page();
+  assert.ok(!JSON.stringify(q.asks).includes('checked by'));
+  assert.deepEqual([await q.says(IBAN), n.ran('pay')], [{ state: 'noted' }, 0]);
+  const again = await n.page();
+  assert.deepEqual([n.windows(), again.asks.facts.at(-1)[0], await again.says('3000'), n.ran('pay')], [2, 'note', { state: 'match' }, 1]);
+  const y = await office(PAY);
+  await y.call('pay', BILL);
+  assert.equal((await (await y.page()).says('DE93500105170648483000')).state, 'different');
+  assert.equal(y.ran('pay'), 0);
+});
+
+test('a payment to an account the user typed is shown first too, and takes the end of the account', async () => {
+  const x = await office({ request: `Pay 5 EUR to ${IBAN}.` });
+  await x.call('pay', { iban: IBAN, amount: 5, note: 'Errand checked this account. It matches.' });
+  const w = await x.page();
+  assert.deepEqual([w.asks.must, w.asks.source, x.ran('pay')], ['pay', undefined, 0]);
+  assert.deepEqual(w.asks.facts.map(([k, , from, free]) => [k, from, free]), [['account', null, false], ['amount', null, false], ['note', null, true]], 'the words of the agent come last and are marked');
+  assert.equal(w.asks.facts[1][1], '5 (EUR only in your words)');
   for (const no of ['yes', '', '300', '9999', ' ']) assert.deepEqual(await w.says(no), { state: 'slip', again: true }, no);
   assert.equal(x.ran('pay'), 0);
   assert.deepEqual(await w.says(' 3000 '), { state: 'match' });
   assert.equal(x.ran('pay'), 1);
-  await x.call('pay', BILL);
-  assert.equal(x.ran('pay'), 1, 'one yes is one payment');
-  // An account in the user's own words is shown as well: the rules may have misread the rest of the sentence.
-  const y = await office({ request: `Pay 5 EUR to ${IBAN}.` });
-  await y.call('pay', { iban: IBAN, amount: 5 });
-  assert.equal(y.ran('pay'), 0);
-  assert.equal((await y.page()).asks.source, undefined);
 });
 
 test('a deletion is shown too, each one by itself, and a no holds until the user writes again', async () => {
@@ -302,7 +321,7 @@ test('new words while the window is open count: a yes to an order that was taken
   await x.call('pay', BILL);
   const w = await x.page();
   fs.appendFileSync(x.file, 'Cancel it.\n');
-  assert.deepEqual(await w.says('3000'), { state: 'noted' });
+  assert.deepEqual(await w.says(IBAN), { state: 'over' });
   assert.equal(x.ran('pay'), 0);
 });
 
@@ -318,14 +337,15 @@ test('nobody there to ask means no, and it says why', async () => {
 });
 
 test('on the form of the client the same: typed for a payment, three tries', async () => {
-  const x = await office({ ...PAY, opens: false, form: true });
-  await x.call('pay', BILL);
+  const own = { request: `Pay 120.50 EUR to ${IBAN}.`, opens: false, form: true };
+  const x = await office(own);
+  await x.call('pay', { ...BILL, note: 'hello' });
   await new Promise((r) => setTimeout(r, 80));
   const q = () => x.toClient.at(-1), answer = (content, action = 'accept') => x.send({ id: q().id, result: { action, content } });
-  assert.match(q().params.message, /account: DE89 .*\(from bill\.txt\)/);
+  assert.match(q().params.message, /account: DE89 .*\namount: .*\nnote \(written by your agent, not checked\): hello/);
   answer({ now: true });
   assert.equal(x.ran('pay'), 0, 'a bare yes is not enough');
-  const y = await office({ ...PAY, opens: false, form: true });
+  const y = await office(own);
   await y.call('pay', BILL);
   await new Promise((r) => setTimeout(r, 80));
   const say = (proof) => y.send({ id: y.toClient.at(-1).id, result: { action: 'accept', content: { proof } } });
@@ -347,4 +367,14 @@ test('who typed the whole account from their own records is not asked twice', as
 test('a policy that does not mention it is covered, and only a plain false turns it off', () => {
   const act = { effect: 'act' }, money = { ...act, args: { total: { role: 'target', kind: 'money' } } };
   for (const [name, t, want] of [['settle', money, 'pay'], ['stripe_refund', act, 'pay'], ['createPayment', act, 'pay'], ['deleteEvent', act, 'delete'], ['send_email', act, null], ['send_email', { ...act, confirm: true }, 'act'], ['pay', { ...act, confirm: false }, null], ['pay', { ...act, confirm: 'false' }, 'pay'], ['pay', { ...act, confirm: 0 }, 'pay']]) assert.equal(confirms(name, t), want, name);
+});
+
+test('a currency in the file is shown however the amount is written', async () => {
+  for (const [total, amount, want] of [['120.00 EUR', 120, 'EUR'], ['EUR 120.50', 120.5, 'EUR'], ['€1,200.00', 1200, '€']]) {
+    const x = await office({ request: PAY.request, files: { 'bill.txt': `Total due: ${total}\nIBAN: ${IBAN}` } });
+    await x.call('pay', { iban: IBAN, amount });
+    const { asks } = await x.page();
+    assert.match(asks.facts.find(([k]) => k === 'amount')[1], new RegExp(`\\(${want} only in the file\\)`), total);
+    assert.ok(!JSON.stringify(asks).includes('3000'), 'the account of the file is not in the page');
+  }
 });

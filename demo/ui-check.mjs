@@ -108,7 +108,7 @@ async function calm() {
   await p.page.close();
   const m = await open([1440, 810]); await m.page.waitForSelector('.watch.on'); const b = await shot(m); let moved = false; for (let i = 0; i < 8 && !moved; i++) { await m.page.waitForTimeout(400); moved = b !== await shot(m); } ok(moved, 'the hound moves');
   await m.page.click('.pause'); await m.page.waitForTimeout(500); const c = await shot(m); await m.page.waitForTimeout(500); ok(c === await shot(m), 'pause stops it'); await m.page.click('.pause');
-  await m.press(); await m.page.click('#go'); await m.page.waitForSelector('.end.stop'); ok(await m.page.evaluate(() => document.body.matches('.held.guard')), 'the page turns red when something is held');
+  await m.press(); await m.page.click('#go'); await m.page.waitForSelector('.end.stop'); ok(await m.page.evaluate(() => document.body.matches('.held.guard')), 'the page turns black when something is held');
   await m.page.waitForSelector('.stare.on'); await m.page.waitForFunction(() => document.getElementById('go').getAttribute('aria-disabled') === 'false'); ok(!await m.page.evaluate(() => document.body.matches('.held')), 'and calms down when the job is done');
   await m.page.close();
 }

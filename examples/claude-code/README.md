@@ -1,6 +1,6 @@
 # Errand in Claude Code
 
-Until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know), Errand stays out of the way, except that it holds a command you told Claude not to run. After that, Claude can still read and edit your project, but a command runs without a question only if it is a harmless read, or you typed it or asked for it in plain words. For most others Errand asks you, in Claude Code's own prompt.
+From the start, Errand asks before a push, a deploy, a deletion of a folder or thrown-away changes that you did not ask for, and holds a command you told Claude not to run. It goes by the text of the command, so an unusual spelling, or a script that does the same, can get past it. Otherwise it stays out of the way until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know). After that, Claude can still read and edit your project, but a command runs without a question only if it is a harmless read, or you typed it or asked for it in plain words. For most others Errand asks you, in Claude Code's own prompt.
 
 ## Install
 

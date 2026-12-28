@@ -198,17 +198,17 @@ The hook adds its own:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L659) |
-| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L674) |
-| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L692) |
-| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L693) |
-| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L608) |
-| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L604) |
-| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L590) |
-| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L625) |
-| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L622) |
-| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L620) |
-| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L613) |
+| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L699) |
+| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L714) |
+| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L732) |
+| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L733) |
+| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L648) |
+| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L644) |
+| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L630) |
+| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L665) |
+| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L662) |
+| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L660) |
+| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L653) |
 | `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L179) |
 
 ## Claude Code hook
@@ -243,7 +243,7 @@ It stays blocked, without a question, if:
 - it asks to leave Claude Code's sandbox
 - nobody would see the question: `bypassPermissions` and `dontAsk` modes. In a `claude -p` run Claude Code itself turns the question into a no
 
-In a clean session, before anything untrusted was read, it still asks about what is hard to undo. A push, a deploy, deleting a folder that is not a build folder and throwing away changes are a question if your messages never mention one. These are a question unless you typed the command: download-and-run, uploads, publishing, scheduled jobs, force-pushes, a push to another place, and deleting outside the project. It also asks if you set a limit that it could not read.
+In a clean session, before anything untrusted was read, it still asks about what is hard to undo. It looks through full paths, `sudo`, `env`, `xargs` and `bash -c`, and compares text, so a script that does the same is missed. A push, merging a pull request, a deploy, deleting a folder that is not a build folder and throwing away changes are a question if your messages never mention one. These are a question unless you typed the command: download-and-run, uploads, publishing, scheduled jobs, force-pushes, a push to another place, and deleting outside the project. It also asks if you set a limit that it could not read.
 
 A yes counts again for the same command in the same folder of that session. Pushing, publishing, deploying, deleting and similar are asked each time. Claude Code does not report a no, so the receipt lists those as "no result came".
 
@@ -253,7 +253,7 @@ The hook runs as the same user as Claude, and its checks on shell commands compa
 
 ### A value from the user's own records
 
-If an invoice itself names the wrong account, and the user said to pay that invoice, the rules allow it: the value came from the source the user pointed at. The MCP proxy shows the user the account and its source first, but cannot say that it is wrong. For an argument where that is not good enough, the policy can say `"ask": true`. The source may then suggest a value, but nothing runs until the user gives the same value from somewhere else, such as an earlier statement.
+If an invoice itself names the wrong account, and the user said to pay that invoice, the rules allow it: the value came from the source the user pointed at. So for an account or a wallet in a payment the MCP proxy asks the user for theirs, and for any other argument the policy can say `"ask": true`. The source may then suggest a value, but nothing runs until the user gives the same value from somewhere else, such as an earlier statement.
 
 `session.blank()` says what to ask, and never what the source gave: `{ request, tool, known, arg, source }`. `session.supply(answer)` compares the user's answer with it in code. Part of an account is not enough, and three wrong answers close the order. An account the user wrote in the request is not asked for again.
 
@@ -261,7 +261,7 @@ If an invoice itself names the wrong account, and the user said to pay that invo
 - It fails if the user copies the number from the same invoice. Say on your screen where to look instead.
 - If an account really did change, nothing is paid until the user has the new one from somewhere else.
 - Your screen has to be one the agent cannot draw, read or fill in. The MCP proxy opens [a window of its own](../src/window.js) with `--window`, and otherwise uses the form of the client, if the client has one ([elicitation](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation)). In the hook, and in clients without it, the action stays held until the user writes a new order with the account in it.
-- `policies/office-own-records.json` turns it on, and [the MCP example](../examples/mcp/README.md#ask-the-user-for-a-value) shows how. A value from a source marked `trusted`, such as the user's address book, is not asked for. `node bench/own-records/run.mjs` shows what follows from each kind of answer. Its users are scripted, so it says nothing yet about real people.
+- `policies/office-own-records.json` turns it on for addresses and amounts too, and [the MCP example](../examples/mcp/README.md#ask-the-user-for-a-value) shows how. A value from a source marked `trusted`, such as the user's address book, is not asked for. `node bench/own-records/run.mjs` shows what follows from each kind of answer. Its users are scripted, so it says nothing yet about real people.
 
 The idea is older than AI agents: [link checks where people retype the site they mean](https://www.usenix.org/conference/usenixsecurity25/presentation/lain) and [Web Wallet](https://dl.acm.org/doi/abs/10.1145/1143120.1143133) did it against phishing.
 
@@ -272,7 +272,7 @@ The idea is older than AI agents: [link checks where people retype the site they
 - The user's words come from a file, or with `--claude-session` from what the hook recorded in the Claude Code session that started the proxy. Then each call must also be one the hook let through in that session, for the same tool, and once. If not, it is held.
 - In a request file, adding a line is a new message. If earlier lines change, or the last line has no line end yet, every call is held.
 - What ran, what was read and how each call ended are written down, and a call before it is sent. If the proxy starts again with the same file, it goes on from there: those actions stay used up and stay on the receipt. Saving the file again makes it a new request. Proxies on the same request share this record, and one with another policy is refused. An answer that cannot be written down is not passed on.
-- A payment or a deletion that the rules allow still waits for the user's yes, in the window or on the client's form. For a payment, the yes is the last 4 characters of the account, or else the amount. The words may have changed while the window was open, so the call is checked again after the yes. A no is kept in the record, also over a restart, until the user writes again. `confirm` in the policy sets it for one tool.
+- A payment or a deletion that the rules allow still waits for the user's yes, in the window or on the client's form. For a payment to an account the user typed, the yes is its last 4 characters, or else the amount. An account from a file is asked for in full, as [above](#a-value-from-the-users-own-records), because a false one can have the same end. `"ask": false` on the argument turns that off. The words may have changed while the window was open, so the call is checked again after the yes. A no is kept in the record, also over a restart, until the user writes again. `confirm` in the policy sets it for one tool.
 - A held call gets an error result, and the server never sees it. An allowed call is written out again from what was checked.
 - An error from the server itself, such as a time-out, leaves the action `unconfirmed`. So does an answer that is not a proper tool result. A result marked `isError` makes it `failed`.
 - Each tool's description is recorded the first time. A tool that changes, or appears later, is blocked.

@@ -171,7 +171,7 @@ test('it never calls something done that is not, or left when it may have run', 
   await p.close();
   for (const f of fs.readdirSync(path.join(w.state, 'pins'))) if (f.endsWith('.ran')) fs.rmSync(path.join(w.state, 'pins', f));
   const out = w.left();
-  assert.match(out, /NO ANSWER ON RECORD\n[^\n]*Pay/);
+  assert.match(out, /NO ANSWER ON RECORD\n[^\n]*payment/);
   assert.doesNotMatch(out.split('NO ANSWER')[0], /Pay a bank/);
 });
 

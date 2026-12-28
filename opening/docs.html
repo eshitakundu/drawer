@@ -30,7 +30,7 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 
 .body{display:grid;grid-template-columns:220px minmax(0,780px);gap:clamp(40px,6vw,96px);padding:52px var(--edge) 96px}
 .body:not(:has(.side)){grid-template-columns:minmax(0,780px)}header:not(:has(~.body .side)) .cover{padding-left:0}main>:first-child{margin-top:0}
-.side{position:sticky;top:32px;align-self:start;max-height:calc(100vh - 64px);overflow-y:auto;font-size:16px;line-height:1.4}
+.side{position:sticky;top:32px;align-self:start;max-height:calc(100vh - 64px);overflow-y:auto;margin:-6px;padding:6px;font-size:16px;line-height:1.4}
 .side ul{list-style:none;padding:0}.side a{display:block;padding:7px 0;text-decoration:none}.side a:hover{background:none;text-decoration:underline}.side [aria-current]{font-weight:700;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:3px}
 .side ul ul{margin:2px 0 10px;padding-left:14px;font-size:15px}.side ul ul a{padding:5px 0}
 
@@ -41,15 +41,18 @@ h2 a,h3 a,h4 a{text-decoration:none}h2 a:hover,h3 a:hover,h4 a:hover{background:
 main p,main ul,main ol,main pre,.wide{margin:0 0 18px}main ul,main ol{padding-left:22px}main li{margin:6px 0}main li>pre{margin:12px 0}
 strong{font-weight:700}
 code{font:.88em/1.5 ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;background:#e4dfd3;border-radius:3px;padding:.12em .36em}
-pre{background:var(--ink);color:var(--bone);border-radius:4px;padding:18px 20px;overflow-x:auto}pre:focus-visible{outline-color:var(--red)}pre code{background:none;padding:0;font-size:14.5px;line-height:1.6}main img{display:block;max-width:100%;height:auto;border-radius:4px}
+/* A light edge shows where there is more to scroll. The first and last layer move with the text and cover it at the ends. */
+pre{background:linear-gradient(90deg,var(--ink) 40%,#0a0a0a00) 0 0/48px 100% no-repeat local,linear-gradient(270deg,var(--ink) 40%,#0a0a0a00) 100% 0/48px 100% no-repeat local,linear-gradient(90deg,#f4f1ea66,#f4f1ea00) 0 0/18px 100% no-repeat scroll,linear-gradient(270deg,#f4f1ea66,#f4f1ea00) 100% 0/18px 100% no-repeat scroll,var(--ink);color:var(--bone);border-radius:4px;padding:18px 20px;overflow-x:auto}pre:focus-visible{outline-color:var(--red)}pre code{background:none;padding:0;font-size:14.5px;line-height:1.6}main img{display:block;max-width:100%;height:auto;border-radius:4px}
 .wide{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.5;overflow-wrap:normal}th,td{text-align:left;vertical-align:top;padding:11px 18px 11px 0;border-bottom:1px solid var(--line);min-width:6em}td{overflow-wrap:anywhere}th{font-weight:700;border-bottom:2px solid var(--ink)}
+/* The long pages open as a list of their sections. A link to anything inside opens it by itself. */
+details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px solid var(--line)}summary{cursor:pointer;padding:16px 0;list-style:none;display:flex;gap:16px;justify-content:space-between;align-items:baseline}summary::-webkit-details-marker{display:none}summary::after{content:"+";font:400 30px/1 Gloock,Georgia,serif}[open]>summary::after{content:"–"}summary h2{margin:0;font-size:29px}summary:hover h2{text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:2px}details>.at{display:block;scroll-margin-top:90px}
 .next{margin-top:64px;padding-top:24px;border-top:2px solid var(--ink);font:400 28px/1.2 Gloock,Georgia,serif}
 footer{background:var(--ink);color:var(--bone);padding:20px var(--edge);font-size:16px;display:flex;flex-wrap:wrap;gap:0 28px}footer>*{line-height:44px}footer>a{text-decoration:none}footer a:hover{background:none;text-decoration:underline}
 
 @media(max-width:900px){
  .top{gap:22px}.cover{padding-left:0;gap:12px}.cover h1{padding:28px 0 26px}.hound{--h:clamp(112px,32vw,220px)}
  .body{display:block;padding-top:26px}
- .side{position:static;max-height:none;margin-bottom:34px;padding-bottom:14px;border-bottom:2px solid var(--ink)}.side ul ul{display:none}.side>ul{display:flex;flex-wrap:wrap;gap:0 20px}.side a{padding:10px 0}
+ .side{position:static;max-height:none;margin:-6px -6px 34px;padding:6px 6px 14px;border-bottom:2px solid var(--ink)}.side ul ul{display:none}.side>ul{display:flex;flex-wrap:wrap;gap:0 20px}.side a{padding:10px 0}
  h1{font-size:clamp(42px,11.5vw,72px)}h2{font-size:31px;margin-top:54px}h3{font-size:24px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}

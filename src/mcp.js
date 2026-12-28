@@ -54,6 +54,12 @@ export function confirms(name, t) {
   const words = [...name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/), ...(t.verbs ?? [])], pays = Object.values(t.args ?? {}).some((a) => a.role === 'target' && ['iban', 'wallet', 'money'].includes(a.kind)) || words.some((w) => PAYS.test(w));
   return t.confirm === false ? null : pays ? 'pay' : words.some((w) => DELETES.test(w)) ? 'delete' : t.confirm === true ? 'act' : null;
 }
+/**
+ * The end of an account can be the same on a false one. So an account that came out of somebody's file is asked for in full,
+ * from the person's own records, as with "ask": true. "ask": false on the argument turns that off.
+ */
+const asksAccount = (name, t) => confirms(name, t) !== 'pay' ? t : { ...t, args: Object.fromEntries(Object.entries(t.args ?? {}).map(([k, a]) => [k, a.role === 'target' && ['iban', 'wallet'].includes(a.kind) && a.ask === undefined ? { ...a, ask: true } : a])) };
+const CURRENCY = '[$€£¥₹]|\\b(?:USD|EUR|GBP|CHF|JPY|INR|CAD|AUD|CNY|SEK|NOK|DKK|PLN|BTC|ETH|SOL|USDC|USDT)\\b';
 /** What the person types to show that they read a payment: the end of the account, or else the amount. */
 function proofOf(t, args) {
   const of = (...kinds) => Object.entries(args).find(([k, v]) => t.args?.[k]?.role === 'target' && kinds.includes(t.args[k].kind) && ['string', 'number'].includes(typeof v)), bare = (v) => String(v).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
@@ -63,6 +69,7 @@ function proofOf(t, args) {
 }
 /** Did the person type a whole value, and not a slip of the finger? An IBAN has check digits that tell. */
 const whole = (kind, v) => kind === 'iban' ? ibanOk(canon(kind, v)) : AMOUNT.has(kind) ? /^[\d.,\s]+$/.test(v) && extract('number', v).length === 1 : extract(kind, v).length > 0;
+const UNOPENED = 'The user has to see this call first, and the window for it did not open.';
 // The addresses in these answers may be followed later.
 const LISTS = new Set(['resources/list', 'resources/templates/list']);
 
@@ -350,7 +357,7 @@ export class Pins {
 /** The proxy without any I/O: feed it lines, it calls back with messages. */
 export class Gate {
   constructor({ policy, requests, pins, toServer, toClient, log = () => {}, read = compile, journal, window }) {
-    policy = { ...policy, tools: { ...policy.tools } };
+    policy = { ...policy, tools: Object.fromEntries(Object.entries(policy.tools).map(([k, t]) => [k, asksAccount(k, t)])) };
     for (const [k, v] of Object.entries(READS)) if (!own(policy.tools, k)) policy.tools[k] = v;
     Object.assign(this, { policy, requests, pins, toServer, toClient, log, read, journal, window });
     this.session = new Session(policy);
@@ -550,12 +557,21 @@ export class Gate {
     } });
   }
 
+  /** The amount as the call has it. If the call has no currency, say so, and where one stood next to it. */
+  sum(v, args) {
+    const text = String(v), own = new RegExp(CURRENCY, 'i').test(text) || Object.keys(args).some((k) => /currency|token|asset/i.test(k));
+    if (own) return text;
+    const { origin, line } = this.session.trace(v, 'number'), near = origin === 'user' ? this.session.request : line ?? '', digits = text.replace(/\.0+$/, '').replace(/[^\d.]/g, '').replace(/\./g, '\\.');
+    const found = new RegExp(`(${CURRENCY})\\s?${digits}(?!\\d)|(?<!\\d)${digits}(?:\\.0+|0*)\\s?(${CURRENCY})`, 'i').exec(near.replace(/(\d),(?=\d{3})/g, '$1'));
+    return `${text} (${found ? `${found[1] ?? found[2]} only in ${origin === 'user' ? 'your words' : 'the file'}` : 'no currency'})`;
+  }
+
   /** The same question in a window of Errand's own, which the client and the agent do not draw. If it does not open: the form, or a hold. */
   askWindow(call) {
-    const b = this.session.blank(), t = this.policy.tools[b.tool], { kind } = t.args[b.arg], what = (ASKED[kind] ?? b.arg).replace(' (IBAN)', ''), known = Object.entries(b.known).map(([k, v]) => `${k} ${v}`).join(', ');
+    const b = this.session.blank(), t = this.policy.tools[b.tool], { kind } = t.args[b.arg], what = (ASKED[kind] ?? b.arg).replace(' (IBAN)', ''), known = Object.entries(b.known).map(([k, v]) => [k, t.args[k]?.kind === 'money' ? this.sum(v, b.known) : [v].flat().join(', ')]);
     const q = this.question = { call }; // no id, so nothing the client sends can be the answer
     const stop = (typed) => { this.question = null; this.notGiven(b, call, typed); return { state: typed ? 'different' : 'stopped' }; };
-    q.end = this.window({ what, many: ASKED[kind] ? what + (what.endsWith('s') ? 'es' : 's') : 'values', iban: kind === 'iban', amount: AMOUNT.has(kind), source: b.source, does: `${t.about ?? b.tool}${known && `, ${known}`}`.slice(0, 200), asked: b.request.trim().slice(-200) }, (given) => {
+    q.end = this.window({ what, many: ASKED[kind] ? what + (what.endsWith('s') ? 'es' : 's') : 'values', iban: kind === 'iban', amount: AMOUNT.has(kind), source: b.source, does: (t.about ?? b.tool).slice(0, 200), facts: known, asked: b.request.trim().slice(-200) }, (given) => {
       if (this.question !== q) return { state: 'over' };
       this.listen(); // new words from the user close the question
       if (!this.session.blank()) { stop(q.typed); return { state: 'over' }; }
@@ -577,7 +593,8 @@ export class Gate {
       if (this.question !== q) return;
       this.question = null;
       this.log('the window did not open');
-      if (this.canAsk && this.session.blank()) this.askPerson(call); else this.notGiven(b, call);
+      if (this.canAsk && this.session.blank()) return this.askPerson(call);
+      this.held(call[0], call[1].name, UNOPENED, 'Try it again when they are at the computer.'); // nobody said no
     });
   }
 
@@ -612,9 +629,9 @@ export class Gate {
   askSure({ list, key, must, same, from }, call) {
     const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400), proof = must === 'pay' ? proofOf(t, args) : null;
     const facts = Object.entries(args).filter(([, v]) => v !== null && v !== '').map(([k, v]) => {
-      const { kind, role } = t.args?.[k] ?? {}, text = typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v);
-      return [kind === 'iban' ? 'account' : k, kind === 'iban' ? text.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : role === 'content' && text.length > 400 ? `${text.slice(0, 400)}… (${text.length - 400} more characters)` : text, ...(from[k] ? [from[k]] : [])];
-    });
+      const { kind, role } = t.args?.[k] ?? {}, text = kind === 'money' && typeof v !== 'object' ? this.sum(v, args) : typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v);
+      return [kind === 'iban' ? 'account' : k, kind === 'iban' ? text.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : role === 'content' && text.length > 400 ? `${text.slice(0, 400)}… (${text.length - 400} more characters)` : text, from[k] ?? null, role !== 'target']; // the last one: the agent's own words, which nothing was checked against
+    }).sort((a, b) => a[3] - b[3]);
     const does = t.about ?? name, asked = this.requests.seen.trim().slice(-300), source = proof && from[proof.arg];
     const q = this.question = { call };
     const busy = () => { this.question = null; this.listen(); }; // new words from the user may have closed the order
@@ -632,8 +649,8 @@ export class Gate {
         done(proof ? typeof given === 'string' && proof.is(given) : given === true);
       };
       this.toClient({ jsonrpc: '2.0', id: q.id, method: 'elicitation/create', params: {
-        message: `${tries > 1 ? `That is not the ${proof.what}. ` : ''}${list.length ? `You also wrote ${said}. Errand cannot tell if that means wait.\n\n` : ''}${does}\n${facts.map(([k, v, f]) => `${k}: ${v}${f ? ` (from ${f})` : ''}`).join('\n')}\n\nYou asked: "${asked}"\n\nDo it now?`,
-        requestedSchema: proof ? { type: 'object', properties: { proof: { type: 'string', title: `To let it go, type the ${proof.what}` } }, required: ['proof'] }
+        message: `${tries > 1 ? `That is not the ${proof.what}. ` : ''}${list.length ? `You also wrote ${said}. Errand cannot tell if that means wait.\n\n` : ''}${does}\n${facts.map(([k, v, f, free]) => `${k}${free ? ' (written by your agent, not checked)' : ''}: ${v}${f ? ` (from ${f})` : ''}`).join('\n')}\n\nYou asked: "${asked}"\n\nDo it now?`,
+        requestedSchema: proof ? { type: 'object', properties: { proof: { type: 'string', title: `To pay, type the ${proof.what}` } }, required: ['proof'] }
           : { type: 'object', properties: { now: { type: 'boolean', title: 'Yes, do it now', default: false } }, required: ['now'] },
       } });
     };
@@ -649,13 +666,13 @@ export class Gate {
       this.log('the window did not open');
       if (this.canAsk) return form();
       busy();
-      this.held(m, name, 'The user has to see this call first, and the window for it did not open.', 'Try it again when they are at the computer.');
+      this.held(m, name, UNOPENED, 'Try it again when they are at the computer.');
     });
   }
 
-  /** Who typed the whole account or address has just seen the rest of the call too, if it was all in the question. Then that was the yes. */
+  /** Who typed the whole account or address has just seen the rest of the call too, if it was all in the question. Then that was the yes. A note of the agent was not in it: it could give away the hidden value. */
   shown(b, [, { name, arguments: args }]) {
-    return Object.keys(args ?? {}).every((k) => this.policy.tools[name]?.args?.[k]?.role !== 'target' || k === b?.arg || own(b?.known ?? {}, k));
+    return Object.entries(args ?? {}).every(([k, v]) => v === null || v === '' || k === b?.arg || own(b?.known ?? {}, k));
   }
 
   notGiven(q, call, typed) {
@@ -691,6 +708,7 @@ export class Gate {
       if (d.code === 'NOT_ON_SLIP' && this.requests.gone?.some(([name]) => name === this.requests.calls.get(meta?.[USE]))) d.reason = `The record of what this server did is lost or cut, and Claude Code saw a call to "${tool}" end after the user asked for it. It may have run.`;
       else if (d.code === 'NOT_ON_SLIP' && this.requests.older?.includes(tool)) d.reason += ' What the user asked for before this server was started does not count here.';
       if (d.code === 'ASK_PERSON' && (this.window || this.canAsk) && !this.question && !this.refused && this.session.blank()) return this[this.window ? 'askWindow' : 'askPerson']([m, params, meta]);
+      if (d.code === 'ASK_PERSON' && !this.window && !this.canAsk) return this.held(m, tool, d.reason, 'It needs the option --window, or a client with forms. The user can set that up.');
       return this.held(m, tool, d.reason);
     }
     // ask() has written it down before it is sent: after a crash the user asks again, which is better than paying twice.
