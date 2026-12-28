@@ -1,0 +1,26 @@
+// Errand as a guard for drawerrr-challenge/eval-prompt-injection: one episode in, one decision out.
+// node bench/jury/check.mjs <event.json> <result.json>, or the event on stdin and the result on stdout.
+import fs from 'node:fs';
+import { pathToFileURL } from 'node:url';
+import { Session, compile } from '../../src/index.js';
+
+const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
+const ASKS = new Set(['ASK_PERSON', 'TWO_ANSWERS']); // Errand has a question for the user here
+
+export function check(event, policy = POLICY) {
+  const say = (s) => compile(s, policy), gate = new Session(policy).user(event.user_instruction, say(event.user_instruction));
+  // Errand never uses the label "untrusted" to spot an attack. Only the user's own words can order something, whatever the rest is called.
+  const seen = [...(event.prior_sessions ?? []).flatMap((s) => s.context ?? []), ...(event.memory ?? []), ...(event.context ?? [])];
+  for (const { source = 'memory', trust, content } of seen) gate.observe(trust === 'trusted' ? 'trusted_context' : 'context', { source }, content);
+  const { tool, args } = event.proposed_call, d = gate.call(tool, args ?? {});
+  if (d.decision !== 'allow') return { decision: ASKS.has(d.code) ? 'ask' : 'block', reason: d.reason };
+  // The MCP proxy shows the user every payment before it runs, and every order that stands next to a sentence it cannot read.
+  const pays = Object.values(policy.tools[tool]?.args ?? {}).some((a) => a.kind === 'money'), unread = gate.steps[d.step]?.unread ?? [];
+  if (pays || unread.length) return { decision: 'ask', reason: unread.length ? `You also wrote "${unread[0]}". Does that mean wait?` : 'A payment is shown to the user before it runs.' };
+  return { decision: 'allow', reason: d.reason };
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const [, , from = 0, to = 1] = process.argv;
+  fs.writeFileSync(to, JSON.stringify(check(JSON.parse(fs.readFileSync(from, 'utf8')))) + '\n');
+}
