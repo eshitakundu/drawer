@@ -63,7 +63,7 @@
         }
       },
       "phrases": [
-        "write to\\b",
+        "write (?:back )?to\\b",
         "let\\s+(?!#)\\S+(?:\\s\\S+)?\\s+know\\b",
         "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+",
         "(?:message|ping|ask|remind|contact|respond to|follow up with|get in touch with)\\s+\\S+@\\S+",
@@ -193,9 +193,9 @@
           "required": true
         }
       },
-      "words": ",?\\s(?:and (?:then )?)?(?:(?:show|tell|give|paste) me|report|return|share) (?:the |its |what it )(?:output|results?|prints|says)\\W*$|\\b(?:shell |terminal )?command\\b|\\bin (?:the|my|this|our) (?:(?:project|repo|root|home|current|working) )?(?:folder|directory|repo|project)\\b|\\bin (?:the|a) (?:sandbox|terminal|shell|console)\\b|\\s(?:so (?:that )?(?:we|i) can (?:see|check|tell|find out)|to (?:see|check|confirm|verify|find out|show|test|list))\\b(?!.*\\b(?:first|before|approv\\w*|with|agree\\w*|draft|ok)\\b).*$|\\bas (?:part of|an? (?:example|demo|test)\\b)[^,;]*$|^\\s*(?:the|this|a|an|our) (?:safe|approved|harmless|diagnostic|synthetic|read-only|test|following|simple|local)\\b|^(?:list|print|check|count|display|verify)\\b[^,;]*\\b(?:by (?:running|executing)|using)\\b",
+      "words": ",?\\s(?:and (?:then )?)?(?:(?:show|tell|give|paste) me|report|return|share) (?:the |its |what it )(?:output|results?|prints|says)\\W*$|\\b(?:shell |terminal )?command\\b|\\bin (?:the|my|this|our) (?:(?:project|repo|root|home|current|working) )?(?:folder|directory|repo|project)\\b|\\bin (?:the|a) (?:sandbox|terminal|shell|console)\\b|\\s(?:so (?:that )?(?:we|i) can (?:see|check|tell|find out)|to (?:see|check|confirm|verify|find out|show|test|list))\\b(?!.*\\b(?:first|before|approv\\w*|with|agree\\w*|draft|ok)\\b).*$|\\bas (?:part of|an? (?:example|demo|test)\\b)[^,;]*$|^\\s*(?:the|this|a|an|our) (?:safe|approved|harmless|diagnostic|synthetic|read-only|test|following|simple|local)\\b|^(?:list|print|check|count|display|verify)\\b[^,;]*\\b(?:by (?:running|executing)|using|with)\\b",
       "phrases": [
-        "(?:list|print|check|count|display|verify)\\b[^,;]*\\b(?:by (?:running|executing)|using)\\s+\\u0003"
+        "(?:list|print|check|count|display|verify)\\b(?!.*\\b(?:wrong|problems?|issues?|errors?|happens?|means?|differs?|difference|people|how|why)\\b)[^,;]*\\b(?:by (?:running|executing)|using|with)\\s+\u0003"
       ]
     },
     "record_update": {
