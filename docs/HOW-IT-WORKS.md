@@ -216,9 +216,8 @@ The hook adds its own:
 | `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L792) |
 | `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L790) |
 | `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L783) |
-| `FROM_OUTSIDE` | Could run a file that came from outside, and you did not trust it yet | [hook.js](../src/hook.js#L1045) |
-| `FETCH_FIRST` | Downloads something and starts a program in the same command | [hook.js](../src/hook.js#L1046) |
-| `LEFT_TO_AUTO_MODE` | Only in the record: Errand would have asked, and left it to auto mode | [hook.js](../src/hook.js#L1121) |
+| `FROM_OUTSIDE` | Could run a file that came from outside, and you did not trust it yet | [hook.js](../src/hook.js#L1042) |
+| `FETCH_FIRST` | Downloads something and starts a program in the same command | [hook.js](../src/hook.js#L1043) |
 | `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L189) |
 
 ## Claude Code hook
@@ -252,8 +251,6 @@ A command that could run a marked file is then blocked, in every permission mode
 - The list is one file, `~/.local/state/errand/outside.json`.
 
 #### When Errand asks about a command
-
-**In auto mode it never asks.** A question from a hook goes around the model that decides there. So Errand blocks what it can prove (you ruled it out, a page chose the command or its address, a private file, its own files) and leaves the rest to auto mode. What follows is for the other modes.
 
 Blocking every command it is unsure about stopped ordinary work, so `question()` in [`hook.js`](../src/hook.js) turns such a hold into Claude Code's own yes-or-no prompt. The prompt says what Claude had read, and names a word in the command that also stands in that text. It also appears where a rule in your settings would allow the command.
 

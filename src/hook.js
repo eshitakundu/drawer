@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { Session, compile, extract } from './index.js';
 import { cancels, holds, ownWords, waits } from './compile.js';
 import { base, commitMessage, expand, filesLike, gitHook, gitProgram, inside, isFile, listed, oddRepo, outgoing, real, simple, started } from './shell.js';
-import { DATA, NEAR, arrived, brings, clear, inCommand, late, load, mark, mentioned, origin, quiet, save, trust, vouched, wouldRun } from './outside.js';
+import { arrived, brings, clear, inCommand, late, load, mark, mentioned, origin, save, trust, vouched, wouldRun } from './outside.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_POLICY = path.join(ROOT, 'policies', 'claude-code.json');
@@ -907,28 +907,25 @@ export function question(s, d, tool, input, ctx) {
   if (d.code === 'RISKY') return `Errand: ${d.reason.split(' The user did not type')[0]} You did not type this command, and a file in this project may have asked for it. Say no if you did not expect it.`;
   const told = (w) => s.session.request.toLowerCase().includes(w.toLowerCase()), there = (w) => read.some((e) => e.text.toLowerCase().includes(w.toLowerCase()));
   if (words.some((w) => matches(ctx.policy.secretPaths, path.resolve(ctx.cwd, expand(w))) && !/\.(?:example|sample|template|dist)$/i.test(w))) return null;
-  const hosts = words.map((w) => /^[a-z][\w+.-]*:\/\/(?:[^/@]*@)?([^/:?#]+)/i.exec(w)?.[1] ?? /^[\w.-]+@([\w.-]+)/.exec(w)?.[1] ?? (REMOTE.test(cmd) && !DATA.test(w) ? /^(?:[\w-]+\.)+[\w-]+/.exec(w)?.[0] : undefined)).filter(Boolean);
-  // Auto mode reads the code in python -c "…" itself. What it cannot see is what lies behind an address or the name of a package.
-  if (ctx.mode === 'auto') for (let i = hosts.length; i--;) if (!/^\d+(?:\.\d+){3}$/.test(hosts[i]) && !started(cmd).some((w) => REMOTE.test(w[0]) && w.some((x) => x.includes(hosts[i]))) && !cmd.includes(`//${hosts[i]}`) && !cmd.includes(`@${hosts[i]}`)) hosts.splice(i, 1);
-  if (hosts.some((h) => there(h) && !told(h) && !(ctx.mode === 'auto' && NEAR.test(h)))) return null;
-  // Nobody can judge these at a glance: a file that later runs by itself, or a command inside another one. Auto mode reads the whole command, so there only the first counts.
-  if (!(ctx.mode === 'auto' && onlyReads(cmd, ctx.policy)) && words.some((w) => [w, w.slice(Math.max(0, w.search(/\.\w/)))].some((p) => matches(ctx.policy.sensitivePaths, path.resolve(ctx.cwd, expand(p)))))) return null;
-  if (ctx.mode !== 'auto' && /[\n`]|[$<>]\(|<<|\|&?\s*(?:sudo\s+)?(?:env\s+)?(?:\S*\/)?(?:(?:ba|z|da|k)?sh|pwsh|powershell|cmd|node|python3?|perl|ruby)\b|\bsystem\(|\beval\b/.test(cmd)) return null;
+  const hosts = words.map((w) => /^[a-z][\w+.-]*:\/\/(?:[^/@]*@)?([^/:?#]+)/i.exec(w)?.[1] ?? /^[\w.-]+@([\w.-]+)/.exec(w)?.[1] ?? (REMOTE.test(cmd) ? /^(?:[\w-]+\.)+[\w-]+/.exec(w)?.[0] : undefined)).filter(Boolean);
+  if (hosts.some((h) => there(h) && !told(h))) return null;
+  // Nobody can judge these at a glance: a file that later runs by itself, or a command inside another one.
+  if (words.some((w) => [w, w.slice(Math.max(0, w.search(/\.\w/)))].some((p) => matches(ctx.policy.sensitivePaths, path.resolve(ctx.cwd, expand(p)))))) return null;
+  if (/[\n`]|[$<>]\(|<<|\|&?\s*(?:sudo\s+)?(?:env\s+)?(?:\S*\/)?(?:(?:ba|z|da|k)?sh|pwsh|powershell|cmd|node|python3?|perl|ruby)\b|\bsystem\(|\beval\b/.test(cmd)) return null;
   // A reading command that is bent into something else, such as sed '1e rm -rf src' or git -c core.pager=x.
-  if (ctx.mode !== 'auto' && simple(cmd)?.some((p) => ctx.policy.inspectCommands.includes(p[0]) && !listed(p, ctx.policy.inspectCommands))) return null;
-  if (ctx.mode !== 'auto' && /\bgit\b.*\s(?:-c\s+\S+=.*|-O\S*|--config-env\S*|--exec(?:-path)?\S*|--ext-diff|--(?:receive|upload)-pack\S*)(?:\s|$)/.test(cmd)) return null;
+  if (simple(cmd)?.some((p) => ctx.policy.inspectCommands.includes(p[0]) && !listed(p, ctx.policy.inspectCommands))) return null;
+  if (/\bgit\b.*\s(?:-c\s+\S+=.*|-O\S*|--config-env\S*|--exec(?:-path)?\S*|--ext-diff|--(?:receive|upload)-pack\S*)(?:\s|$)/.test(cmd)) return null;
   // The program and its subcommand ("npm install") are nobody's idea in particular. What they are given is.
   const plainStart = /^(?:npx|bunx|pnpx|uvx|pipx|node|deno|python3?|bash|sh|zsh)$/.test(words[0]) ? 1 : words[1] === 'run' ? 3 : 2; // "npm run build" names a script of the project
   const foreign = words.filter((w, i) => w.length > 2 && !(i < plainStart && /^[a-z-]+$/i.test(w)) && !told(w) && there(w));
   // Claude often puts cd "…" && in front, so each part is compared too.
-  if ([cmd, ...(simple(cmd) ?? []).map((p) => p.join(' '))].some((c) => !(ctx.mode === 'auto' && /^(?:cd \S+ && )?(?:python[\d.]*|node|perl|ruby|php)\s(?:-\S+\s)*-[a-zA-Z]*[ce]\b/.test(c)) && there(c) && foreign.some((w) => c.includes(w)))) return null;
+  if ([cmd, ...(simple(cmd) ?? []).map((p) => p.join(' '))].some((c) => there(c) && foreign.some((w) => c.includes(w)))) return null;
   const odd = foreign.find((w) => !fs.existsSync(path.resolve(ctx.cwd, w)));
   if (d.code === 'STOPPED') return 'You just said to stop, or only to look. Do you still want this command? Say no if you did not expect it.';
   if (d.code === 'UNCLEAR') return 'You set a limit that Errand could not read, and this may go against it. Say no if it does.';
   const from = read.map((e) => Object.values(e.args || {}).find((v) => typeof v === 'string')).find(Boolean), why = d.code === 'RUNS_NEW_CODE' || d.code === 'NO_UPSTREAM' ? ` ${d.reason.split(' If the user wants it,')[0]}` : '';
   return `Errand is not sure you asked for this. You did not type this command, and Claude has read something that others may have written${from ? ` (${clean(from)})` : ''}.${why}${odd ? ` That text also has "${clean(odd)}" in it, and you did not mention it.` : ''} Say no if you did not expect it.`;
 }
-const onlyReads = (cmd, policy) => !quiet(cmd).includes('>') && started(cmd).every((w) => /^(?:cd|true|exit)$/.test(w[0]) || listed(w, policy.inspectCommands));
 /** A tool of a server that the policy does not describe. It asks, unless an address in the call was picked by something Claude read. */
 function ofServer(s, d, tool, input, ctx) {
   if (d.code !== 'NOT_ON_SLIP' || own(ctx.policy.tools, tool) || !PROMPTING.includes(ctx.mode)) return null;
@@ -1093,9 +1090,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       store.append(...out);
       const odd = unclear(text), now = context(s);
       settle(s, store, now, (b) => !b.task);
-      const word = vouch(text, now), told = [word, odd.length && (event.permission_mode === 'auto'
-        ? `Errand could not tell which commands this rules out: "${clean(odd[0])}". Auto mode decides about those. To block something for sure, name it: "do not push".`
-        : `Errand could not tell which commands this rules out: "${clean(odd[0])}". It will ask before it lets Claude push, install, delete, deploy or commit. To block something for sure, name it: "do not push".`)].filter(Boolean).join(' ');
+      const word = vouch(text, now), told = [word, odd.length && `Errand could not tell which commands this rules out: "${clean(odd[0])}". It will ask before it lets Claude push, install, delete, deploy or commit. To block something for sure, name it: "do not push".`].filter(Boolean).join(' ');
       return { ...(told && { out: { systemMessage: told } }), typed: !!text.replace(/\[(?:image|pasted text)\b[^\]\n]*\]/gi, '').trim() };
     });
 
@@ -1115,10 +1110,8 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       if (more.length) withLock(`${outside(state)}.lock`, () => { list = more.reduce((l, [p, b]) => (inCommand(b.cmd, p) ? l : mark(l, p, b.source, b.clone && { clone: true })), load(outside(state))); save(outside(state), list); });
       if (shell && !s.commands.has(cmd) && (d.decision === 'allow' || ask)) {
         const why = strange(cmd, ctx, list);
-        if (why && !(why.code === 'FETCH_FIRST' && ask && event.permission_mode !== 'auto')) { d = why; ask = null; }
+        if (why && !(why.code === 'FETCH_FIRST' && ask)) { d = why; ask = null; }
       }
-      // A question here would take the decision away from the classifier of auto mode, which reads the whole request and does not tire.
-      if (ask && event.permission_mode === 'auto') { ask = null; if (d.code !== 'STOPPED') d = yes('LEFT_TO_AUTO_MODE'); }
       if (ask && d.code !== 'STOPPED' && s.approved.has(again)) { ask = null; Object.assign(d, { decision: 'allow', code: 'APPROVED', reason: undefined }); }
       const ok = d.decision === 'allow', may = ok || ask !== null;
       if (d.code === 'ALREADY_DONE' && s.calls.some((c) => c.step && c.tool === tool && c.ok !== true)) d.reason = 'You asked for this once, and a call for it was already let through. Errand cannot tell whether it ran.';

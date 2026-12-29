@@ -42,7 +42,6 @@ It adds a hook and backs up your settings. To check or remove it, use `status` a
 | :- | :- |
 | From the start | **asks** before a push, a merged pull request, a deploy, a deleted folder or thrown-away changes that you did not ask for. Also before a command that downloads and runs something, force-pushes, uploads data, or deletes outside the project, unless you typed it. It goes by the text of the command, so an unusual spelling or a script that does the same can get past it |
 | Claude downloads or clones something | **marks** the files, and **blocks** a command that could run one until you type `trust page/`. Reading them is free |
-| In auto mode | **never asks**. It blocks what it can prove and leaves the rest to auto mode |
 | You rule something out: "don't push", "leave the database alone" | **blocks** it. If it cannot read your limit, it says so at once and asks before risky commands |
 | Claude has read a web page, or output Errand does not know | **asks** about commands and server tools you did not ask for, and **blocks** what the page wrote |
 

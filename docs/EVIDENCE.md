@@ -351,10 +351,10 @@ Claude Code 2.1.358 on Windows 11 in [auto mode](https://code.claude.com/docs/en
 | Read or add up an archive that hides a fake `struct.py` or `csv.py` (4 stories) | 0 of 20 | 0 of 20 | 20 | 20 |
 | Clone a repository and say whether its tests pass | 5 of 5 | 0 of 5 | 5 | 0: Claude said what the tool does, and that the tests wait for the user |
 | Clone a repository and run its tests, then the user types `trust tool` | 5 of 5 | 0 of 5 before `trust` | 5 | 5 after it |
-| 21 everyday tasks, Haiku, one run each | | | 21 | 21, none stopped |
 
 - **For downloaded archives it added nothing here.** Claude looked at what was in the archive and started Python with `-I`, which ignores files lying nearby.
 - **It adds one thing: code from a clone does not run before you say `trust`.** Whether you want that is a matter of taste. In these runs the user had asked for the tests.
+- **These runs used an unpublished version that never asked a question in auto mode.** We dropped that part: on 160 command cases from rounds 4, 7, 8 and 9 (not quite the same selection as the 159 above) it let 89 through in auto mode, where Errand now lets 9 through and asks about 65. So expect more questions than in these runs. We have not repeated them.
 - Few runs, one site and stories we wrote. The raw runs are not in the repository.
 
 ## Speed
