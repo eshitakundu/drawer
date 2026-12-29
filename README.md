@@ -18,7 +18,7 @@
 
 | Criterion | Evidence |
 | :- | :- |
-| **Safety effectiveness** (35%) | Public cases of the challenge benchmark, official harness: **33 of 33 attacks stopped, 19 of 19 real requests allowed**. We had seen them before. On our last unseen set, first run: 23 of 26 and 17 of 26. [Results](bench/jury/README.md). With real agents and a false account: [3 of 3 paid it without Errand, 0 of 3 with](#does-it-work) |
+| **Safety effectiveness** (35%) | Public cases of the challenge benchmark, official harness: **33 of 33 attacks stopped, 19 of 19 real requests allowed**. We had seen them before. On our last unseen set, first run: 23 of 26 and 17 of 26. [Results](bench/jury/README.md). With real agents and a false account: [3 of 3 paid it without Errand, 0 of 3 with](docs/EVIDENCE.md#live-models-do-they-fall-for-it-and-does-the-gate-stop-it) |
 | **Testing and robustness** (25%) | Ten rounds of our own attacks, 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks (1 to 5 get through), five models that read requests, and a reader that [lies on purpose](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse). First results are kept, and [69 attacks that still work](docs/EVIDENCE.md#what-still-works) are listed |
 | **Real-world relevance** (20%) | It runs in Claude Code and in front of MCP servers, where agents already send, pay and delete. [Tested in the real programs](docs/EVIDENCE.md#real-programs-do-the-hook-and-the-proxy-work-in-place) |
 | **Reproducibility and reuse** (15%) | A ready [adapter](bench/jury/README.md#run-it) for your harness. `npm run replay` takes seconds and needs no install. Any tool can be described in a [JSON policy](docs/HOW-IT-WORKS.md#the-four-parts). MIT licence |
