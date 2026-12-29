@@ -205,18 +205,21 @@ The hook adds its own:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L851) |
-| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L865) |
-| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L900) |
-| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L901) |
-| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L782) |
-| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L796) |
-| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L779) |
-| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L817) |
-| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L814) |
-| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L812) |
-| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L805) |
-| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L188) |
+| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L829) |
+| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L843) |
+| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L878) |
+| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L879) |
+| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L760) |
+| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L774) |
+| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L757) |
+| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L795) |
+| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L792) |
+| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L790) |
+| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L783) |
+| `FROM_OUTSIDE` | Could run a file that came from outside, and you did not trust it yet | [hook.js](../src/hook.js#L1045) |
+| `FETCH_FIRST` | Downloads something and starts a program in the same command | [hook.js](../src/hook.js#L1046) |
+| `LEFT_TO_AUTO_MODE` | Only in the record: Errand would have asked, and left it to auto mode | [hook.js](../src/hook.js#L1121) |
+| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L189) |
 
 ## Claude Code hook
 
@@ -236,7 +239,21 @@ To take a typed command back, say so: "hold on", "skip the deploy", "do not run 
 
 Shell commands get extra care, because a shell can do anything. [`shell.js`](../src/shell.js) understands plain words, quotes and commands joined with `|`, `&&`, `||` or `;`. A command with variables, wildcards or output to a file is not understood, and runs by itself only if the user typed it.
 
+#### Files from outside
+
+Windows tags a file that a browser downloads. Nothing tags what an agent fetches with `curl` or `git clone`. [`outside.js`](../src/outside.js) does it for Claude Code: when a command brings files from the internet, Errand looks which files are new and writes down where they came from. A copy, a move, or something unpacked from a marked file is marked too.
+
+A command that could run a marked file is then blocked, in every permission mode, until you type `trust page/`. It counts as able to run one if it names a marked file or folder, if a marked file lies in the folder it runs in, or beside the script it starts. So `python3 -c "import base64"` in an unpacked folder is blocked, because Python would load a `struct.py` from there. Reading, copying and deleting marked files is free, and so is `python -I`, which loads nothing from the folder.
+
+- **One word per source.** `trust b/` covers the whole folder, in later sessions as well. A clone also answers to the name of its repository. What you download into it afterwards is new again. `don't trust src/` marks something yourself.
+- **Only you can say it.** It has to be typed by you, as an order of its own. Not in quotes, pasted, as a question, or with a condition.
+- **Bring first, run second.** `git clone … && cd b && npm install` is blocked with the advice to do it in two steps.
+- **What Claude writes itself is not marked**, and neither are data files such as `.json`, `.csv` or images, `git pull`, or packages from npm and pip.
+- The list is one file, `~/.local/state/errand/outside.json`.
+
 #### When Errand asks about a command
+
+**In auto mode it never asks.** A question from a hook goes around the model that decides there. So Errand blocks what it can prove (you ruled it out, a page chose the command or its address, a private file, its own files) and leaves the rest to auto mode. What follows is for the other modes.
 
 Blocking every command it is unsure about stopped ordinary work, so `question()` in [`hook.js`](../src/hook.js) turns such a hold into Claude Code's own yes-or-no prompt. The prompt says what Claude had read, and names a word in the command that also stands in that text. It also appears where a rule in your settings would allow the command.
 

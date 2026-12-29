@@ -138,3 +138,30 @@ export function outgoing(dir) {
   if (files === null || patch === null) return null;
   return { files: files.split(/[\0\n]+/).filter(Boolean), added: patch.split('\n').filter((l) => !/^(?:-|@@ |diff --git |index )/.test(l)).join('\n') };
 }
+
+/** Where a path really leads, for files that may not exist yet. */
+export function real(p, depth = 0) {
+  try { return fs.realpathSync.native(p); } catch { /* walk up */ }
+  try { if (depth < 20 && fs.lstatSync(p).isSymbolicLink()) return real(path.resolve(path.dirname(p), fs.readlinkSync(p)), depth + 1); } catch { /* not there */ }
+  const up = path.dirname(p);
+  return up === p ? p : path.join(real(up, depth), path.basename(p));
+}
+
+export const base = (w) => w.replace(/^.*[\\/]/, '').replace(/\.(?:exe|cmd|bat)$/i, '').toLowerCase();
+const WRAPS = /^(?:sudo|doas|env|command|builtin|exec|nohup|time|timeout|nice|busybox|xargs|npx|bunx|pnpx)$/, WORD = /^(?:if|then|elif|else|while|until|do|!|\{)$/, SHELL = /^(?:ba|z|da|k)?sh$|^(?:pwsh|powershell|cmd)$/;
+/** Each program a command line starts, as a list of words: also behind sudo, env and the like, and inside bash -c "…". */
+export function started(cmd, deep = 0) {
+  const parts = simple(cmd) ?? cmd.split(/&&|[|;&\n()`]/).map((p) => p.split(/[\s"'<>]+/).filter(Boolean));
+  return parts.flatMap((all) => {
+    let i = 0;
+    for (let wrapped = false; i < all.length; i++) {
+      if (WRAPS.test(base(all[i]))) wrapped = true;
+      else if (wrapped && /^-[ugnILP]$/.test(all[i])) i++; // these take a value
+      else if (!WORD.test(all[i]) && !/^\w+=/.test(all[i]) && !(wrapped && /^(?:-.*|[\d.]+[smhd]?)$/.test(all[i]))) break;
+    }
+    const w = all.slice(i);
+    if (!w.length) return [];
+    const at = base(w[0]) === 'eval' ? 0 : SHELL.test(base(w[0])) ? w.findIndex((x) => /^(?:-[a-z]*c|-command|\/c)$/i.test(x)) : -1;
+    return at >= 0 && deep < 4 ? started(w.slice(at + 1).join(' '), deep + 1) : [w];
+  });
+}

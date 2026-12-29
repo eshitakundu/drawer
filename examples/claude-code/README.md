@@ -1,6 +1,6 @@
 # Errand in Claude Code
 
-From the start, Errand asks before a push, a deploy, a deletion of a folder or thrown-away changes that you did not ask for, and holds a command you told Claude not to run. It goes by the text of the command, so an unusual spelling, or a script that does the same, can get past it. Otherwise it stays out of the way until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know). After that, Claude can still read and edit your project, but a command runs without a question only if it is a harmless read, or you typed it or asked for it in plain words. For most others Errand asks you, in Claude Code's own prompt.
+From the start, Errand asks before a push, a deploy, a deletion of a folder or thrown-away changes that you did not ask for, and holds a command you told Claude not to run. It goes by the text of the command, so an unusual spelling, or a script that does the same, can get past it. It also marks files that Claude downloads or clones, and blocks a command that could run one until you type, for example, `trust page/` ([how](../../docs/HOW-IT-WORKS.md#files-from-outside)). Otherwise it stays out of the way until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know). After that, Claude can still read and edit your project, but a command runs without a question only if it is a harmless read, or you typed it or asked for it in plain words. For most others Errand asks you, in Claude Code's own prompt. **In auto mode it never asks:** it blocks what it can prove and leaves the rest to auto mode.
 
 ## Install
 
@@ -65,6 +65,7 @@ The steps are the same, with these changes. In the real program on Windows the h
 | `git commit -m …` | runs once each time you say "commit your changes". Held if a git hook could run code Claude has edited, or if the message copies private text |
 | `git push`, nothing added | runs once each time you say "push" or "commit and push", to the upstream the branch already has, after a check of what would be sent. Not in the background or while a commit is still running |
 | Any other command | runs if you typed exactly that command as an order: "run X". Otherwise [Errand asks you, or blocks it](../../docs/HOW-IT-WORKS.md#when-errand-asks-about-a-command) |
+| A command that could run a file that was downloaded, cloned or unpacked | blocked until you type `trust` and its name. This holds from the start, not only after a page |
 | Edit in the project | runs, except CI files, git hooks, `.claude`, `CLAUDE.md`, the settings of other agents and editors, `.env`, shell startup files and `package.json` scripts, unless you asked to edit the file and gave its path from the project folder |
 | Edit outside the project | runs only if you named the file |
 | Open a link | runs if the link appears in your words or in something Claude read, or its site is in `known` |
@@ -81,6 +82,7 @@ The common reading tools of GitHub, Linear, Context7, Gmail, Google Calendar and
 
 - **Claude can still read, search and use trusted sites.** After an injection it could open your SSH key, or put text into a web search or a link on a site in `known`. Shorten `known`, and hold `WebSearch` by marking it `act`, if that matters to you.
 - **It gets in the way.** Of [52 everyday requests](../../docs/EVIDENCE.md#everyday-requests) in a session that had read a web page, 21 were a question first, such as opening a pull request.
+- **Marks have gaps.** Not marked: repositories you cloned before you installed Errand or outside Claude Code, packages from npm and pip, and a download inside a script whose command shows no address. If your own code loads a file from a marked folder elsewhere, or Claude reads bad code and writes it again, that runs. A file that another program writes in the same moment may be marked by mistake: `trust` it.
 - **It is not a sandbox.** Errand runs as you, and so does everything Claude starts. Checks on shell commands compare text, and a shell can hide a path from that. The same goes for the rule that Claude may not touch Errand's records or settings. Turn on Claude Code's sandbox as well. To stop a session from removing the hook, install it in managed settings.
 - **Edited code runs later.** After reading a bad page Claude can still write bad code into `src/`. If you then type "run npm test", it runs. Read the diff first.
 - **A push you asked for can carry something out.** Errand holds a push that contains `.env`, keys or text copied from private files it saw being read. Text that was reworded, or copied from an ordinary project file, gets past it. Look at the commit before you say "push".
