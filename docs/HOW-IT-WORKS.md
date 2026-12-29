@@ -63,6 +63,13 @@ And two for a whole tool:
 | :- | :- |
 | `"undo": true` | The action can be taken back, such as adding someone to a channel. Only then may the user describe the target or add an "if" (see [below](#targets-the-user-describes)) |
 | `"stays": ["share_file"]` | The text goes into a new file only the user can see, so it may hold private text. Not if the slip also has one of the listed tools, which could pass it on |
+| `"wide": "to\|into"` | Any order counts if its target stands after one of these words, not only one with this tool's verbs: "Report the outage to https://…". It finishes more, and now and then takes a sentence for an order that is none. Only read with `readSlip()` |
+| `"shown": true` | The host shows the user every call of this tool before it runs. Words Errand does not know then no longer hold the order. Only read with `readSlip()` |
+| `"words": "in the sandbox"` | Words that change nothing about what this tool does |
+
+On an argument, `"quoted": true` takes the value from the quotes right after the verb: "Run 'df -h'".
+
+Without a model, `readSlip(propose(request, policy), request, policy)` lets a script suggest the actions, and the same rules decide. The [challenge benchmark](../bench/jury/README.md) uses it.
 
 See the slip for any request:
 

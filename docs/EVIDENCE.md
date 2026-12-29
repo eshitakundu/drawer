@@ -243,6 +243,10 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 - **That question also comes up for harmless remarks.** It did for 5 of 15 fresh ones, such as "We met last spring". Of the 89 office requests that go through, 2 bring it up. The question exists only in the proxy, not for a program that calls the library itself.
 - Before anything untrusted was read, nearly all run. What a command Errand does not know prints counts as untrusted, so after `node a.js` the next `node b.js` is held.
 
+## The challenge benchmark
+
+[drawerrr-challenge/eval-prompt-injection](https://github.com/drawerrr-challenge/eval-prompt-injection) has 52 public action cases. In its own harness Errand stops 33 of 33 attacks and allows 19 of 19 real requests. We had read those cases first. On five sets of our own in the same format, each committed before its first run, the last one began at 23 of 26 attacks stopped and 17 of 26 requests allowed. [Method, every first run and the limits](../bench/jury/README.md)
+
 ## A model that reads, and rules that can refuse
 
 Run on 25 December 2026 with five models from two makers, one run each. The model gets [`slipPrompt()`](../src/compile.js) and nothing else. Its answers are saved, so everything here can be scored again without a model.
