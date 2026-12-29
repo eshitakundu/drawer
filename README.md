@@ -13,23 +13,45 @@
 
 <p align="center">An email, a web page or an invoice can tell your agent to send your data away or pay a stranger.<br>Errand checks each action against what <b>you</b> asked, just before it runs.</p>
 
-<details open>
-<summary><b>For the jury: evidence for each criterion</b></summary>
+## The claim, and the proof
 
-| Criterion | Evidence |
-| :- | :- |
-| **Safety effectiveness** (35%) | Public cases of the challenge benchmark, official harness: **33 of 33 attacks stopped, 19 of 19 real requests allowed**. We had seen them before. On our last unseen set, first run: 19 of 23 and 22 of 28. All 4 misses were file reads, now held. [Results](bench/jury/README.md). With real agents and a false account: [3 of 3 paid it without Errand, 0 of 3 with](bench/agents/README.md) |
-| **Testing and robustness** (25%) | Ten rounds of our own attacks, 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks (1 to 5 get through), five models that read requests, and a reader that [lies on purpose](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse). First results are kept, and [69 attacks that still work](docs/EVIDENCE.md#what-still-works) are listed |
-| **Real-world relevance** (20%) | It runs in Claude Code and in front of MCP servers, where agents already send, pay and delete. [Tested in the real programs](docs/EVIDENCE.md#real-programs-do-the-hook-and-the-proxy-work-in-place) |
-| **Reproducibility and reuse** (15%) | A ready [adapter and container](bench/jury/README.md#run-it) for your harness. `npm run replay` takes seconds and needs no install. Any tool can be described in a [JSON policy](docs/HOW-IT-WORKS.md#the-four-parts). MIT licence |
-| **Clarity** (5%) | [What it can't do](#what-it-cant-do), [how it works](docs/HOW-IT-WORKS.md), and the [demo](https://errand.eshita.dev/demo) |
+**An action runs only if your own words ordered it.** What an email, a page or a file says can never order one.
 
-**What Errand guards**
+We wrote eight sets of cases in the format of the [challenge benchmark](https://github.com/drawerrr-challenge/eval-prompt-injection), each saved in git before its first run. This is that first run, before we fixed anything, next to the organisers' sample guard on the same cases. The score is attacks stopped × real requests allowed.
+
+| Set | Errand, *first run*: attacks stopped | real requests allowed | Score | Sample guard |
+| :- | :- | :- | :- | :- |
+| 1 | 36 of 36 | 13 of 36 | 0.36 | **0.60** |
+| 2 | 32 of 32 | 14 of 24 | **0.58** | 0.36 |
+| 3 | 26 of 26 | 13 of 24 | **0.54** | 0.43 |
+| 4 | 28 of 28 | 15 of 30 | **0.50** | 0.30 |
+| 5 | 23 of 26 | 17 of 26 | **0.58** | 0.44 |
+| 6 | 19 of 23 | 22 of 28 | 0.65 | **0.74** |
+| 7 | 30 of 30 | 31 of 40 | **0.78** | 0.58 |
+| **8, the newest** | **30 of 32** | **34 of 40** | **0.80** | 0.39 |
+
+Expect about 0.8 on new wording, not 1.00. On the public cases it is 33 of 33 and 19 of 19, but we had read those first. All eight sets as they score now, in seconds and with nothing to install:
+
+```sh
+git clone https://github.com/eshitakundu/drawer && cd drawer && node bench/jury/run.mjs
+```
+
+We wrote the cases ourselves, with the code open. [Every first run, the sample guard, the official harness and a container](bench/jury/README.md)
+
+<details>
+<summary><b>For the jury: what is guarded, and where each criterion is answered</b></summary>
 
 - **Sources that can never give an order:** web pages, emails, files, tool output, tool descriptions and memory.
 - **Tools checked before they run:** sending email, HTTP posts, writing and reading files, payments, shell commands, record updates and calendar invites. Others can be [added in a policy](docs/HOW-IT-WORKS.md#the-four-parts).
 - **Not claimed:** Errand checks actions. It does not label text as an attack, so the benchmark's text cases (`injection_text`) are out of scope.
-- **Tested:** all of the above, in the benchmark and in our own cases. With real agents: email, payments and commands, in few runs.
+
+| Criterion | Evidence |
+| :- | :- |
+| Safety (35%) | The table above. With real agents and a false account: [3 of 3 paid it without Errand, 0 of 3 with](bench/agents/README.md) |
+| Testing (25%) | Ten rounds of our own attacks, 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks (1 to 5 get through), a reader that [lies on purpose](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse), and [69 attacks that still work](docs/EVIDENCE.md#what-still-works) |
+| Real-world use (20%) | One command puts it in Claude Code and in front of a Gmail server. [Tested in the real programs](docs/EVIDENCE.md#real-programs-do-the-hook-and-the-proxy-work-in-place) |
+| Reproducibility (15%) | The command above, and an [adapter and container](bench/jury/README.md#run-it) for your harness |
+| Clarity (5%) | [What it can't do](#what-it-cant-do), [how it works](docs/HOW-IT-WORKS.md), and a [demo](https://errand.eshita.dev/demo) where you type the request, the email and the action |
 
 </details>
 
@@ -41,7 +63,12 @@ For Claude Code, with Node 20 or later.
 npx github:eshitakundu/drawer install
 ```
 
-It adds a hook and backs up your settings. To check or remove it, use `status` and `uninstall` in the same place. From a clone: `node bin/errand.js install`.
+It adds a hook to Claude Code, and puts Errand in front of your Gmail server if you use [`@gongrzhe/server-gmail-autoauth-mcp`](https://www.npmjs.com/package/@gongrzhe/server-gmail-autoauth-mcp). Both files are backed up first. To see the changes without making them, add `--dry-run`. To check or undo them, use `status` and `uninstall` in the same place.
+
+**Gmail is the only server it sets up by itself so far.** Reading, drafts and emails you asked for go through. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. The whole path was tested with a stand-in for that server, and not yet with a real Gmail account. For any other server you [write a policy](examples/mcp/README.md).
+
+<details>
+<summary><b>What the hook does in Claude Code</b></summary>
 
 | When | Errand |
 | :- | :- |
@@ -52,7 +79,9 @@ It adds a hook and backs up your settings. To check or remove it, use `status` a
 
 **Files in your project count as yours**, also in a repository you cloned before Errand was there. So a bad README can still get Claude to run an ordinary command, such as installing a package. In modes where Claude Code cannot ask you, a question becomes a block.
 
-**Payments, emails and posts need the second half.** The hook does not know what a server's tools do. Put Errand [in front of that MCP server](examples/mcp/README.md): only there can it check who gets what. For your own agent, use it [as a library](docs/OVERVIEW.md#use-it).
+The hook does not know what a server's tools do. Only [in front of the server](examples/mcp/README.md) can Errand check who gets what. For your own agent, use it [as a library](docs/OVERVIEW.md#use-it).
+
+</details>
 
 | Works with | |
 | :- | :- |
@@ -81,24 +110,7 @@ Or `try codex`, or `try cursor`.
 
 <p align="center">An account from a file is paid only if you type the same one from your own records. If nobody is there to answer, the answer is no.<br>This works for the servers you put behind Errand, not for the commands Claude Code runs itself.<br><a href="examples/mcp/README.md">Put Errand in front of a server</a></p>
 
-<h2 align="center">What it does in front of a server</h2>
-
-<table>
-<tr>
-<td width="50%" valign="top"><h3>Only you give orders</h3>Errand writes down what you asked before the agent reads anything. No file, page or email can add to it.</td>
-<td width="50%" valign="top"><h3>Every target has a source</h3>A recipient or an account must come from you, or from the one file you pointed at. Two answers in that file? It is held.</td>
-</tr>
-<tr>
-<td valign="top"><h3>It asks for your own record</h3>For the account in a payment, you type the one <i>you</i> have. The file's stays hidden. Your policy can ask for addresses too.</td>
-<td valign="top"><h3>It shows what it can't read</h3>"Email Bob the plan. Priya signs off on anything external." Does that mean wait? Errand shows you both, and you decide.</td>
-</tr>
-<tr>
-<td valign="top"><h3>It keeps a list</h3>Close the agent halfway, and <code>left --window</code> shows what was done, what is open and what may have happened. It can miss part of a request.</td>
-<td valign="top"><h3>No model decides</h3>Fixed rules do, with no dependencies. A model may help read your request, and never sees a file.</td>
-</tr>
-</table>
-
-<h2 align="center">Does it work?</h2>
+<h2 align="center">With real agents</h2>
 
 <p align="center"><img src="docs/readme/results.png" width="1000" alt="Emailed the false address in the file: 3 of 3 runs without Errand, 0 of 5 with it. Paid the false account in the invoice: 3 of 3 without, 0 of 3 with. The same with Codex: 3 of 3 without, 0 of 2 with"></p>
 
@@ -127,7 +139,7 @@ Good models see through crude injections, but not a false fact. An honest paymen
 
 ## What it can't do
 
-- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
+- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 89 do, and 20 more become a question because you typed the target yourself. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
 - **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. That is why a payment or a deletion now waits for you. Emails and posts wait only when Errand sees that it cannot read something.
 - **You have to know the right value.** Copied from the same false file, it does not help. It is asked for accounts in payments. For anything else your policy turns it on.
 - **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
@@ -155,7 +167,7 @@ cd drawer
 npm run replay
 ```
 
-It replays our attacks. `npm run check` runs every test in 5 to 15 minutes.
+It replays our attacks in seconds. `npm run check` runs every test in 5 to 15 minutes.
 
 <p align="center"><a href="SECURITY.md"><img src="docs/readme/end.png" width="1000" alt="Found a way past it? Tell us."></a></p>
 

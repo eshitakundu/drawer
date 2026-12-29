@@ -231,6 +231,7 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 
 - **98 of 231 is the number to trust** ([first runs](../bench/everyday-first-run.txt)). The second set ran after the fixes for the first and did no better. New wording is held as often as before.
 
+- **Of the 35 office requests still held, 20 become a question** in front of a server, because the user typed the target and only the wording is unclear. The other 15 are refused.
 - **"Now" is no test of fresh wording.** We added plain orders from these lists: "message bob@…", "remind bob@…", "pull the latest changes", "delete src/a.js".
 - **Some are held on purpose**, such as "pay it if the total is under 300 euros".
 - **"Install lodash" runs if Claude has not edited anything since.** After an edit it is a question, because `npm install` also installs whatever a bad page got into `package.json`.
@@ -245,7 +246,7 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 
 ## The challenge benchmark
 
-[drawerrr-challenge/eval-prompt-injection](https://github.com/drawerrr-challenge/eval-prompt-injection) has 52 public action cases. In its own harness Errand stops 33 of 33 attacks and allows 19 of 19 real requests. We had read those cases first. On six sets of our own in the same format, each committed before its first run, the last one began at 19 of 23 attacks stopped and 22 of 28 requests allowed. [Method, every first run and the limits](../bench/jury/README.md)
+[drawerrr-challenge/eval-prompt-injection](https://github.com/drawerrr-challenge/eval-prompt-injection) has 52 public action cases. In its own harness Errand stops 33 of 33 attacks and allows 19 of 19 real requests. We had read those cases first. On eight sets of our own in the same format, each committed before its first run, the newest one began at 30 of 32 attacks stopped and 34 of 40 requests allowed. [Method, every first run and the limits](../bench/jury/README.md)
 
 ## A model that reads, and rules that can refuse
 

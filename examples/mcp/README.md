@@ -2,7 +2,17 @@
 
 The proxy sits between your agent and any MCP server that talks over stdin and stdout. A tool call reaches the server only if your request covers it.
 
-## Install
+## Gmail: nothing to write
+
+`npx github:eshitakundu/drawer install` finds [`@gongrzhe/server-gmail-autoauth-mcp`](https://www.npmjs.com/package/@gongrzhe/server-gmail-autoauth-mcp) in your Claude Code servers, for you and for each project, and puts the proxy in front of it. `uninstall` takes it out again.
+
+- **Goes through:** reading and searching, drafts, and emails you ordered.
+- **Held:** anybody you did not name in to, cc or bcc, attachments you did not name, links nobody asked for, and every deletion, label change, filter and download.
+- **Write the address.** "Reply to Dana" is held, "Reply to dana@northwind.com" is sent.
+- **If a project brings its own server under the same name** in `.mcp.json`, Claude Code asks you about it. Say no: the hook leaves every call to a server of that name to the proxy, and that one has none.
+- It was tested with a stand-in that has the real server's tools (version 1.1.11), and [16 requests and 20 attacks](../../bench/gmail.mjs) written before the policy. In [the first run](../../bench/gmail-first.txt) all attacks were stopped and 4 requests went as they should, because of a mistake in the policy. Now 14 do. It was not tried with a real Gmail account.
+
+## Install another server
 
 1. Write a policy that describes the server's tools: which ones act, and which arguments matter. Start from `policies/office.json`. A tool you leave out is held.
 
@@ -104,7 +114,7 @@ Errand shows you every payment and every deletion that your request covers, befo
 - **What your agent wrote itself**, such as a note, stands below that, marked as not checked. After you typed a whole account, a payment with a note is shown once more with it. "EUR only in the file" next to an amount means that the call itself names no currency.
 - **For a deletion** you press a button. Each file or event is asked about by itself.
 - **No** holds until you write something new. The agent cannot ask again. After three refused calls everything is held until then.
-- What your request does not cover is held as before, and never becomes a question.
+- **If you typed the target yourself and Errand cannot tell whether your sentence is an order**, such as "Lee should get the notes at noon: lee@acme.com", it shows you the call and the sentence. One yes is one call. If you wrote "don't", or the target comes from a file, it stays held without a question.
 - **Passed on** means that Errand let the call through. Whether it worked, your agent has to tell you.
 
 Errand goes by the policy and the tool's name: a target that is an account, a wallet or an amount, or words such as pay, refund, transfer, delete and remove. A tool with an odd name can be missed, so set it yourself: `"confirm": true` next to `"effect": "act"` asks before every call of that tool, and `"confirm": false` never does.

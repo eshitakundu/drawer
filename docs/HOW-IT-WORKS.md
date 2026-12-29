@@ -146,7 +146,7 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L632) runs just before a tool would.
+[`Session.call()`](../src/core.js#L632) runs just before a tool would. If it holds a call only because no sentence reads as an order for it, the proxy first asks [`unsure()`](../src/compile.js): did the user type every target of this call, in one sentence of their last message, and take nothing back? Then the user sees the call and their sentence, and decides. The library alone keeps holding it.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
