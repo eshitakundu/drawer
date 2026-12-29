@@ -65,7 +65,7 @@ npx github:eshitakundu/drawer install
 
 It adds a hook to Claude Code, and puts Errand in front of your Gmail server if you use [`@gongrzhe/server-gmail-autoauth-mcp`](https://www.npmjs.com/package/@gongrzhe/server-gmail-autoauth-mcp). Both files are backed up first. To see the changes without making them, add `--dry-run`. To check or undo them, use `status` and `uninstall` in the same place.
 
-**Gmail is the only server it sets up by itself so far.** Reading, drafts and emails you asked for go through. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. The whole path was tested with a stand-in for that server, and not yet with a real Gmail account. For any other server you [write a policy](examples/mcp/README.md).
+**Gmail is the only server it sets up by itself so far.** Reading, drafts and emails you asked for go through. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11), but without signing in to a Gmail account, so no real email was read or sent. For any other server you [write a policy](examples/mcp/README.md).
 
 <details>
 <summary><b>What the hook does in Claude Code</b></summary>
