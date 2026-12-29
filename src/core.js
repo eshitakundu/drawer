@@ -422,6 +422,7 @@ export class Session {
   /** Only the user's channel may call this. The agent has no route to it. */
   user(request, slip) {
     this.said.push(String(request));
+    this.heard = slip ? String(request) : ''; // the last message, for unsure(). One from an earlier turn comes without a slip
     const answered = this.#answer(request);
     this.turn = this.log.length;
     if (answered) return this;
@@ -617,6 +618,15 @@ export class Session {
     }
     return best;
   }
+
+  /** Would this step allow the call, its text included? And has nothing like it run since the user's last message? */
+  fits(step, args) {
+    const items = this.#items(step, args), same = this.log.slice(this.turn).some((l) => l.decision === 'allow' && l.tool === step.tool && this.#items(step, l.args ?? {}).some((i) => items.includes(i)));
+    return !same && !this.#covers({ ...step, used: 0, done: [] }, toolOf(this.policy, step.tool), args);
+  }
+
+  /** The host found that the user did order this: see unsure() in compile.js. */
+  add(step) { this.steps.push({ ...structuredClone(step), used: 0, done: [], since: this.log.length }); }
 
   /** Decide, and use up the step if allowed. This is what an enforcing proxy calls. */
   call(tool, args = {}) {

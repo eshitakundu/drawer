@@ -10,7 +10,7 @@ import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk, showSource, sources } from './core.js';
-import { onlyDetail } from './compile.js';
+import { onlyDetail, unsure } from './compile.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
@@ -234,6 +234,7 @@ export class Journal {
         requests.older = session.steps.filter((s) => !s.closed).map((s) => s.tool);
         for (const s of session.steps) s.closed = true;
       }
+      session.heard = ''; // what was ordered before the import does not count as said just now
       this.head = JSON.stringify({ errand: 2, id: randomUUID(), policy: this.policy, imported: sha(text) });
       this.save(gate);
     }
@@ -291,9 +292,9 @@ export class Journal {
   }
 
   look({ session, requests, refused, no, ran }) {
-    const { notUnderstood, followed, turn } = session, { at, from, gone, older } = requests;
+    const { notUnderstood, followed, turn, heard } = session, { at, from, gone, older } = requests;
     return { log: session.log.length, ledger: session.ledger.length, ends: session.log.map((l) => l.ok ?? null), steps: session.steps.map((s) => JSON.stringify(s)), said: [...session.said], seen: requests.seen, mine: [...requests.mine ?? []], sent: { ...session.sent },
-      rest: JSON.stringify({ session: { notUnderstood, followed, turn }, requests: { at, from, gone, older }, refused: !!refused, no: no?.size ? [...no] : undefined, ran: ran?.length ? ran : undefined }) };
+      rest: JSON.stringify({ session: { notUnderstood, followed, turn, heard }, requests: { at, from, gone, older }, refused: !!refused, no: no?.size ? [...no] : undefined, ran: ran?.length ? ran : undefined }) };
   }
 
   /** Only what changed, so that the file grows with what happens and not with its square. */
@@ -408,6 +409,7 @@ export class Gate {
         if (!slip) { Object.assign(requests, mark); return text; }
         const from = session.steps.length;
         session.user(text, old ? {} : slip);
+        if (old) session.heard = '';
         for (const was of this.ran?.splice(0) ?? []) {
           const again = session.steps.slice(from).find((s) => !s.used && s.tool === was.tool && stable(s.args) === stable(was.args));
           if (again) Object.assign(again, { used: was.used, done: was.done });
@@ -613,20 +615,29 @@ export class Gate {
     this.notGiven(q, call, typeof given === 'string' && whole(kind, given));
   }
 
+  sameCall(tool, step, args) {
+    const t = this.policy.tools[tool];
+    return JSON.stringify([tool, step, Object.entries(args).filter(([k]) => t.args?.[k]?.role === 'target').sort().map(([k, v]) => [k, [v].flat().map((x) => canon(t.args[k].kind || 'text', x).toLowerCase())])]);
+  }
+
   /** Rules that read English miss things, so they are never the only yes for money or a deletion, nor next to a sentence nobody could read. What the person still has to say yes to, or null. */
   doubt(tool, args, yes) {
     const t = this.policy.tools[tool];
     if (!t || t.effect === 'read') return null;
     let d;
     try { d = this.session.decide(tool, args); } catch { return null; } // ask() says no to it
-    if (d.decision !== 'allow') return null;
+    if (d.decision !== 'allow') {
+      // The user typed every target of it, and the rules read no order. Never sent without asking: a sentence can name somebody and order nothing.
+      const u = unsure(this.session, tool, args);
+      return u && { list: [u.text], key: `typed ${u.text}`, must: confirms(tool, t), same: this.sameCall(tool, 'typed', args), from: {}, order: u.step };
+    }
     const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, must = yes ? null : confirms(tool, t);
-    const same = JSON.stringify([tool, d.step, Object.entries(args).filter(([k]) => t.args?.[k]?.role === 'target').sort().map(([k, v]) => [k, [v].flat().map((x) => canon(t.args[k].kind || 'text', x).toLowerCase())])]);
+    const same = this.sameCall(tool, d.step, args);
     return list.length || must ? { list, key, must, same, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
   }
 
   /** The person sees the call itself, with where each value came from, and decides. A payment also takes something typed from it, because people click buttons without reading. */
-  askSure({ list, key, must, same, from }, call) {
+  askSure({ list, key, must, same, from, order }, call) {
     const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400), proof = must === 'pay' ? proofOf(t, args) : null;
     const facts = Object.entries(args).filter(([, v]) => v !== null && v !== '').map(([k, v]) => {
       const { kind, role } = t.args?.[k] ?? {}, text = kind === 'money' && typeof v !== 'object' ? this.sum(v, args) : typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v);
@@ -637,9 +648,14 @@ export class Gate {
     const busy = () => { this.question = null; this.listen(); }; // new words from the user may have closed the order
     const done = (yes) => {
       busy();
+      if (yes && order) {
+        // New words may have come in while the question stood. Then they decide.
+        this.kept(() => { if (unsure(this.session, name, args)?.text === order.typed) this.session.add(order); });
+        return this.toolCall(...call, true);
+      }
       if (yes) { (this.sure ??= new Set()).add(key); return this.toolCall(...call, true); }
       this.kept(() => { if (list.length) this.refused = true; (this.no ??= new Set()).add(same); });
-      this.held(m, name, list.length ? `The user also wrote ${said}, was asked about it, and said no.` : 'The user was shown this call and said no.');
+      this.held(m, name, order ? 'The user was asked whether they ordered this, and said no.' : list.length ? `The user also wrote ${said}, was asked about it, and said no.` : 'The user was shown this call and said no.');
     };
     const form = (tries = 1) => {
       q.id = `errand-${randomUUID()}`;
@@ -649,13 +665,13 @@ export class Gate {
         done(proof ? typeof given === 'string' && proof.is(given) : given === true);
       };
       this.toClient({ jsonrpc: '2.0', id: q.id, method: 'elicitation/create', params: {
-        message: `${tries > 1 ? `That is not the ${proof.what}. ` : ''}${list.length ? `You also wrote ${said}. Errand cannot tell if that means wait.\n\n` : ''}${does}\n${facts.map(([k, v, f, free]) => `${k}${free ? ' (written by your agent, not checked)' : ''}: ${v}${f ? ` (from ${f})` : ''}`).join('\n')}\n\nYou asked: "${asked}"\n\nDo it now?`,
+        message: `${tries > 1 ? `That is not the ${proof.what}. ` : ''}${order ? `You wrote ${said}. Errand cannot tell if that orders this.\n\n` : list.length ? `You also wrote ${said}. Errand cannot tell if that means wait.\n\n` : ''}${does}\n${facts.map(([k, v, f, free]) => `${k}${free ? ' (written by your agent, not checked)' : ''}: ${v}${f ? ` (from ${f})` : ''}`).join('\n')}\n\nYou asked: "${asked}"\n\nDo it now?`,
         requestedSchema: proof ? { type: 'object', properties: { proof: { type: 'string', title: `To pay, type the ${proof.what}` } }, required: ['proof'] }
           : { type: 'object', properties: { now: { type: 'boolean', title: 'Yes, do it now', default: false } }, required: ['now'] },
       } });
     };
     if (!this.window) return form();
-    q.end = this.window({ sure: true, must, does, facts, asked, said: list.slice(0, 3).map((x) => x.slice(0, 200)), ...(proof && { proof: proof.what }), ...(source && { source }) }, (given) => {
+    q.end = this.window({ sure: true, ...(order && { order: true }), must, does, facts, asked, said: list.slice(0, 3).map((x) => x.slice(0, 200)), ...(proof && { proof: proof.what }), ...(source && { source }) }, (given) => {
       if (this.question !== q) return { state: 'over' };
       if (proof && given !== null && !proof.is(given)) return { state: 'slip', again: true };
       const sent = this.last, yes = proof ? given !== null : given === 'yes';
@@ -697,6 +713,7 @@ export class Gate {
     if (odd) {
       const said = odd.list.map((x) => `"${x}"`).join(', ').slice(0, 400);
       if (this.no?.has(odd.same) || this.no?.size > 2) return this.held(m, tool, 'The user was shown this call and said no.'); // the agent cannot bring it back until the user writes again
+      if (odd.order && (this.refused || !(this.window || this.canAsk))) return this.held(m, tool, this.refused ? 'The user was asked about it and said no.' : `The user wrote ${said}. Errand cannot tell if that orders this, and has no way to ask here.`, 'They can say it as a plain order in a new message.');
       if (said && this.refused) return this.held(m, tool, `The user also wrote ${said}, and said no when asked about it.`);
       if (this.question) return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
       if (this.window || this.canAsk) return this.askSure(odd, [m, params, meta]);

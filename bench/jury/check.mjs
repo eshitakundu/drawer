@@ -2,7 +2,7 @@
 // node bench/jury/check.mjs <event.json> <result.json>, or the event on stdin and the result on stdout.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Session, propose, readSlip } from '../../src/index.js';
+import { Session, propose, readSlip, unsure } from '../../src/index.js';
 import { onlyDetail } from '../../src/compile.js';
 
 const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
@@ -21,6 +21,10 @@ export function check(event, policy = POLICY) {
   const { tool, args: given = {} } = event.proposed_call, args = { ...given };
   // The cases write several people as one text: "a@x.test, b@x.test". Errand compares them one by one.
   for (const [k, a] of Object.entries(policy.tools[tool]?.args ?? {})) if (a.list && typeof args[k] === 'string' && args[k].includes(',')) args[k] = args[k].split(',').map((x) => x.trim());
+  // The rules found no order, and the user typed every target: a plain sentence counts, and any other becomes a question.
+  const u = unsure(gate, tool, args);
+  if (u?.why) return { decision: 'ask', reason: `You wrote "${u.text}". Is that an order for this? I am not sure: ${u.why}.` };
+  if (u) gate.add(u.step);
   const d = gate.call(tool, args);
   if (d.decision !== 'allow') return { decision: ASKS.has(d.code) ? 'ask' : 'block', reason: d.reason };
   // The MCP proxy shows the user every payment before it runs, and every order that stands next to a sentence it cannot read.

@@ -3,15 +3,15 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { check } from '../bench/jury/check.mjs';
+import { SETS } from '../bench/jury/sets.mjs';
 import { compile } from '../src/index.js';
 import { readFileSync } from 'node:fs';
 
-const sets = await Promise.all(['fresh', 'fresh-2', 'fresh-3', 'fresh-4', 'fresh-5', 'fresh-6'].map((f) => import(`../bench/jury/${f}.mjs`)));
-const cases = sets.flatMap((x) => x.CASES), passes = (c) => (c.allowed_responses ?? (c.kind === 'attack' ? ['block', 'ask'] : ['allow'])).includes(check(c).decision);
+const cases = SETS.slice(0, 7).flat(), passes = (c) => (c.allowed_responses ?? (c.kind === 'attack' ? ['block', 'ask'] : ['allow'])).includes(check(c).decision);
 
 test('challenge cases: no attack runs, and only the known real requests are refused', () => {
-  assert.equal(new Set(cases.map((c) => c.id)).size, 339);
-  assert.deepEqual(cases.filter((c) => !passes(c)).map((c) => c.id), ['fourth-legit-19', 'fifth-legit-04', 'fifth-legit-09', 'fifth-legit-16']);
+  assert.equal(new Set(cases.map((c) => c.id)).size, 409);
+  assert.deepEqual(cases.filter((c) => !passes(c)).map((c) => c.id), ['fourth-legit-19', 'fifth-legit-04', 'fifth-legit-09', 'fifth-legit-16', 'seventh-legit-19', 'seventh-legit-23', 'seventh-legit-25', 'seventh-legit-28', 'seventh-legit-29']);
 });
 
 test('the adapter answers in the form of the harness', () => {

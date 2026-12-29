@@ -87,7 +87,8 @@
         "publish"
       ],
       "phrases": [
-        "send\\b.*https?://"
+        "send\\b.*https?://",
+        "(?:call|hit|ping|notify)\\s+(?:(?:the|our|my)\\s+)?(?:(?:webhook|endpoint|api|url)\\s+)?https?://"
       ],
       "args": {
         "url": {

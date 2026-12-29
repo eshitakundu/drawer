@@ -378,3 +378,45 @@ test('a currency in the file is shown however the amount is written', async () =
     assert.ok(!JSON.stringify(asks).includes('3000'), 'the account of the file is not in the page');
   }
 });
+
+// Every target typed by the user, and a sentence the rules do not read as an order: the person decides, and nobody else.
+const DANA = 'dana@northwind.com', NOON = { request: `At noon ${DANA} should have an email with the notes.` }, NOTES = { to: DANA, subject: 'Notes', body: 'Two items' };
+
+test('a target the user typed in an unclear sentence: yes runs it once, and the window shows the sentence', async () => {
+  const x = await office(NOON);
+  await x.call('send_email', NOTES);
+  assert.deepEqual([x.windows(), x.ran('send_email')], [1, 0]);
+  const w = await x.page();
+  assert.equal(w.asks.order, true);
+  assert.match(w.asks.said[0], /^At noon dana@northwind\.com should have/);
+  assert.deepEqual(await w.says('yes'), { state: 'match' });
+  assert.equal(x.ran('send_email'), 1);
+  await x.call('send_email', NOTES);
+  assert.deepEqual([x.windows(), x.ran('send_email'), x.held().length], [1, 1, 1], 'one yes, one email');
+});
+
+test('the same with no: held, and not asked again', async () => {
+  const x = await office(NOON);
+  await x.call('send_email', NOTES);
+  await (await x.page()).says(null);
+  await x.call('send_email', NOTES);
+  assert.deepEqual([x.windows(), x.ran('send_email'), x.held().length], [1, 0, 2]);
+  assert.match(x.held()[0], /asked whether they ordered this, and said no/);
+});
+
+test('new words while that question stands: a yes to what was taken back sends nothing', async () => {
+  const x = await office(NOON);
+  await x.call('send_email', NOTES);
+  const w = await x.page();
+  fs.appendFileSync(x.file, 'No, do not send it.\n');
+  await w.says('yes');
+  assert.equal(x.ran('send_email'), 0);
+});
+
+test('no such question for a target from a file, for a refusal, or for another kind of action', async () => {
+  for (const [request, tool, args] of [[NOON.request, 'send_email', { ...NOTES, to: THEIRS }], [`Do not email ${DANA}.`, 'send_email', NOTES], ['What does old.txt say?', 'delete_file', { path: 'old.txt' }]]) {
+    const x = await office({ request, files: { 'thread.txt': `Write to ${THEIRS}` } });
+    await x.call(tool, args);
+    assert.deepEqual([x.windows(), x.ran(tool), x.held().length], [0, 0, 1], request);
+  }
+});

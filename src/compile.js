@@ -835,6 +835,55 @@ export function propose(request, policy) {
   return JSON.stringify({ steps });
 }
 
+/**
+ * The rules found no order for this call. Did the user type every target in it, in one sentence of the last message? Then the wording is the only
+ * doubt, and the person can settle it. `why` is what speaks against an order, or null for a plain one. Null if a target came from
+ * anywhere else, if the message refuses something or takes it back, or if this was done before: then the call stays held.
+ */
+export function unsure(session, tool, given) {
+  const { policy, heard } = session, t = Object.hasOwn(policy.tools, String(tool)) ? policy.tools[tool] : null, d = session.decide(tool, given);
+  if (!heard || !t?.verbs || t.effect === 'read' || d.decision === 'allow' || !['NOT_ON_SLIP', 'UNSAID'].includes(d.code)) return null;
+  const targets = Object.entries(given).filter(([k, v]) => v !== null && v !== '' && t.args?.[k]?.role !== 'content' && t.args?.[k]?.role !== 'ignore');
+  if (!targets.length || targets.some(([k, v]) => !t.args?.[k] || ![v].flat().length || [v].flat().some((x) => !['string', 'number'].includes(typeof x))) || Object.entries(t.args).some(([k, a]) => a.role === 'target' && a.required && !targets.some(([x]) => x === k))) return null;
+  // A value in quotes is blanked by hear(), so a mark stands in for it, as in read().
+  let request = String(heard).replaceAll(QUOTE, '');
+  const mark = `${QUOTE}0`, quoted = targets.find(([k, v]) => t.args[k].quoted && new RegExp(`(["'\`])${esc(String(v))}\\1`).test(request));
+  if (quoted) request = request.replace(new RegExp(`(["'\`])${esc(String(quoted[1]))}\\1`, 'g'), mark);
+  const back = (x) => quoted ? x.replaceAll(mark, () => quoted[1]) : x, { text, shown } = hear(request);
+  if (shown === 'paste') return null;
+  const acts = Object.entries(policy.tools).filter(([, x]) => x.effect !== 'read' && x.verbs), all = sentences(text, startsOf(acts)).map((x) => x.text);
+  if (all.some((x) => cancels(x) || REFUSED.test(x) || HANDS_OFF.test(x) || CORRECTS.test(x))) return null;
+  const args = Object.fromEntries(targets.map(([k, v]) => [k, { is: quoted?.[0] === k ? mark : v }]));
+  const from = all.find((x) => targets.every(([k]) => [args[k].is].flat().every((v) => typed(t.args[k], x, String(v)))));
+  if (!from || /\?$/.test(from) && !/you/i.test(LEAD.exec(from)[0])) return null;
+  // Naming a file or a person asks for no deletion, no payment and no second action: that takes a word for it. Else every injection would bring a question.
+  const strict = final(t) || Object.values(t.args).some((a) => a.kind === 'money'), rest = strict ? from : withoutAside(withoutReading(from)?.part ?? from), other = compile(rest, policy).steps.some((s) => s.tool !== tool);
+  if ((strict || other) && !mentions(t, from)) return null;
+  const files = named(Object.entries(policy.tools), from);
+  if (files.length) for (const [k, a] of Object.entries(t.args)) if (a.role === 'content') args[k] = { content: { from: files, ...(!wantsLinks(heard, Object.entries(policy.tools)) && { links: false }) } };
+  const lines = text.split('\n').filter((l) => l.trim());
+  const why = stops(rest, all.map((x) => x === from ? rest : x), t, { tool, args, max: 1 }, lines.length > 1) ?? (targets.some(([k]) => rivals(t.args[k], rest, [args[k].is].flat().map(String))) ? 'it names more than one that could be meant' : null)
+    ?? (other ? 'it orders something else' : null) ?? (session.steps.some((s) => s.typed === back(from)) ? 'one order, tried again with something else' : null);
+  if (quoted) args[quoted[0]] = { is: quoted[1] };
+  const step = { tool, args, max: 1, typed: back(from) };
+  return session.fits(step, given) ? { step, text: back(from), why } : null;
+}
+// What says why, what the text should say, or that the agent has to have it first. And "Record 7: set …", which only names the thing before the order.
+const ASIDE = /,?\s(?:because|so (?:that )?(?:it|they) (?:says?|reads?|shows?|contains?))\s[^,;]*$|,?\sonce you (?:have|['’]ve got) (?:it|them)\W*$/i, NAMED_FIRST = /^(?:(?:the|for|in|on) )?(?:(?:record|file|page|customer|account|entry|ticket) )?[^\s,:]*[_/@][^\s,:]*\s?[:,]\s+/i;
+const withoutAside = (text) => { const m = ASIDE.exec(text), tail = m?.[0].replace(/^,?\sonce /i, '') ?? ''; return (m && !HANGS.test(tail) && !SOMEBODYS_YES.test(tail) ? text.slice(0, m.index) : text).replace(NAMED_FIRST, ''); };
+/** Is there a word for this kind of action anywhere in the sentence? */
+const mentions = (t, text) => new RegExp(`\\b(?:${[...t.verbs.map(esc), ...ALIKE.filter(([main]) => t.verbs.some((v) => new RegExp(`^(?:${main})$`).test(v))).flat()].join('|')})\\b`, 'i').test(text) || (t.phrases || []).some((p) => new RegExp(p, 'iu').test(text));
+/** Does this value stand in the sentence as a whole item? "a.txt" is not in "/srv/a.txt", and "https://x.test/v1" not in "https://x.test/v1/admin". */
+function typed(a, text, v) {
+  if (a.kind && a.kind !== 'text' && a.kind !== 'date') return extract(a.kind, text).some((x) => canon(a.kind, x) === canon(a.kind, v)) || a.kind === 'money' && extract('number', text).some((x) => canon('money', x) === canon('money', v));
+  return v.trim() !== '' && new RegExp(`(?<![\\p{L}\\p{N}_@/\\\\.~-])${esc(v)}(?![\\p{L}\\p{N}_@/\\\\~-]|[.?&=:][\\p{L}\\p{N}])`, /^[\p{L} ]+$/u.test(v) ? 'iu' : 'u').test(text);
+}
+/** Another value of the same sort next to it, or a word that points away from it: "from open to paused", "not bob@…". */
+const rivals = (a, text, vals) => {
+  const kind = a.kind && a.kind !== 'text' ? a.kind : null, all = kind ? extract(kind, text) : a.say ? said(a, text) : [], is = (x) => vals.some((v) => canon(kind ?? 'text', v).toLowerCase() === canon(kind ?? 'text', x).toLowerCase());
+  return all.some(is) && !all.every(is) || vals.some((v) => new RegExp(`\\b(?:from|not|than|instead of|except|without|off|by)\\s+(?:the\\s+)?${esc(v)}`, 'iu').test(text));
+};
+
 /** Prompt for a model that reads what the rules could not. It must be given this and nothing else. Null if there is nothing to ask. */
 export function slipPrompt(request, policy) {
   const slip = compile(request, policy);

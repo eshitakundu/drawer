@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Session, compile } from '../src/index.js';
+import { Session, compile, unsure } from '../src/index.js';
 import { handle } from '../src/hook.js';
 
 const P = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url)));
@@ -93,13 +93,14 @@ const CODING = [
 const second = JSON.parse(fs.readFileSync(new URL('./everyday-2.json', import.meta.url)));
 export const SETS = { office: [OFFICE.map(([r, call, files = []]) => [r, files, call]), second.office], coding: [CODING.map(([r, c, edited]) => [r, [c], edited]), second.coding] };
 
-export function office(set) {
+/** The requests that are held, or with `asked` those of them where the proxy shows the user the call and asks. */
+export function office(set, asked = false) {
   return SETS.office[set].filter(([request, files, [tool, args]]) => {
     const s = new Session(P);
     s.user(request, compile(request, P));
     for (const f of files) if (f[0] === '@') s.observe('find_contact', { name: f.slice(1) }, JSON.stringify({ name: 'Bob Lee', email: 'bob@acme.com' }));
     else s.observe('read_file', { path: f }, (set ? second.files : F)[f]);
-    return s.call(tool, args).decision !== 'allow';
+    return s.decide(tool, args).decision !== 'allow' && (!asked || !!unsure(s, tool, args));
   }).map(([request]) => request);
 }
 
@@ -126,6 +127,7 @@ export function coding(set, answer = 'deny', copied = false) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) for (const [name, run, sets] of [['Office', office, SETS.office], ['Coding, after a web page', coding, SETS.coding]]) for (const set of [0, 1]) {
   const held = run(set), all = sets[set].length;
   console.log(`${name}, set ${set + 1}: ${all - held.length} of ${all} went through`);
+  if (run === office) console.log(`  for ${run(set, true).length} of the others the proxy asks the user, because they typed the target themselves`);
   if (process.argv.includes('--held')) for (const h of held) console.log(`  held: ${h}`);
   if (run === coding) console.log(`  for ${run(set, 'ask').length} of those it asked first\n  if the page contains the very same commands: ${run(set, 'deny', true).length} blocked, ${run(set, 'ask', true).length} asked`);
 }
