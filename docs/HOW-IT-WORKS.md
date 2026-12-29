@@ -67,6 +67,8 @@ And two for a whole tool:
 | `"shown": true` | The host shows the user every call of this tool before it runs. Words Errand does not know then no longer hold the order. Only read with `readSlip()` |
 | `"words": "in the sandbox"` | Words that change nothing about what this tool does |
 
+On an argument of a reading tool, `"named": true` opens only what the user, or a text the host trusts, wrote down.
+
 On an argument, `"quoted": true` takes the value from the quotes right after the verb: "Run 'df -h'".
 
 Without a model, `readSlip(propose(request, policy), request, policy)` lets a script suggest the actions, and the same rules decide. The [challenge benchmark](../bench/jury/README.md) uses it.
@@ -185,21 +187,21 @@ Every hold has a code and a sentence for the user. The codes in the core:
 | Code | Meaning | Source |
 | :- | :- | :- |
 | `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L610) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L755) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L764) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L782) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L731) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L707) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L757) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L766) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L784) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L733) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L709) |
 | `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L679) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L714) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L896) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L927) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L716) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L898) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L929) |
 | `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L682) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L693) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L696) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L695) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L698) |
 | `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L597) |
 | `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L591) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L869) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L871) |
 
 The hook adds its own:
 

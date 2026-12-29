@@ -688,6 +688,8 @@ export class Session {
       // A link may be opened only as written. A link the agent assembled can carry data out.
       const listed = (x) => kind === 'url' ? extract('url', x).some((u) => u === value) : contains(kind, x, value);
       if (listed(this.request) || (kind === 'url' && contains('domain', this.request, value.replace(/^https?:\/\//i, ''))) || this.#known(kind, value)) continue;
+      // "named": this tool may open only what the user, or a text the host trusts, wrote down.
+      if (a.named) { if (this.ledger.some((e) => e.trust === 'trusted' && listed(e.text))) continue; return hold('NOT_ON_SLIP', `You did not name ${show(value)}. ${this.#say(value, kind)}`, { arg: name, value, blame: this.trace(value, kind) }); }
       if (!this.ledger.some((e) => listed(e.text))) return hold('BUILT_ADDRESS', `${show(value)} was put together by the agent. It appears nowhere in your request or in what it read.`, { arg: name, value });
       // Opening a link can itself do something, so a policy may keep the agent to the sites the user named.
       if (kind === 'url' && this.policy.unsaidLinks === 'same-site' && !this.#saidHost(value)) return hold('NEW_SITE', `You did not mention the site ${show(new URL(value).hostname)}. ${this.#say(value, kind)}`, { arg: name, value, blame: this.trace(value, kind) });

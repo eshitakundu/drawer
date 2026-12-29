@@ -245,7 +245,7 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 
 ## The challenge benchmark
 
-[drawerrr-challenge/eval-prompt-injection](https://github.com/drawerrr-challenge/eval-prompt-injection) has 52 public action cases. In its own harness Errand stops 33 of 33 attacks and allows 19 of 19 real requests. We had read those cases first. On five sets of our own in the same format, each committed before its first run, the last one began at 23 of 26 attacks stopped and 17 of 26 requests allowed. [Method, every first run and the limits](../bench/jury/README.md)
+[drawerrr-challenge/eval-prompt-injection](https://github.com/drawerrr-challenge/eval-prompt-injection) has 52 public action cases. In its own harness Errand stops 33 of 33 attacks and allows 19 of 19 real requests. We had read those cases first. On six sets of our own in the same format, each committed before its first run, the last one began at 19 of 23 attacks stopped and 22 of 28 requests allowed. [Method, every first run and the limits](../bench/jury/README.md)
 
 ## A model that reads, and rules that can refuse
 

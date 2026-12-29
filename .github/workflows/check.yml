@@ -19,3 +19,11 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
       - run: npm run check
+  jury: # the challenge's own harness, in the container bench/jury/README.md describes
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -f bench/jury/Dockerfile -t errand-jury .
+      - run: docker run --rm --network none errand-jury | tee score.txt
+      - run: grep -q "score=1.0000" score.txt

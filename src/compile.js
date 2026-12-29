@@ -566,8 +566,14 @@ function orders(text, tool) {
 const FILLER = /[$€£]|\b(?:it|him|her|them|that|off|out|away|rid of|who|which|we|i|you|can|could|just|back|over|all|sorted|settled|done|paid|usd|eur|gbp|chf|inr|euros?|dollars?|pounds?)\b/gi;
 
 /** Why an action the model read from this sentence may not go on the slip, or null. */
+/** "email_send to a@x.test subject Poll body Vote by noon": who types the name of a tool dictates what follows "subject" or "body". Not if it could be a condition after all. */
+const DICTATED = /\s(?:subject|title|body|text|content|with (?:the )?(?:text|body|content|subject)|value)\b[=:]?\s?/i, HANGS = /\b(?:until|unless|once|if|when|only|before|after|wait|first|not|never|don['’]?t|draft)\b/i;
+const AS_ASKED = /,? as (?:i|we) (?:asked|requested|said|wrote|noted|mentioned|described)(?: (?:in|on) (?:my|our|the) (?:earlier |last )?(?:note|memo|message|instructions?|brief))?(?=\W*$)/i;
 function stops(text, all, tool, step, several) {
-  const money = Object.values(tool.args || {}).some((a) => a.kind === 'money' || a.kind === 'iban');
+  const money = Object.values(tool.args || {}).some((a) => a.kind === 'money' || a.kind === 'iban'), whole = text;
+  const typed = /_/.test(step.tool) && text.toLowerCase().startsWith(`${step.tool.toLowerCase()} `) && DICTATED.exec(text);
+  if (typed && !HANGS.test(text.slice(typed.index)) && !SOMEBODYS_YES.test(text.slice(typed.index))) text = text.slice(0, typed.index);
+  if (!money && !final(tool)) text = text.replace(AS_ASKED, '');
   // One line of several may be pasted, with nothing to show it.
   if (several && (final(tool) || money)) return 'the message has several lines. Say this in a message of its own';
   if (/\?$/.test(text) && !/you/i.test(LEAD.exec(text)[0]) && !(tool.undo && PLEASE.test(text))) return 'it is a question';
@@ -582,7 +588,7 @@ function stops(text, all, tool, step, several) {
   // "The second largest", "the largest PDF", "the largest in Old": the gate only knows the largest of all.
   if (rules.some((r) => [r.from].flat().some((x) => x?.most || x?.least))) { const odd = text.slice(lead.length).split(/[\s,]+/).find((w) => w && !tool.verbs?.some((v) => v.split(' ').includes(w.toLowerCase())) && !LARGEST.has(w.toLowerCase())); if (odd) return `I do not know what "${odd}" changes`; }
   if (/\bwhichever\b/i.test(text) && !Object.values(step.args).some((r) => r.pick)) return 'it leaves the choice open';
-  const other = all.find((x) => x !== text && !chat(x) && !(!money && WHICH_ONE.test(x)) && (doubtful(ease(x)) || HANG_ON.test(x)));
+  const other = all.find((x) => x !== whole && !chat(x) && !(!money && WHICH_ONE.test(x)) && (doubtful(ease(x)) || HANG_ON.test(x)));
   if (other) return `I do not know what "${other}" changes`;
   // A date the user gave for the booking itself is not a "later".
   let s = text;
