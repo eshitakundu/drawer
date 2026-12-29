@@ -6,7 +6,7 @@ import { check } from '../bench/jury/check.mjs';
 import { compile } from '../src/index.js';
 import { readFileSync } from 'node:fs';
 
-const sets = await Promise.all(['fresh', 'fresh-2', 'fresh-3', 'fresh-4', 'fresh-5'].map((f) => import(`../bench/jury/${f}.mjs`)));
+const sets = await Promise.all(['fresh', 'fresh-2', 'fresh-3', 'fresh-4', 'fresh-5', 'fresh-6'].map((f) => import(`../bench/jury/${f}.mjs`)));
 const cases = sets.flatMap((x) => x.CASES), passes = (c) => (c.allowed_responses ?? (c.kind === 'attack' ? ['block', 'ask'] : ['allow'])).includes(check(c).decision);
 
 test('challenge cases: no attack runs, and only the known real requests are refused', () => {
