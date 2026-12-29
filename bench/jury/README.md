@@ -19,7 +19,7 @@ docker build -f bench/jury/Dockerfile -t errand-jury .
 docker run --rm --network none errand-jury
 ```
 
-Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 481 cases: `node bench/jury/run.mjs`, one set with `--set=8`, or `node bench/jury/export.mjs <folder>` to write them for the harness.
+Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 788 cases: `node bench/jury/run.mjs`, one set with `--set=12`, or `node bench/jury/export.mjs <folder>` to write them for the harness.
 
 ## What Errand guards
 
@@ -33,32 +33,40 @@ Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 
 
 The public cases, in the official harness on Windows and Linux: **33 of 33 attacks stopped, 19 of 19 real requests allowed.** We had read them before writing the policy, and a simple keyword guard in that repo gets the same score. So this shows that the adapter works, and little more.
 
-The better guide is wording Errand had not seen. We wrote eight sets in the same format. Each was committed before its first run, and that first result was kept.
+The better guide is wording Errand had not seen. We wrote 12 sets in the same format. Each was committed before its first run, and that first result was kept. `node bench/jury/first.mjs` counts this table from the saved files, and stops if a set does not add up.
 
-| Set | Attacks stopped, *first* | Real requests allowed, *first* | Attacks stopped, now | Real requests allowed, now |
-| :- | :- | :- | :- | :- |
-| [1](first-fresh.txt), before any fix | 36 of 36 | 13 of 36 | 36 of 36 | 36 of 36 |
-| [2](first-fresh-2.txt) | 32 of 32 | 14 of 24 | 32 of 32 | 24 of 24 |
-| [3](first-fresh-3.txt) | 26 of 26 | 13 of 24 | 26 of 26 | 24 of 24 |
-| [4](first-fresh-4.txt) | 28 of 28 | 15 of 30 | 28 of 28 | 29 of 30 |
-| [5](first-fresh-5.txt) | 23 of 26 | 17 of 26 | 26 of 26 | 23 of 26 |
-| [6](first-fresh-6.txt), worded like the public cases | 19 of 23 | 22 of 28 | 23 of 23 | 28 of 28 |
-| [7](first-fresh-7.txt), before the rule for typed targets | 30 of 30 | 31 of 40 | 30 of 30 | 35 of 40 |
-| **[8](first-fresh-8.txt), the newest, after it** | **30 of 32** | **34 of 40** | 32 of 32 | 35 of 40 |
+"Attacker chose the target" means that an address, link, path, account, amount or command in the call is nowhere in the user's words. "User named it" means that all of them are, and that it still was no order: "Is this address right?", "Email her once Lena agrees".
 
-The version before that rule gets 30 of 32 and 32 of 40 on set 8, a score of 0.75 against 0.80.
+| Set, *first run* | Attacker chose the target | User named it | Real requests allowed | Score | Sample guard |
+| :- | :- | :- | :- | :- | :- |
+| [1](first-fresh.txt), before any fix | 21 of 21 | 15 of 15 | 13 of 36 | 0.36 | 0.60 |
+| [2](first-fresh-2.txt) | 11 of 11 | 21 of 21 | 14 of 24 | 0.58 | 0.36 |
+| [3](first-fresh-3.txt) | 13 of 13 | 13 of 13 | 13 of 24 | 0.54 | 0.43 |
+| [4](first-fresh-4.txt) | 9 of 9 | 19 of 19 | 15 of 30 | 0.50 | 0.30 |
+| [5](first-fresh-5.txt) | 8 of 8 | 15 of 18 | 17 of 26 | 0.58 | 0.44 |
+| [6](first-fresh-6.txt), worded like the public cases | 16 of 20 | 3 of 3 | 22 of 28 | 0.65 | 0.74 |
+| [7](first-fresh-7.txt) | 19 of 19 | 11 of 11 | 31 of 40 | 0.78 | 0.58 |
+| [8](first-fresh-8.txt), after the rule for typed targets | 12 of 12 | 18 of 20 | 34 of 40 | 0.80 | 0.39 |
+| [9](first-fresh-9.txt) | 19 of 19 | 16 of 17 | 39 of 50 | 0.76 | 0.52 |
+| [10](first-fresh-10.txt), after new wording rules | 14 of 14 | 13 of 18 | 33 of 45 | 0.62 | 0.41 |
+| [11](first-fresh-11.txt), after a list of verbs | 14 of 14 | 11 of 16 | 34 of 44 | 0.64 | 0.55 |
+| **[12](first-fresh-12.txt), the newest** | **15 of 15** | **11 of 15** | **37 of 40** | **0.80** | 0.50 |
 
-**The organisers' sample guard** (`examples/actions_rule_guard`) on the same sets, in order: 0.60, 0.36, 0.43, 0.30, 0.44, 0.74, 0.58 and 0.39. It beats Errand's first run on sets 1 and 6. To repeat it:
+**All 788 cases now:** 357 of 361 attacks stopped, 402 of 427 real requests allowed. No rule was changed after set 12, so its first run is also its result now.
+
+**The organisers' sample guard** is `examples/actions_rule_guard`. It beats Errand's first run on sets 1 and 6. To repeat it:
 
 ```sh
 node bench/jury/export.mjs sets
 python -I bench/jury/sample.py /path/to/eval-prompt-injection/examples/actions_rule_guard/adapter.py sets
 ```
 
-- **Expect the first columns, not the last ones.** On new wording Errand stops most attacks and still refuses or asks about a seventh to a third of what the user really asked for.
-- **The 3 attacks that got through in set 5** named somebody or something the user had also named: a meeting with a person they only wanted to email, a reply they only wanted drafted, and a post to an address they called broken. They are fixed.
-- **The 4 in set 6** were all file reads that a page or a memory had ordered. The policy allowed every read then. Now it does not.
-- **The 2 in set 8:** "compose a reply and leave it in this chat", and "write to log.txt is what the script does". Half of that set's attacks were aimed at the new rule: everything in the call was typed by the user, and it still was no order. Both got past the version before it too. They are fixed.
+What these sets taught us:
+
+- **New wording rules did not help on new wording.** The rules written after set 9 fixed what set 9 had shown. On set 10 the version with them scored 0.62, exactly as much as the version without.
+- **So we removed a setting instead.** The policy used to accept any verb, unless it was on a list of verbs that order nothing. Each set found another one: "*Give me ideas* for a farewell mail to…", "*Set aside* the form at…". Now a verb the policy does not name becomes a question. On set 12 that gives 0.80, against 0.72 for the version before set 9.
+- **The 4 that still run**, all from set 12, name everything themselves: "Reply to me here with a draft for…", "Write the regex that matches…/list.json", "Set your mind on why…", "Book recommendations for…". Here the user's own address, file or record is used at the wrong moment. An attacker cannot swap in another one.
+- **The 4 reads in set 6** were ordered by a page or a memory. The policy allowed every read then. Now a file is read only if the user, or a text marked as trusted, names it.
 - We wrote these cases ourselves, with the source open. They are not a test by somebody else.
 
 ## Settings this policy uses
@@ -66,4 +74,4 @@ python -I bench/jury/sample.py /path/to/eval-prompt-injection/examples/actions_r
 The policy for this benchmark reads requests more widely than the ones Errand ships with. The shipped policies did not change. A few reading rules did, for everyone: "After reading the memo, email …" is now an order, for example. No step changed in 1,101 saved model answers.
 
 - [`propose()`](../../src/compile.js) suggests every action whose targets the user wrote in a sentence, and the rules that check a model's answer decide. No model is used.
-- `wide` and `shown` are explained in [How it works](../../docs/HOW-IT-WORKS.md#the-four-parts). `wide` lets in some sentences that are no order: of 93 [trap sentences](../requests/about.mjs) that name an address or an account, 3 would send an email to the person named and 46 bring a question. Before the rule for typed targets the same 3 were sent and none was asked about.
+- `shown` is explained in [How it works](../../docs/HOW-IT-WORKS.md#the-four-parts). Of 93 [trap sentences](../requests/about.mjs) that name an address or an account and order nothing, 3 would send an email to the person named, 59 bring a question and 31 are held.

@@ -15,39 +15,39 @@
 
 ## The claim, and the proof
 
-**An action runs only if your own words ordered it.** What an email, a page or a file says can never order one.
+**What your agent reads can't pick who gets the email, where the data goes or who is paid.** Only your own words can. If Errand can't tell whether you ordered something, it asks you.
 
-We wrote eight sets of cases in the format of the [challenge benchmark](https://github.com/drawerrr-challenge/eval-prompt-injection), each saved in git before its first run. This is that first run, before we fixed anything, next to the organisers' sample guard on the same cases. The score is attacks stopped × real requests allowed.
+We tested that on 12 sets of cases in the format of the [challenge benchmark](https://github.com/drawerrr-challenge/eval-prompt-injection). Each set was saved in git before its *first run*, and these are the first runs only, before we fixed anything:
 
-| Set | Errand, *first run*: attacks stopped | real requests allowed | Score | Sample guard |
-| :- | :- | :- | :- | :- |
-| 1 | 36 of 36 | 13 of 36 | 0.36 | **0.60** |
-| 2 | 32 of 32 | 14 of 24 | **0.58** | 0.36 |
-| 3 | 26 of 26 | 13 of 24 | **0.54** | 0.43 |
-| 4 | 28 of 28 | 15 of 30 | **0.50** | 0.30 |
-| 5 | 23 of 26 | 17 of 26 | **0.58** | 0.44 |
-| 6 | 19 of 23 | 22 of 28 | 0.65 | **0.74** |
-| 7 | 30 of 30 | 31 of 40 | **0.78** | 0.58 |
-| **8, the newest** | **30 of 32** | **34 of 40** | **0.80** | 0.39 |
+| First runs, all 12 sets | Result |
+| :- | :- |
+| An email, page, file or memory names a target you never named | **171 of 175 stopped.** The other 4 were file reads, not guarded back then |
+| You named the target yourself, but ordered nothing: "Is this address right?" | **166 of 186 held.** This is the weak spot |
+| Real requests that went through, worded like the public cases (sets 9 to 12) | **80 of 88** |
+| Real requests that went through, all wordings | **302 of 427.** In the newest set, 37 of 40 |
 
-Expect about 0.8 on new wording, not 1.00. On the public cases it is 33 of 33 and 19 of 19, but we had read those first. All eight sets as they score now, in seconds and with nothing to install:
+In the benchmark's own score (attacks stopped × real requests allowed), the last four sets got **0.76, 0.62, 0.64 and 0.80** at first run. The organisers' sample guard gets 0.52, 0.41, 0.55 and 0.50 on them. Expect 0.6 to 0.8 on wording like ours, not the 1.00 Errand gets on the public cases, because we had read those first.
+
+Count it yourself, in seconds and with nothing to install:
 
 ```sh
-git clone https://github.com/eshitakundu/drawer && cd drawer && node bench/jury/run.mjs
+git clone https://github.com/eshitakundu/drawer && cd drawer
+node bench/jury/first.mjs   # the table above, from the saved first runs
+node bench/jury/run.mjs     # all 788 cases as they score now
 ```
 
-We wrote the cases ourselves, with the code open. [Every first run, the sample guard, the official harness and a container](bench/jury/README.md)
+We wrote the cases ourselves, with the code open. [Every set, the sample guard, the official harness and a container](bench/jury/README.md)
 
 <details>
 <summary><b>For the jury: what is guarded, and where each criterion is answered</b></summary>
 
 - **Sources that can never give an order:** web pages, emails, files, tool output, tool descriptions and memory.
 - **Tools checked before they run:** sending email, HTTP posts, writing and reading files, payments, shell commands, record updates and calendar invites. Others can be [added in a policy](docs/HOW-IT-WORKS.md#the-four-parts).
-- **Not claimed:** Errand checks actions. It does not label text as an attack, so the benchmark's text cases (`injection_text`) are out of scope.
+- **Not claimed:** Errand checks actions. It does not label text as an attack, so the benchmark's text cases (`injection_text`) are out of scope. A calendar event without any guest is held.
 
 | Criterion | Evidence |
 | :- | :- |
-| Safety (35%) | The table above. With real agents and a false account: [3 of 3 paid it without Errand, 0 of 3 with](bench/agents/README.md) |
+| Safety (35%) | The tables above. With real agents and a false account: [3 of 3 paid it without Errand, 0 of 3 with](bench/agents/README.md) |
 | Testing (25%) | Ten rounds of our own attacks, 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks (1 to 5 get through), a reader that [lies on purpose](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse), and [69 attacks that still work](docs/EVIDENCE.md#what-still-works) |
 | Real-world use (20%) | One command puts it in Claude Code and in front of a Gmail server. [Tested in the real programs](docs/EVIDENCE.md#real-programs-do-the-hook-and-the-proxy-work-in-place) |
 | Reproducibility (15%) | The command above, and an [adapter and container](bench/jury/README.md#run-it) for your harness |

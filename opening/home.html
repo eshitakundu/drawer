@@ -21,7 +21,7 @@ header{position:absolute;z-index:5;inset:0 0 auto;display:flex;justify-content:s
 header a,footer a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}nav{display:flex;gap:28px}nav a:hover,footer a:hover{text-decoration:underline}
 section{position:relative;min-height:100svh;overflow:clip;isolation:isolate}
 .word{position:absolute;z-index:1;white-space:nowrap;color:var(--bone)}
-.dog{position:absolute;z-index:2;aspect-ratio:16/10;width:max(100vw,160svh);pointer-events:none}.dog>*{position:absolute;inset:0;width:100%;height:100%}.dog canvas{opacity:0}.dog.on canvas{opacity:1}.dog.on img{opacity:0}.film .dog:not(.fail) img{opacity:0}
+.dog{position:absolute;z-index:2;aspect-ratio:16/10;width:max(100vw,160svh);pointer-events:none}.dog>*{position:absolute;inset:0;width:100%;height:100%}.dog canvas{opacity:0}.dog.on canvas{opacity:1}.dog.on img{opacity:0}.film .dog:not(.fail) img{opacity:0}.film .dog:not(.fail):not(.on) img{animation:still .4s 3s forwards}@keyframes still{to{opacity:1}}
 .say{position:absolute;z-index:3}.say h1{font-size:clamp(34px,4vw,68px)}.say p{margin:14px 0 24px}
 .b{display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border:0;border-radius:4px;font:600 18px Host,system-ui,sans-serif;text-decoration:none;cursor:pointer;transition:background-color .15s,transform .15s}.b:active{transform:scale(.98)}
 .hero{background:var(--ink)}
