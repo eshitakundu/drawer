@@ -15,7 +15,7 @@
 
 ## The claim, and the proof
 
-**What your agent reads can't pick who gets the email, where the data goes or who is paid.** Only your own words can. If Errand can't tell whether you ordered something, it asks you.
+**What your agent reads can't pick who gets the email, where the data goes or who is paid.** Only your own words can, unless you point at a file yourself ("pay the account in the invoice"). If Errand can't tell whether you ordered something, it asks you or holds the action.
 
 We tested that on 12 sets of cases in the format of the [challenge benchmark](https://github.com/drawerrr-challenge/eval-prompt-injection). Each set was saved in git before its *first run*, and these are the first runs only, before we fixed anything:
 
