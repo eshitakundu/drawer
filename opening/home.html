@@ -29,7 +29,7 @@ section{position:relative;min-height:100svh;overflow:clip;isolation:isolate}
 .over{position:absolute;inset:0;z-index:2;isolation:isolate;background:#000;mix-blend-mode:screen}.over h1,.over p{position:relative;color:#fff;mix-blend-mode:difference}.over .dog{z-index:0}.over .say{z-index:auto}.over .b{position:relative;z-index:1}
 .hero .word{color:var(--red);left:calc(var(--e) - .04em);top:11svh;font-size:min(28.6vw,55svh)}
 .hero .dog{right:0;top:0}
-.hero .say{left:var(--e);bottom:clamp(28px,6svh,64px);width:min(42vw,640px)}.hero .say p{max-width:25em;font-size:clamp(18px,1.4vw,21px)}
+.hero .say{left:var(--e);bottom:clamp(28px,6svh,64px);width:min(42vw,640px,calc(100vw - var(--e) - max(54vw,86.4svh)))}.hero .say p{max-width:25em;font-size:clamp(18px,1.4vw,21px)}
 .hero .b{background:#fff;color:var(--ink)}.hero .b:hover{text-decoration:underline}
 .mail{background:linear-gradient(#f3efe58c,#f3efe58c),#f0ece1 url("hound/paper.webp") 0 0/480px;color:var(--ink);display:grid;align-content:center;padding:clamp(72px,11svh,130px) var(--e)}
 /* The hidden line shows through from the back of the paper, once, below everything you read. */

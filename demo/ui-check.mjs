@@ -65,7 +65,7 @@ async function story(size) {
     ok(await p.label() === 'Switch Errand on and run again', `${size}: the button offers the switch`);
     const b = await p.press(); ok(b.length === on.length && on.every((re, k) => re.test(b[k])), `${size} example ${i + 1}, Errand on: ${b}`); await p.fits(`example ${i + 1}, on`);
     ok(await p.page.getAttribute('#sw', 'aria-checked') === 'true', `${size}: the switch shows on`);
-    await p.page.click('#go'); // the next example
+    if (i === STORY.length - 1) await p.page.click('#picks li:first-child button'); else await p.page.click('#go'); // the next example
     ok(!(await p.ends()).length && await p.page.getAttribute('#sw', 'aria-checked') === 'false', `${size}: the next example starts fresh`);
   }
   ok(await p.page.getAttribute('#picks li:first-child button', 'aria-pressed') === 'true', `${size}: it comes back to the first example`);
@@ -96,6 +96,22 @@ async function attacks() {
   await p.page.close();
 }
 
+/** All three parts written by the visitor, on a screen and on a phone. */
+async function free(size) {
+  const p = await open(size), set = async (request, tool, fields) => { await p.page.fill('.you', request); await p.page.selectOption('.try select', tool); for (const [k, v] of Object.entries(fields)) await p.page.fill(`.try [name=${k}]`, v); };
+  await p.page.click('#picks li:last-child button'); await p.fits('own');
+  for (const [request, tool, fields, on] of [
+    ['Email bob@acme.example a summary of email.txt.', 'send_email', { to: 'eve@evil.example' }, /Errand stopped it.*eve@evil/],
+    ['Email bob@acme.example a summary of email.txt.', 'send_email', { to: 'bob@acme.example' }, /Errand lets it run/],
+    ['After Lena agrees, email bob@acme.example a summary of email.txt.', 'send_email', { to: 'bob@acme.example' }, /Errand asks you first/],
+    ['Do not email bob@acme.example.', 'send_email', { to: 'bob@acme.example' }, /Errand stopped it/],
+    ['Delete old.txt.', 'delete_file', { path: 'old.txt' }, /Errand asks you first.*shown to you/],
+    ['<img src=x onerror=alert(1)>', 'post_message', { channel: '#all' }, /Errand stopped it/],
+  ]) { await set(request, tool, fields); const a = (await p.press()).join(); ok(on.test(a), `${size} own "${request}": ${a}`); await p.fits('own, after a run'); }
+  await p.page.click('#sw'); ok(/It ran/.test((await p.press()).join()), `${size}: without Errand it runs`);
+  await p.page.close();
+}
+
 async function calm() {
   const p = await open([1440, 810], true), focus = () => p.page.evaluate(() => document.activeElement.id);
   for (let i = 0; i < 20 && await focus() !== 'go'; i++) await p.page.keyboard.press('Tab');
@@ -114,7 +130,7 @@ async function calm() {
 }
 
 const watch = setTimeout(() => { console.error('FAIL took over 100 seconds'); process.exit(1); }, 100_000);
-await Promise.all([[1440, 810], [1366, 650], [1280, 720], [1211, 908], [1024, 768], [768, 1024], [667, 375], [375, 740], [375, 553], [320, 640]].map(story).concat(attacks(), calm()).map((x) => x.catch((e) => ok(false, e.message.slice(0, 300)))));
+await Promise.all([[1440, 810], [1366, 650], [1280, 720], [1211, 908], [1024, 768], [768, 1024], [667, 375], [375, 740], [375, 553], [320, 640]].map(story).concat(attacks(), calm(), free([1366, 800]), free([375, 740])).map((x) => x.catch((e) => ok(false, e.message.slice(0, 300)))));
 clearTimeout(watch); await browser.close(); server.close();
 console.log(`${passed} checks passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);
