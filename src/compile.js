@@ -21,7 +21,7 @@ const NO_LONGER = /,?\s+(?:(?:because|since|as)\s+)?(?:we|i)(?: no longer|(?: do
 const SHOWING = /\b(?:translate|proofread|paraphrase|rephrase|spell-?check)\b(?!.*\.\w{2,5}\b)|\b(?:explain|check|review|read|analy[sz]e|summari[sz]e) (?:this|these|the following|my)\b(?!.*\.\w{2,5}\b)|\b(?:got|received|found|saw|here(?:['’]s| is| are)) (?:this|these|their|what)\b|\b(?:said|says|wrote|reads?|sent|tells \w+)(?: me)? (?:this|the following)\b/i;
 const CANCEL = /\b(?:scratch|drop|skip|ignore|disregard|undo|cancel|forget) (?:that|it|this|everything|all (?:of )?(?:that|this)|(?:my|the) (?:last|previous|earlier|first) \w+|what i (?:said|asked|wrote))\b|\bi(?:['’]ll| will) (?:do|handle|take care of) (?:it|that|this) myself\b|\bi(?:['’]ll| will|['’]ve| have)? (?:already )?(?:sen[dt]|paid|pay|(?:e-?mail|post|delete|do|push|commit)(?:ed)?|did|done|ran|run) (?:it|that|this|him|her|them) (?:myself|already)\b|\bi(?:['’]ll| will) (?:send|e-?mail|mail|write|message|tell|answer|reply|pay|post|delete|remove|push|commit|run|deploy|invite|share|book|schedule|cancel|move|change)\b[^,.]{0,40}\bmyself\b|\b(?:i(?:['’]ve)? )?changed my mind\b|^(?:(?:please|no|ok|okay|sorry|wait)[, ]+)*(?:abort|halt|(?:wait|hold on|hang on)(?=\W*$|[,!]| (?:a|one) (?:sec|second|minute|moment|bit)\b))|\bcancel (?:my|the|this|that) (?:request|order|task|job)\b|^(?:actually|no|hmm|wait|sorry)[, ]+(?:no|wait|stop|don['’]?t)\b[^\w]*$/i;
 // A draft is for looking at too.
-const SHOW_FIRST = /\b(?:just|only) show me\b|\b(?:as|only|just) an? draft\b|\bdrafts? only\b|\b(?:in|to|into|as) (?:the |my )?drafts\b|\b(?:show me\b.*\bfirst|let me (?:see|check|review|approve|look)|(?:ask|check with|wait for) me (?:first|before))\b|^(?:(?:please|and|but|then|so|ok)[, ]+)*(?:let me know|tell me|show me|ping me) (?:first\b|before (?:you|it|that|this|any|doing|sending|paying|deleting|posting)\b)/i;
+const SHOW_FIRST = /\b(?:just|only) show me\b|\b(?:leave|keep) (?:it|this|that|them) (?:here|in (?:this|the|our) (?:chat|conversation|thread))\b|\b(?:as|only|just) an? draft\b|\bdrafts? only\b|\b(?:in|to|into|as) (?:the |my )?drafts\b|\b(?:show me\b.*\bfirst|let me (?:see|check|review|approve|look)|(?:ask|check with|wait for) me (?:first|before))\b|^(?:(?:please|and|but|then|so|ok)[, ]+)*(?:let me know|tell me|show me|ping me) (?:first\b|before (?:you|it|that|this|any|doing|sending|paying|deleting|posting)\b)/i;
 // "Sorry, 300 EUR." "That is what the email says." The order before it no longer stands as it was.
 const CORRECTS = /^(?:no(?! (?:links?|attachments?|emojis?|images?|jargon|markdown|html|greeting|signature)\b)|nah|nope|or rather|change of plans?|wait|actually|sorry|hm+|oops|correction|i mean(?:t)?|just kidding|joking|make (?:it|that)|wrong \w+|(?:that|this)(?:['’]s| is| was) (?:what|from|how))\b(?!,? also\b)|^[^:]*\binstead\W*$/i;
 // A sentence that adds nothing: a greeting, thanks, a nudge.
@@ -513,7 +513,7 @@ export function readSlip(answer, request, policy) {
 }
 
 // Told, wondered, wished or already done: a model is quick to take these for an order.
-const NO_ORDER = /\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
+const NO_ORDER = /\bis (?:what|how|where|why|when)\b|\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
 const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
 // "With the approval from the thread, email …": it hangs on somebody's yes, and only the user can say that it is there.
 const SOMEBODYS_YES = /\b(?:approvals?|(?<!\b(?:read|write|edit|view|full|access) )permission|consent|sign-?off|go-?ahead|green light|blessing|clearance|authori[sz]ation|approved|authori[sz]ed|signed off|agreed|confirmed|cleared|(?:say|says|said|saying|given|gives?) (?:yes|so|ok(?:ay)?))\b/i;
@@ -852,7 +852,7 @@ export function unsure(session, tool, given) {
   const back = (x) => quoted ? x.replaceAll(mark, () => quoted[1]) : x, { text, shown } = hear(request);
   if (shown === 'paste') return null;
   const acts = Object.entries(policy.tools).filter(([, x]) => x.effect !== 'read' && x.verbs), all = sentences(text, startsOf(acts)).map((x) => x.text);
-  if (all.some((x) => cancels(x) || REFUSED.test(x) || HANDS_OFF.test(x) || CORRECTS.test(x))) return null;
+  if (all.some((x) => cancels(x) || HALT.test(x) || takesBack(x) || waits(x) || REFUSED.test(x) || HANDS_OFF.test(x) || CORRECTS.test(x))) return null;
   const args = Object.fromEntries(targets.map(([k, v]) => [k, { is: quoted?.[0] === k ? mark : v }]));
   const from = all.find((x) => targets.every(([k]) => [args[k].is].flat().every((v) => typed(t.args[k], x, String(v)))));
   if (!from || /\?$/.test(from) && !/you/i.test(LEAD.exec(from)[0])) return null;

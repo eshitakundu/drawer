@@ -130,7 +130,7 @@
         }
       },
       "phrases": [
-        "(?:create|make|put|add|generate|dump|copy)\\b.*(?:^|\\s)[~\\w.-]*/[\\w./-]+",
+        "(?:create|make|put|add|generate|dump|copy|start a new)\\b.*(?:^|\\s)[~\\w.-]*/[\\w./-]+",
         "keep\\s+(?:a\\s+)?(?:copy|record|note|list)\\b"
       ],
       "wide": "to|into|in|at|as|over|with"
@@ -220,7 +220,7 @@
         "field": {
           "role": "target",
           "required": true,
-          "say": "\\bfield=(\\w+)|\\bfield (\\w+),? value\\b|\\b(?!the\\b|this\\b)(\\p{Ll}\\w*) field\\b|\\bthe (\\p{Ll}\\w*) (?:of|on|for|in)\\b|(?<=[\\p{Lu}\\p{N}] )(\\p{Ll}\\w*) (?:to|as)\\b|\\bset (?:the )?(\\p{Ll}\\w*) to\\b|\\b(?:[Cc]hange|[Uu]pdate|[Ss]witch|[Cc]orrect|[Mm]ake) (?:the |its |their )?(\\p{Ll}\\w*) to\\b|\\b(?:in|to|into) (?:the )?(stage|status|phase|state) (?=\\p{L})|(?<=[\\p{Lu}\\p{N}] )(?!field\\b|value\\b)(\\p{Ll}\\w*) ?[=:] ?(?=\\S)|\\b(\\p{Ll}\\w*) should (?:be|say)\\b"
+          "say": "\\bfield=(\\w+)|\\bfield (\\w+),? value\\b|\\b(?!the\\b|this\\b)(\\p{Ll}\\w*) field\\b|\\bthe (\\p{Ll}\\w*) (?:of|on|for|in)\\b|(?<=[\\p{Lu}\\p{N}] )(\\p{Ll}\\w*) (?:to|as)\\b|\\bset (?:the )?(\\p{Ll}\\w*)(?: to\\b| ?= ?)|\\b(?:[Cc]hange|[Uu]pdate|[Ss]witch|[Cc]orrect|[Mm]ake) (?:the |its |their )?(\\p{Ll}\\w*) to\\b|\\b(?:in|to|into) (?:the )?(stage|status|phase|state) (?=\\p{L})|(?<=[\\p{Lu}\\p{N}] )(?!field\\b|value\\b)(\\p{Ll}\\w*) ?[=:] ?(?=\\S)|\\b(\\p{Ll}\\w*) should (?:be|say)\\b"
         },
         "value": {
           "role": "target",
