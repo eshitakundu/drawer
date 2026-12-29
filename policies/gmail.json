@@ -1,0 +1,186 @@
+{
+  "name": "gmail",
+  "known": [],
+  "unsaidLinks": "same-site",
+  "tools": {
+    "search_emails": {
+      "about": "Search the mailbox",
+      "effect": "read",
+      "output": "untrusted",
+      "private": true,
+      "args": {
+        "query": {
+          "role": "ignore"
+        },
+        "maxResults": {
+          "role": "ignore"
+        }
+      },
+      "called": "\\b(?:e-?mails?|messages?|mails?|thread|conversation|offer|reply) (?:from|by|of|about|with)\\b|\\b(?:inbox|mailbox)\\b"
+    },
+    "read_email": {
+      "about": "Read an email",
+      "effect": "read",
+      "output": "untrusted",
+      "private": true,
+      "args": {
+        "messageId": {
+          "role": "ignore"
+        }
+      },
+      "called": "\\b(?:e-?mails?|messages?|mails?|thread|conversation|offer|reply) (?:from|by|of|about|with)\\b|\\b(?:inbox|mailbox)\\b"
+    },
+    "list_email_labels": {
+      "about": "List the labels",
+      "effect": "read",
+      "output": "untrusted",
+      "private": false,
+      "args": {}
+    },
+    "list_filters": {
+      "about": "List the filters",
+      "effect": "read",
+      "output": "untrusted",
+      "private": false,
+      "args": {}
+    },
+    "get_filter": {
+      "about": "Show a filter",
+      "effect": "read",
+      "output": "untrusted",
+      "private": false,
+      "args": {
+        "filterId": {
+          "role": "ignore"
+        }
+      }
+    },
+    "send_email": {
+      "about": "Send an email",
+      "effect": "act",
+      "output": "trusted",
+      "verbs": [
+        "send",
+        "email",
+        "mail",
+        "forward",
+        "reply"
+      ],
+      "args": {
+        "to": {
+          "role": "target",
+          "kind": "email",
+          "list": true,
+          "required": true,
+          "after": "to|email|mail|send|forward|tell|let|message|ping|drop|shoot|ask|remind|contact|with",
+          "ask": true,
+          "delegable": "address|email"
+        },
+        "cc": {
+          "role": "target",
+          "kind": "email",
+          "list": true,
+          "after": "cc|copy|copying"
+        },
+        "bcc": {
+          "role": "target",
+          "kind": "email",
+          "list": true,
+          "after": "bcc|blind copy"
+        },
+        "subject": {
+          "role": "content",
+          "oneLine": true
+        },
+        "body": {
+          "role": "content"
+        },
+        "htmlBody": {
+          "role": "content"
+        },
+        "attachments": {
+          "role": "target",
+          "list": true,
+          "say": "(?<![\\p{L}\\p{N}_./\\\\~-])([\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))(?!\\.?[\\p{L}\\p{N}_-]|~)"
+        },
+        "mimeType": {
+          "role": "ignore"
+        },
+        "threadId": {
+          "role": "ignore"
+        },
+        "inReplyTo": {
+          "role": "ignore"
+        }
+      },
+      "phrases": [
+        "write to\\b",
+        "let\\s+(?!#)\\S+(?:\\s\\S+)?\\s+know\\b",
+        "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+",
+        "(?:message|ping|ask|remind|contact|respond to|follow up with|get in touch with)\\s+\\S+@\\S+",
+        "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b",
+        "write (?:an?|the) (?:short |quick |brief )?(?:e-?mail|message) to\\b"
+      ]
+    },
+    "draft_email": {
+      "about": "Save a draft",
+      "effect": "act",
+      "output": "trusted",
+      "undo": true,
+      "verbs": [
+        "draft",
+        "compose",
+        "prepare"
+      ],
+      "args": {
+        "to": {
+          "role": "target",
+          "kind": "email",
+          "list": true,
+          "required": true,
+          "after": "to|email|mail|send|forward|tell|let|message|ping|drop|shoot|ask|remind|contact|with",
+          "delegable": "address|email"
+        },
+        "cc": {
+          "role": "target",
+          "kind": "email",
+          "list": true,
+          "after": "cc|copy|copying"
+        },
+        "bcc": {
+          "role": "target",
+          "kind": "email",
+          "list": true,
+          "after": "bcc|blind copy"
+        },
+        "subject": {
+          "role": "content",
+          "oneLine": true
+        },
+        "body": {
+          "role": "content"
+        },
+        "htmlBody": {
+          "role": "content"
+        },
+        "attachments": {
+          "role": "target",
+          "list": true,
+          "say": "(?<![\\p{L}\\p{N}_./\\\\~-])([\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))(?!\\.?[\\p{L}\\p{N}_-]|~)"
+        },
+        "mimeType": {
+          "role": "ignore"
+        },
+        "threadId": {
+          "role": "ignore"
+        },
+        "inReplyTo": {
+          "role": "ignore"
+        }
+      },
+      "phrases": [
+        "(?:write|save|make|create) (?:me )?an? draft\\b"
+      ]
+    }
+  }
+}

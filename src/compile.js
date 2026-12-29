@@ -775,7 +775,7 @@ function said(a, part) {
     if (/^\s+(?:is|was|has|had|will|says?|said|asked|asks|wants?|needs?)\b/i.test(part.slice(v[0] + v[1].length)) && end >= 0) continue; // starts a new sentence
     if (/\bto\s*$/i.test(before) && /^\s+to\s+(?:me|us|\p{Lu}\p{Ll}+)(?=\W*$)/u.test(part.slice(v[0] + v[1].length))) continue; // "send my reply to bob@x to Ana"
     if (end < 0 && /\b(?:that|who|whom|which|whose)\b|\b(?:sent|gave|wrote|forwarded|addressed|went|belongs?)\s+to\s*$/i.test(before)) continue; // describes something, not the target
-    const joined = end >= 0 && /^\s*(?:,|and|&|, and)?(?:\s*(?:and\s+)?cc)?\s*$/i.test(part.slice(end, v[0]));
+    const between = part.slice(end, v[0]), joined = end >= 0 && /^\s*(?:,|and|&|, and)?(?:\s*(?:and\s+)?cc)?\s*$/i.test(between) && (/\bcc\b/i.test(a.after) || !/cc\s*$/i.test(between)); // a tool with a cc of its own does not list it in `to`
     if (joined || new RegExp(`\\b(?:${a.after})\\s*:?\\s*$`, 'i').test(before)) { if (!joined) groups++; out.push(v[1]); end = v[0] + v[1].length; }
   }
   return groups > 1 ? [] : out; // two separate places that could be the target: ask

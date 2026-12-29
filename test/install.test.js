@@ -129,3 +129,48 @@ test('the commands work from the command line, and refuse what they do not know'
   assert.deepEqual([errand('status').status, errand('uninstall').status, errand('install', '--dryrun').status, errand('install', 'x').status], [1, 0, 1, 1]);
   assert.equal(fs.existsSync(settings), false);
 });
+
+const GMAIL = { type: 'stdio', command: 'npx', args: ['-y', '@gongrzhe/server-gmail-autoauth-mcp'], env: { GMAIL_OAUTH_PATH: 'C:/secret/keys.json' } }, FILES = { command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem', '/tmp'] };
+const LIST = () => ({ numStartups: 3, mcpServers: { files: FILES, gmail: GMAIL }, projects: { '/work': { allowedTools: [], mcpServers: { 'work mail': { command: 'node', args: ['/x/node_modules/@gongrzhe/server-gmail-autoauth-mcp/dist/index.js'] } } } } });
+const hookPolicy = (program) => JSON.parse(fs.readFileSync(path.join(program, 'policies/claude-code.json'), 'utf8'));
+
+test('install puts Errand in front of the Gmail server, says what it leaves out, and removing it gives the same file back', ({ program, said, opt, dir }) => {
+  const { servers } = places(), get = () => JSON.parse(fs.readFileSync(servers, 'utf8'));
+  assert.equal(servers, path.join(dir, '../.claude.json'));
+  fs.writeFileSync(servers, JSON.stringify(LIST(), null, 2));
+  assert.equal(install({ ...opt, dryRun: true }), 0);
+  assert.match(said(), /put Errand in front of your Gmail server "gmail"/);
+  assert.deepEqual(get(), LIST(), 'a dry run changes nothing');
+  assert.equal(install(opt), 0, said());
+  const now = get(), g = now.mcpServers.gmail;
+  assert.deepEqual([g.command, g.env, g.args.slice(1, 5), g.args.slice(-3)], ['node', GMAIL.env, ['mcp', '--window', '--claude-session', '--policy'], ['npx', ...GMAIL.args]]);
+  assert(fs.existsSync(g.args[0]) && fs.existsSync(g.args[5]));
+  assert.deepEqual([now.mcpServers.files, now.numStartups], [FILES, 3]);
+  assert.deepEqual(hookPolicy(program).readTools.slice(-2), ['mcp__gmail__*', 'mcp__work_mail__*']);
+  assert.match(said(), /No Errand in front of these servers: "files"/);
+  assert.doesNotMatch(said(), /secret/);
+  const once = fs.readFileSync(servers, 'utf8');
+  assert.equal(install(opt), 0);
+  assert.equal(fs.readFileSync(servers, 'utf8'), once, 'a second time changes nothing');
+  assert.doesNotMatch(said(), /You had changed the policy/);
+  assert.equal(status(opt), 0, said());
+  assert.match(said(), /Errand is in front of: "gmail", "work mail" \(in \/work\)/);
+  assert.equal(uninstall(opt), 0);
+  assert.deepEqual(get(), LIST());
+});
+
+test('no hand-over to a server of the same name that Errand does not know, and none under a hook policy of the user', ({ settings, program, said, opt, get }) => {
+  const { servers } = places(), list = { mcpServers: { mail: GMAIL }, projects: { '/other': { mcpServers: { mail: FILES } } } };
+  fs.writeFileSync(servers, JSON.stringify(list));
+  assert.equal(install(opt), 0, said());
+  assert.deepEqual(JSON.parse(fs.readFileSync(servers, 'utf8')), list);
+  assert(!hookPolicy(program).readTools.includes('mcp__mail__*'));
+  const s = get(), own = path.join(path.dirname(settings), 'mine.json');
+  fs.copyFileSync(path.join(program, 'policies/claude-code.json'), own);
+  for (const g of Object.values(s.hooks).flat()) for (const h of g.hooks) h.args[3] = own;
+  fs.writeFileSync(settings, JSON.stringify(s));
+  fs.writeFileSync(servers, JSON.stringify({ mcpServers: { mail: GMAIL } }));
+  install(opt);
+  assert.deepEqual(JSON.parse(fs.readFileSync(servers, 'utf8')).mcpServers.mail, GMAIL);
+  assert.match(said(), /not covered, because your hook uses a policy of your own/);
+});

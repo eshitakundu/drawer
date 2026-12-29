@@ -7,7 +7,7 @@ import { left, leftWindow } from '../src/left.js';
 import { lines, runMcp } from '../src/mcp.js';
 import { tryAgent } from '../src/try.js';
 
-const USAGE = `errand install   [--dry-run]                            add Errand to Claude Code, for this user
+const USAGE = `errand install   [--dry-run]                            add Errand to Claude Code, and in front of your Gmail server
 errand status                                          is it there, and does it hold a made-up attack?
 errand uninstall [--dry-run]
 errand try     claude|codex|cursor [--honest] [--model m] does your own agent fall for a false address? Pretend mailbox, your plan
