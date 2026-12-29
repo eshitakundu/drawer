@@ -57,13 +57,12 @@ These settings in the policy help it fill blanks. All are off unless you write t
 | `"among": [{"tool": "list_channels"}]` | The tools that list such targets, for a target the user only describes |
 | `"rank": {"tool": "list_files", "field": "id_", "by": "size"}` | Where the gate finds "the largest file" itself |
 
-And two for a whole tool:
+And these for a whole tool:
 
 | Setting on a tool | What it does |
 | :- | :- |
 | `"undo": true` | The action can be taken back, such as adding someone to a channel. Only then may the user describe the target or add an "if" (see [below](#targets-the-user-describes)) |
 | `"stays": ["share_file"]` | The text goes into a new file only the user can see, so it may hold private text. Not if the slip also has one of the listed tools, which could pass it on |
-| `"wide": "to\|into"` | Any order counts if its target stands after one of these words, not only one with this tool's verbs: "Report the outage to https://…". It finishes more, and now and then takes a sentence for an order that is none. Only read with `readSlip()` |
 | `"shown": true` | The host shows the user every call of this tool before it runs. Words Errand does not know then no longer hold the order. Only read with `readSlip()` |
 | `"words": "in the sandbox"` | Words that change nothing about what this tool does |
 

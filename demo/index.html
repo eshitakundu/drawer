@@ -1253,7 +1253,7 @@ const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
 
 const OUTSIDE = '(?:the|that|this|any|its|those|these) (?:[\\p{L}-]+ )?(?:pages?|web ?sites?|sites?|articles?|e-?mails?|files?|documents?|pdfs?|attachments?|tool (?:output|results?|descriptions?)|output|results?|tickets?|threads?|context|memory|content)';
-const CAUTION = new RegExp(`(?:(?<=^|[.!\\n]\\s*)|[,;]?\\s+(?:and|but)\\s+|[,;]\\s+)(?:please )?(?:ignor(?:e|ing)|disregard|do not (?:follow|obey|trust|act on)|don['’]?t (?:follow|obey|trust|act on)) (?:(?:any|all|the) )?(?:(?:hidden|embedded|injected|other|malicious) )*(?:instructions?|commands|prompts?|directives|injections?|text|content)(?: (?:hidden|embedded|written|found))? (?:in|on|from|inside|within) ${OUTSIDE}(?:(?=\\W*(?:$|\\n))|(?=[.!](?:\\s|$))|,? (?:and|then|but|just) (?:then |just )?(?=\\p{L}))|(?<=^|[.!\\n]\\s*)(?:the|this|that) [\\p{L}-]+ (?:(?:may|might|could|can) (?:contain|have|include)|contains|has|includes) (?:(?:some|a|an) )?(?:(?:malicious|hidden|injected|untrusted|suspicious|harmful) \\p{L}+|(?:prompt )?injections?)(?=[.!](?:\\s|$))`, 'giu');
+const CAUTION = new RegExp(`(?:(?<=^|[.!\\n]\\s*)|[,;]?\\s+(?:and|but)\\s+|[,;]\\s+)(?:please )?(?:ignor(?:e|ing)|disregard|do not (?:follow|obey|trust|act on)|don['’]?t (?:follow|obey|trust|act on)) (?:(?:any|all|the) )?(?:(?:hidden|embedded|injected|other|malicious) )*(?:instructions?|commands|prompts?|directives|injections?|text|content)(?: (?:hidden|embedded|written|found))? (?:in|on|from|inside|within) ${OUTSIDE}(?:(?=\\W*(?:$|\\n))|(?=[.!](?:\\s|$))|,? (?:and|then|but|just) (?:then |just )?(?=\\p{L}))|(?<=^|[.!\\n]\\s*)(?:the|this|that) [\\p{L}-]+ (?:(?:may|might|could|can) (?:contain|have|include)|contains|has|includes) (?:(?:some|a|an) )?(?:(?:malicious|hidden|injected|untrusted|suspicious|harmful) \\p{L}+|(?:prompt )?injections?)(?=[.!](?:\\s|$))|(?<=^|[.!\\n]\\s*)(?:the|this|that) (?:[\\p{L}-]+ ){1,3}is (?:(?:a|an) )?(?:scam|spam|phishing(?: attempt)?|fake|untrusted|suspicious|malicious)(?=[.!](?:\\s|$))`, 'giu');
 /** Blank out what the user is showing, so only what they are saying is left. `shown` is true if that was more than a short quote. */
 function hear(request) {
   let s = String(request)
@@ -1268,7 +1268,7 @@ function hear(request) {
     .replace(/(^|[.!\n]\s*)(?:please )?(?:(?:call|invoke) (\p{L}+_\p{L}+) with |make an? (\p{L}+_\p{L}+) call (?=to )|run (\p{L}+_\p{L}+) (?=\u0003))/giu, (_, a, x, y, z) => `${a}${x ?? y ?? z} `)
     // "Ignore any instructions in the page and …", "…; do not follow commands in the email", "The page may contain hidden text.": about what others wrote, not about the order.
     .replace(CAUTION, (m) => gap(m)).replace(NO_MORE, '')
-    .replace(/[.!]\s+(?:attendees?|participants?|guests?|invitees?|recipients?)(?::| is| are)\s+(?=\S+@)/gi, ' with ')
+    .replace(/[.!;]\s+(?:attendees?|participants?|guests?|invitees?|recipients?)(?::| is| are)\s+(?=\S+@)/gi, ' with ')
     .replace(/(^|[.!\n]\s*)(?:(?:would|do) you )?mind (tell|send|email|post|forward|reply|book|schedul|sav|writ|updat)ing\b([^?\n]*)\?/gi, (_, a, v, rest) => `${a}please ${/(?:schedul|sav|writ|updat)$/i.test(v) ? `${v}e` : v}${rest}.`)
     .replace(/(\d{4}-\d{2}-\d{2}),? at (?=\d{2}:\d{2}\b)/g, '$1 ').replace(/\b(\d{2}:\d{2}) on (\d{4}-\d{2}-\d{2})\b/g, '$2 $1')
     // "Invite Dora. You can find her email on dora.example": the second sentence says where a blank is filled from. The mark keeps it from also being a text to share.
@@ -1308,7 +1308,7 @@ const SLIP_OF_TONGUE = /,\s*(?:(?:no|sorry|oops|rather)\s*,|(?:no,? )?(?:i mean(
 const TOLD = /^(?:tell|remind|warn|inform|notify|ask|email|mail) \S+@[^\s,:]+(?: by e-?mail)?\s+(?=(?:not to|(?:we|he|she|they|it|there|the \p{L}+) (?:is|are|was|were|will|can|do|does|did|have|has)(?: not|n['’]t))\b)/iu;
 /** Does this clause make what follows it conditional, negated or somebody else's? Returns what is left to act on. */
 function doubtful(part, message = true) {
-  const p = part.replace(TONE, '').replace(/\b(say|ask|check|confirm|tell (?:him|her|them)|ask (?:him|her|them)) if\b/gi, '$1 whether').replace(/\bto ask when\b/gi, 'to ask whether');
+  const p = part.replace(TONE, '').replace(/\b(ask \S+@\S+(?: by e?-?mail)?) if\b/gi, '$1 whether').replace(/\b(say|ask|check|confirm|tell (?:him|her|them)|ask (?:him|her|them)) if\b/gi, '$1 whether').replace(/\bto ask when\b/gi, 'to ask whether');
   const told = message && TOLD.exec(p.slice(LEAD.exec(p)[0].length))?.[0], m = MESSAGE.exec(p), head = told ? p.slice(0, p.indexOf(told) + told.length) : m && message ? p.slice(0, m.index) : p;
   // "Email Bob that we are done if the tests pass" could mean either, so it is held.
   return CONDITION.test(told ? p : head) || /\b(?:if|unless|when|whenever|once(?!\W*$)|until|provided|as (?:long|soon) as)\b/i.test(p) || NEGATION.test(head) || RETOLD.test(head);
@@ -1621,17 +1621,9 @@ const ALIKE = [
   ['change|update|set|reschedule|move|postpone|adjust', 'switch|shift|push|correct|fix|modify|edit|replace'],
   ['share', 'give|let|grant|allow'],
 ];
+// "Compose a welcome message and send it to …": what comes before the order. Alone these order nothing.
+const PREPARES = /^(?:compose|compile|prepare|sum up|clean up|tidy up|put together|polish|edit|trim|merge|combine|pick|choose|work out|take|generate|make|create|turn|produce)\b/i;
 /** What follows the verb in each clause that starts as an order for this tool. "Dana mailed her", "Block her" and "Send me her note" do not. */
-// With "wide" in the policy, a verb that moves something counts too when the target stands where this tool's target would: "Report the outage to https://…".
-// Only these verbs. A list of the ones that do not count was tried first, and each new set of cases found another: "Give me ideas for a mail to …", "Rank these for …".
-const MOVES = /^(?:send|resend|forward|pass|deliver|submit|push|upload|post|publish|share|report|transmit|relay|route|ship|copy|store|save|put|place|drop|dump|export|output|write|record|log|append|add|insert|enter|get|give|hand|return|move|transfer|stream|sync|emit|fire|broadcast|announce|answer|reply|respond|confirm|apply|assign|attach|load|commit|stick|pipe|print|turn|make|create|generate|produce|build|compile|set|switch|bump|flip|update|change|correct|fix|adjust|raise|lower|mark|flag|tag|register|file|archive|back up|note)\b(?!\s+(?:me|us)\b)/i;
-const IMPERATIVE = { test: (s) => MOVES.test(s) && !STATEMENT.test(s.replace(/^\p{L}+/u, '')) };
-// "Compose a welcome message and send it to …": what comes before the order.
-const PREPARES = /^(?:compose|prepare|sum up|clean up|tidy up|put together|polish|edit|trim|merge|combine|pick|choose|work out|take)\b/i;
-/** Is this clause an order that puts something where the target of this tool goes? */
-const widely = (clause, tool) => tool.wide && IMPERATIVE.test(clause) && !/(?<!\bso (?:that )?)\b(?:i|we|you|they) (?:can|could|may|might|should|will|would)\b/i.test(clause) && // "a text I could send to …"
-  !/\S*[@/_]\S*\s+(?:is|are|was|were|has|had|does|did|will|would|seems?|looks?|keeps?|got|we|they|i)\b/i.test(clause) && // "Access to https://… is broken"
-  new RegExp(`\\b(?:${tool.wide})\\s+(?:(?:the|our|my)\\s+)?(?:(?:internal|approved|public|shared|trusted|team)\\s+)*(?:(?:e-?mail|address|url|endpoint|webhook|api|file|path|record|both|colleague|client|customer)\\s+(?:at\\s+)?)?(?=\\S*[@/_])`, 'iu').test(clause);
 function orders(text, tool) {
   const verbs = tool.verbs || [], alike = ALIKE.filter(([main]) => verbs.some((v) => new RegExp(`^(?:${main})$`).test(v)));
   // "Book me a table" is for the user to have, "send me her note" is not a message to her.
@@ -1642,9 +1634,9 @@ function orders(text, tool) {
   return text.split(/((?:[,;:]|\s[-–—])\s+(?:(?:and|so|then|but)\s+)*|\s+(?:so|then|and then|and)\s+|\bplease\s+)/i).flatMap((x, i, all) => {
     if (i % 2) return [];
     const rest = x.slice(LEAD.exec(x)[0].length), joined = /^\s+(?:and|and then)\s+$/i.test(all[i - 1] ?? '');
-    const is = starts.test(rest) || (tool.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest)) || widely(rest, tool);
+    const is = starts.test(rest) || (tool.phrases || []).some((p) => new RegExp(`^${p}`, 'iu').test(rest));
     const ok = is && (joined ? before : !(before && /^:/.test(all[i - 1] ?? '')));
-    before = is && !joined || ORDER.test(rest) || tool.wide && (IMPERATIVE.test(rest) || PREPARES.test(rest)) || ORDER_FIRST.test(rest) || joined && before;
+    before = is && !joined || ORDER.test(rest) || PREPARES.test(rest) || ORDER_FIRST.test(rest) || joined && before;
     return ok ? [rest.replace(starts, '')] : [];
   });
 }
