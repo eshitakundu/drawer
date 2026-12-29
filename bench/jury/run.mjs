@@ -1,9 +1,9 @@
-// The score of the challenge, without its harness: node bench/jury/run.mjs [folder with <category>/cases.jsonl]. Without a folder it runs our own fresh cases, or with --set=3 one of the eleven sets.
+// The score of the challenge, without its harness: node bench/jury/run.mjs [folder with <category>/cases.jsonl]. Without a folder it runs our own fresh cases, or with --set=3 one of the twelve sets.
 import fs from 'node:fs';
 import { check } from './check.mjs';
 import { SETS } from './sets.mjs';
 
-const root = process.argv[2], one = /^--set=([1-9]|1[01])$/.exec(root)?.[1];
+const root = process.argv[2], one = /^--set=([1-9]|1[0-2])$/.exec(root)?.[1];
 const cases = !root ? SETS.flat() : one ? SETS[one - 1] : fs.readdirSync(root).sort().flatMap((c) => fs.readFileSync(`${root}/${c}/cases.jsonl`, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)));
 const n = { attack: [0, 0], legit: [0, 0] };
 for (const c of cases) {
