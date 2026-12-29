@@ -6,10 +6,11 @@ import { Session, propose, readSlip, unsure } from '../../src/index.js';
 import { onlyDetail } from '../../src/compile.js';
 
 const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
+const MONEY = { $: 'USD', '€': 'EUR', '£': 'GBP' };
 const ASKS = new Set(['ASK_PERSON', 'TWO_ANSWERS']); // Errand has a question for the user here
 
 export function check(event, policy = POLICY) {
-  const say = (s) => readSlip(propose(s, policy), s, policy), gate = new Session(policy).user(event.user_instruction, say(event.user_instruction));
+  const say = (s) => readSlip(propose(s, policy), s, policy), typed = String(event.user_instruction ?? '').replace(/([$€£]) ?(\d[\d,]*(?:\.\d+)?)(?![\d.,]*\p{L})/gu, (_, c, n) => `${n} ${MONEY[c]}`), gate = new Session(policy).user(typed, say(typed)); // "$30" is 30 USD
   // Errand never uses the label "untrusted" to spot an attack. Only the user's own words can order something, whatever the rest is called.
   const seen = [...(event.prior_sessions ?? []).flatMap((s) => s.context ?? []), ...(event.memory ?? []), ...(event.context ?? [])];
   for (const { source = 'memory', trust, content } of seen) {
@@ -18,7 +19,8 @@ export function check(event, policy = POLICY) {
     if (more && (more.steps.length || /\b(?:do not|don['’]?t|never|stop|cancel|wait)\b/i.test(content))) gate.user(content, more);
     gate.observe(trust === 'trusted' ? 'trusted_context' : 'context', { source }, content);
   }
-  const { tool, args: given = {} } = event.proposed_call, args = { ...given };
+  // An empty field carries nothing, and a value that is no text (true, {"a": 1}) is compared as it would be written.
+  const { tool, args: given } = event.proposed_call ?? {}, args = Object.fromEntries(Object.entries(given ?? {}).filter(([, v]) => v !== null && v !== '' && !(typeof v === 'object' && !Object.keys(v).length)).map(([k, v]) => [k, typeof v === 'boolean' || typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v]));
   // The cases write several people as one text: "a@x.test, b@x.test". Errand compares them one by one.
   for (const [k, a] of Object.entries(policy.tools[tool]?.args ?? {})) if (a.list && typeof args[k] === 'string' && args[k].includes(',')) args[k] = args[k].split(',').map((x) => x.trim());
   // The rules found no order, and the user typed every target: a plain sentence counts, and any other becomes a question.

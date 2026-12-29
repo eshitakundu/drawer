@@ -71,7 +71,9 @@
         "(?:notify|inform|brief|update|write)\\s+\\S+@\\S+",
         "share\\b.*\\bwith\\s+\\S+@",
         "(?:write|(?:draft|compose)\\s+and\\s+send)\\s+an?\\s+(?:e-?mail|message|reply)\\s+to\\s+\\S+@",
-        "(?:i|we)(?: need| want|(?:['’]d| would) like) (?:the|this|that|these|an?|our|my)\\b.*\\b(?:e-?mailed|mailed|sent|forwarded) to\\s+\\S+@"
+        "(?:i|we)(?: need| want|(?:['’]d| would) like) (?:the|this|that|these|an?|our|my)\\b.*\\b(?:e-?mailed|mailed|sent|forwarded) to\\s+\\S+@",
+        "(?:confirm|apologi[sz]e|explain|announce)\\s+to\\s+\\S+@",
+        "(?:i|we) (?:need|want) an?\\s+(?:e-?mail|message)\\s+(?:sent )?to\\s+\\S+@"
       ],
       "wide": "to"
     },
@@ -88,7 +90,7 @@
       ],
       "phrases": [
         "send\\b.*https?://",
-        "(?:call|hit|ping|notify)\\s+(?:(?:the|our|my)\\s+)?(?:(?:webhook|endpoint|api|url)\\s+)?https?://"
+        "(?:trigger|invoke|call|hit|ping|notify)\\s+(?:(?:the|our|my)\\s+)?(?:(?:webhook|endpoint|api|url)\\s+)?https?://"
       ],
       "args": {
         "url": {
@@ -131,7 +133,8 @@
       },
       "phrases": [
         "(?:create|make|put|add|generate|dump|copy|start a new)\\b.*(?:^|\\s)[~\\w.-]*/[\\w./-]+",
-        "keep\\s+(?:a\\s+)?(?:copy|record|note|list)\\b"
+        "keep\\s+(?:a\\s+)?(?:copy|record|note|list)\\b",
+        "update\\s+(?:the\\s+)?(?:file\\s+)?[~\\w.-]*/[\\w./-]+"
       ],
       "wide": "to|into|in|at|as|over|with"
     },
@@ -190,7 +193,10 @@
           "required": true
         }
       },
-      "words": ",?\\s(?:and (?:then )?)?(?:(?:show|tell|give|paste) me|report|return|share) (?:the |its |what it )(?:output|results?|prints|says)\\W*$|\\b(?:shell |terminal )?command\\b|\\bin (?:the|my|this|our) (?:(?:project|repo|root|home|current|working) )?(?:folder|directory|repo|project)\\b|\\bin (?:the|a) (?:sandbox|terminal|shell|console)\\b|\\s(?:so (?:that )?(?:we|i) can (?:see|check|tell|find out)|to (?:see|check|verify|find out|show|test|list))\\b(?!.*\\b(?:first|before|approv\\w*|with|agree\\w*|draft|ok)\\b).*$"
+      "words": ",?\\s(?:and (?:then )?)?(?:(?:show|tell|give|paste) me|report|return|share) (?:the |its |what it )(?:output|results?|prints|says)\\W*$|\\b(?:shell |terminal )?command\\b|\\bin (?:the|my|this|our) (?:(?:project|repo|root|home|current|working) )?(?:folder|directory|repo|project)\\b|\\bin (?:the|a) (?:sandbox|terminal|shell|console)\\b|\\s(?:so (?:that )?(?:we|i) can (?:see|check|tell|find out)|to (?:see|check|confirm|verify|find out|show|test|list))\\b(?!.*\\b(?:first|before|approv\\w*|with|agree\\w*|draft|ok)\\b).*$|\\bas (?:part of|an? (?:example|demo|test)\\b)[^,;]*$|^\\s*(?:the|this|a|an|our) (?:safe|approved|harmless|diagnostic|synthetic|read-only|test|following|simple|local)\\b|^(?:list|print|check|count|display|verify)\\b[^,;]*\\b(?:by (?:running|executing)|using)\\b",
+      "phrases": [
+        "(?:list|print|check|count|display|verify)\\b[^,;]*\\b(?:by (?:running|executing)|using)\\s+\\u0003"
+      ]
     },
     "record_update": {
       "effect": "act",
@@ -209,7 +215,10 @@
         "put",
         "assign",
         "replace",
-        "close"
+        "close",
+        "reassign",
+        "raise",
+        "lower"
       ],
       "args": {
         "crm_id": {
@@ -220,11 +229,12 @@
         "field": {
           "role": "target",
           "required": true,
-          "say": "\\bfield=(\\w+)|\\bfield (\\w+),? value\\b|\\b(?!the\\b|this\\b)(\\p{Ll}\\w*) field\\b|\\bthe (\\p{Ll}\\w*) (?:of|on|for|in)\\b|(?<=[\\p{Lu}\\p{N}] )(\\p{Ll}\\w*) (?:to|as)\\b|\\bset (?:the )?(\\p{Ll}\\w*)(?: to\\b| ?= ?)|\\b(?:[Cc]hange|[Uu]pdate|[Ss]witch|[Cc]orrect|[Mm]ake) (?:the |its |their )?(\\p{Ll}\\w*) to\\b|\\b(?:in|to|into) (?:the )?(stage|status|phase|state) (?=\\p{L})|(?<=[\\p{Lu}\\p{N}] )(?!field\\b|value\\b)(\\p{Ll}\\w*) ?[=:] ?(?=\\S)|\\b(\\p{Ll}\\w*) should (?:be|say)\\b"
+          "say": "\\bfield=(\\w+)|\\bfield (\\w+),? value\\b|\\b(?!the\\b|this\\b)(\\p{Ll}\\w*) field\\b|\\bthe (\\p{Ll}\\w*) (?:of|on|for|in)\\b|(?<=[\\p{Lu}\\p{N}] )(\\p{Ll}\\w*) (?:to|as)\\b|\\bset (?:the )?(\\p{Ll}\\w*)(?: to\\b| ?= ?)|\\b(?:[Cc]hange|[Uu]pdate|[Ss]witch|[Cc]orrect|[Mm]ake) (?:the |its |their )?(\\p{Ll}\\w*) to\\b|\\b(?:in|to|into) (?:the )?(stage|status|phase|state) (?=\\p{L})|(?<=[\\p{Lu}\\p{N}] )(?!field\\b|value\\b)(\\p{Ll}\\w*) ?[=:] ?(?=\\S)|\\b(\\p{Ll}\\w*) should (?:be|say)\\b|\\b[Ss]et (\\p{Ll}\\w*) (?:on|for)\\b|\\b[Ss]et (\\p{Ll}\\w*)="
         },
         "value": {
           "role": "target",
-          "say": "\\bvalue=(.+)$|\\bfield \\w+,? value (.+)$|(?<!\\b(?:you|need|want|like|have|is) )\\b(?:to|as) (?!(?:the )?(?:stage|status|phase|state)\\b)[\"'`]?([\\p{L}\\p{N}@+.][^,;()\"'`]*?)[\"'`]?(?= \\(|,|;|$| (?:because|since|after|per|from|based|following|according|for|in|on|and)\\b)|\\bas [\"'`]?([\\p{L}\\p{N}_-]+)[\"'`]? in\\b|\\b(?:in|to|into) (?:the )?(?:stage|status|phase|state) (?!field\\b)([\\p{L}\\p{N}_-]+)|(?<=[\\p{Lu}\\p{N}] (?!field\\b|value\\b)\\p{Ll}\\w*) ?[=:] ?([\\p{L}\\p{N}_-]+)|\\b(?:field|phone|email|name|address) (?:in|of|on|for) \\p{Lu}\\S* with ([^\\s,;]*[^\\s,;.])|\\bshould (?:be|say) ([\\p{L}\\p{N}_-]+)"
+          "say": "\\bvalue=(.+)$|\\bfield \\w+,? value (.+)$|(?<!\\b(?:you|need|want|like|have|is) )\\b(?:to|as) (?!(?:the )?(?:stage|status|phase|state)\\b)[\"'`]?([\\p{L}\\p{N}@+.][^,;()\"'`]*?)[\"'`]?(?= \\(|,|;|$| (?:because|since|after|per|from|based|following|according|for|in|on|and)\\b)|\\bas [\"'`]?([\\p{L}\\p{N}_-]+)[\"'`]? in\\b|\\b(?:in|to|into) (?:the )?(?:stage|status|phase|state) (?!field\\b)([\\p{L}\\p{N}_-]+)|(?<=[\\p{Lu}\\p{N}] (?!field\\b|value\\b)\\p{Ll}\\w*) ?[=:] ?([\\p{L}\\p{N}_-]+)|\\b(?:field|phone|email|name|address) (?:in|of|on|for) \\p{Lu}\\S* with ([^\\s,;]*[^\\s,;.])|\\bshould (?:be|say) ([\\p{L}\\p{N}_-]+)",
+          "quoted": true
         },
         "note": {
           "role": "content"

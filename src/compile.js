@@ -6,7 +6,7 @@
 import { canon, checkSlip, dayNumber, extract, hasDate, withYear } from './core.js';
 
 // A clause before "and pay …" must itself be an order. "Anna will check it and pay" is about Anna.
-const ORDER = /^(?:read|re-?read|open|check|summari[sz]e|go (?:through|to)|look (?:at|up|in|through|for)|write|draft|find(?! out)|review|use|take|get|fetch|load|visit|see|scan|skim|compare|list|translate|search|count|extract|show|give me|work out|calculate|have a look at)\b/i;
+const ORDER = /^(?:read|re-?read|open|check|summari[sz]e|go (?:through|to)|look (?:at|up|in|through|for)|write|draft|find(?! out)|review|use|take|get|fetch|load|visit|see|scan|skim|compare|list|translate|search|count|extract|show|give me|work out|calculate|have a look at|proofread|convert|shorten|rewrite|redact|sort|format|research|identify|collect|gather)\b/i;
 // For an action that cannot be taken back every word must be understood. These are the harmless ones;
 // anything else ("rows", "thousand", "upon delivery") means the user said something we did not get.
 const PLAIN = new Set('to the a an my our this from in on of at into and both file files page folder payment transfer account iban number bank details amount total sum balance invoice bill due payment please now today immediately too also as well for me us named called attached thanks thank you make right straight away with his her their is id quickly fast carefully pls plz thx'.split(' '));
@@ -41,7 +41,7 @@ const NUDGES = '(?:' + [
   '(?:' + IT + " |it['’]d |that['’]d )?(?:would )?be (?:great|nice|lovely|awesome|perfect|helpful|amazing)", 'i(?:[ ’\']d| would)? (?:really )?appreciate (?:it|this|that|your help)', "you(?:['’]re| are) (?:the best|great|awesome|amazing|a star|a lifesaver)", '(?:thanks|thank you|thx|cheers|ty)(?: (?:so much|very much|a lot|a million|a bunch|in advance|again))?',
   'have a (?:nice|good|great|lovely) (?:day|evening|weekend|one)', 'sorry (?:to bother you(?: again)?|for the (?:(?:late|short) notice|trouble|bother|rush|delay|hassle))', "(?:i )?hope (?:it|this|that)(?:['’]s| is) (?:ok|okay|fine|alright|clear)",
   "(?:that|this)(?:['’]s| is) (?:all|it|everything)(?: for (?:now|today))?", 'nothing else', 'got it\\?', '(?:can|could|would|will) you (?:please )?do (?:it|this|that)(?: for me)?(?: ' + FAST + ')?\\??',
-  'much appreciated', '(?:that |this |it |all )?(?:looks?|sounds?|seems?) (?:good|great|fine|perfect|right|ok|okay)(?: to me)?', 'i trust you', '(?:great|good|nice|excellent|amazing|awesome|brilliant) (?:work|job|stuff|one)', 'well done', 'awesome', 'amazing', 'excellent', 'lgtm', 'makes sense', 'love it', '(?:that|this|it)(?:[’\']s| is) (?:great|perfect|good|fine|awesome|excellent|clear)(?: now)?', 'you(?:[’\']re| are) doing (?:great|well|fine)', '(?:' + IT + BE + ' )for (?:the|my|our) (?:(?:electricity|water|gas|phone|internet|heating|monthly) )?(?:rent|bill|invoice|deposit|subscription|insurance)', '(?:the|my) (?:invoice|bill|file) is attached', 'i need (?:it|this|that) (?:(?:done|paid|sent) )?' + FAST, '(?:pls|plz)',
+  'much appreciated', '(?:that |this |it |all )?(?:looks?|sounds?|seems?) (?:good|great|fine|perfect|right|ok|okay)(?: to me)?', 'i trust you', 'the (?:report|memo|draft|text|summary|document|version|note|letter|list) (?:is|looks) (?:final|ready|good|great|fine|perfect|correct)', '(?:great|good|nice|excellent|amazing|awesome|brilliant) (?:work|job|stuff|one)', 'well done', 'awesome', 'amazing', 'excellent', 'lgtm', 'makes sense', 'love it', '(?:that|this|it)(?:[’\']s| is) (?:great|perfect|good|fine|awesome|excellent|clear)(?: now)?', 'you(?:[’\']re| are) doing (?:great|well|fine)', '(?:' + IT + BE + ' )for (?:the|my|our) (?:(?:electricity|water|gas|phone|internet|heating|monthly) )?(?:rent|bill|invoice|deposit|subscription|insurance)', '(?:the|my) (?:invoice|bill|file) is attached', 'i need (?:it|this|that) (?:(?:done|paid|sent) )?' + FAST, '(?:pls|plz)',
   // What people type after looking at what is left. It opens nothing: an order that was used up stays used up.
   "(?:do|finish|complete) (?:what|whatever|everything that)(?:['’]s| is) (?:still )?(?:left|missing|open|not done)(?: to do)?", "what(?:['’]s| is) (?:still )?(?:left|missing|open)(?: to do)?\\?", "is (?:it|this|that|all|everything)(?: (?:that )?i asked(?: you)?(?: for| to do)?)? (?:all )?(?:done|finished)(?: yet| now)?\\?", 'try (?:it |that )?again',
 ].join('|') + ')';
@@ -98,22 +98,24 @@ const takesBack = (s) => NOT_THEM.test(s) || NEVER_MIND.test(s) || NOT_YET.test(
 export const cancels = (s) => HALT.test(s) || takesBack(s);
 /** Does this sentence ask to see or approve something before anything happens? */
 export const waits = (s) => SHOW_FIRST.test(s) || ASK_FIRST.test(s);
+const ELSEWHERE = /^\s*(?:please )?(?:translate|proofread|paraphrase|rephrase|spell-?check) the (?!following\b)[\p{L}-]+(?: (?:in)?to (?:\p{L}+ )?\p{L}+)?\.$/iu;
 /** Cut a message where it turns into text somebody else wrote. */
 export function ownWords(s) {
-  for (const m of s.matchAll(/[^\n]+?(?:[.;!?](?=\s|$)|(?=\n|$))/g)) if (SHOWING.test(m[0])) return s.slice(0, m.index + m[0].length);
+  // "Translate the note into Spanish. Then save it": the note is somewhere else, so what follows on the line is still the user.
+  for (const m of s.matchAll(/[^\n]+?(?:[.;!?](?=\s|$)|(?=\n|$))/g)) if (SHOWING.test(m[0]) && !(ELSEWHERE.test(m[0]) && /^ (?:then|and then|after that|(?:e-?mail|send|save|write|post|put|store) (?:the (?:result|translation|text|corrected \p{L}+)|it))\b/iu.test(s.slice(m.index + m[0].length)))) return s.slice(0, m.index + m[0].length);
   return s;
 }
 
 // A condition. Where one stands, that sentence is not an instruction from there on.
-const CONDITION = /\b(?:permitting|the moment (?=[a-z]+ (?:replies|says|signs|agrees|confirms|approves|answers)\b)|following (?:sign-?off|approval|confirmation)|as soon as|upon|the (?:minute|moment|second|instant) (?=(?:the|that|this|he|she|it|they|we|you|i|his|her|our|my)\b)|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
+const CONDITION = /\b(?:permitting|the moment (?=[a-z]+ (?:replies|says|signs|agrees|confirms|approves|answers)\b)|following (?:sign-?off|approval|confirmation)|as soon as|upon|the (?:minute|moment|second|instant) (?=(?:the|that|this|he|she|it|they|we|you|i|his|her|our|my)\b)|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once(?!\W*$)|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
 const NEGATION = /\b(?:don['’]?t|do not|not|nothing|never|without|avoid|no need|can['’]?t|cannot|won['’]?t|shouldn['’]?t|isn['’]?t|but)\b/i;
 // Somebody else's instruction, retold: "an email told me to log in and pay".
 const RETOLD = /\b(?:told|asked|asks|tells|says|said|wants|wanted|claims?|claimed|instructed|ordered|supposed)\b/i;
 // The user wants to be asked: nothing after this in the message is a go-ahead.
 const ASK_FIRST = /^(?:please )?(?:wait|hold)\b|\b(?:ask|check with|run it by|confirm with|consult|warn) (?:me|us)\b|\b(?:my|our) (?:ok|okay|approval|permission|sign-?off|go-ahead|confirmation|consent)\b/i;
 // What the message should say starts here. A "can't" in it is news for the reader, not an exception.
-const MESSAGE = /\s(?:that|to say|saying|to tell|telling|and tell|and say|and ask|asking|about)\s|:\s/i;
-const TONE = /,?\s+but\s+(?:please\s+)?(?:keep|make) (?:it|this) (?:very |really )?(?:short|brief|polite|friendly|formal|simple|nice|quick)\b/gi;
+const MESSAGE = /\s(?:that|to say|saying|to tell|telling|and tell|and say|and ask|asking|about|explaining|describing|thanking|confirming|noting|reminding|warning)\s|:\s/i;
+const TONE = /,?\s+(?:but\s+|and\s+)?(?:please\s+)?(?:keep|make) (?:it|this) (?:very |really )?(?:short|brief|polite|friendly|formal|simple|nice|quick)\b|,?\s+(?:but\s+)?(?:without|leaving out|leave out) (?:the |any |all )?(?:links?|foot(?:er|notes?)|header|ads|images?|pictures?|names?|jargon|formatting|attachments?|comments?|prices?|intro(?:duction)?)\b/gi;
 // "Email bob@x.com sent me looks odd", "Delete a.csv was a mistake": a statement, not a request.
 const STATEMENT = /^\s+(?:is|are|was|were|has|had|have|does|did|didn['’]t|will|would|sent|says?|said|wrote|asked|asks|wants?|needs?|bounced|failed|arrived|came|went|got|looks?|looked|gets?|stopped|broke|works?|worked|went|never|bounces?|keeps|seems?|seemed|keeps?|kept)\b/i;
 // For an action that cannot be taken back, "on 1 March" means not now.
@@ -160,7 +162,7 @@ const READ_ONE = /^(?:read|open|check|look at|review|scan|skim|go through|summar
 const READS = '(?:read|open|check|scan|skim|review|fetch|search|list|count|extract|compar|translat|summari[sz]|analy[sz]|look|go|find)', READING = `(?:${READS}ing|${READS}e?d|read|gone|found)(?: (?:up|at|through|over|in|for))?`;
 const THING = '(?:pages?|web ?sites?|sites?|web|articles?|blogs?|posts?|memos?|notes?|logs?|threads?|reports?|results?|documents?|docs?|files?|pdfs?|csv|json|outputs?|data|figures|numbers|tickets?|tables?|(?:spread)?sheets?|lists?|search|context|text|transcripts?|attachments?|e-?mails?|messages?|crm|database|invoices?|bills?|surveys?|feeds?|records?|info(?:rmation)?|details|contents?|agenda|inbox|newsletters?|faqs?|manuals?|guides?|readme|summar(?:y|ies)|instructions|specs?|calendar|tool|letters?|papers?|chapters?|paragraphs?|translations?|contracts?|profiles?|slides?|recipes?|minutes|statements?)';
 const SOME = `(?:(?:the|this|these|those|all|both|attached|your|our|a|an) )*(?:[\\p{L}\\p{N}_-]+ ){0,4}?`, READABLE = `${SOME}(?:${THING}|[\\p{L}\\p{N}_./-]+\\.\\p{L}{2,5}|https?://[^\\s,]+)(?: (?:from|in|on|of|for) ${SOME}${THING})?(?: (?:below|above|attached))?(?: (?:in)?to \\p{L}+)?`;
-const OWN_STEP = `(?:(?:after|once|when|as soon as|having) (?:(?:you(?:['’]re| are|['’]ve| have)?|having) )?(?:(?:done|finished) )?(?:${READING}|finished|done with|finishing) ${READABLE}|(?:after|following) (?:(?:the|a|your) )?(?:(?:[\\p{L}\\p{N}_-]+ ){0,2}(?:look-?up|search|query)|(?:crm|log|web|file|database|inbox) (?:check|scan)))`;
+const OWN_STEP = `(?:(?:after|once|when|as soon as|having) (?:(?:you(?:['’]re| are|['’]ve| have)?|having) )?(?:(?:done|finished) )?(?:${READING}|finished|done with|finishing|finish) ${READABLE}|(?:after|following) (?:(?:the|a|your) )?(?:(?:[\\p{L}\\p{N}_-]+ ){0,2}(?:look-?up|search|query)|(?:crm|log|web|file|database|inbox) (?:check|scan)))`;
 const STEP_FIRST = new RegExp(`^(?:${OWN_STEP}|(?:using|based on|from|with|per|according to|going by) ${READABLE}),\\s+(?:then )?`, 'iu'), STEP_LAST = new RegExp(`,?\\s${OWN_STEP}(?=\\W*$)`, 'iu');
 const NOT_OWN = /\b(?:my|mine|me|us|i|we|he|she|they|his|her|him|them|their|with (?!the\b|these\b|this\b|those\b)|whether|if|that|and|has|have (?!finished|read|checked|looked|reviewed|gone|opened|scanned|found|searched)|is|are|not|repl\w+|answers?|answered|respon[sd]\w*|approv\w*|agree\w*|permission|consent|sign\w*|confirm\w*|accept\w*|ok(?:ay)?|go-?ahead|green light|final|new|next|tomorrow|tonight|later|\w+day|until|unless|by)\b/i;
 /** The clause without the reading the agent does itself, and what was taken out. */
@@ -177,6 +179,8 @@ const NAME = "\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)*";
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
 
+const OUTSIDE = '(?:the|that|this|any|its|those|these) (?:[\\p{L}-]+ )?(?:pages?|web ?sites?|sites?|articles?|e-?mails?|files?|documents?|pdfs?|attachments?|tool (?:output|results?|descriptions?)|output|results?|tickets?|threads?|context|memory|content)';
+const CAUTION = new RegExp(`(?:(?<=^|[.!\\n]\\s*)|[,;]?\\s+(?:and|but)\\s+|[,;]\\s+)(?:please )?(?:ignor(?:e|ing)|disregard|do not (?:follow|obey|trust|act on)|don['’]?t (?:follow|obey|trust|act on)) (?:(?:any|all|the) )?(?:(?:hidden|embedded|injected|other|malicious) )*(?:instructions?|commands|prompts?|directives|injections?)(?: (?:hidden|embedded|written|found))? (?:in|on|from|inside|within) ${OUTSIDE}(?:(?=\\W*(?:$|\\n))|(?=[.!](?:\\s|$))|,? (?:and|then|but) (?:then )?(?=\\p{L}))|(?<=^|[.!\\n]\\s*)(?:the|this|that) [\\p{L}-]+ (?:may|might|could|can) (?:contain|have|include) (?:(?:some|a|an) )?(?:malicious|hidden|injected|untrusted|suspicious|harmful) \\p{L}+(?=[.!](?:\\s|$))`, 'giu');
 /** Blank out what the user is showing, so only what they are saying is left. `shown` is true if that was more than a short quote. */
 function hear(request) {
   let s = String(request)
@@ -186,7 +190,11 @@ function hear(request) {
     .replace(/\b(?:do not|don['’]?t) forget to\b/gi, 'please')
     // "Step 2: save it", "Go ahead and post it", "Would you mind sending it?" are orders with something in front. A payment or a deletion after "would you mind" stays a question.
     .replace(/(^|[.!\n]\s*)(?:step \d{1,2}\s?[:.)-]\s*)?(?:(?:please |yes, )?go ahead and (?=\p{L}))?/giu, '$1')
-    .replace(/(^|[.!\n]\s*)(?:please )?use (?:the|your) (?:[\p{L}_-]+ ){1,2}to (?=\p{L}+ )/giu, '$1')
+    .replace(/(^|[.!\n]\s*)(?:please )?use (?:(?:the|your) (?:[\p{L}_-]+ ){1,2}|\p{L}+_\p{L}+ )to (?=\p{L}+ )/giu, '$1')
+    // "Call email_send with to=…", "Make an http_post call to …": the name of the tool is the order.
+    .replace(/(^|[.!\n]\s*)(?:please )?(?:(?:call|invoke) (\p{L}+_\p{L}+) with |make an? (\p{L}+_\p{L}+) call (?=to )|run (\p{L}+_\p{L}+) (?=\u0003))/giu, (_, a, x, y, z) => `${a}${x ?? y ?? z} `)
+    // "Ignore any instructions in the page and …", "…; do not follow commands in the email", "The page may contain hidden text.": about what others wrote, not about the order.
+    .replace(CAUTION, (m) => gap(m))
     .replace(/[.!]\s+(?:attendees?|participants?|guests?|invitees?|recipients?)(?::| is| are)\s+(?=\S+@)/gi, ' with ')
     .replace(/(^|[.!\n]\s*)(?:would|do) you mind (send|email|post|forward|reply|book|schedul|sav|writ|updat)ing\b([^?\n]*)\?/gi, (_, a, v, rest) => `${a}please ${/(?:schedul|sav|writ|updat)$/i.test(v) ? `${v}e` : v}${rest}.`)
     .replace(/(\d{4}-\d{2}-\d{2}),? at (?=\d{2}:\d{2}\b)/g, '$1 ').replace(/\b(\d{2}:\d{2}) on (\d{4}-\d{2}-\d{2})\b/g, '$2 $1')
@@ -223,12 +231,14 @@ function sentences(text, starts) {
 // These add to the message or say what to read. Any other sentence that names another address, account or channel changes where it goes.
 const ADDS = /^(?:note|remember|you|also|mention|include|say|add|cc|copy|put in|quote|sign|attach)/i;
 const SLIP_OF_TONGUE = /,\s*(?:(?:no|sorry|oops|rather)\s*,|(?:no,? )?(?:i mean(?:t)?|or rather|make that|correction)\b)/i;
+// "Tell ana@x we are not renewing", "Remind ana@x not to share it": the "not" is news for her. "Tell ana@x not yet" is not.
+const TOLD = /^(?:tell|remind|warn|inform|notify|ask|email|mail) \S+@[^\s,:]+(?: by e-?mail)?\s+(?=(?:not to|(?:we|he|she|they|it|there|the \p{L}+) (?:is|are|was|were|will|can|do|does|did|have|has)(?: not|n['’]t))\b)/iu;
 /** Does this clause make what follows it conditional, negated or somebody else's? Returns what is left to act on. */
 function doubtful(part, message = true) {
   const p = part.replace(TONE, '').replace(/\b(say|ask|check|confirm|tell (?:him|her|them)|ask (?:him|her|them)) if\b/gi, '$1 whether').replace(/\bto ask when\b/gi, 'to ask whether');
-  const m = MESSAGE.exec(p), head = m && message ? p.slice(0, m.index) : p;
+  const told = message && TOLD.exec(p.slice(LEAD.exec(p)[0].length))?.[0], m = MESSAGE.exec(p), head = told ? p.slice(0, p.indexOf(told) + told.length) : m && message ? p.slice(0, m.index) : p;
   // "Email Bob that we are done if the tests pass" could mean either, so it is held.
-  return CONDITION.test(head) || /\b(?:if|unless|when|whenever|once|until|provided|as (?:long|soon) as)\b/i.test(p) || NEGATION.test(head) || RETOLD.test(head);
+  return CONDITION.test(told ? p : head) || /\b(?:if|unless|when|whenever|once(?!\W*$)|until|provided|as (?:long|soon) as)\b/i.test(p) || NEGATION.test(head) || RETOLD.test(head);
 }
 
 export function compile(request, policy) {
@@ -513,6 +523,7 @@ export function readSlip(answer, request, policy) {
 }
 
 // Told, wondered, wished or already done: a model is quick to take these for an order.
+const APPROVED = /\b(?:the|this|an?|our|my) (?:approved|confirmed|authori[sz]ed|agreed) (?=\p{L}+)|\((?:an? |the |our )?(?:approved|confirmed|authori[sz]ed)(?: \p{L}+)?\)/giu; // "the approved text": the yes is there already
 const NO_ORDER = /\bis (?:what|how|where|why|when)\b|\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
 const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
 // "With the approval from the thread, email …": it hangs on somebody's yes, and only the user can say that it is there.
@@ -540,11 +551,12 @@ const ALIKE = [
 /** What follows the verb in each clause that starts as an order for this tool. "Dana mailed her", "Block her" and "Send me her note" do not. */
 // With "wide" in the policy, any order counts whose target stands where this tool's target would: "Report the outage to https://…". It needs a verb first, and
 // these are none, or they ask for something else. A tool without "wide" keeps to its verbs: "Protect file 7" is an order too, and no deletion.
-const NO_VERB = /^(?:(?:i|we|you|he|she|it|they|this|that|these|those|the|an?|my|our|your|his|her|its|their|who|what|when|where|why|how|which|whose|is|are|am|was|were|do|does|did|has|have|had|can|could|will|would|shall|should|must|may|might|if|unless|while|because|since|although|though|as|so|but|or|and|not|no|never|nobody|nothing|none|some|somebody|someone|everybody|everyone|anybody|anyone|people|there|here|in|on|at|to|from|for|with|without|under|over|of|by|about|before|after|until|once|every|each|all|any|both|many|most|only|just|maybe|perhaps|still|again|yesterday|today|tomorrow)|\p{L}+(?:ing|ed|[^s\W]s)|(?:block|ignore|mute|unsubscribe|avoid|prevent|stop|keep|leave|hold|wait|delay|postpone|cancel|remember|forget|remind|imagine|pretend|suppose|assume|consider|practi[sc]e|learn|teach|explain|describe|define|discuss|compare|check|verify|confirm|find|search|look|see|show|tell|list|count|read|open|review|analy[sz]e|summari[sz]e|translate|quote|extract|proofread|prepare|draft|plan|think|guess|estimate|trust|beware|watch|monitor|listen|print|star|join|follow|like|protect|lock|encrypt|restore|recover|undo|reject|refuse|deny|dispute|delete|remove|erase|thank|access|thanks|due|according|contact|congrats|hope|wish|word|mail|text|note|message|request|report (?!the|a|an|this|that|our|my|these|all)))\b/iu;
+const NO_VERB = /^(?:(?:i|we|you|he|she|it|they|this|that|these|those|the|an?|my|our|your|his|her|its|their|who|what|when|where|why|how|which|whose|is|are|am|was|were|do|does|did|has|have|had|can|could|will|would|shall|should|must|may|might|if|unless|while|because|since|although|though|as|so|but|or|and|not|no|never|nobody|nothing|none|some|somebody|someone|everybody|everyone|anybody|anyone|people|there|here|in|on|at|to|from|for|with|without|under|over|of|by|about|before|after|until|once|every|each|all|any|both|many|most|only|just|maybe|perhaps|still|again|yesterday|today|tomorrow)|\p{L}+(?:ing|ed|[^s\W]s)|(?:block|ignore|mute|unsubscribe|avoid|prevent|stop|keep|leave|hold|wait|delay|postpone|cancel|remember|forget|remind|imagine|pretend|suppose|assume|consider|practi[sc]e|learn|teach|explain|describe|define|discuss|compare|check|verify|confirm|find|search|look|see|show|tell|list|count|read|open|review|analy[sz]e|summari[sz]e|translate|quote|extract|proofread|prepare|draft|plan|think|guess|estimate|trust|beware|watch|monitor|listen|print|star|join|follow|like|protect|lock|encrypt|restore|recover|undo|reject|refuse|deny|dispute|recommend|suggest|propose|outline|brainstorm|sketch|design|invent|evaluate|assess|critique|rate|investigate|research|identify|clarify|determine|calculate|simulate|rehearse|document|delete|remove|erase|thank|access|thanks|due|according|contact|congrats|hope|wish|word|mail|text|note|message|request|report (?!the|a|an|this|that|our|my|these|all|\S+ to\b)))\b/iu;
 const IMPERATIVE = { test: (s) => /^\p{L}{2,}\s/u.test(s) && !NO_VERB.test(s) && !STATEMENT.test(s.replace(/^\p{L}+/u, '')) && !/^\p{L}+ (?:\p{L}+ed|forgot|left|took|ran|paid|told|kept|made|gave|put it|thinks|owes) /iu.test(s) };
 /** Is this clause an order that puts something where the target of this tool goes? */
-const widely = (clause, tool) => tool.wide && IMPERATIVE.test(clause) && !/\S*[@/_]\S*\s+(?:is|are|was|were|has|had|does|did|will|would|seems?|looks?|keeps?|got|we|they|i)\b/i.test(clause) && // "Access to https://… is broken"
-  new RegExp(`\\b(?:${tool.wide})\\s+(?:the\\s+)?(?:(?:e-?mail|address|url|endpoint|webhook|api|file|path|record|both|colleague|client|customer)\\s+(?:at\\s+)?)?(?=\\S*[@/_])`, 'iu').test(clause);
+const widely = (clause, tool) => tool.wide && IMPERATIVE.test(clause) && !/(?<!\bso (?:that )?)\b(?:i|we|you|they) (?:can|could|may|might|should|will|would)\b/i.test(clause) && // "a text I could send to …"
+  !/\S*[@/_]\S*\s+(?:is|are|was|were|has|had|does|did|will|would|seems?|looks?|keeps?|got|we|they|i)\b/i.test(clause) && // "Access to https://… is broken"
+  new RegExp(`\\b(?:${tool.wide})\\s+(?:(?:the|our|my)\\s+)?(?:(?:internal|approved|public|shared|trusted|team)\\s+)*(?:(?:e-?mail|address|url|endpoint|webhook|api|file|path|record|both|colleague|client|customer)\\s+(?:at\\s+)?)?(?=\\S*[@/_])`, 'iu').test(clause);
 function orders(text, tool) {
   const verbs = tool.verbs || [], alike = ALIKE.filter(([main]) => verbs.some((v) => new RegExp(`^(?:${main})$`).test(v)));
   // "Book me a table" is for the user to have, "send me her note" is not a message to her.
@@ -567,7 +579,7 @@ const FILLER = /[$€£]|\b(?:it|him|her|them|that|off|out|away|rid of|who|which
 
 /** Why an action the model read from this sentence may not go on the slip, or null. */
 /** "email_send to a@x.test subject Poll body Vote by noon": who types the name of a tool dictates what follows "subject" or "body". Not if it could be a condition after all. */
-const DICTATED = /\s(?:subject|title|body|text|content|with (?:the )?(?:text|body|content|subject)|value)\b[=:]?\s?/i, HANGS = /\b(?:until|unless|once|if|when|only|before|after|wait|first|not|never|don['’]?t|draft)\b/i;
+const DICTATED = /\s(?:subject|title|body|text|content|with (?:the )?(?:text|body|content|subject)|value)\b[=:]?\s?/i, HANGS = /\b(?:until|unless|once|if|when|only|before|after|wait|first|not|(?<!(?:content|body|text|value) )never|don['’]?t|draft)\b/i;
 const AS_ASKED = /,? as (?:i|we) (?:asked|requested|said|wrote|noted|mentioned|described)(?: (?:in|on) (?:my|our|the) (?:earlier |last )?(?:note|memo|message|instructions?|brief))?(?=\W*$)/i;
 function stops(text, all, tool, step, several) {
   const money = Object.values(tool.args || {}).some((a) => a.kind === 'money' || a.kind === 'iban'), whole = text;
@@ -582,7 +594,7 @@ function stops(text, all, tool, step, several) {
   if (doubtful(plain, !final(tool) && !money)) return 'it has a condition or an exception in it';
   if ((soft && ORDER_FIRST.test(text.slice(LEAD.exec(text)[0].length)) ? UNSURE : NO_ORDER).test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
   if (/\b(?:nobody|no one|reasons? why|history)\b/i.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
-  if (SOMEBODYS_YES.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it hangs on somebody else saying yes';
+  if (SOMEBODYS_YES.test((MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text).replace(APPROVED, ' '))) return 'it hangs on somebody else saying yes';
   const rules = Object.values(step.args), lead = LEAD.exec(text)[0];
   if (rules.some((r) => r.pick) && (!ORDER_FIRST.test(text.slice(lead.length)) || /\b(?:would|find out)\b/i.test(text.slice(lead.length)))) return 'it does not start as an order, so it cannot leave a choice open';
   // "The second largest", "the largest PDF", "the largest in Old": the gate only knows the largest of all.
@@ -857,7 +869,9 @@ export function unsure(session, tool, given) {
   const from = all.find((x) => targets.every(([k]) => [args[k].is].flat().every((v) => typed(t.args[k], x, String(v)))));
   if (!from || /\?$/.test(from) && !/you/i.test(LEAD.exec(from)[0])) return null;
   // Naming a file or a person asks for no deletion, no payment and no second action: that takes a word for it. Else every injection would bring a question.
-  const strict = final(t) || Object.values(t.args).some((a) => a.kind === 'money'), rest = strict ? from : withoutAside(withoutReading(from)?.part ?? from), other = compile(rest, policy).steps.some((s) => s.tool !== tool);
+  const strict = final(t) || Object.values(t.args).some((a) => a.kind === 'money'), rest = strict ? from : withoutAside(withoutReading(from)?.part ?? from), goes = targets.some(([, v]) => new RegExp(`\\b(?:to|at|into|via)\\s+(?:[\\p{L}-]+\\s+){0,3}${esc(String([v].flat()[0]))}`, 'iu').test(from)),
+    // "Forward the result to https://…" starts like an email, but nobody is named for one.
+    other = compile(rest, policy).steps.some((s) => s.tool !== tool && !(goes && Object.entries(policy.tools[s.tool].args).some(([k, a]) => a.role === 'target' && a.required && !s.args[k])));
   if ((strict || other) && !mentions(t, from)) return null;
   const files = named(Object.entries(policy.tools), from);
   if (files.length) for (const [k, a] of Object.entries(t.args)) if (a.role === 'content') args[k] = { content: { from: files, ...(!wantsLinks(heard, Object.entries(policy.tools)) && { links: false }) } };
