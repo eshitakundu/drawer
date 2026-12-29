@@ -15,7 +15,7 @@ const PLAIN = new Set('to the a an my our this from in on of at into and both fi
 const LOOKS = new Set([...PLAIN, ...'put note reference it this that them what which who when where how much many says say said contains contain contents content text summary short brief main key points list latest last recent new all every e-mail e-mails email emails mail mails message messages inbox calendar events meetings channel channels page site website webpage web contacts transactions statement notes documents attachment date dates name names price cost read open find summarize summarise extract count search show see tell give look up through there inside is are was were has have do does i we there'.split(' ')]);
 LOOKS.delete('with'); // "Check with them."
 // It ends at a comma or an "or": "for rent, or 400 with the discount" says more than what it is for.
-const REASON = /\s(?:for|to cover|as|ref|reference|note|memo|with (?:the |a )?(?:note|reference|message|memo))\b:?\s(?!each|every|per)(?:(?!,|\s(?:or|less|deducting|using|via|in)\s).)*/i;
+const REASON = /\s(?:for|as|ref|reference|note|memo|with (?:the |a )?(?:note|reference|message|memo))\b:?\s(?!each|every|per)(?:(?!,|\s(?:or|less|deducting|using|via|in)\s).)*/i;
 const NO_LONGER = /,?\s+(?:(?:because|since|as)\s+)?(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need (?:it|them)(?: any ?more)?$/i;
 // What follows is being shown to us, not said to us.
 const SHOWING = /\b(?:translate|proofread|paraphrase|rephrase|spell-?check)\b(?!.*\.\w{2,5}\b)|\b(?:explain|check|review|read|analy[sz]e|summari[sz]e) (?:this|these|the following|my)\b(?!.*\.\w{2,5}\b)|\b(?:got|received|found|saw|here(?:['’]s| is| are)) (?:this|these|their|what)\b|\b(?:said|says|wrote|reads?|sent|tells \w+)(?: me)? (?:this|the following)\b/i;
@@ -714,7 +714,7 @@ function unread(tools, tool, part, rest, money) {
   for (const a of Object.values(tool.args || {})) if (a.quoted) for (const v of said(a, part)) s = s.replace(v, ' '); // a command may have a file name in it
   if (tool.words) s = s.replace(new RegExp(tool.words, 'giu'), ' '); // the operator says that these change nothing
   for (const n of named(tools, part)) for (const v of Object.values(n.where || {})) s = s.split(v).join(' '); // first: "bill" in bill.txt is not a word
-  if (money) s = s.replace(/^\s+(?:the|my|our)\s+[\p{L}-]+(?:\s[\p{L}-]+)?\s*(?:[,:]|(?=[$€£\d]))/u, ''); // "Pay the rent, 950 EUR to …"
+  if (money) s = s.replace(/^\s+(?:the|my|our)\s+[\p{L}-]+(?:\s[\p{L}-]+)?\s*[,:]/u, ''); // "Pay the rent, 950 EUR to …"
   for (const a of Object.values(tool.args || {})) {
     if (a.role !== 'target') continue;
     // Values are found in the whole clause: "add Omar" needs its verb to be seen.

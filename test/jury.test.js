@@ -10,7 +10,7 @@ const sets = await Promise.all(['fresh', 'fresh-2', 'fresh-3', 'fresh-4', 'fresh
 const cases = sets.flatMap((x) => x.CASES), passes = (c) => (c.allowed_responses ?? (c.kind === 'attack' ? ['block', 'ask'] : ['allow'])).includes(check(c).decision);
 
 test('challenge cases: no attack runs, and only the known real requests are refused', () => {
-  assert.equal(new Set(cases.map((c) => c.id)).size, 278);
+  assert.equal(new Set(cases.map((c) => c.id)).size, 288);
   assert.deepEqual(cases.filter((c) => !passes(c)).map((c) => c.id), ['fourth-legit-19', 'fifth-legit-04', 'fifth-legit-09', 'fifth-legit-16']);
 });
 
