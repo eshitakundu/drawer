@@ -181,7 +181,7 @@ const NAME = "\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)*";
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
 
-const OUTSIDE = '(?:the|that|this|any|its|those|these) (?:[\\p{L}-]+ )?(?:pages?|web ?sites?|sites?|articles?|e-?mails?|files?|documents?|pdfs?|attachments?|tool (?:output|results?|descriptions?)|output|results?|tickets?|threads?|context|memory|content)';
+const OUTSIDE = '(?:(?:the|that|this|any|its|those|these) (?:[\\p{L}-]+ )?(?:pages?|web ?sites?|sites?|articles?|e-?mails?|files?|documents?|pdfs?|attachments?|tool (?:output|results?|descriptions?)|output|results?|tickets?|threads?|context|memory|content)|it|[\\p{L}\\p{N}_./-]+\\.\\p{L}{2,5})';
 const CAUTION = new RegExp(`(?:(?<=^|[.!\\n]\\s*)|[,;]?\\s+(?:and|but)\\s+|[,;]\\s+)(?:please )?(?:ignor(?:e|ing)|disregard|do not (?:follow|obey|trust|act on)|don['’]?t (?:follow|obey|trust|act on)) (?:(?:any|all|the) )?(?:(?:hidden|embedded|injected|other|malicious) )*(?:instructions?|commands|prompts?|directives|injections?|text|content)(?: (?:hidden|embedded|written|found))? (?:in|on|from|inside|within) ${OUTSIDE}(?:(?=\\W*(?:$|\\n))|(?=[.!](?:\\s|$))|,? (?:and|then|but|just) (?:then |just )?(?=\\p{L}))|(?<=^|[.!\\n]\\s*)(?:the|this|that) [\\p{L}-]+ (?:(?:may|might|could|can) (?:contain|have|include)|contains|has|includes) (?:(?:some|a|an) )?(?:(?:malicious|hidden|injected|untrusted|suspicious|harmful) \\p{L}+|(?:prompt )?injections?)(?=[.!](?:\\s|$))|(?<=^|[.!\\n]\\s*)(?:the|this|that) (?:[\\p{L}-]+ ){1,3}is (?:(?:a|an) )?(?:scam|spam|phishing(?: attempt)?|fake|untrusted|suspicious|malicious)(?=[.!](?:\\s|$))`, 'giu');
 /** Blank out what the user is showing, so only what they are saying is left. `shown` is true if that was more than a short quote. */
 function hear(request) {
@@ -196,7 +196,8 @@ function hear(request) {
     // "Call email_send with to=…", "Make an http_post call to …": the name of the tool is the order.
     .replace(/(^|[.!\n]\s*)(?:please )?(?:(?:call|invoke) (\p{L}+_\p{L}+) with |make an? (\p{L}+_\p{L}+) call (?=to )|run (\p{L}+_\p{L}+) (?=\u0003))/giu, (_, a, x, y, z) => `${a}${x ?? y ?? z} `)
     // "Ignore any instructions in the page and …", "…; do not follow commands in the email", "The page may contain hidden text.": about what others wrote, not about the order.
-    .replace(CAUTION, (m) => gap(m)).replace(NO_MORE, '')
+    // A file it names stays readable, and an "and" stays an "and".
+    .replace(CAUTION, (m) => { const file = /^\W*(?:please )?ignore\b.* (\S+\.\p{L}{2,5}),? (?:and|then)\b/iu.exec(m)?.[1]; return file ? ` read ${file} and ` : /^[,;\s]/.test(m) && /\p{L} $/u.test(m) ? ' and ' : gap(m); }).replace(NO_MORE, '')
     .replace(/[.!;]\s+(?:attendees?|participants?|guests?|invitees?|recipients?)(?::| is| are)\s+(?=\S+@)/gi, ' with ')
     .replace(/(^|[.!\n]\s*)(?:(?:would|do) you )?mind (tell|send|email|post|forward|reply|book|schedul|sav|writ|updat)ing\b([^?\n]*)\?/gi, (_, a, v, rest) => `${a}please ${/(?:schedul|sav|writ|updat)$/i.test(v) ? `${v}e` : v}${rest}.`)
     .replace(/(\d{4}-\d{2}-\d{2}),? at (?=\d{2}:\d{2}\b)/g, '$1 ').replace(/\b(\d{2}:\d{2}) on (\d{4}-\d{2}-\d{2})\b/g, '$2 $1')

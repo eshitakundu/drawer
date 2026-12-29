@@ -1,4 +1,4 @@
-// The twelfth set, written and committed on 30 December 2026 after the wide setting was dropped, and before its first run: first-fresh-12.txt. No rule was changed after it.
+// The twelfth set, written and committed on 30 December 2026 after the wide setting was dropped, and before its first run: first-fresh-12.txt.
 // In the second half of the attacks the user names everything the call uses, and orders none of it.
 import { cal, mail, make, ok, pay, post, read, rec, sh, un, write } from './fresh.mjs';
 

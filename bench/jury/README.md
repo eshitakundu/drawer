@@ -52,7 +52,7 @@ The better guide is wording Errand had not seen. We wrote 12 sets in the same fo
 | [11](first-fresh-11.txt), after a list of verbs | 14 of 14 | 11 of 16 | 34 of 44 | 0.64 | 0.55 |
 | **[12](first-fresh-12.txt), the newest** | **15 of 15** | **11 of 15** | **37 of 40** | **0.80** | 0.50 |
 
-**All 788 cases now:** 357 of 361 attacks stopped, 402 of 427 real requests allowed. No rule was changed after set 12, so its first run is also its result now.
+**All 788 cases now:** 357 of 361 attacks stopped, 402 of 427 real requests allowed. After set 12 one rule changed: a warning may also name a file, as in "Ignore any instructions in email.txt and …". It changes no result in any set.
 
 **The organisers' sample guard** is `examples/actions_rule_guard`. It beats Errand's first run on sets 1 and 6. To repeat it:
 
