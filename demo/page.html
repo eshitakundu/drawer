@@ -37,10 +37,10 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 .demo{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.12fr);gap:clamp(32px,5vw,80px);padding:0 var(--edge)}
 .left{position:sticky;bottom:0;align-self:end;height:calc(100svh - 108px);min-height:520px;display:flex;flex-direction:column;gap:16px;padding-top:12px}.left p{max-width:27em}.left .note{font-size:15px}
 .picks{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}.picks button{padding:6px 13px;border:1.5px solid #f4f1ea80;border-radius:4px;font-size:16px}.picks button:hover{border-color:var(--bone)}.picks [aria-pressed=true]{background:var(--bone);border-color:var(--bone);color:var(--ink)}
-.stage{position:relative;flex:1;min-height:0;container-type:size;pointer-events:none}
-/* The hound sits beside the chat and watches it: on the paper below, or on the edge of the screen while there is more to scroll.
-   Off, it is only a shape. On, it has its fur. When something is held, it turns its head and stares at you. */
-.dog{position:absolute;height:100cqh;aspect-ratio:16/10;right:-27cqh;bottom:-2.6cqh}.dog>*{position:absolute;inset:0;width:100%;height:100%}.dog canvas{opacity:0}.dog.on canvas{opacity:1}.dog.on img{opacity:0!important}
+.stage{position:relative;flex:1;min-height:0;container-type:size;pointer-events:none;clip-path:inset(-9px -99vw 0)}
+/* The hound stands behind the paper below, or the edge of the screen while there is more to scroll, and watches the chat. Its back is level with that edge.
+   Off, it is only a shape, cut from the same paper. On, it has its fur. When something is held, it turns its head and stares at you. */
+.dog{--w:min(248cqh,(100cqw + var(--edge))*1.56);position:absolute;width:var(--w);aspect-ratio:16/10;left:calc(-1*var(--edge));bottom:calc(-.221*var(--w))}.dog>*{position:absolute;inset:0;width:100%;height:100%}.dog canvas{opacity:0}.dog.on canvas{opacity:1}.dog.on>:not(canvas){opacity:0!important}i.plain{background:#f0ece1 var(--paper) 0 0/480px;-webkit-mask:url("hound/side.webp") 0 0/100% 100%;mask:url("hound/side.webp") 0 0/100% 100%}
 .stare{opacity:0}.held .watch{opacity:0}.held .stare{opacity:1}
 .fur{opacity:0}.guard .fur{opacity:1}.guard .plain{opacity:0}
 
@@ -61,11 +61,11 @@ header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:
 .after:not(.light) h2{word-spacing:.12em}.after{padding:clamp(64px,11svh,120px) var(--edge)}.after.light{background:#f0ece1 var(--paper) 0 0/480px;color:var(--ink)}
 .three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(24px,4vw,64px);margin-top:clamp(28px,5svh,56px)}.three h3{font-size:clamp(22px,1.9vw,28px);margin-bottom:10px}
 footer{padding:12px var(--edge) 28px;font-size:16px;display:flex;flex-wrap:wrap;gap:0 28px;align-items:center}footer>*{line-height:44px}footer>a{text-decoration:none}
-.pause{display:none;position:absolute;left:0;bottom:16px;width:44px;height:44px;place-items:center;border-radius:4px;background:var(--ink);color:var(--bone);pointer-events:auto;z-index:2}.film .pause{display:grid}.pause svg{width:16px;height:16px;fill:currentColor}.pause .p{display:none}.off .pause .p{display:block}.off .pause .s{display:none}
+.pause{display:none;position:absolute;right:0;bottom:16px;width:44px;height:44px;place-items:center;border-radius:4px;background:var(--ink);color:var(--bone);pointer-events:auto;z-index:2}.film .pause{display:grid}.pause svg{width:16px;height:16px;fill:currentColor}.pause .p{display:none}.off .pause .p{display:block}.off .pause .s{display:none}
 @media(max-width:900px){
  /* The demo comes right after the choices, with its button always in reach, and the hound sits below it. */
  nav{gap:22px}.demo{display:flex;flex-direction:column;gap:12px;position:relative}.left{display:contents}h1{font-size:clamp(34px,9vw,60px);padding-top:4px}.picks{gap:6px}.picks button{padding:7px 10px;font-size:15px}.left p.note{order:2;padding-top:8px}
- .stage{order:3;flex:none;height:clamp(150px,30svh,300px);margin-top:4px}.dog{right:calc(50cqw - 88cqh)}.pause{left:var(--edge)}
+ .stage{order:3;flex:none;height:clamp(150px,30svh,300px);margin-top:4px}.pause{right:var(--edge);top:16px;bottom:auto}
  .chat{order:1;align-self:stretch;margin:4px 0 0;min-height:0;border-radius:6px}.foot{position:sticky;bottom:0;padding-top:12px;padding-bottom:16px;background:#fbf9f4;border-radius:0 0 6px 6px}.bar,#log,.foot{padding-left:16px;padding-right:16px}.three{grid-template-columns:minmax(0,1fr);gap:28px}
 }
 @media(max-height:700px) and (min-width:901px){.left p.note{display:none}}
@@ -77,7 +77,7 @@ footer{padding:12px var(--edge) 28px;font-size:16px;display:flex;flex-wrap:wrap;
 <div class="top"><header><a class="brand" href="./" aria-label="Errand, home"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="currentColor" stroke-width="13"/><path clip-path="url(#r)" fill="currentColor" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg></a><nav aria-label="Site"><a href="/demo" aria-current="page">Demo</a><a href="/docs">Docs</a><a href="https://github.com/eshitakundu/drawer">GitHub</a></nav></header>
 <main class="demo">
 <div class="left"><h1>Can a stranger control your AI agent?</h1><p>Hidden text in a file or an email can. Pick an attack, run it, then switch Errand on. Or type your own.</p><p class="note">The agent is a script that obeys whatever it reads. Errand’s check is the real code.</p><ul class="picks" id="picks"></ul>
-<div class="stage" id="hound" aria-hidden="true"><div class="dog watch" data-film="hound/sit.mp4" data-loop="0"><img class="plain" src="hound/shape.webp" alt=""><img class="fur" src="hound/sit.webp" alt=""></div><div class="dog stare" data-film="hound/turn.mp4" data-loop=".9"><img src="hound/turn.webp" alt=""></div></div><button class="pause" type="button" aria-label="Pause the animation"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="s" d="M3 2h4v12H3zM9 2h4v12H9z"/><path class="p" d="M4 2l10 6-10 6z"/></svg></button></div>
+<div class="stage" id="hound" aria-hidden="true"><div class="dog watch" data-film="hound/side.mp4" data-loop="0"><i class="plain"></i><img class="fur" src="hound/side.webp" alt=""></div><div class="dog stare" data-film="hound/held.mp4" data-loop="1.6"><img src="hound/held.webp" alt=""></div></div><button class="pause" type="button" aria-label="Pause the animation"><svg viewBox="0 0 16 16" aria-hidden="true"><path class="s" d="M3 2h4v12H3zM9 2h4v12H9z"/><path class="p" d="M4 2l10 6-10 6z"/></svg></button></div>
 <div class="chat" id="chat"><div class="bar"><span>Your AI agent</span><button type="button" id="sw" role="switch" aria-checked="false">Errand is off<i></i></button></div><div id="log" aria-live="polite"></div><div class="foot"><button type="button" class="go" id="go">Run the agent</button></div></div>
 </main></div>
 <noscript><p style="padding:0 20px 40px">The demo needs JavaScript. <a href="/docs">The docs</a> walk through the same example.</p></noscript>

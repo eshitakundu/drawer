@@ -273,10 +273,6 @@ const sitting=(t,mask,W_,H_)=>{R.setPixelRatio(1);R.setSize(W_,H_,false);G.uT.va
 // The third film: it sits and watches. 0..6, a loop.
 window.sit=(t,mask,W_=1440,H_=900)=>{const k=(t%6+6)%6;
  Object.assign(P_,{neck:0,head:0,turn:-.10,look:-.95*bump(k,1.1,2.9,.6),earl:exp(-(((k-.75)/.10)**2)),earr:exp(-(((k-3.45)/.10)**2))});eyeU.uOpen.value=1-.95*(exp(-(((k-2.05)/.07)**2))+exp(-(((k-5.0)/.07)**2)));eyeU.uLook.value.set(P_.look*.12,0);return sitting(t,mask,W_,H_)};
-// The fourth: sitting, it turns its head to you and stares. t<0 the turn, 0..6 the stare, a loop.
-window.turn=(t,mask,W_=1440,H_=900)=>{const q=ss((t+.85)/.6),low=ss((t+.6)/.6),k=(t%6+6)%6,on=t>=0?1:0;
- Object.assign(P_,{neck:.05*low,head:.10*low,turn:-.10-.86*q,look:-.5*q,earl:.6*exp(-(((t+.75)/.1)**2))+on*.6*exp(-(((k-3.6)/.1)**2)),earr:.8*exp(-(((t+.65)/.1)**2))});eyeU.uOpen.value=1-.95*on*exp(-(((k-2.4)/.07)**2));eyeU.uLook.value.set(0,0);return sitting(t,mask,W_,H_)};
-
 window.shot=(o)=>{const w=o.w||1600,h=o.h||1000;R.setPixelRatio(1);R.setSize(w,h,false);Object.assign(P_,{neck:0,head:0,turn:0},o.pose);G.uT.value=4;G.uSun.value=o.sun??1;phase=o.phase??2.1;pose(4,0,o.walk||0,0);
  pu.copy(pupil).applyMatrix4(B.head);hairU.uE.value.copy(pu);eyeM.matrix.multiplyMatrices(B.head,eyeRest);eyeM.matrixWorldNeedsUpdate=true;eyeU.uOpen.value=1;eyeU.uRim.value=o.rim||0;eyeU.uLook.value.set(o.lx||0,o.ly||0);
  cam.fov=o.fov||20;cam.aspect=w/h;cam.near=.05;cam.far=80;cam.clearViewOffset();cam.position.set(...o.cam);cam.lookAt(...o.at);cam.updateProjectionMatrix();cam.updateMatrixWorld();

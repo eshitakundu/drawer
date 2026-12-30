@@ -1,4 +1,4 @@
-// node opening/film.mjs [every] [names]   films the hound: walk (only its shape) and held for the home page, sit for the home page and the demo, turn for the demo. Needs npm --prefix opening i, playwright and ffmpeg.
+// node opening/film.mjs [every] [names]   films the hound: walk (only its shape) and sit for the home page, held (it turns and stares) for the home page and the demo, side (before it turns) for the demo. Needs npm --prefix opening i, playwright and ffmpeg.
 // film.js is the scene. With "every" it draws only one picture in so many and writes no film, to check that the scene still works.
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ const js = buildSync({ entryPoints: [at('./film.js')], bundle: true, format: 'ii
 const dir = mkdtempSync(join(tmpdir(), 'film-'));
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 // name, function in film.js, the body it needs, pictures at 30 a second, start time, where the loop begins, quality
-await Promise.all([['walk', 'film', 'stand', 348, -5.6, 5.6, 30], ['held', 'held', 'stand', 228, -1.6, 1.6, 29], ['sit', 'sit', 'sit', 180, 0, 0, 29], ['turn', 'turn', 'sit', 207, -.9, .9, 29]].filter(([name]) => !only || only.includes(name)).map(async ([name, fn, pose, n, from, loop, crf]) => {
+await Promise.all([['walk', 'film', 'stand', 348, -5.6, 5.6, 30], ['held', 'held', 'stand', 228, -1.6, 1.6, 29], ['sit', 'sit', 'sit', 180, 0, 0, 29], ['side', 'held', 'stand', 180, -8, 0, 29]].filter(([name]) => !only || only.includes(name)).map(async ([name, fn, pose, n, from, loop, crf]) => {
   const page = await browser.newPage();
   await page.setContent(`<canvas></canvas><script>window.pose = '${pose}'</script>`);
   await page.addScriptTag({ content: js });

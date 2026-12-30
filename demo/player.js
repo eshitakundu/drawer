@@ -1,13 +1,13 @@
 // Plays a film of the hound in a box with data-film. Goes into the home page and the demo.
 // No video format carries transparency in every browser. With data-flat the film is only a shape, white on black. The others have their colours in the top half and their shape in the bottom half.
-// data-loop: where the film starts again after its end. fur(time): how much of the drawing shows, 0 to 1. plain: the colour of the shape without it, 0 black to 1 white.
+// data-loop: where the film starts again after its end. fur(time): how much of the drawing shows, 0 to 1. plain: the colour of the shape without it, 0 black to 1 the paper.
 function play(box, { paused, fur = () => 1, plain = 0 }) {
   const c = document.createElement('canvas'), g = c.getContext('webgl', { premultipliedAlpha: true }), v = document.createElement('video'), from = +box.dataset.loop, flat = 'flat' in box.dataset;
   const fail = () => { box.classList.add('fail'); box.classList.remove('on'); };
   c.width = 1600; c.height = 1000; c.setAttribute('aria-hidden', 'true');
   if (!g) { fail(); return { run() {}, again() {} }; }
   const pr = g.createProgram();
-  for (const [type, src] of [[g.VERTEX_SHADER, 'attribute vec2 p;varying vec2 u;void main(){u=p*.5+.5;gl_Position=vec4(p,0,1);}'], [g.FRAGMENT_SHADER, 'precision mediump float;varying vec2 u;uniform sampler2D t;uniform float fur,plain;void main(){' + (flat ? 'gl_FragColor=vec4(smoothstep(.03,.97,texture2D(t,u).g));' : 'float y=clamp(u.y,.001,.999)*.5,a=smoothstep(.03,.97,texture2D(t,vec2(u.x,y)).g);gl_FragColor=vec4(mix(vec3(plain*a),min(texture2D(t,vec2(u.x,y+.5)).rgb,a),fur),a);') + '}']]) { const s = g.createShader(type); g.shaderSource(s, src); g.compileShader(s); g.attachShader(pr, s); }
+  for (const [type, src] of [[g.VERTEX_SHADER, 'attribute vec2 p;varying vec2 u;void main(){u=p*.5+.5;gl_Position=vec4(p,0,1);}'], [g.FRAGMENT_SHADER, 'precision mediump float;varying vec2 u;uniform sampler2D t;uniform float fur,plain;void main(){' + (flat ? 'gl_FragColor=vec4(smoothstep(.03,.97,texture2D(t,u).g));' : 'float y=clamp(u.y,.001,.999)*.5,a=smoothstep(.03,.97,texture2D(t,vec2(u.x,y)).g);gl_FragColor=vec4(mix(plain*a*vec3(.949,.929,.886),min(texture2D(t,vec2(u.x,y+.5)).rgb,a),fur),a);') + '}']]) { const s = g.createShader(type); g.shaderSource(s, src); g.compileShader(s); g.attachShader(pr, s); }
   g.bindAttribLocation(pr, 0, 'p'); g.linkProgram(pr); g.useProgram(pr); g.viewport(0, 0, 1600, 1000);
   g.bindBuffer(g.ARRAY_BUFFER, g.createBuffer()); g.bufferData(g.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), g.STATIC_DRAW); g.enableVertexAttribArray(0); g.vertexAttribPointer(0, 2, g.FLOAT, false, 0, 0);
   g.bindTexture(g.TEXTURE_2D, g.createTexture()); for (const [k, x] of [[g.TEXTURE_WRAP_S, g.CLAMP_TO_EDGE], [g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE], [g.TEXTURE_MIN_FILTER, g.LINEAR]]) g.texParameteri(g.TEXTURE_2D, k, x);

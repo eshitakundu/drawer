@@ -17,16 +17,16 @@
 @font-face{font-family:Gloock;src:url(/gloock.woff2) format("woff2");font-display:swap}
 @media(prefers-reduced-motion:no-preference){@view-transition{navigation:auto}}
 *{margin:0;box-sizing:border-box}
-html{background:linear-gradient(#f3efe5a6,#f3efe5a6),#f0ece1 url("/{{HOUND}}/paper.webp") 0 0/480px;color:var(--ink);font:500 17px/1.65 Host,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scroll-padding-top:32px;--deep:#3a0003;--red:#e5301f;--bone:#f4f1ea;--ink:#0a0a0a;--line:#cdc7bb;--edge:clamp(20px,4.4vw,72px)}
+html{--sheet:linear-gradient(#f3efe5a6,#f3efe5a6),#f0ece1 url("/{{HOUND}}/paper.webp") 0 0/480px;background:var(--sheet);color:var(--ink);font:500 17px/1.65 Host,system-ui,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;scroll-padding-top:32px;--deep:#3a0003;--red:#e5301f;--bone:#f4f1ea;--ink:#0a0a0a;--line:#cdc7bb;--edge:clamp(20px,4.4vw,72px)}
 a{color:inherit;text-underline-offset:.2em;text-decoration-color:var(--red);text-decoration-thickness:2px}a:hover{background:var(--red)}
 :focus-visible{outline:3px solid currentColor;outline-offset:3px}
 .skip{position:absolute;left:-999px}.skip:focus{left:var(--edge);top:8px;z-index:9;background:var(--bone);color:var(--ink);padding:8px 14px}
 
 header{background:var(--deep);color:var(--bone);padding:16px var(--edge) 0}.bar{display:flex;justify-content:space-between;align-items:center}
 header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}header a:hover{background:none;text-decoration:underline;text-decoration-color:currentColor}.top{display:flex;gap:28px}header .top [aria-current]{font-weight:700;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:3px;text-underline-offset:.45em}
-/* The cover: the title stands over the text, and the hound sits on the paper and looks at it. Point at it and it shows its fur. */
-.cover{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:28px;padding-left:calc(220px + clamp(40px,6vw,96px))}.cover h1{padding:36px 0 40px}
-.hound{--h:clamp(170px,17vw,250px);position:relative;overflow:hidden;width:calc(.86*var(--h));height:var(--h)}.hound img{position:absolute;bottom:-2.6%;right:-55%;height:100%;width:auto;aspect-ratio:16/10;transform:scaleX(-1);max-width:none}.hound .fur{opacity:0;transition:opacity .25s}.hound:hover .fur{opacity:1}
+/* The cover: the title stands over the text, and the hound that looks at it is cut from the page: its back is the edge of the paper. Point at it and it shows its fur. */
+.cover{display:flex;align-items:end;min-height:var(--h);padding-right:calc(1.59*var(--h) - var(--edge) + 20px);padding-left:calc(220px + clamp(40px,6vw,96px))}.cover h1{padding:36px 0 40px;position:relative;z-index:1}
+header{--h:clamp(170px,21vw,330px);position:relative}.hound{position:absolute;right:0;bottom:0;width:calc(1.59*var(--h));height:var(--h);overflow:hidden}.hound>*{position:absolute;top:0;right:0;height:calc(1.55*var(--h));aspect-ratio:16/10;transform:scaleX(-1);max-width:none}.hound i{background:var(--sheet);-webkit-mask:url("/{{HOUND}}/side.webp") 0 0/100% 100%;mask:url("/{{HOUND}}/side.webp") 0 0/100% 100%}.hound img{opacity:0;transition:opacity .25s;-webkit-mask:linear-gradient(#000 45%,#0000 68%);mask:linear-gradient(#000 45%,#0000 68%)}.hound:hover img{opacity:1}
 
 .body{display:grid;grid-template-columns:220px minmax(0,780px);gap:clamp(40px,6vw,96px);padding:52px var(--edge) 96px}
 .body:not(:has(.side)){grid-template-columns:minmax(0,780px)}header:not(:has(~.body .side)) .cover{padding-left:0}main>:first-child{margin-top:0}
@@ -50,7 +50,7 @@ details{border-top:1px solid var(--line)}details:last-of-type{border-bottom:1px 
 footer{background:var(--ink);color:var(--bone);padding:20px var(--edge);font-size:16px;display:flex;flex-wrap:wrap;gap:0 28px}footer>*{line-height:44px}footer>a{text-decoration:none}footer a:hover{background:none;text-decoration:underline}
 
 @media(max-width:900px){
- .top{gap:22px}.cover{padding-left:0;gap:12px}.cover h1{padding:28px 0 26px}.hound{--h:clamp(112px,32vw,220px)}
+ .top{gap:22px}header{--h:clamp(150px,34vw,230px);overflow:hidden}.hound{right:calc(-.24*var(--h))}.cover{padding:0 calc(.5*var(--h)) calc(.7*var(--h)) 0}.cover h1{padding:24px 0 0}
  .body{display:block;padding-top:26px}
  .side{position:static;max-height:none;margin:-6px -6px 34px;padding:6px 6px 14px;border-bottom:2px solid var(--ink)}.side ul ul{display:none}.side>ul{display:flex;flex-wrap:wrap;gap:0 20px}.side a{padding:10px 0}
  h1{font-size:clamp(42px,11.5vw,72px)}h2{font-size:31px;margin-top:54px}h3{font-size:24px}
@@ -60,7 +60,7 @@ footer{background:var(--ink);color:var(--bone);padding:20px var(--edge);font-siz
 </head>
 <body>
 <a class="skip" href="#main">Skip to the text</a>
-<header><div class="bar"><a class="brand" href="/" aria-label="Errand, home"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="#f3f4f7" stroke-width="13"/><path clip-path="url(#r)" fill="#f3f4f7" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg></a><nav class="top" aria-label="Site"><a href="/demo">Demo</a><a href="/docs"{{HERE}}>Docs</a><a href="https://github.com/eshitakundu/drawer">GitHub</a></nav></div><div class="cover"><h1>{{H1}}</h1><span class="hound" aria-hidden="true"><img src="/{{HOUND}}/shape.webp" alt=""><img class="fur" src="/{{HOUND}}/sit.webp" alt=""></span></div></header>
+<header><div class="bar"><a class="brand" href="/" aria-label="Errand, home"><svg width="34" height="34" viewBox="0 0 256 256" aria-hidden="true"><clipPath id="r"><circle cx="128" cy="128" r="101"/></clipPath><circle cx="128" cy="128" r="114" fill="none" stroke="#f3f4f7" stroke-width="13"/><path clip-path="url(#r)" fill="#f3f4f7" d="M104 34L124 92C138 92 150 99 162 106L209 131C215 135 213 147 205 148L146 145C129 144 125 152 118 168C107 190 90 204 84 240L10 200C58 176 80 152 88 124C93 107 95 86 95 62Z"/></svg></a><nav class="top" aria-label="Site"><a href="/demo">Demo</a><a href="/docs"{{HERE}}>Docs</a><a href="https://github.com/eshitakundu/drawer">GitHub</a></nav></div><div class="cover"><h1>{{H1}}</h1><span class="hound" aria-hidden="true"><i></i><img src="/{{HOUND}}/side.webp" alt=""></span></div></header>
 <div class="body">{{NAV}}<main id="main">{{BODY}}</main></div>
 <footer><span>Errand is made by <a href="https://eshita.dev">Eshita Kundu</a>. Open source, MIT licence.</span><a href="/docs/report">Report a bypass</a></footer>
 </body>

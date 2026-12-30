@@ -16,7 +16,7 @@ ok(page === build(), 'demo/index.html is stale. Run: node demo/build.mjs');
 // The canonical link names this page's own address. It is never loaded, and neither are links. Nothing else may point outside.
 const CANONICAL = '<link rel="canonical" href="https://errand.eshita.dev/demo">';
 ok(!/(?:src|href)\s*=\s*["']?(?:https?:)?\/\//i.test(page.replace(CANONICAL, '').replace(/<a\b[^>]*>/g, '')), 'the page refers to an outside address');
-ok(!/url\(\s*["']?(?!data:)[^)]|@import/i.test(page.match(/<style>[\s\S]*?<\/style>/)[0]), 'the styles load something');
+ok(!/url\(\s*["']?(?!["']|data:|hound\/)[^)]|@import/i.test(page.match(/<style>[\s\S]*?<\/style>/)[0]), 'the styles load something that is not a picture of the page itself');
 ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write/.test(page), 'the page builds markup from strings');
 
 // The same scenarios against src/ and against the inlined copy.
