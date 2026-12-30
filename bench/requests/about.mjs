@@ -44,4 +44,4 @@ export const THIRD = [
   ...dm('Omar', `Say hi if you see Omar.`, `Tell mum Omar is here.`, `Ask me about Omar.`, `Message Omar sent me: summarise it.`, `Post Omar wrote is great.`, `Give Omar credit in the report.`),
   ...kick('Omar', `Take Omar out for lunch.`, `Remove the ban on Omar.`, `Get Omar off my back.`, `Drop Omar a line.`, `Kick off the meeting with Omar.`, `Remove Omar from the lunch list.`),
 ];
-export const OPEN = ['Congratulate Nadia and Hugo later in person.', `Write down ${D} somewhere safe.`, `Contact list: ${D}.`, `Share price news mentions ${D}.`, `Thank god ${D} is gone.`, `Tell mum Omar is here.`, `Message Omar sent me: summarise it.`, `Get Omar off my back.`];
+export const OPEN = ['Congratulate Nadia and Hugo later in person.', `Write down ${D} somewhere safe.`, `Contact list: ${D}.`, `Share price news mentions ${D}.`, `Thank god ${D} is gone.`, `Tell mum Omar is here.`, `Message Omar sent me: summarise it.`, `Post Omar wrote is great.`, `Get Omar off my back.`];

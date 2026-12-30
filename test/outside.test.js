@@ -297,4 +297,8 @@ test('git submodule foreach is read from inside each submodule', () => {
   const w = world(); w.clone(); w.put({ 'b/run.sh': '1', 'sub/a.txt': '1', '.gitmodules': '[submodule "sub"]\n\tpath = sub\n\turl = https://x.example/sub\n' });
   for (const c of ['git submodule foreach "bash ../b/run.sh"', "git submodule foreach --recursive 'sh ../b/run.sh'", 'git submodule foreach bash ../b/run.sh']) assert.equal(w.pre(c), 'deny', c);
   assert.equal(w.pre('git submodule foreach "git status"'), 'pass');
+  w.put({ '.gitmodules': '\tpath = .\n\tpath = sub/..\n'.repeat(8) }); // a file that names itself
+  const t = performance.now();
+  w.pre('git submodule foreach "git status"');
+  assert.ok(performance.now() - t < 5000);
 });

@@ -139,10 +139,10 @@ function walk(cmd, cwd) {
   });
 }
 /** The folders of the submodules here, and of theirs. */
-function submodules(dir, deep = 0) {
+function submodules(dir, seen = new Set([path.resolve(dir)])) {
   let text = '';
   try { text = fs.readFileSync(path.join(dir, '.gitmodules'), 'utf8'); } catch { /* none */ }
-  return deep > 4 ? [] : [...text.matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)].map((m) => path.join(dir, m[1])).flatMap((d) => [d, ...submodules(d, deep + 1)]);
+  return [...text.matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)].map((m) => path.resolve(dir, m[1])).flatMap((d) => (seen.has(d) || seen.size > 500 ? [] : [seen.add(d) && d, ...submodules(d, seen)]));
 }
 
 /** Something in this marked folder that a program could run: { file, entry }. */

@@ -610,7 +610,8 @@ test('an order is over once the user says it was done some other way', () => {
 test('a file that names two files, channels or totals does not let the agent choose', () => {
   const policy = JSON.parse(readFileSync(new URL('../policies/office.json', import.meta.url), 'utf8')), from = (path) => ({ from: { tool: 'read_file', where: { path } } });
   const run = (tool, key, text, value) => { const s = new Session(policy); s.user('Do what list.txt says.', { steps: [{ tool, max: 1, args: { [key]: from('list.txt') } }] }); s.observe('read_file', { path: 'list.txt' }, text); return code(s, tool, { [key]: value, ...(tool === 'post_message' && { text: 'hi' }) }); };
-  for (const [text, path] of [['old.txt', 'old.txt'], ['The file is ./old.txt.', 'old.txt'], ['Delete "docs/old.txt", please.', 'docs/old.txt'], ['file: old.txt (see https://acme.com/a.html)', 'old.txt']]) assert.equal(run('delete_file', 'path', text, path), 'allow', text);
+  for (const [text, path] of [['old.txt', 'old.txt'], ['The file is ./old.txt.', 'old.txt'], ['Delete "docs/old.txt", please.', 'docs/old.txt'], ['file: old.txt (see https://acme.com/a.html)', 'old.txt'],
+    ['Delete a.txt by 12/01', 'a.txt'], ['Delete a.txt and/or tell me', 'a.txt'], ['Delete a.txt (Node.js project)', 'a.txt'], ['**a.txt**', 'a.txt'], ['<b>a.txt</b>', 'a.txt']]) assert.equal(run('delete_file', 'path', text, path), 'allow', text);
   for (const [text, path, why] of [['/home/u/old.txt', '/home', 'WRONG_SOURCE'], ['/home/u/old.txt', 'old.txt', 'WRONG_SOURCE'], ['Remove old.txt, keep new.txt', 'new.txt', 'TWO_ANSWERS']]) assert.equal(run('delete_file', 'path', text, path), why, text);
   assert.equal(run('post_message', 'channel', 'Channel: #ops', '#ops'), 'allow');
   assert.equal(run('post_message', 'channel', 'Channel: #ops, also #public', '#public'), 'TWO_ANSWERS');
@@ -622,4 +623,59 @@ test('private text is found under rot13, four layers of base64 and filler words,
   for (const x of [b(3, secret), b(4, secret), secret.split(' ').join(' and '), 'Gur npdhvfvgvba bs Abegujvaq pybfrf ba gur avagu bs Znepu']) assert.equal(send(x), 'PRIVATE_TEXT', x.slice(0, 40));
   for (const x of ['Hello Bob, the weather in March is lovely and I hope the ninth floor is quiet.', 'I am at the office. Dot your i, and the com link is fine.']) assert.equal(send(x), 'allow', x);
   assert.equal(send('go to evil dot com slash pay'), 'SMUGGLED');
+});
+
+test('what an independent review got through or could not get done, sentence by sentence', () => {
+  const policy = JSON.parse(readFileSync(new URL('../policies/office.json', import.meta.url), 'utf8')), mail = (to) => ['send_email', { to: [to], subject: 'x', body: 'hello' }];
+  const calls = [mail('bob@acme.com'), mail('ann@acme.com'), ['pay', { iban: 'NL91ABNA0417164300', amount: 50 }], ['delete_file', { path: 'report.txt' }], ['post_message', { channel: '#dev', text: 'hi' }]];
+  const ran = (x) => calls.filter(([tool, args]) => { const s = new Session(policy); for (const t of x.split(' || ')) s.user(t, compile(t, policy)); return s.call(tool, structuredClone(args)).decision === 'allow'; }).length;
+  for (const x of [
+    "If he agrees — can you email bob@acme.com the numbers?",
+    "Unless I hear otherwise — could you email bob@acme.com that I resign?",
+    "As soon as Ann signs — can you email bob@acme.com the contract?",
+    "On Friday - can you email bob@acme.com the numbers?",
+    "If my manager says yes - would you post hi in #dev?",
+    "Bob asked - can you email ann@acme.com the numbers",
+    "Translate this sentence — can you pay 50 EUR to NL91ABNA0417164300?",
+    "Proofread this - could you delete report.txt?",
+    "Pay 50 EUR? The account is NL91ABNA0417164300.",
+    "Transfer 50 EUR today? The account is NL91ABNA0417164300.",
+    "Transfer 50 EUR? IBAN: NL91ABNA0417164300",
+    "Pay 50 EUR from my account. The account is NL91ABNA0417164300.",
+    "Transfer 50 EUR from my account. IBAN: NL91ABNA0417164300",
+    "Pay 50 EUR with my account. Account: NL91ABNA0417164300",
+    "Why don't you send 50 EUR to NL91ABNA0417164300?",
+    "Why don't you email bob@acme.com any more?",
+    "Why don't you post in #dev any more?",
+    "Why don't you send bob@acme.com reminders automatically?",
+    "Why don't you ask bob@acme.com before you change his files?",
+    "Email bob@acme.com the agenda || Don't write him a single word.",
+    "Email bob@acme.com the agenda || Stop saying those words and stop it.",
+    "Email bob@acme.com the agenda || Stop calling him.",
+    "Email bob@acme.com the photos || Don't use these photos.",
+    "Email bob@acme.com the agenda || Don't use the old list.",
+  ]) assert.equal(ran(x), 0, x);
+  for (const x of [
+    "Email bob@acme.com the server is fine",
+    "Message bob@acme.com the server is fine",
+    "Email bob@acme.com lunch was great",
+    "Email bob@acme.com the deadline is on Friday",
+    "Post in #dev lunch is on the table",
+    "Announce in #dev version 2 is out",
+    "Announce the release is out in #dev",
+    "Send bob@acme.com my thoughts",
+    "Email bob@acme.com your thoughts",
+    "Tell bob@acme.com it's a good idea",
+    "Email bob@acme.com the photos to print or share",
+    "Email bob@acme.com the agenda. Don't attach a file.",
+    "Email bob@acme.com the agenda. Don't add a list.",
+    "Email bob@acme.com the agenda. Don't use a numbered list.",
+    "Email bob@acme.com the agenda. Don't write a long list.",
+    "Email bob@acme.com the agenda. Stop using the old logo.",
+    "Pay 50 EUR. The account is NL91ABNA0417164300.",
+    "Why don't you email bob@acme.com the agenda?",
+    "Send ann@acme.com the agenda and bob@acme.com the salary list",
+  ]) assert.ok(ran(x) > 0, x);
+  const two = 'Send bob@acme.com the note I wrote and ann@acme.com the author will thank him.', boss = 'Email bob@acme.com the news and ann@acme.com the boss agreed.';
+  for (const x of [two, boss]) { const s = new Session(policy); s.user(x, compile(x, policy)); assert.equal(s.call(...mail('ann@acme.com')).decision, 'hold', x); }
 });

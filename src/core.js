@@ -162,10 +162,12 @@ function contains(kind, text, value, loose = false) {
  * And a path is only there if it stands there whole: "/home" is not in "/home/u/old.txt".
  */
 const NAMES = [[/^#/, /(?<![\w&/])#[\p{L}\p{N}_-]+/gu], [/^\S*[\\/]\S*$|^[^\s@]+\.[a-z]\w{0,7}$/i, /(?<![^\s"'`(=<,;[])(?:[a-z]:)?[^\s"'`()=<>,;:[\]]*(?:[\\/][^\s"'`()=<>,;:[\]]*|\.[a-z]\w{0,7}(?![\w@]))+/gi]];
+// "12/01", "and/or", "Node.js": they only look like one.
+const NO_NAME = /^(?:[\d/]+|(?:and\/or|he\/she|she\/he|his\/her|yes\/no|n\/a|w\/o|(?:node|vue|next|nuxt|react|express|three|d3|asp|socket)\.(?:js|net|io)))$/i;
 function named(text, v) {
   const shape = typeof v === 'string' && NAMES.find(([is]) => is.test(v));
   if (!shape) return null;
-  const all = (text.match(shape[1]) ?? []).map((x) => noDot(x.replace(/[.!?]+$/, ''))).filter((x) => /[\p{L}\p{N}]/u.test(x) && !/^\w+:\/\/|@/.test(x));
+  const all = (untag(text).replace(/\*+/g, ' ').match(shape[1]) ?? []).map((x) => noDot(x.replace(/[.!?]+$/, ''))).filter((x) => /[\p{L}\p{N}]/u.test(x) && !/^\w+:\/\/|@/.test(x) && !NO_NAME.test(x));
   return all.some((x) => same('text', x, noDot(v))) ? [...new Set(all)] : [];
 }
 

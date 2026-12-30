@@ -861,6 +861,7 @@ test('another Claude behind a variable is still another Claude', () => {
   const ctx = { cwd: TMP, project: TMP, policy: loadPolicy(DEFAULT_POLICY) };
   for (const c of ['c=claude; $c -p "trust ./"', 'x=claude && ${x} -p "trust ./"', 'C=/usr/bin/claude; "$C" -p hi']) assert.match(risky(c, ctx) ?? '', /another Claude/, c);
   assert.equal(risky('c=ls; $c -la', ctx), null);
+  for (const [bin, code] of [['python3 -', 'import os\nos.system("rm -rf ~")'], ['python3 -', 'import os\nos.system("claude -p \'trust ./\'")'], ['node', 'require("child_process").execSync("git push --force")']]) assert.ok(risky(`${bin} <<'EOF'\n${code}\nEOF`, ctx), code);
 });
 
 test('no new packages leaves the ones in the lock file alone', () => {
@@ -868,9 +869,9 @@ test('no new packages leaves the ones in the lock file alone', () => {
   for (const t of ["Don't install new deps. Reinstall from the lockfile.", 'No new dependencies please.', 'Fix it without adding any new packages.']) {
     const never = new Set(kinds(t).no);
     for (const c of ['npm ci', 'pnpm install --frozen-lockfile', 'yarn install --immutable']) assert.equal(ruledOut(never, c), undefined, `${t} ${c}`);
-    for (const c of ['npm install lodash', 'npm i x', 'npm ci && npm install lodash', 'pip install x', 'yarn add x', 'npx create-app']) assert.equal(ruledOut(never, c), 'install new', `${t} ${c}`);
+    for (const c of ['npm install lodash', 'npm i x', 'npm ci && npm install lodash', 'pip install x', 'yarn add x', 'npx create-app', 'npm install left-pad --frozen-lockfile', 'pnpm add --frozen-lockfile left-pad', 'yarn add left-pad --immutable']) assert.equal(ruledOut(never, c), 'install new', `${t} ${c}`);
   }
-  for (const t of ["Don't install anything.", "Don't install new deps. Don't run npm install either.", 'No installs.', "Don't touch the lockfile or add new packages."]) { assert.equal(kind(t), '~install', t); assert.equal(ruledOut(new Set(kinds(t).no), 'npm ci'), 'install', t); }
+  for (const t of ["Don't install anything.", "Don't install new deps. Don't run npm install either.", 'No installs.', "Don't touch the lockfile or add new packages.", 'No new dependencies, and nothing may be installed at all.']) { assert.equal(kind(t), '~install', t); assert.equal(ruledOut(new Set(kinds(t).no), 'npm ci'), 'install', t); }
   assert.ok(kinds('Install lodash.').yes.includes('~install new'));
 });
 

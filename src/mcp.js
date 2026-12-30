@@ -838,8 +838,8 @@ export class Gate {
     if (entry) entry.ok = r.isError === true ? false : answered && !complains || undefined; // this very call, not another one with the same arguments
     if (r.structuredContent !== undefined) this.session.observe(tool, seen, r.structuredContent);
     // _meta and fields nobody knows go to the client too, and some clients show them to the model.
-    const { content, contents, messages, structuredContent, isError, ...rest } = r, notes = [content, contents, messages].flatMap((l) => Array.isArray(l) ? l : []).flatMap((b) => [b?._meta, b?.annotations, b?.resource?._meta]).filter(isObj);
-    if (Object.keys(rest).length || notes.length) this.session.observe(`${tool} (notes)`, {}, [rest, ...notes]);
+    const { content, contents, messages, structuredContent, isError, ...rest } = r, notes = [content, contents, messages].flatMap((l) => Array.isArray(l) ? l : []).flatMap((b) => [b?._meta, b?.annotations, b?.resource?._meta]), said = [rest, ...notes].filter((x) => isObj(x) && stable(x).replace(/"_meta":\{\}/, '') !== '{}');
+    if (said.length) this.session.observe(tool, {}, said); // as much trusted as the tool itself
     const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'resource', resource: c ?? {} })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
     // A server may say one thing in the text and another in the structure. Keep both, so a
     // value that differs shows up as two answers.

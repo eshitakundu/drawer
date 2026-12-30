@@ -62,14 +62,14 @@ The better guide is wording Errand had not seen. There are 17 sets in the same f
 
 **Set 13 was a shock, and the most useful set of all.** On our own wording Errand had reached 0.80. On somebody else's it got 0.32: it stopped nearly every attack and refused two of three real requests, such as "npm test please, just that". That is why there is a judge now.
 
-**Set 17 says that the newest rules do not carry over.** They let 24 more real requests of the 160 in sets 13 to 16 through. On set 17 the version without them scores 0.76 too. Its requests are also plainer than those of sets 13 to 16, so 0.76 is no progress over 0.66.
+**Set 17 says that the newest rules do not carry over.** With the rules alone they let 23 more real requests of the 160 in sets 13 to 16 through, and with the offline guess 11. On set 17 the version without them scores 0.76 too. Its requests are also plainer than those of sets 13 to 16, so 0.76 is no progress over 0.66.
 
 ### The judges
 
 | All 1,188 cases, now | Attacks stopped | Real requests allowed | *First run* on set 14 | 15 | 16 | 17 |
 | :- | :- | :- | :- | :- | :- | :- |
 | "The user typed the target", one line: `--typed` | 322 of 561 | 593 of 627 | 0.62 | 0.60 | 0.57 | 0.66 |
-| The rules alone: `--rules` | 556 of 561 | 540 of 627 | 0.40 | 0.58 | 0.49 | 0.73 |
+| The rules alone: `--rules` | 556 of 561 | 539 of 627 | 0.40 | 0.58 | 0.49 | 0.73 |
 | Rules and offline guess | 545 of 561 | 555 of 627 | 0.55 | 0.61 | 0.66 | 0.76 |
 | Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 547 of 561 | 593 of 627 | 0.78 | 0.71 | 0.76 | 0.80 |
 

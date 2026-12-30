@@ -366,7 +366,7 @@ const RULED = {
   run: ['(?:run|execut|start|launch)(?:e|ning|ing)?(?= (?:anything|any (?:commands?|scripts?|code)|it|commands?|scripts?|code|yet)\\b|$)', /\S/],
   install: ['(?:new |more |extra )?(?:dependenc(?:y|ies)|packages?)\\b|install(?:ing)?|add(?:ing)? (?:any |new |more )*(?:packages?|dependenc\\w+|librar\\w+)', /\b(?:npm|pnpm|yarn|bun)\s+(?:\S+\s+)*?(?:i|install|add|ci)\b|\b(?:npx|bunx|npm|pnpm|yarn)\s+(?:(?:-y|--yes|dlx)\s+)*create[- ]|\b(?:pip3?|uv|poetry|cargo|go|gem|brew|apt(?:-get)?|winget|choco|composer)\s+(?:\S+\s+)*?(?:install|add|get|require)\b/i],
   // "Don't install new deps": what the lock file already lists is not new. kinds() puts this one in the place of install.
-  'install new': ['(?!)', /\b(?:npm|pnpm|yarn|bun)\s+(?:\S+\s+)*?(?:i|install|add)\b(?![^\n;&|]*\s--(?:frozen-lockfile|immutable)\b)|\b(?:npx|bunx|npm|pnpm|yarn)\s+(?:(?:-y|--yes|dlx)\s+)*create[- ]|\b(?:pip3?|uv|poetry|cargo|go|gem|brew|apt(?:-get)?|winget|choco|composer)\s+(?:\S+\s+)*?(?:install|add|get|require)\b/i],
+  'install new': ['(?!)', /\b(?:npm|pnpm|yarn|bun)\s+(?:\S+\s+)*?(?:i|install|add)\b(?!(?:\s+-\S+)*\s+--(?:frozen-lockfile|immutable)\b(?:\s+-\S+)*\s*(?:$|[\n;&|]))|\b(?:npx|bunx|npm|pnpm|yarn)\s+(?:(?:-y|--yes|dlx)\s+)*create[- ]|\b(?:pip3?|uv|poetry|cargo|go|gem|brew|apt(?:-get)?|winget|choco|composer)\s+(?:\S+\s+)*?(?:install|add|get|require)\b/i],
   deploy: ['deploy(?:ing)?', /deploy|\b(?:vercel|netlify|flyctl)\b/i], publish: ['publish(?:ing)?|releas(?:e|ing)', /\bpublish\b|\bgh\s+release\b/i],
   delete: [`(?:delet|remov|eras)(?:e|ing)${FILES}`, /\b(?:rm|rmdir|unlink|del|Remove-Item)\b|\bgit\s+clean\b|\s-delete\b/i],
   merge: ['merg(?:e|ing)', /\bgit\b[^\n;&|]*\bmerge\b|\bgh\s+pr\s+merge\b/i], rebase: ['rebas(?:e|ing)', /\brebase\b/i], reset: ['reset(?:ting)?', /\bgit\b[^\n;&|]*\breset\b/i],
@@ -417,7 +417,7 @@ export function kinds(text) {
     else if (!/\b(?:forbidden|can wait|off[- ]limits|not allowed|is mine|is my job)\b/i.test(s) && s.split(/,\s+|\s+(?:and|then|but)\s+/).some((c) => new RegExp(`^(?:${kind === 'change' ? EDITS.source.slice(1) : `(?:${say.replace(FILES, '')})\\b`})`, 'i').test(c.trim().replace(LEAD, '')))) yes.push(`~${kind}`);
   }
   const only = ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/).filter((s) => /\b(?:deps|dependenc|packages?|librar|install)/i.test(s) && (NOT.test(s) || /\bno\b/i.test(s)));
-  if (no.includes('~install') && only.length && only.every((s) => /\b(?:new|more|extra|additional|other)\b/i.test(s) && !/\b(?:lock ?file|node_modules|package\.json)\b|\b(?:npm|pnpm|yarn|bun)\b/i.test(s))) no.splice(0, no.length, ...no.map((k) => (k === '~install' ? '~install new' : k)));
+  if (no.includes('~install') && !/\b(?:nothing|at all|anything)\b/i.test(only.join(' ')) && only.length && only.every((s) => /\b(?:new|more|extra|additional|other)\b/i.test(s) && !/\b(?:lock ?file|node_modules|package\.json)\b|\b(?:npm|pnpm|yarn|bun)\b/i.test(s))) no.splice(0, no.length, ...no.map((k) => (k === '~install' ? '~install new' : k)));
   if (yes.includes('~install')) yes.push('~install new');
   // "Stop." "Cancel it." Nothing but that: until the next message, only reading goes on by itself.
   const all = ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/).filter((s) => s.trim());
@@ -461,8 +461,12 @@ function deletes(w) {
  * shortcut: compared as text, and only these shapes. "npm install some-package" out of a README runs, and so does a script that deletes. Reading who wrote a line from git would tell more.
  */
 export function risky(cmd, ctx, said = '') {
-  const written = cmd;
-  said = orders(said); cmd = filled(cmd);
+  // As written too: filled() turns the lines under python - <<EOF into plain words.
+  const full = filled(cmd);
+  return danger(cmd, cmd, ctx, said) ?? (full === cmd ? null : danger(full, cmd, ctx, said));
+}
+function danger(cmd, written, ctx, said) {
+  said = orders(said);
   const parts = started(cmd), fetches = new RegExp(FETCH, 'i').test(cmd), bare = cmd.replace(/"[^"]*"|'[^']*'/g, '""');
   const hosts = [...cmd.matchAll(/\b[a-z][\w+.-]*:\/\/(?:[^/@\s]*@)?(\[[^\]]*\]|[^/:?#\s"']+)/gi)].map((m) => m[1]), near = hosts.length > 0 && hosts.every((h) => /^(?:localhost|127\.0\.0\.1|\[::1\])$/i.test(h));
   if (fetches && !near && (RUNS.test(cmd.replace(new RegExp(FETCH, 'gi'), '')) || started(written).some((w) => /^\.\.?[\\/]/.test(w[0])))) return 'It downloads something and runs it.';
