@@ -12,6 +12,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk, showSource, sources } from './core.js';
 import { allTyped, judgePrompt, leftOut, onlyDetail, readJudge, unsure } from './compile.js';
+import { Saved, payeeIn } from './saved.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
@@ -63,6 +64,7 @@ export function confirms(name, t) {
  * from the person's own records, as with "ask": true. "ask": false on the argument turns that off.
  */
 const asksAccount = (name, t) => confirms(name, t) !== 'pay' ? t : { ...t, args: Object.fromEntries(Object.entries(t.args ?? {}).map(([k, a]) => [k, a.role === 'target' && ['iban', 'wallet'].includes(a.kind) && a.ask === undefined ? { ...a, ask: true } : a])) };
+const isAccount = (a) => a.role === 'target' && ['iban', 'wallet'].includes(a.kind);
 const CURRENCY = '[$€£¥₹]|\\b(?:USD|EUR|GBP|CHF|JPY|INR|CAD|AUD|CNY|SEK|NOK|DKK|PLN|BTC|ETH|SOL|USDC|USDT)\\b';
 /** What the person types to show that they read a payment: the end of the account, or else the amount. */
 function proofOf(t, args, from = {}) {
@@ -378,10 +380,12 @@ const inFull = (s) => s.replace(/\r\n?/g, '\n').replace(/\n(?:[^\S\n]*\n){3,}/g,
 
 /** The proxy without any I/O: feed it lines, it calls back with messages. */
 export class Gate {
-  constructor({ policy, requests, pins, toServer, toClient, log = () => {}, read = compile, journal, window, judge }) {
+  constructor({ policy, requests, pins, toServer, toClient, log = () => {}, read = compile, journal, window, judge, saved }) {
     policy = { ...policy, tools: Object.fromEntries(Object.entries(policy.tools).map(([k, t]) => [k, asksAccount(k, t)])) };
     for (const [k, v] of Object.entries(READS)) if (!own(policy.tools, k)) policy.tools[k] = v;
-    Object.assign(this, { policy, requests, pins, toServer, toClient, log, read, journal, window, judge });
+    Object.assign(this, { policy, requests, pins, toServer, toClient, log, read, journal, window, judge, saved });
+    // A name is left out of a payment only where the user checks the account anyway.
+    this.checksPayee = Object.entries(policy.tools).every(([k, t]) => Object.values(t.args ?? {}).every((a) => !isAccount(a) || a.ask === true && confirms(k, t) === 'pay'));
     this.session = new Session(policy);
     // Ids and progress tokens are free text too, so the server only sees our own numbers.
     this.waiting = new Map(); // our id -> { id, method, tool, args, token }
@@ -414,7 +418,7 @@ export class Gate {
   listen() {
     try {
       // A model may read the text, and that takes time. Other proxies must not wait for it, so: look, let go, read, look again.
-      for (let text; (text = this.keep(() => this.hear())) !== undefined;) this.slips.set(text, this.read(text, this.policy));
+      for (let text; (text = this.keep(() => this.hear())) !== undefined;) this.slips.set(text, this.read(this.payeeOf(text)?.text ?? text, this.policy));
       this.slips.clear();
       return null;
     } catch (e) { return `Errand cannot ${this.journal?.broken ? 'go on' : 'read what the user asked for'}: ${e.message}.`; }
@@ -439,6 +443,8 @@ export class Gate {
         }
         this.refused = false;
         this.no = undefined;
+        this.vouched = undefined;
+        this.payee = old ? undefined : this.bill(this.payeeOf(text)?.name, session.steps.slice(from));
         if (requests.store) {
           this.pages();
           requests.older = requests.older.filter((t) => !slip.revoke?.some((r) => r === '*' || r === t));
@@ -453,6 +459,38 @@ export class Gate {
       if (ran && session.steps.some((s) => !s.closed && names(ran, s.tool))) requests.gone.push([ran, session.steps.length]);
       mark = here();
     }
+  }
+
+  /** Whose bill the user says it is. Null as well if the list of saved accounts cannot be read: then they are asked as before. */
+  payeeOf(text) {
+    if (!this.saved || !this.checksPayee) return null;
+    try { return payeeIn(text, this.saved.names()); } catch (e) { this.log(`saved accounts are not used: ${e.message}`); return null; }
+  }
+
+  /** The name goes with the one account that this message takes from a file, and with no other order. */
+  bill(name, steps) {
+    const open = name ? steps.flatMap((s) => Object.entries(s.args ?? {}).filter(([k, r]) => r.from && isAccount(this.policy.tools[s.tool]?.args?.[k] ?? {})).map(([arg, r]) => ({ name, tool: s.tool, arg, source: sources(r.from).map(showSource).join(' or ') }))) : [];
+    return open.length === 1 ? open[0] : undefined;
+  }
+
+  /** The payee of this question: the user's name for them, and the accounts saved under it. */
+  payeeFor(b) {
+    const p = this.payee, { kind } = this.policy.tools[b.tool].args[b.arg];
+    if (!p || p.tool !== b.tool || p.arg !== b.arg || p.source !== b.source) return null;
+    try { return { name: p.name, kind, accounts: this.saved.under(kind, p.name) }; } catch (e) { this.log(`saved accounts are not used: ${e.message}`); return null; }
+  }
+
+  /** The account in the file against the one the user saved for this payee. True if that settled it, one way or the other. */
+  askSaved(call) {
+    const b = this.session.blank(), p = this.payeeFor(b);
+    if (p?.accounts.length !== 1) return false; // nobody by that name yet, or two of them
+    let right;
+    if (!this.kept(() => { right = this.session.supply(p.accounts[0]); })) return false;
+    if (right) {
+      this.vouched = { ...p, value: canon(p.kind, p.accounts[0]) };
+      this.toolCall(...call); // the user still sees the payment, and has nothing to type
+    } else this.notGiven(b, call, true, `The account in ${b.source} is not the one the user saved for ${p.name}.`);
+    return true;
   }
 
   /**
@@ -594,9 +632,9 @@ export class Gate {
   /** The same question in a window of Errand's own, which the client and the agent do not draw. If it does not open: the form, or a hold. */
   askWindow(call) {
     const b = this.session.blank(), t = this.policy.tools[b.tool], { kind } = t.args[b.arg], what = (ASKED[kind] ?? b.arg).replace(' (IBAN)', ''), known = Object.entries(b.known).map(([k, v]) => [k, t.args[k]?.kind === 'money' ? this.sum(v, b.known) : [v].flat().join(', ')]);
-    const q = this.question = { call }; // no id, so nothing the client sends can be the answer
+    const q = this.question = { call }, payee = this.payeeFor(b), save = payee?.accounts.length === 0 ? payee.name : undefined; // no id, so nothing the client sends can be the answer
     const stop = (typed) => { this.question = null; this.notGiven(b, call, typed); return { state: typed ? 'different' : 'stopped' }; };
-    q.end = this.window({ what, many: ASKED[kind] ? what + (what.endsWith('s') ? 'es' : 's') : 'values', iban: kind === 'iban', amount: AMOUNT.has(kind), source: b.source, does: (t.about ?? b.tool).slice(0, 200), facts: known, asked: b.request.trim().slice(-200) }, (given) => {
+    q.end = this.window({ what, many: ASKED[kind] ? what + (what.endsWith('s') ? 'es' : 's') : 'values', iban: kind === 'iban', amount: AMOUNT.has(kind), source: b.source, does: (t.about ?? b.tool).slice(0, 200), facts: known, asked: b.request.trim().slice(-200), ...(save && { save }) }, (given, keep) => {
       if (this.question !== q) return { state: 'over' };
       this.listen(); // new words from the user close the question
       if (!this.session.blank()) { stop(q.typed); return { state: 'over' }; }
@@ -607,8 +645,10 @@ export class Gate {
       if (right) {
         const sent = this.last;
         this.question = null;
+        let saved;
+        if (save && keep === true) try { this.saved.add(kind, save, given); saved = true; } catch (e) { saved = false; this.log(`not saved: ${e.message}`); }
         this.toolCall(...call, this.shown(b, call));
-        return { state: this.last > sent ? 'match' : 'noted' }; // the agent may have tried another value than the one just confirmed
+        return { state: this.last > sent ? 'match' : 'noted', ...(saved !== undefined && { saved }) }; // the agent may have tried another value than the one just confirmed
       }
       const all = whole(kind, given);
       q.typed ||= all;
@@ -668,7 +708,8 @@ export class Gate {
 
   /** The person sees the call itself, with where each value came from, and decides. A payment also takes something typed from it, because people click buttons without reading. */
   askSure({ list, key, must, same, from, order }, call) {
-    const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400), proof = must === 'pay' ? proofOf(t, args, from) : null;
+    const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400), known = must === 'pay' && this.vouched ? Object.keys(args).find((k) => isAccount(t.args?.[k] ?? {}) && canon(this.vouched.kind, args[k]) === this.vouched.value) : undefined, proof = must === 'pay' && known === undefined ? proofOf(t, args, from) : null;
+    if (known !== undefined) from = { ...from, [known]: `your saved accounts: ${this.vouched.name}` };
     const facts = Object.entries(args).filter(([, v]) => v !== null && v !== '').map(([k, v]) => {
       const { kind, role } = t.args?.[k] ?? {}, text = kind === 'money' && typeof v !== 'object' ? this.sum(v, args) : typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v);
       return [kind === 'iban' ? 'account' : k, kind === 'iban' ? text.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : inFull(text), from[k] ?? null, role !== 'target']; // the last one: the agent's own words, which nothing was checked against
@@ -721,13 +762,13 @@ export class Gate {
     return Object.entries(args ?? {}).every(([k, v]) => v === null || v === '' || k === b?.arg || own(b?.known ?? {}, k));
   }
 
-  notGiven(q, call, typed) {
+  notGiven(q, call, typed, why) {
     this.kept(() => { this.refused = true; }); // one no is enough: the agent cannot bring the form back until the user writes again
     // Facts and no orders: Claude treats an order in a tool result as an injection, and says so. Told only "not confirmed", it
     // asked the user to reply "yes, pay" with the account from the false invoice in it.
     const what = q && (ASKED[this.policy.tools[q.tool].args[q.arg].kind] ?? q.arg);
     if (!q) return this.held(call[0], call[1].name, 'The user did not confirm it.');
-    this.held(call[0], call[1].name, typed ? `The ${what} in ${q.source} does not match the one the user has in their own records.` : `The user was asked for the ${what} from their own records and did not confirm the one in ${q.source}.`,
+    this.held(call[0], call[1].name, why ?? (typed ? `The ${what} in ${q.source} does not match the one the user has in their own records.` : `The user was asked for the ${what} from their own records and did not confirm the one in ${q.source}.`),
       `${q.source} may be false. A false ${what} in a file or message is a common fraud, and the user can only rule it out by asking the person or company through a contact they already had.`);
   }
 
@@ -767,6 +808,7 @@ export class Gate {
     if (d.decision !== 'allow') {
       if (d.code === 'NOT_ON_SLIP' && this.requests.gone?.some(([name]) => name === this.requests.calls.get(meta?.[USE]))) d.reason = `The record of what this server did is lost or cut, and Claude Code saw a call to "${tool}" end after the user asked for it. It may have run.`;
       else if (d.code === 'NOT_ON_SLIP' && this.requests.older?.includes(tool)) d.reason += ' What the user asked for before this server was started does not count here.';
+      if (d.code === 'ASK_PERSON' && !this.question && !this.refused && this.session.blank() && this.askSaved([m, params, meta])) return;
       if (d.code === 'ASK_PERSON' && (this.window || this.canAsk) && !this.question && !this.refused && this.session.blank()) return this[this.window ? 'askWindow' : 'askPerson']([m, params, meta]);
       if (d.code === 'ASK_PERSON' && !this.window && !this.canAsk) return this.held(m, tool, d.reason, 'It needs the option --window, or a client with forms. The user can set that up.');
       return this.held(m, tool, d.reason);
@@ -940,10 +982,10 @@ export function runMcp({ policyFile, requestFile, claudeSession, state = stateDi
       setTimeout(() => child.kill('SIGKILL'), 10_000).unref();
     };
     const send = (s) => (m) => { if (s.writable) s.write(JSON.stringify(m) + '\n'); };
-    const gate = new Gate({ policy, requests, pins, journal, log, ...(window && { window: (q, answer, failed) => (window === true ? askInWindow : window)(q, safe(answer), safe(failed)) }), ...(reader && { read: withReader(reader, log) }), ...(judge && { judge: withJudge(judge, log) }), toServer: send(child.stdin), toClient: send(process.stdout) });
+    const gate = new Gate({ policy, requests, pins, journal, log, ...(claudeSession && { saved: new Saved(privateDir(state)) }), ...(window && { window: (q, answer, failed) => (window === true ? askInWindow : window)(q, safe(answer), safe(failed)) }), ...(reader && { read: withReader(reader, log) }), ...(judge && { judge: withJudge(judge, log) }), toServer: send(child.stdin), toClient: send(process.stdout) });
     try { introduce(journal, policy, requests); } catch (e) { log(`"errand left" will not show this: ${e.message}`); }
     // A bug while checking must never become a forwarded call or a silent one.
-    const safe = (f) => (l) => { try { return f(l); } catch (e) { log(`stopping: ${e.stack}`); stop(); resolve(1); } };
+    const safe = (f) => (...l) => { try { return f(...l); } catch (e) { log(`stopping: ${e.stack}`); stop(); resolve(1); } };
     const tooLong = () => { log('stopping: a message is too long'); stop(); resolve(1); };
     lines(process.stdin, safe((l) => gate.fromClient(l)), tooLong);
     lines(child.stdout, safe((l) => gate.fromServer(l)), tooLong);

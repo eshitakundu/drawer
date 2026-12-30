@@ -200,6 +200,6 @@ export function uninstall({ dryRun = false, print = console.log } = {}) {
   }
   if (there) remove(program); // after the settings, for the same reason
   print(`Done:\n${steps.map((s) => `  - ${s}`).join('\n')}`);
-  if (fs.existsSync(stateDir())) print(`Still there, with your prompts and what Claude read: ${stateDir()}. Delete it if you do not need it.`);
+  if (fs.existsSync(stateDir())) print(`Still there, with your prompts, what Claude read and the accounts you saved: ${stateDir()}. Delete it if you do not need it.`);
   return 0;
 }

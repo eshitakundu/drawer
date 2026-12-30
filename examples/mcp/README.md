@@ -109,7 +109,7 @@ Errand shows you every payment and every deletion that your request covers, befo
 
 ![Errand's window. Left: a payment to an account from a file. The account is hidden, and the user types the one they have. Right: a deletion, with the buttons Keep it and Delete it](../../docs/before.png)
 
-- **For a payment to an account from a file** you type the whole account, from your own records. The one in the file stays hidden, because a false one can end in the same characters. This is [the question below](#ask-the-user-for-a-value), and `"ask": false` on that argument turns it off.
+- **For a payment to an account from a file** you type the whole account, from your own records. The one in the file stays hidden, because a false one can end in the same characters. This is [the question below](#ask-the-user-for-a-value), and `"ask": false` on that argument turns it off. With `--claude-session` the window can [remember the account for that payee](../../docs/HOW-IT-WORKS.md#accounts-you-typed-before).
 - **For a payment to an account you typed in your request** you type its last 4 characters. If the tool has no account, you type the amount. A button alone is too easy to press.
 - **What your agent wrote itself**, such as a note, stands below that, marked as not checked. After you typed a whole account, a payment with a note is shown once more with it. "EUR only in the file" next to an amount means that the call itself names no currency.
 - **For a deletion** you press a button. Each file or event is asked about by itself.

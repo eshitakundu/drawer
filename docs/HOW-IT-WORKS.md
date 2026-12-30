@@ -307,6 +307,21 @@ If an invoice itself names the wrong account, and the user said to pay that invo
 - Your screen has to be one the agent cannot draw, read or fill in. The MCP proxy opens [a window of its own](../src/window.js) with `--window`, and otherwise uses the form of the client, if the client has one ([elicitation](https://modelcontextprotocol.io/specification/2025-11-25/client/elicitation)). In the hook, and in clients without it, the action stays held until the user writes a new order with the account in it.
 - `policies/office-own-records.json` turns it on for addresses and amounts too, and [the MCP example](../examples/mcp/README.md#ask-the-user-for-a-value) shows how. A value from a source marked `trusted`, such as the user's address book, is not asked for. `node bench/own-records/run.mjs` shows what follows from each kind of answer. Its users are scripted, so it says nothing yet about real people.
 
+#### Accounts you typed before
+
+"Pay the Acme invoice in inv.txt." The first time, the window asks for the account and has a box, not ticked: *Remember it for Acme*. After that:
+
+| The account in the file | What happens |
+| :- | :- |
+| Is the one saved for Acme | The window shows the payment, and one click pays it |
+| Is another one | The call is stopped, and the agent is told that it differs. The saved account is not shown to the agent |
+| Nothing or two different accounts are saved for Acme | You type it, as before |
+
+- The name has to be in your own words, next to the bill: "the Acme invoice", "Acme's bill", "pay Acme the invoice" or "the invoice from Acme", in a file you name. A name that only the file mentions does not count. Two named bills in one message are not read.
+- Only accounts and wallets, and only what you typed in Errand's window and matched. An amount is never saved, so look at it before you click.
+- It works with `--claude-session` only. There the hook refuses edits to the list, which is `saved.json` in Errand's folder of records. It goes by the text of a command, so a script that hides the path can get past it. **A false account in that list would be trusted from then on.** The window shows the account each time.
+- If a payee really has a new account, remove the old entry from `saved.json` yourself. A damaged list is not used and not written over.
+
 The idea is older than AI agents: [link checks where people retype the site they mean](https://www.usenix.org/conference/usenixsecurity25/presentation/lain) and [Web Wallet](https://dl.acm.org/doi/abs/10.1145/1143120.1143133) did it against phishing.
 
 ## MCP proxy

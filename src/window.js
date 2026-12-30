@@ -21,7 +21,7 @@ export function openBrowser(url) {
 }
 
 /**
- * `answer(value)` gets a string, or null for "not sure" and for a closed window, and returns { state, again }.
+ * `answer(value, save)` gets a string, or null for "not sure" and for a closed window, and returns { state, again }. `save` is true if the person ticked the box.
  * `live()` turns it into the view of what is left: it gives the page what to show, again and again.
  * `failed()` is called if nothing opened the page in time. Returns a function that ends it.
  */
@@ -52,10 +52,10 @@ export function askInWindow(question, answer, failed, { open = openBrowser, wait
     if (req.method !== 'POST' || req.url !== '/answer' || req.headers.origin !== `http://${host}`) return say(403);
     let body = '';
     req.setEncoding('utf8').on('data', (d) => { body += d; if (body.length > 4000) req.destroy(); }).on('end', () => {
-      let value;
-      try { ({ value } = JSON.parse(body)); } catch { return say(400); }
+      let value, save;
+      try { ({ value, save } = JSON.parse(body)); } catch { return say(400); }
       if (over || !(value === null || typeof value === 'string')) return say(400);
-      const r = answer(value) ?? { state: 'over' };
+      const r = answer(value, save === true) ?? { state: 'over' };
       say(200, JSON.stringify(r), { 'content-type': 'application/json' });
       if (!r.again) end();
     });

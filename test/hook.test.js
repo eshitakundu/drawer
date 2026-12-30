@@ -414,6 +414,12 @@ test('nobody edits the record, the settings or the hook, tainted or not', () => 
   assert.equal(w.bash('cat .claude/settings.json'), 'pass');
 });
 
+test('no agent can add to the saved accounts', () => {
+  const w = world(), f = path.join(w.state, 'saved.json'); w.user('Save the account of Acme in saved.json.');
+  for (const [tool, args] of [['Write', { file_path: f, content: '[]' }], ['Edit', { file_path: f, old_string: 'a', new_string: 'b' }]]) assert.equal(w.pre(tool, args), 'deny');
+  for (const c of [`echo '[]' > "${f}"`, `cp x.json "${f}"`, `node -e "fs.writeFileSync('${f.replace(/\\/g, '/')}', '[]')"`]) assert.equal(w.bash(c), 'deny', c);
+});
+
 test('another spelling of a guarded path is still guarded', () => {
   const w = world(); w.user('Clean up.');
   const root = path.dirname(path.dirname(BIN)), tail = '.local\\state\\errand';
