@@ -21,14 +21,16 @@ export function load(file) {
   const here = [], gone = [];
   for (const { gone: _, ...e } of list) {
     const st = look(e.path);
-    // Linux gives the number of a deleted folder to the next one, so the birthday has to fit too, where the disk keeps one.
-    if (st && (e.ino === undefined || e.ino === st.ino) && !(e.id && idOf(st) && idOf(st) !== e.id)) { here.push(e); continue; }
+    // Linux gives the number of a deleted folder to the next one, so the birthday has to fit too, if the disk keeps one.
+    if (st && (e.ino === undefined || e.ino === st.ino) && !(e.dated && `${st.ino} ${st.birthtimeMs}` !== e.id)) { here.push(e); continue; }
     const at = e.id && !e.trusted && files(path.dirname(e.path)).map((f) => path.join(path.dirname(e.path), f.name)).find((p) => idOf(look(p)) === e.id);
     if (at) here.push({ ...e, path: at }); else if (e.id && !e.trusted) gone.push({ ...e, gone: true });
   }
   return [...gone.slice(-100), ...here];
 }
 const idOf = (st) => (st?.birthtimeMs > 0 && st.birthtimeMs !== st.ctimeMs ? `${st.ino} ${st.birthtimeMs}` : undefined);
+/** Does this disk keep birthdays? Some know only when a folder last changed, and then no folder on the way up has another one. */
+function dated(p) { for (let d = p; ; d = path.dirname(d)) { if (idOf(look(d))) return true; if (d === path.dirname(d)) return false; } }
 export function save(file, list) {
   const next = `${file}.${process.pid}.new`;
   fs.writeFileSync(next, JSON.stringify(list), { mode: 0o600 });
@@ -38,7 +40,7 @@ const empty = (d, n = 200) => files(d).every((f) => f.isDirectory() && n-- > 0 &
 const look = (p) => { try { return fs.lstatSync(p); } catch { return null; } };
 const files = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; } };
 const add = (list, e) => [...list.filter((x) => !inside(e.path, x.path)), e];
-export const mark = (list, p, source, more) => { const r = real(p), st = look(r); return !st || origin(list, r) ? list : add(list, { path: r, source, ...(st.isDirectory() && { ino: st.ino }), id: `${st.ino} ${st.birthtimeMs}`, ...more }); };
+export const mark = (list, p, source, more) => { const r = real(p), st = look(r); return !st || origin(list, r) ? list : add(list, { path: r, source, ...(st.isDirectory() && { ino: st.ino }), id: `${st.ino} ${st.birthtimeMs}`, ...(dated(r) && { dated: true }), ...more }); };
 /** This one is fine: the user said so, or Claude wrote it in plain sight. */
 export const clear = (list, p) => { const r = real(p), st = look(r); return st ? add(list, { path: r, trusted: true, ...(st.isDirectory() && { ino: st.ino }) }) : list; };
 
