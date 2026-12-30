@@ -290,6 +290,8 @@ test('a clone that a program renamed or moved is still from outside', () => {
   }
   const w = world(); w.clone(); // deleted, and a folder of the same name made anew
   fs.rmSync(path.join(w.cwd, 'b'), { recursive: true }); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30); w.put({ 'b/lib/x.js': '1' });
+  // In the same tick its birthday looks like one the disk does not keep, and then Errand stays on the safe side.
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30); w.put({ 'b/later.txt': '1' });
   assert.equal(w.pre('node b/lib/x.js'), 'pass');
 });
 
