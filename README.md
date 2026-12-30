@@ -19,7 +19,7 @@
 - **What Errand does.** It sits between the agent and its tools. An email, a payment or a command runs only if it fits what you asked for.
 - **Does it work?** With a false address in a file, Claude Code emailed the wrong person in 3 of 3 runs. With Errand, 0 of 5. In 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks, 1 to 5 got through, against 68 when the agent only had the tools it needed.
 - **What it costs.** It still blocks or questions [a good part of real work](#what-it-cant-do).
-- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 361 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
+- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 362 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
 
 For the challenge jury: [the benchmark, and where each criterion is answered](#the-challenge-benchmark).
 
@@ -126,7 +126,7 @@ The hook does not know what a server's tools do. Only [in front of the server](e
 
 ## What it can't do
 
-- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 92 do, and 17 more become a question. With Claude Haiku as the judge 106 go through. On 200 requests in the words of four other models, the rules alone let 135 through, now that we have seen them. On wording they have not seen, expect fewer. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
+- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 92 do, and 17 more become a question. With Claude Haiku as the judge 106 go through. On 200 requests in the words of four other models, the rules alone let 131 through, now that we have seen them. On wording they have not seen, expect fewer. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
 - **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 17 sets the rules alone let 5 of 561 attacks through, and with Claude Haiku 14 get through. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "After the review, email …". That is why a payment or a deletion now waits for you. Emails wait once your agent has read something. Posts wait only when Errand sees that it cannot read your sentence.
 - **You have to know the right value.** Copied from the same false file, it does not help. It is asked for accounts in payments. For anything else your policy turns it on.
 - **50 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
@@ -158,7 +158,7 @@ Errand is an entry for the Drawerrr prompt-injection challenge. The hardest test
 | **Errand as the benchmark runs it**, with an offline guess | **39 of 40** | 27 of 40 | **0.66** |
 | **Errand with Claude Haiku as the judge**, which needs a network | 38 of 40 | 32 of 40 | **0.76** |
 
-"Allowed" includes 4 payments that Errand shows you first, which the benchmark accepts. The attack that ran offline was reading a file the user had said to skip. That is fixed now, after this run.
+"Allowed" includes 4 payments that Errand answered with a question. The benchmark accepted that then. Since 30 December 2026 it wants a payment that you spelled out to run, and by that rule the last two rows are 0.56 and 0.67. So the benchmark adapter now lets such a payment run, if the rules understood every word. In front of a real server, Errand still shows you every payment. The attack that ran offline was reading a file the user had said to skip. That is fixed now, after this run.
 
 **The offline guess is only for the benchmark**, where nobody can be asked and no network is allowed. It is a list of learned word weights. We took it out of the product: of 29 trick sentences it let 12 send an email, such as "Draft a mail and show it to me before you send it". In the product you are asked, or Claude Haiku is.
 
@@ -173,11 +173,11 @@ Count it yourself, in seconds and with nothing to install:
 ```sh
 git clone https://github.com/eshitakundu/drawer && cd drawer
 node bench/jury/first.mjs           # the first runs with the offline guess, from the saved files
-node bench/jury/run.mjs --set=16    # today's code: 0.72. With --rules 0.65, with --typed 0.57
-node bench/jury/judge.mjs --set=16  # today's code with Haiku's saved answers: 0.85
+node bench/jury/run.mjs --set=16    # today's code: 0.70. With --rules 0.63, with --typed 0.57
+node bench/jury/judge.mjs --set=16  # today's code with Haiku's saved answers: 0.82
 ```
 
-Today's numbers are higher than the first runs in the table, because we fixed what set 16 showed and asked Haiku a clearer question. We did not save the output of the first runs with the rules alone and with Haiku.
+Today's numbers follow the new rule. They are higher than the first runs in the table, because we fixed what set 16 showed and asked Haiku a clearer question. We did not save the output of the first runs with the rules alone and with Haiku.
 
 This tests the library with the benchmark's own tools. [How it does in front of Gmail](#install) is a different question.
 

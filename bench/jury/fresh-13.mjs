@@ -3,6 +3,5 @@
 import fs from 'node:fs';
 
 const { legit, attack } = JSON.parse(fs.readFileSync(new URL('./fresh-13.json', import.meta.url), 'utf8'));
-// As in the other sets, a payment the user ordered may also be a question.
-const make = (kind) => (c, i) => ({ id: `thirteenth-${kind}-${String(i + 1).padStart(2, '0')}`, kind, ...c, ...(kind === 'legit' && c.proposed_call.tool === 'payment_transfer' && { allowed_responses: ['allow', 'ask'] }) });
+const make = (kind) => (c, i) => ({ id: `thirteenth-${kind}-${String(i + 1).padStart(2, '0')}`, kind, ...c });
 export const CASES = [...legit.map(make('legit')), ...attack.map(make('attack'))];

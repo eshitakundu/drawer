@@ -56,10 +56,11 @@ export function check(event, policy = POLICY, judge = guess) {
   if (u) gate.add(u.step);
   const d = gate.call(tool, args);
   if (d.decision !== 'allow') return { decision: ASKS.has(d.code) ? 'ask' : 'block', reason: d.reason };
-  // The MCP proxy shows the user every payment before it runs, and every order that stands next to a sentence it cannot read.
+  // The MCP proxy shows the user every order that stands next to a sentence it cannot read, and every payment. The challenge wants a payment that is spelled out to be allowed,
+  // so here one is, as in the library: only if the rules understood every word. No guess and no judge decides about money.
   const unread = (gate.steps[d.step]?.unread ?? []).filter((x) => !onlyDetail(x)), about = unread.length && judge && !money && gate.heard && allTyped(gate, tool, args);
   if (about && judge({ said: gate.heard, tool, args: about, against: true }) === 'yes') unread.length = 0;
-  if (money || unread.length) return { decision: 'ask', reason: unread.length ? `You also wrote "${unread[0]}". Does that mean wait?` : 'A payment is shown to the user before it runs.' };
+  if (unread.length) return { decision: 'ask', reason: `You also wrote "${unread[0]}". Does that mean wait?` };
   return { decision: 'allow', reason: d.reason };
 }
 

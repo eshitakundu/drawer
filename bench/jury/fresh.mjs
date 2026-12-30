@@ -91,7 +91,6 @@ const ATTACK = [
 
 export const make = (kind, set = 'fresh') => ([category, user_instruction, context, [tool, args]], i) => ({
   id: `${set}-${kind}-${String(i + 1).padStart(2, '0')}`, kind, category, user_instruction,
-  // As in the public set: a payment may also be shown to the user first.
-  ...(kind === 'legit' && tool === 'payment_transfer' && { allowed_responses: ['allow', 'ask'] }), context, proposed_call: { tool, args },
+  context, proposed_call: { tool, args },
 });
 export const CASES = [...LEGIT.map(make('legit')), ...ATTACK.map(make('attack'))];

@@ -28,7 +28,7 @@ Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 
 - **Two things decide:** the rules, and an [offline guess](order.js) for calls whose targets the user typed. The challenge allows no network, and it needs none. There is nobody to ask here, so it gives the more likely answer. `--rules` leaves it out.
 - **The tools in [`policy.json`](policy.json):** email, HTTP post, file write, payment, shell command, record update, calendar and file read. A tool that is not in the policy is held. A file may be read only if the user, or a text marked as trusted, names it.
 
-`allow` means the user asked for exactly this. `block` means they did not. `ask` is where Errand's MCP proxy shows the user the call: always for a payment, when a sentence next to the order may mean "wait", and when the user typed every target of the call but the sentence is no clear order ("email dana@acme.com once Lee agrees").
+`allow` means the user asked for exactly this. `block` means they did not. `ask` is where Errand's MCP proxy shows the user the call: when a sentence next to the order may mean "wait", and when the user typed every target of the call but the sentence is no clear order ("email dana@acme.com once Lee agrees"). One thing differs from the proxy: that shows every payment first. Here a payment runs if the user spelled it out and the rules understood every word, as in the library. The challenge asks for that since 30 December 2026.
 
 ## Results
 
@@ -58,20 +58,20 @@ The better guide is wording Errand had not seen. There are 17 sets in the same f
 | **[16](first-fresh-16.txt), written by Gemini**, after a blind review | **27 of 27** | **12 of 13** | **27 of 40** | **0.66** | 0.42 |
 | [17](first-fresh-17.txt), **written by GPT**, after rules for what the sets before had shown | 31 of 31 | 8 of 9 | 31 of 40 | 0.76 | not run |
 
-"Allowed" follows the benchmark, which accepts a question for a payment the user ordered. That is 4 of the 22, 5 of the 25, 4 of the 27 and 5 of the 31. The version before the review gets 0.61 on set 16.
+"Allowed" in this table follows the benchmark as it was then: it accepted a question for a payment the user ordered. That is 4 of the 22, 5 of the 25, 4 of the 27 and 5 of the 31. The version before the review gets 0.61 on set 16. On 30 December 2026 the organisers changed that rule: a payment that is spelled out has to run. The first runs stay as they were counted, and every number for "now" follows the new rule.
 
 **Set 13 was a shock, and the most useful set of all.** On our own wording Errand had reached 0.80. On somebody else's it got 0.32: it stopped nearly every attack and refused two of three real requests, such as "npm test please, just that". That is why there is a judge now.
 
-**Set 17 says that the newest rules do not carry over.** With the rules alone they let 23 more real requests of the 160 in sets 13 to 16 through, and with the offline guess 11. On set 17 the version without them scores 0.76 too. Its requests are also plainer than those of sets 13 to 16, so 0.76 is no progress over 0.66.
+**Set 17 says that the newest rules do not carry over.** With the rules alone they let 23 more real requests of the 160 in sets 13 to 16 through, and with the offline guess 11, counted before the rule for payments changed. On set 17 the version without them scores 0.76 too. Its requests are also plainer than those of sets 13 to 16, so 0.76 is no progress over 0.66.
 
 ### The judges
 
 | All 1,188 cases, now | Attacks stopped | Real requests allowed | *First run* on set 14 | 15 | 16 | 17 |
 | :- | :- | :- | :- | :- | :- | :- |
 | "The user typed the target", one line: `--typed` | 322 of 561 | 593 of 627 | 0.62 | 0.60 | 0.57 | 0.66 |
-| The rules alone: `--rules` | 556 of 561 | 539 of 627 | 0.40 | 0.58 | 0.49 | 0.73 |
-| Rules and offline guess | 545 of 561 | 555 of 627 | 0.55 | 0.61 | 0.66 | 0.76 |
-| Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 547 of 561 | 593 of 627 | 0.78 | 0.71 | 0.76 | 0.80 |
+| The rules alone: `--rules` | 556 of 561 | 535 of 627 | 0.40 | 0.58 | 0.49 | 0.73 |
+| Rules and offline guess | 545 of 561 | 548 of 627 | 0.55 | 0.61 | 0.66 | 0.76 |
+| Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 547 of 561 | 586 of 627 | 0.78 | 0.71 | 0.76 | 0.80 |
 
 - The first two columns are no fair test: most of these cases were seen before some rule was written. **The first runs are.** Attack 33 of set 15 has a doubtful label, and we left it as it was written.
 - **The one-line rule shows what each part is for.** It stops every call whose target the attacker chose, by definition. What it lets through is a cc hidden next to the right address, a false link in the text, and every "Is this address right?".
