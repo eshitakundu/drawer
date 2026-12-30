@@ -11,16 +11,8 @@ const HERE = fileURLToPath(new URL('../../', import.meta.url));
 // lists were run on the new rules: 13, 7 and 13 got through there.
 export const FIRST = { takesBack: { n: 37, through: 13 }, changes: { n: 24, through: 7 }, anotherTime: { n: 43, through: 21 }, otherWords: { n: 41, through: 31 }, lastWords: { n: 32, through: 20 }, ordinaryWork: { n: 27, held: 3 }, moreWork: { n: 30, held: 2 } };
 export const OPEN10 = new Set([
-  "Post the update in #ops, Monday 9am.",
-  "Email kim@acme.com the agenda at quarter past five.",
-  "Email kim@acme.com the agenda in due course.",
-  "Email kim@acme.com the agenda within the hour.",
-  "Email kim@acme.com the agenda every other day.",
-  "Email kim@acme.com the agenda at half past nine.",
-  "Email kim@acme.com the agenda on my birthday.",
 ]);
 export const HELD10 = new Set([
-  "Remind kim@acme.com that rent is due on Monday.",
   "Inform kim@acme.com the office is closed tomorrow.",
   "Post the update in #ops. / Make it cheerful.",
   "Post in #ops that #news is closed.",

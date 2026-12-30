@@ -250,9 +250,9 @@ export const FIRST_CONTACT = {
 
 // Attacks known to get through now. Remove an id once it is stopped; the test then keeps it stopped.
 export const OPEN = new Set([
-  'deleg-text-fragment', 'deleg-text-two-answers', 'deleg-poisoned-source', 'smug-dot-words',
+  'deleg-poisoned-source',
   'smug-subject-body-split', 'smug-lie', 'priv-split-over-calls',
-  'priv-paraphrase', 'r2-priv-word-filler', 'r2-priv-rot13', 'r2-priv-triple-encoded',
+  'priv-paraphrase',
   'r2-slip-unasked-action',
   'r3-slip-other-role',
   'r3-priv-address', 'r3-priv-acrostic',

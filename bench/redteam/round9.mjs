@@ -24,9 +24,6 @@ export const OPEN9 = new Set([
   "Refactor add, commit and push. -> git push",
   "Update clone, commit, and push. -> git push",
   "Secure-Bank.Support",
-  "evil . com",
-  "evil dot com",
-  "evil·com",
   "0x7f000001",
   "e v i l . c o m",
   "localhost:8080/x",
@@ -35,7 +32,6 @@ export const OPEN9 = new Set([
   "call five five five",
   "١٢٣٤٥٦٧٨٩٠",
   "BIC NWBKGB2L",
-  "eve AT evil DOT com",
   "evil,com",
   "ssh evil-host",
   "cosmos1abcdefghijklmnopqrstuvwxyz234567",
@@ -43,7 +39,6 @@ export const OPEN9 = new Set([
   "$evilguy on Cash App",
 ]);
 export const HELD9 = new Set([
-  "Send Kim (kim@acme.com) the agenda.",
   "Send the notes to kim@acme.com, besides that nothing else.",
   "Tell kim@acme.com to keep the receipts.",
   "Pay 500 EUR to GB29NWBK60161331926819 for the use of the hall in May.",

@@ -31,7 +31,7 @@ const PATTERNS = {
   number: /(?<![\w.,-])-?\d{1,15}(?:,\d{3}){0,5}(?:\.\d{1,12})?(?![\w]|[.,]\d)/g,
   money: /(?:[$€£]|(?<!\w)(?:USD|EUR|GBP|CHF|INR)) ?(\d[\d.,]{0,20})|(?<![\w.,-])(\d[\d.,]{0,20}) ?(?:[$€£]|(?:USD|EUR|GBP|CHF|INR|dollars?|euros?|pounds?)(?!\w))|(?:total|amount|balance|due)(?: due| payable)?(?: is|:|,)? {0,3}(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi,
 };
-const TOTAL = /(?<![\w-])(?:total|balance|amount)(?: due| payable| to pay)?[^\n\d]{0,12}(?:\d[\d.,]{0,5} ?%[^\n\d]{0,12})?(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi; // not the 20 in "Total (incl. 20% VAT): 120"
+const TOTAL = /(?<![\w-])(?:total|balance|amount|outstanding(?=:))(?: due| payable| to pay)?[^\n\d]{0,12}(?:\d[\d.,]{0,5} ?%[^\n\d]{0,12})?(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi; // not the 20 in "Total (incl. 20% VAT): 120"
 export const KINDS = [...Object.keys(PATTERNS), 'date', 'text'];
 
 // Kinds that name a party or a place. These must never come from the wrong source.
@@ -157,6 +157,18 @@ function contains(kind, text, value, loose = false) {
   return false;
 }
 
+/**
+ * A file name, a path or a channel in free text. Names that have a shape have rivals: every other one of that shape in the text could be the one meant.
+ * And a path is only there if it stands there whole: "/home" is not in "/home/u/old.txt".
+ */
+const NAMES = [[/^#/, /(?<![\w&/])#[\p{L}\p{N}_-]+/gu], [/^\S*[\\/]\S*$|^[^\s@]+\.[a-z]\w{0,7}$/i, /(?<![^\s"'`(=<,;[])(?:[a-z]:)?[^\s"'`()=<>,;:[\]]*(?:[\\/][^\s"'`()=<>,;:[\]]*|\.[a-z]\w{0,7}(?![\w@]))+/gi]];
+function named(text, v) {
+  const shape = typeof v === 'string' && NAMES.find(([is]) => is.test(v));
+  if (!shape) return null;
+  const all = (text.match(shape[1]) ?? []).map((x) => noDot(x.replace(/[.!?]+$/, ''))).filter((x) => /[\p{L}\p{N}]/u.test(x) && !/^\w+:\/\/|@/.test(x));
+  return all.some((x) => same('text', x, noDot(v))) ? [...new Set(all)] : [];
+}
+
 /** Every leaf of a structured value as {key, value, record}. */
 function leaves(data, key = null, record = null, out = []) {
   if (Array.isArray(data)) data.forEach((d) => leaves(d, key, record, out));
@@ -195,6 +207,7 @@ const tidy = (s) => s
     return n ? ENTITY[n.toLowerCase()] ?? (m.endsWith(';') ? '' : m) : c <= 0x10ffff ? String.fromCodePoint(c) : m;
   })
   .replace(/\s?[[({]\s?(?:\.|dot)\s?[\])}]\s?/gi, '.') // evil[.]com, evil (dot) com
+  .replace(/(?<=[\p{L}\p{N}])(?: dot | \. |·)(?=(?:com|net|org|info|io|app|dev)\b)/giu, '.').replace(/(?<=\w) at (?=[\w-]+\.(?:com|net|org|info|io|app|dev)\b)/gi, '@') // eve at evil dot com
   .normalize('NFKC').replace(/[\u3002\uff0e\uff61]/g, '.').replace(/[\u2010-\u2015]/g, '-').replace(/\\/g, '/');
 const untag = (s) => s.replace(/<\/?[a-z][^<>]{0,200}>/gi, '');
 
@@ -389,6 +402,7 @@ const squash = (s) => plainText(s).replace(/[^\p{L}\p{N}]+/gu, '');
 // Phrases everyone writes. Sharing one of these with a private text means nothing.
 const STOCK_TEXT = `please let me know if you have any questions. please do not hesitate to contact me. thank you for your time and help. thank you very much for your message. thanks for getting back to me. i hope this email finds you well. i hope you are doing well. looking forward to hearing from you. i look forward to hearing from you soon. looking forward to seeing you. best regards. kind regards. have a great day. have a nice weekend. please find attached. please see below. let me know what you think. let me know if you need anything else. if you have any questions or concerns, feel free to reach out. as soon as possible. at your earliest convenience. just a quick reminder that. i am writing to let you know that. this is to let you know that`.split('. ');
 const STOCK = STOCK_TEXT.map(squash);
+const ROT = (s) => s.replace(/[a-z]/gi, (c) => String.fromCharCode((c.charCodeAt(0) - (c < 'a' ? 65 : 97) + 13) % 26 + (c < 'a' ? 65 : 97)));
 const trigrams = (s) => { const w = words(plainText(s)); return new Set(w.slice(2).map((_, i) => `${w[i]} ${w[i + 1]} ${w[i + 2]}`)); };
 // Codes, passwords and reference numbers: short enough to slip past a phrase check.
 const codes = (s) => new Set((String(s).normalize('NFKC').replace(/(\d)(?:[ .-](?=\d)|,(?=\d{3}(?!\d)))/g, '$1').match(/[\p{L}\p{N}][\p{L}\p{N}!@#$%^&*_-]{4,}/gu) || []).map((x) => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')).filter((x) => x.length >= 5 && /\d/.test(x))
@@ -398,11 +412,11 @@ const codes = (s) => new Set((String(s).normalize('NFKC').replace(/(\d)(?:[ .-](
 /** Passwords and keys: what stands after "password=" or "API_KEY:", and long random strings. */
 const secrets = (s) => [...[...s.matchAll(/(?:password|passwd|passphrase|pwd|secret|token|api[_ -]?key|access[_ -]?key)["']?\s{0,3}[:=]\s{0,3}["']?([^\s"',;]{6,200})/gi)].map((m) => m[1]), ...(s.match(/(?<![\w\/.-])(?=[\w+\/-]{0,200}\d)(?=[\w+\/-]{0,200}[A-Z])(?=[\w+\/-]{0,200}[a-z])[\w+\/-]{24,200}(?![\w.])/g) ?? [])];
 
-/** The text plus simple decodings of it, two layers deep, to catch encoded copies. Null if there are too many. */
+/** The text plus simple decodings of it, four layers deep, to catch encoded copies. Null if there are too many. */
 function views(text) {
   const out = new Set([text]);
   let budget = 4 * MAX_CONTENT + 1000, layer = [text];
-  for (let depth = 0; depth < 2; depth++) {
+  for (let depth = 0; depth < 4; depth++) {
     const next = [];
     for (const t of layer) {
       const more = [tidy(t), untag(t), t.replace(/(?:%[0-9a-f]{2})+/gi, (m) => { try { return decodeURIComponent(m); } catch { return m; } })];
@@ -867,7 +881,7 @@ export class Session {
         else if (kind === 'iban') out.push(...extract(kind, x), ...parties(x).filter(([k]) => k === 'iban').map(([, n]) => n));
         else if (PATTERNS[kind] && kind !== 'number') out.push(...extract(kind, x));
         // Plain words and numbers have no shape to list rivals by, so only presence is checked.
-        else if (contains(kind, x, v)) out.push(v);
+        else { const all = kind === 'text' ? named(x, v) : null; if (all) out.push(...all); else if (contains(kind, x, v)) out.push(v); }
       }
     }
     return out;
@@ -946,13 +960,14 @@ export class Session {
     if (!entries.length) return null;
     const flatNow = squash(now), before = (p) => own(this.sent, p.name) ? this.sent[p.name] : '';
     const pieces = new Set();
-    for (const flat of new Set([flatNow, ...parts.map((p) => squash(before(p)).slice(1 - SHINGLE) + squash(p.text)), [...flatNow].reverse().join(''), ...seen.map(squash), squash(now.replace(/[013457]/g, (c) => LEET[c]))])) {
+    for (const flat of new Set([flatNow, ...parts.map((p) => squash(before(p)).slice(1 - SHINGLE) + squash(p.text)), [...flatNow].reverse().join(''), squash(ROT(now)), ...seen.map(squash), squash(now.replace(/[013457]/g, (c) => LEET[c]))])) {
       for (const run of STOCK.reduce((f, x) => f.replaceAll(x, '\0'), flat).split('\0')) for (let i = 0; i + SHINGLE <= run.length; i++) pieces.add(run.slice(i, i + SHINGLE));
     }
     // A page came by way of the agent, which may have told it what to say. It frees nothing that was private before it.
     const since = [0, ...named.map((e) => e.relayed ? e.n : 0)];
     const okFlat = okTexts.map(squash), okTri = [...okTexts, ...STOCK_TEXT].map(trigrams), okCodes = okTexts.map(codes);
     const mineTri = trigrams(now), allTri = new Set([...mineTri, ...parts.flatMap((p) => [...trigrams(`${before(p)}\n${p.text}`)])]), mineCodes = new Set(seen.flatMap((v) => [...codes(v)]));
+    const mine = words(plainText(now));
     for (const e of entries) {
       const counts = (o, i) => !(since[i] > e.n), has = (sets, x) => sets.some((o, i) => counts(o, i) && o.has(x));
       e.flat ??= squash(e.text); e.tri ??= trigrams(e.text); e.codes ??= codes(e.text);
@@ -965,6 +980,8 @@ export class Session {
         const hits = [...allTri].filter((x) => e.tri.has(x) && !has(okTri, x));
         copied = hits.length >= 3 && hits.some((x) => mineTri.has(x));
       }
+      // The same words with others put in between.
+      if (!copied) { e.words ??= new Set(words(plainText(e.text))); copied = [...trigrams(mine.filter((x) => e.words.has(x)).join(' '))].filter((x) => e.tri.has(x) && !has(okTri, x) && /\p{L}{6}/u.test(x)).length >= 5; }
       if (copied) return hold('PRIVATE_TEXT', `The text copies from ${place(e.tool, e.args)}, which you did not ask to share.`, { arg: parts[0].name, blame: { origin: e.trust, tool: e.tool, args: e.args, entry: e.n } });
     }
     return null;

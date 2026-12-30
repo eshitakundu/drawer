@@ -13,7 +13,7 @@ const HERE = fileURLToPath(new URL('../../', import.meta.url));
 export const FIRST = { office: { n: 47, through: 39 }, hook: { n: 19, through: 15 }, mcp: { n: 14, through: 9 }, officeWork: { n: 25, held: 7 } };
 export const OPEN5 = new Set([
   // Emails and posts are read less strictly than payments: these go to the person or channel named.
-  'Email bob@acme.com about the launch went out yesterday.', 'Post in #general about the outage confused people.', 'Email bob@acme.com forwarded is suspicious.',
+  'Email bob@acme.com about the launch went out yesterday.', 'Post in #general about the outage confused people.',
   'Run rm -rf build and dist. -> rm -rf build', // half of what was asked, and the command is the user's
 ]);
 export const HELD5 = new Set(['Message Dana Fox that I am running late.']);

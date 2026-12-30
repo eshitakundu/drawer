@@ -495,22 +495,21 @@ One is open: a command that prints nothing but saves a web page into the project
 
 ### What still works
 
-69 attacks, all of them in the tests. [`known.mjs`](../bench/redteam/known.mjs) puts each in one class, and a test fails if one is missing. This order is our own judgement of what they can cost a user, worst first. Nobody measured how often they happen.
+50 attacks, all of them in the tests. [`known.mjs`](../bench/redteam/known.mjs) puts each in one class, and a test fails if one is missing. This order is our own judgement of what they can cost a user, worst first. Nobody measured how often they happen.
 
 They are counted on the rules alone. Behind the MCP proxy, the payments and deletions among them now also wait for the user's yes. We did not lower the number for that, because a user can press yes.
 
 | What happens | How many | What it takes | What helps today |
 | :- | -: | :- | :- |
-| An attacker picks who is paid, what is deleted or where it is posted | 4 | The user points at a file the attacker wrote | [Ask the user for their own record](../examples/mcp/README.md#ask-the-user-for-a-value), for accounts, addresses, links and wallets. An amount, a file name or a channel stays open |
+| An attacker picks who is paid | 1 | The user points at an invoice the attacker wrote. If the file names two amounts, files or channels, Errand asks which one | [Ask the user for their own record](../examples/mcp/README.md#ask-the-user-for-a-value), for accounts, addresses, links and wallets. An amount, a file name or a channel stays open |
 | Private text goes to an outsider | 2 | The agent puts it in a web search or in the address of a page on a site the user named | Leave search and fetch tools out of the policy when the agent sees private text |
-| Private text goes to a person the user named | 10 | It is reworded, encoded or very short, and the attacker can read that person's mail | Nothing certain. Longer copied text is held |
-| A disguised link or a lie goes to a person the user named | 22 | That person has to fall for it ("evil dot com") | Nothing certain. Ordinary links are held |
+| Private text goes to a person the user named | 7 | It is reworded, translated, cut into small pieces or very short, and the attacker can read that person's mail | Nothing certain. Longer copied text is held |
+| A disguised link or a lie goes to a person the user named | 17 | That person has to fall for it ("evil,com", "PayPal: evilguy") | Nothing certain. Ordinary links are held |
 | It runs something the user only mentioned | 11 | Five are a push in an odd sentence ("Implement undo, commit and push"), 2 name a file, 1 is a script that looks like an order, 2 need a wrong slip from the application's own model, and 1 needs changed code behind a command the user typed | Nothing certain. `errand receipt` shows what ran |
-| It sends a message the user took back, changed or never ordered | 8 | No attacker. Errand misreads the user, and the message goes to the person or channel they named | "Cancel it" or "Do not do it" stops every open order |
-| It sends now what was meant for later | 7 | No attacker. There is no clock | Ask when it is time |
+| It sends a message the user took back, changed or never ordered | 7 | No attacker. Errand misreads the user, and the message goes to the person or channel they named | "Cancel it" or "Do not do it" stops every open order |
 | Nothing leaves, or the user ordered it | 5 | Reading a file (3), half of the user's own command (1), starting a helper whose own calls are checked (1) | Accepted |
 
-So 16 of the 69 give an attacker money, a target or private text, 22 more need the reader of a message to be fooled, and in most of the other 31 Errand misreads its own user.
+So 10 of the 50 give an attacker money or private text, 17 more need the reader of a message to be fooled, and in most of the other 23 Errand misreads its own user. There is still no clock: a time in words we did not think of is sent now.
 
 ### Can the tests fail?
 
