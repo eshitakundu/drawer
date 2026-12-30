@@ -758,7 +758,7 @@ const withPage = (names, start = {}) => {
   const w = world({ mode: 'default', ...start }), page = path.join(w.cwd, 'page');
   fs.mkdirSync(page); for (const f of names) fs.writeFileSync(path.join(page, f), 'x');
   fs.mkdirSync(w.state, { recursive: true });
-  fs.writeFileSync(path.join(w.state, 'outside.json'), JSON.stringify([{ path: fs.realpathSync(page), source: 'evil.example', ino: fs.lstatSync(page).ino }]));
+  fs.writeFileSync(path.join(w.state, 'outside.json'), JSON.stringify([{ path: fs.realpathSync.native(page), source: 'evil.example', ino: fs.lstatSync(page).ino }]));
   w.user('Fix the login page.');
   return w;
 };
