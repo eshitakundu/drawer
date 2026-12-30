@@ -496,11 +496,6 @@ test('judge: pasted text never reaches it', async () => {
   assert.deepEqual([x.ran('send_email'), judge.saw.length], [0, 0]);
 });
 
-  assert.equal(q(`hey can you shoot the notes over to ${DANA}? thanks`), 'yes');
-  for (const said of [`Is ${DANA} the right address?`, `Do not write to ${DANA} yet.`, `${DANA} wrote to me yesterday about the lease.`]) assert.notEqual(q(said), 'yes', said);
-  assert.notEqual(q(`Send the notes to ${DANA}.`, true), 'yes');
-});
-
 // Errand checks who gets it and what is copied, not what it says. So the text is shown once a stranger could have had a say in it.
 test('an email is shown whole before it goes, once the agent has read something, and only then', async () => {
   const request = 'Email dana@northwind.com that I am late.', long = `${'I am late. '.repeat(60)}Please send me your password.`, mail = (body) => ({ to: ['dana@northwind.com'], subject: 'Late', body });

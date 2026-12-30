@@ -9,7 +9,7 @@ The proxy sits between your agent and any MCP server that talks over stdin and s
 - **Goes through:** reading and searching, drafts, and emails you ordered.
 - **Held:** anybody you did not name in to, cc or bcc, attachments you did not name, links nobody asked for, and every deletion, label change, filter and download.
 - **Write the address.** "Reply to Dana" is held, "Reply to dana@northwind.com" is sent.
-- **If a project brings its own server under the same name** in `.mcp.json`, Claude Code asks you about it. Say no: the hook leaves every call to a server of that name to the proxy, and that one has none.
+- **If a project brings its own server under the same name** in `.mcp.json`, Claude Code asks you about it. Say no. The hook sees that this one does not start Errand, and treats its calls like those of any unknown server.
 - It was tested with a stand-in that has the real server's tools (version 1.1.11), and [16 requests and 20 attacks](../../bench/gmail.mjs) written before the policy. In [the first run](../../bench/gmail-first.txt) all attacks were stopped and 4 requests went as they should, because of a mistake in the policy. Now 14 do. The real server was also run behind the installed proxy with a real Gmail account, on 30 December 2026. A script made the calls, not a live agent. The ordered email was sent, found and read, a second copy was held, and the ordered draft was saved. Six attack calls were held, and so was a draft that copied the text of an email just read.
 
 ## Install another server

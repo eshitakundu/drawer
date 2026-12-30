@@ -30,6 +30,8 @@ const servers = (data) => [['', data], ...Object.entries(isObj(data.projects) ? 
   const w = words(e), at = w.indexOf('--'), ours = /[\\/]bin[\\/]errand\.js$/.test(w[1] ?? '') && w[2] === 'mcp' && at > 0;
   return { name, project, of, e, own: ours ? w.slice(at + 1) : null, judge: ours && w.slice(0, at).includes('--judge'), policy: KNOWN.find((k) => w.some((x) => k.is.test(x)))?.policy, tools: `mcp__${name.replace(/[^\w-]/g, '_')}__*` };
 }));
+/** Does every server behind this tool, for the user or in the project, still start Errand? The list can be edited, or the server added anew. */
+export const fronted = (tool, project) => { try { return [places().servers, path.join(project, '.mcp.json')].flatMap((f) => servers(read(f).data)).every((x) => x.own || !tool.startsWith(x.tools.slice(0, -1))); } catch { return false; } };
 const called = (x) => `"${x.name}"${x.project ? ` (in ${x.project})` : ''}`;
 /** The hook lets every call to these through, so each server of that name must have Errand in front. */
 const guardable = (all) => all.filter((x) => x.policy && all.every((y) => y.tools !== x.tools || y.policy));

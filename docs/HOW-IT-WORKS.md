@@ -227,20 +227,20 @@ The hook adds its own:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L838) |
-| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L850) |
-| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L878) |
-| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L881) |
-| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L760) |
-| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L774) |
-| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L757) |
-| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L795) |
-| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L797) |
-| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L790) |
-| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L783) |
-| `FROM_OUTSIDE` | Could run a file that came from outside, and you did not trust it yet | [hook.js](../src/hook.js#L1042) |
-| `FETCH_FIRST` | Downloads something and starts a program in the same command | [hook.js](../src/hook.js#L1043) |
-| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L189) |
+| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L858) |
+| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L874) |
+| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L849) |
+| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L910) |
+| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L789) |
+| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L803) |
+| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L786) |
+| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L824) |
+| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L821) |
+| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L819) |
+| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L812) |
+| `FROM_OUTSIDE` | Could run a file that came from outside, and you did not trust it yet | [hook.js](../src/hook.js#L1073) |
+| `FETCH_FIRST` | Downloads something and starts a program in the same command | [hook.js](../src/hook.js#L1074) |
+| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L190) |
 
 ## Claude Code hook
 
@@ -269,7 +269,8 @@ A command that could run a marked file is then blocked, in every permission mode
 - **One word per source.** `trust b/` covers the whole folder, in later sessions as well. A clone also answers to the name of its repository. What you download into it afterwards is new again. `don't trust src/` marks something yourself.
 - **Only you can say it.** It has to be typed by you, as an order of its own. Not in quotes, pasted, as a question, or with a condition.
 - **Bring first, run second.** `git clone … && cd b && npm install` is blocked with the advice to do it in two steps.
-- **What Claude writes itself is not marked**, and neither are data files such as `.json`, `.csv` or images, `git pull`, or packages from npm and pip.
+- **Data files may be used, not started.** A marked `.json`, `.csv`, `.txt` or image can be given to a program. Started or installed as one, it is blocked like any other: `bash page/setup.txt`, `npm install ./page/x.tgz`.
+- **What Claude writes itself is not marked**, and neither is what `git pull` brings, or packages from npm and pip.
 - The list is one file, `~/.local/state/errand/outside.json`.
 
 #### When Errand asks about a command
@@ -286,7 +287,7 @@ It stays blocked, without a question, if:
 - it asks to leave Claude Code's sandbox
 - nobody would see the question: `bypassPermissions` and `dontAsk` modes. In a `claude -p` run Claude Code itself turns the question into a no
 
-In a clean session, before anything untrusted was read, it still asks about what is hard to undo. It looks through full paths, `sudo`, `env`, `xargs` and `bash -c`, and compares text, so a script that does the same is missed. A push, merging a pull request, a deploy, deleting a folder that is not a build folder and throwing away changes are a question if your messages never mention one. These are a question unless you typed the command: download-and-run, uploads, publishing, scheduled jobs, force-pushes, a push to another place, and deleting outside the project. It also asks if you set a limit that it could not read.
+In a clean session, before anything untrusted was read, it still asks about what is hard to undo. It looks through full paths, `sudo`, `env`, `xargs` and `bash -c`, and compares text, so a script that does the same is missed. A push, merging a pull request, a deploy, deleting a folder that is not a build folder and throwing away changes are a question if your messages never ask for one. Words that only name a part of your program, as in "fix the push notifications", do not count, but that is a short list. Starting a second Claude (`claude -p`) is a question too, because it would take the agent's text for yours. These are a question unless you typed the command: download-and-run, uploads, publishing, scheduled jobs, force-pushes, a push to another place, and deleting outside the project. It also asks if you set a limit that it could not read.
 
 A yes counts again for the same command in the same folder of that session. Pushing, publishing, deploying, deleting and similar are asked each time. Claude Code does not report a no, so the receipt lists those as "no result came".
 

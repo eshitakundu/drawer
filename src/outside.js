@@ -103,8 +103,8 @@ function filled(cmd) {
 const named = (text, dir) => [...new Set([...(simple(text)?.flat() ?? []), ...text.split(/[\s"'`=<>;|&(),]+/)].flatMap((t) => [t, ...t.slice(t.indexOf('=') + 1).split(/(?<=[^=]{2}):/)]))]
   .map((t) => t.replace(/[*?[{$][^]*$/, '')).filter((t) => t && !/^-|^\w{2,}:\/\//.test(t) && !FAR(t)).map((t) => to(dir, t));
 
-/** Every path a command names. */
-export const mentioned = (cmd, cwd) => walk(filled(cmd), cwd).flatMap(({ w, dir }) => named(w.join(' '), dir));
+/** The programs of a command, each with every path it names. */
+export const mentioned = (cmd, cwd) => walk(filled(cmd), cwd).map(({ w, dir, name }) => ({ name, paths: named(w.join(' '), dir), last: to(dir, w.at(-1)) }));
 /** The parts of a command, each with the folder it runs in. */
 function walk(cmd, cwd) {
   let dir = cwd;
@@ -136,6 +136,18 @@ function beside(list, dir) {
   return null;
 }
 
+const READS_CODE = /^(?:(?:ba|z|da|k|fi)?sh|pwsh|powershell|source|\.|python[\d.]*|py|node|deno|bun|perl|ruby|php)$/;
+/** The files this part starts or installs, whatever they are called: bash page/setup.txt, npm install ./page/x.tgz, awk -f page/x.txt. */
+function starting({ w, dir, name }, all) {
+  const args = w.slice(1), plain = args.filter((x) => !x.startsWith('-')), given = [w[0]];
+  if (READS_CODE.test(name)) given.push(...(plain.length ? [plain[0]] : all.flatMap((p) => p.w.slice(1)))); // no file: it reads what the parts before it print
+  if (/^(?:npm|npx|pnpm|pnpx|yarn|bunx?|pip[\d.]*|pipx|uvx?)$/.test(name)) given.push(...plain.filter((x) => /\.(?:t?gz|tar|zip|whl|bz2|xz)$/i.test(x)));
+  if (/^(?:[gmn]?awk|sed|g?make|docker|podman)$/.test(name)) given.push(...args.flatMap((x, i) => /^(?:-f|--file)$/.test(x) ? [args[i + 1] ?? ''] : /^(?:-f|--file=)./.test(x) ? [x.replace(/^(?:-f|--file=)/, '')] : []));
+  if (/^(?:vim?|nvim)$/.test(name)) given.push(...args.filter((x, i) => args[i - 1] === '-S'));
+  if (name === 'git') given.push(...args.filter((x, i) => args[i - 1] === '-c').flatMap((x) => x.split(/[\s=!]+/)));
+  return given.filter(Boolean).map((x) => to(dir, x));
+}
+
 /**
  * Could this command run a file from outside? { file, entry }, or null.
  * shortcut: it sees what a command names and what lies in its folder, not what your own code imports from elsewhere or what an "npm run" script
@@ -144,10 +156,17 @@ function beside(list, dir) {
 export function wouldRun(list, cmd, cwd) {
   if (!list.some((e) => !e.trusted)) return null;
   cmd = filled(cmd);
-  const piped = !simple(cmd) || /\|(?!\|)|(?:^|\s)\w+=\S/.test(cmd), parts = walk(cmd, cwd);
+  const piped = !simple(cmd) || /\|(?!\|)|(?:^|\s)\w+=\S/.test(cmd), parts = walk(cmd, cwd), copied = [];
   for (const { w, dir, name } of parts) {
+    for (const p of starting({ w, dir, name }, parts)) {
+      if (look(p)?.isFile() && origin(list, p)) return { file: p, entry: origin(list, p) };
+      const copy = copied.find((c) => inside(c.to, p));
+      if (copy) return copy;
+    }
+    // cp page/x src/y && bash src/y: the copy is marked only when the whole command is over.
+    if (/^(?:cp|mv|ln|copy|move|copy-item|move-item|rsync|install)$/.test(name)) for (const x of w.slice(1, -1)) { const file = to(dir, x), entry = look(file) && origin(list, file); if (entry) copied.push({ file, entry, to: to(dir, w.at(-1)) }); }
     const text = w.join(' '), git = name === 'git' && origin(list, dir); // an unpacked folder can bring a .git that starts programs; a clone cannot
-    if (IDLE.has(name) && !(git && !git.clone) && !(name === 'find' && /\s-(?:exec|ok)/.test(text))) continue;
+    if (IDLE.has(name) && !(git && !git.clone) && !(name === 'git' && /=\s*!/.test(text)) && !(name === 'find' && /\s-(?:exec|ok)/.test(text))) continue;
     for (const p of [to(dir, w[0]), ...named(piped ? cmd : text, dir)]) {
       const entry = look(p) && origin(list, p);
       if (!entry && !(look(p)?.isDirectory() && p !== path.resolve(dir))) continue;

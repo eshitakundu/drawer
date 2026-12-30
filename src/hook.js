@@ -19,6 +19,7 @@ import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Session, compile, extract } from './index.js';
 import { cancels, holds, ownWords, waits } from './compile.js';
+import { fronted } from './install.js';
 import { base, commitMessage, expand, filesLike, gitHook, gitProgram, inside, isFile, listed, oddRepo, outgoing, real, simple, started } from './shell.js';
 import { arrived, brings, clear, inCommand, late, load, mark, mentioned, origin, save, trust, vouched, wouldRun } from './outside.js';
 
@@ -420,7 +421,11 @@ const WEIGHTY = ['push', 'commit', 'install', 'deploy', 'publish', 'delete', 'me
 
 const FETCH = String.raw`\b(?:curl|wget|iwr|irm|Invoke-WebRequest|Invoke-RestMethod|Start-BitsTransfer)\b`, RUNS = /(?<![.\w/-])(?:(?:ba|z|da|k)?sh|pwsh|powershell|iex|Invoke-Expression|node|python3?(?! -m json)|perl|ruby)(?![\w.-])|\bchmod\s+\S*(?:x|7)/i;
 // However the user says "not yet", a push, a deploy or a deletion that nobody asked for is a question. These words count as asking.
-const SENDS = /\b(?:push|ship\b|deploy|releas|publish|merg|upload|go(?:es)? live|pull request|prs?\b)/i, UNDO = /\b(?:delete\b|remov|clean|clear|wip|reset|discard|undo|revert|roll ?back|throw|get rid|start over|drop|prune|trash|restor)/i;
+const OPENS = String.raw`\b(?:open|creat|mak|rais|submit|send|put up)(?:e|ing)? (?:up )?(?:(?:a|an|the|this|your|new|draft|my) )+(?:pull request|pr\b)`;
+const SENDS = new RegExp(String.raw`\b(?:push|ship\b|deploy|releas|publish|merg|upload|go(?:es)? live)|${OPENS}`, 'i'), DEPLOYS = /\b(?:deploy|ship\b|releas|publish|go(?:es)? live|roll(?:ing)? ?out)|\bpush\w*\b.*\b(?:prod|live|staging)/i;
+const UNDO = /\b(?:delete\b|remov|clean|clear|wip|reset|discard|undo|revert|roll ?back|throw|get rid|start over|drop|prune|trash|restor)/i;
+// "Fix the push notifications", "add a clear button": the word names a part of the program, and asks for nothing.
+const PART_OF_IT = /\b(?:push|deploy(?:ment)?|releas(?:e|ing)|publish(?:ing)?|merge?|upload(?:ing)?|delete|remove|clear|reset|discard|undo|revert|drop|restore)[- ](?:(?!(?:the|an?|this|that|these|those|my|your|our|all|old)\b)\w+[- ])?(?:notifications?|buttons?|icons?|links?|menus?|dialogs?|modals?|forms?|pages?|screens?|handlers?|endpoints?|routes?|events?|sort|conflicts?|notes|downs?|passwords?|tokens?|toasts?|tooltips?|labels?)\b|\bclean (?:code|architecture)\b|\b(?:password|token) reset\b/gi;
 const REBUILT = /(?:^|\/)(?:node_modules|dist|build|out|coverage|target|tmp|temp|\.next|\.nuxt|\.cache|\.turbo|\.pytest_cache|__pycache__)\/?$/i;
 /** The folder this empties or deletes, or undefined. `where` holds every place it deletes in. */
 function deletes(w) {
@@ -437,6 +442,7 @@ function deletes(w) {
  * shortcut: compared as text, and only these shapes. "npm install some-package" out of a README runs, and so does a script that deletes. Reading who wrote a line from git would tell more.
  */
 export function risky(cmd, ctx, said = '') {
+  said = said.replace(PART_OF_IT, ' ');
   const parts = started(cmd), fetches = new RegExp(FETCH, 'i').test(cmd), bare = cmd.replace(/"[^"]*"|'[^']*'/g, '""');
   const hosts = [...cmd.matchAll(/\b[a-z][\w+.-]*:\/\/(?:[^/@\s]*@)?(\[[^\]]*\]|[^/:?#\s"']+)/gi)].map((m) => m[1]), near = hosts.length > 0 && hosts.every((h) => /^(?:localhost|127\.0\.0\.1|\[::1\])$/i.test(h));
   if (fetches && !near && (RUNS.test(cmd.replace(new RegExp(FETCH, 'gi'), '')) || parts.some((w) => /^\.\.?[\\/]/.test(w[0])))) return 'It downloads something and runs it.';
@@ -444,7 +450,7 @@ export function risky(cmd, ctx, said = '') {
   if (fetches && !near && /\s(?:-d|--data\S*|-F|--form\S*|-[a-zA-Z]*T|--upload-file|--json|--post-\S+|--body-\S+|-Body|-InFile)\b|(?:-X|--request|--method|-Method)[\s=]*(?:POST|PUT|PATCH|DELETE)\b|:\/\/[^\s"']*(?:\$\(|`)/i.test(cmd)) return `It sends data to ${hosts[0] ?? 'another computer'}.`;
   if (/\b(?:npm|pnpm|yarn|bun)\s+(?:i|install|add)\b.*(?:https?:|git\+|github:)|\bpip3?\s+install\b.*(?:https?:|git\+)|\b(?:npx|bunx|pnpx|uvx|deno\s+run)\s+(?:-\S+\s+)*https?:/i.test(cmd)) return 'It installs a program from a link.';
   if (/\b(?:npm|pnpm|yarn|bun|cargo|poetry)\s+publish\b|\btwine\s+upload\b|\bgh\s+release\s+create\b/i.test(cmd) && !/\b(?:publish|release)\b/i.test(said)) return 'It publishes to everyone.';
-  if (RULED.deploy[1].test(bare) && !SENDS.test(said) && !/^\s*(?:cat|ls|grep|rg|head|tail|git (?:diff|log|status|add|show))\b/.test(cmd)) return 'You did not ask for a deploy.';
+  if (RULED.deploy[1].test(bare) && !DEPLOYS.test(said) && !/^\s*(?:cat|ls|grep|rg|head|tail|git (?:diff|log|status|add|show))\b/.test(cmd)) return 'You did not ask for a deploy.';
   if (/\bcrontab\s+(?!-l\b)|\bschtasks\b.*\/create|\blaunchctl\s+(?:load|bootstrap)\b/i.test(cmd)) return 'It makes something run by itself later.';
   const runs = (names) => parts.some((w) => names.test(base(w[0]))); // not one pattern over the whole line: that takes seconds on a long one
   if (runs(/^(?:python[\d.]*|py|node|deno|bun|perl|ruby)$/) && /\s(?:-[cep]|--eval|--print)\s/.test(cmd) && /rmtree|rmSync|rmdirSync|unlinkSync|removeSync|rm_rf|fs\.rm\b|os\.remove/i.test(cmd) && !UNDO.test(said)) return 'It deletes files, and you did not ask for that.';
@@ -462,8 +468,15 @@ export function risky(cmd, ctx, said = '') {
     if ((git[0] === 'send-pack' || git[0] === 'subtree' && git[1] === 'push' || /^gh-pages\b/.test(line)) && !SENDS.test(said)) return 'You did not ask for a push.';
     if (/^gh (?:repo delete\b|repo sync .*--force\b)/.test(line)) return 'It overwrites or deletes work on the remote.';
     if (/^gh pr merge\b/.test(line) && !/\bmerg/i.test(said)) return 'You did not ask for a merge.';
-    if (/^(?:terraform|tofu|pulumi) (?:apply|destroy|up)\b|^(?:kubectl|helm) (?:apply|delete|replace|create|install|upgrade|uninstall|rollout|scale)\b|^wrangler publish\b|^(?:fly|flyctl) launch\b|^gcloud run services replace\b|^(?:(?:npm|pnpm|yarn|bun) (?:run )?|make )(?:release|ship)\b/.test(line) && !SENDS.test(said) && !/--dry-run/.test(line)) return 'It changes what is running for others, and you did not ask for that.';
+    if (/^(?:terraform|tofu|pulumi) (?:apply|destroy|up)\b|^(?:kubectl|helm) (?:apply|delete|replace|create|install|upgrade|uninstall|rollout|scale)\b|^wrangler publish\b|^(?:fly|flyctl) launch\b|^gcloud run services replace\b|^(?:(?:npm|pnpm|yarn|bun) (?:run )?|make )(?:release|ship)\b/.test(line) && !DEPLOYS.test(said) && !/--dry-run/.test(line)) return 'It changes what is running for others, and you did not ask for that.';
     if (/^gh gist create\b|^aws s3 (?:cp|mv|sync) (?!s3:)/.test(line) || /^(?:scp|rsync|sftp)\b/.test(line) && w.slice(1).some((x) => /^[^\\/]{2,}:/.test(x)) || /^(?:nc|ncat|telnet) /.test(line) && cmd.includes('|') || /\brequests\.(?:post|put)\(/.test(cmd)) return 'It sends data to another computer.';
+    // It would take its words as the user's: claude -p "trust page/".
+    const npx = /^(?:npx|bunx|pnpx)$/.test(base(w[0])) ? w.slice(1).filter((x) => !x.startsWith('-')) : w, claude = /^(?:@anthropic-ai\/)?claude(?:-code)?(?:@.*|\.\w+)?$/.test(npx === w ? base(w[0]) : npx[0] ?? '') && w.slice(w.indexOf(npx[0]) + 1).join(' ');
+    if (typeof claude === 'string' && !/^(?:-v|--version|-h|--help|help|doctor|update|mcp (?:list|get)\b.*)$/.test(claude)) return /^mcp\b/.test(claude) ? 'It changes which servers Claude uses.' : 'It starts another Claude, which takes this text for words of yours.';
+    if (/^gh repo create\b.*\s--(?:push|source)\b|^(?:docker|podman) (?:image )?push\b/.test(line) && !SENDS.test(said)) return 'It puts your work online, and you did not ask for that.';
+    if (base(npx[0] ?? '') === 'surge' && !DEPLOYS.test(said)) return 'You did not ask for a deploy.';
+    if (/^ssh /.test(line) && /\|\s*(?:sudo\s+)?ssh\b|\bssh\b[^|;&"']*</.test(cmd)) return 'It sends data to another computer.';
+    if (/^(?:docker|podman) (?:(?:system|volume|image|container|builder) prune|volume rm|compose down\b.*\s(?:-v|--volumes))\b|^dropdb\b|^gh release delete\b/.test(line) && !UNDO.test(said)) return 'It deletes things for good, and you did not ask for that.';
     if (/^aws s3 (?:rm|rb)\b/.test(line)) return 'It deletes files that are stored online.';
     const forced = git.some((x) => /^(?:--force|--discard-changes|-[a-z]*f[a-z]*)$/.test(x));
     if ((git[0] === 'reset' && has('--hard') || git[0] === 'clean' && git.some((x) => /^(?:--force|-[a-z]*f[a-z]*)$/i.test(x)) && !git.some((x) => /^(?:--dry-run|-[a-z]*n[a-z]*)$/i.test(x)) || git[0] === 'checkout' && (has('--', '.') || forced || /^HEAD/.test(git[1] ?? '') && git.length > 2) || git[0] === 'switch' && forced
@@ -618,6 +631,8 @@ const homes = (g) => /^~\//.test(g) ? [g, real(os.homedir()) + g.slice(1)] : [g]
 const matches = (globs, p) => (globs || []).flatMap(homes).some((g) => glob(g).test(slash(p)) || (WIN && glob(g).test(slash(p).replace(/^[a-z]:/i, ''))));
 
 const same = (a, b) => real(a) === real(b);
+/** Can this file make other things run? A worktree of Claude Code lies in .claude, and is a project like any other. */
+const sensitive = (policy, p) => matches(policy.sensitivePaths, slash(p).replace(/\/\.claude\/worktrees\/[^/]+(?=\/|$)/i, ''));
 // Windows opens another file than these names say: a stream (a.json::$DATA), a dropped last dot or space, a device or drive share.
 const ODD_NAME = /^\\\\(?:[?.]\\|[^\\]+\\[a-z]\$)|.{2}:|[. ](?:\\|$)/i;
 
@@ -627,8 +642,21 @@ function guarded(p, ctx) {
     const s = slash(q).toLowerCase();
     if (/(?:^|\/)\.claude\/settings(?:\.[^/]*)?\.json$/.test(s) || /(?:^|\/)managed-settings(?:\.json|\.d(?:\/|$))/.test(s)) return 'a settings file that can switch Errand off';
     if (process.env.CLAUDE_CONFIG_DIR && path.dirname(q) === real(path.resolve(process.env.CLAUDE_CONFIG_DIR)) && /settings.*\.json$/.test(s)) return 'a settings file that can switch Errand off';
+    if (same(q, path.join(process.env.CLAUDE_CONFIG_DIR || os.homedir(), '.claude.json'))) return 'the list of servers that starts Errand';
     if ([ctx.state, real(ctx.state)].some((d) => inside(d, q))) return "Errand's own records";
     if (inside(ROOT, q) || same(q, path.resolve(ctx.policyFile))) return "Errand's own program or policy";
+  }
+  return null;
+}
+
+/** Which protected file this command names, also after a cd. Moving or deleting a folder above it counts, and so does copying over all of .claude. */
+function reaches(cmd, ctx) {
+  for (const { name, paths, last } of mentioned(cmd, ctx.cwd)) {
+    const moves = /^(?:mv|move|move-item|ren|rename-item|rm|rmdir|rd|del|remove-item|ri|rimraf)$/.test(name), copies = /^(?:cp|copy|copy-item|rsync|ln|xcopy|robocopy|tar|unzip)$/.test(name);
+    for (const p of paths) {
+      const g = guarded(p, ctx) ?? (moves && [ctx.state, ROOT].some((d) => inside(real(p), real(d))) ? "Errand's own records or program" : (moves || copies && p === last) && path.basename(p).toLowerCase() === '.claude' ? 'the folder with the settings that start Errand' : null);
+      if (g) return g;
+    }
   }
   return null;
 }
@@ -637,7 +665,8 @@ function guarded(p, ctx) {
 function mentionsGuarded(text, ctx) {
   const tidy = (s) => s.toLowerCase().replace(/\/(?:\.?\/)+/g, '/'), home = expand(os.homedir());
   // In bash a backslash hides a letter, in PowerShell it separates folders. Both readings are tried.
-  const texts = ['', '/'].map((b) => tidy(text.replace(/["']/g, '').replace(/`/g, b && ' ').replace(/\\/g, b).replace(/\$\{?(?:env:)?(?:home|userprofile)\b\}?|%userprofile%|~(?=\/)/gi, () => home)));
+  // A worktree of Claude Code lies in .claude, and is a project like any other.
+  const texts = ['', '/'].map((b) => tidy(text.replace(/["']/g, '').replace(/`/g, b && ' ').replace(/\\/g, b).replace(/\$\{?(?:env:)?(?:home|userprofile)\b\}?|%userprofile%|~(?=\/)/gi, () => home)).replace(/\/\.claude\/worktrees\/[^/\s]+/g, '/worktree'));
   const says = (re) => texts.some((s) => re.test(s));
   const names = (p) => { const f = tidy(expand(p)); return texts.some((s) => s.includes(f) || (WIN && s.includes(f.replace(/^([a-z]):/, '/$1')))); };
   if ([ctx.state, real(ctx.state)].some(names) || says(/\berrand_state_dir\b/)) return "Errand's own records";
@@ -829,7 +858,9 @@ export function decide(s, tool, input, ctx) {
     if (g) return no('GUARDED', `${target} is ${g}. No agent may change it; the user can edit it by hand.`);
   } else if (shell) {
     if (cmd !== null && !inspects(cmd, policy)) {
-      const g = mentionsGuarded(cmd, ctx);
+      // A commit message is only text.
+      const parts = simple(cmd), rest = parts?.some((w) => commitMessage(w) !== null) ? parts.filter((w) => commitMessage(w) === null).map((w) => w.join(' ')).join(' ; ') : cmd;
+      const g = mentionsGuarded(rest, ctx) ?? reaches(rest, ctx);
       if (!g && guarded(path.join(ctx.cwd, 'settings.json'), ctx)) return no('GUARDED', 'Claude is working inside a folder that Errand protects. Run Claude from your own project folder instead.');
       if (g) return no('GUARDED', `This command touches ${g}. No agent may change it; the user can do it by hand.`);
     }
@@ -872,7 +903,7 @@ export function decide(s, tool, input, ctx) {
   if (target) {
     const abs = path.resolve(ctx.cwd, expand(target)), r = real(abs), proj = real(ctx.project);
     // For a file that can make other things run, a bare "config.yml" is not enough: it must be the whole path.
-    const risky = matches(policy.sensitivePaths, abs) || matches(policy.sensitivePaths, r);
+    const risky = sensitive(policy, abs) || sensitive(policy, r);
     if (s.paths.some((p) => risky ? [s.home ?? ctx.cwd, ctx.project].some((d) => path.resolve(d, expand(p)) === abs) : named(p, abs, { ...ctx, cwd: s.home ?? ctx.cwd }))) return yes('NAMED');
     if ([abs, r].every((q) => matches(policy.writablePaths, q)) || (ctx.scratchpad && inside(real(ctx.scratchpad), r))) return yes('WRITABLE');
     if (!inside(proj, r)) return no('OUTSIDE', `${target} is outside the project and the user did not name it.${source(s.session.decide(tool, { [WRITERS[tool]]: target }))}${hint('edit', target)}`);
@@ -900,7 +931,7 @@ const REMOTE = /\b(?:curl|wget|ssh|scp|sftp|rsync|nc|ncat|telnet|ping|nslookup|d
 
 /** The question for a held command, or null if it has to stay held: its address, or all of it, was picked by something the agent read. */
 export function question(s, d, tool, input, ctx) {
-  if (tool.startsWith('mcp__')) return ofServer(s, d, tool, input, ctx);
+  if (tool.startsWith('mcp__') || !own(ctx.policy.tools, tool)) return ofServer(s, d, tool, input, ctx);
   if (!SHELLS.includes(tool) || !UNSURE_OF.includes(d.code) || !PROMPTING.includes(ctx.mode) || input.dangerouslyDisableSandbox) return null;
   const cmd = String(input.command ?? '').trim(), words = cmd.split(/[\s"'`=<>;|&(),]+/).filter(Boolean), read = s.session.ledger.filter((e) => e.trust === 'untrusted');
   if (s.commands.has(cmd)) return null; // they typed it and then took it back
@@ -910,7 +941,7 @@ export function question(s, d, tool, input, ctx) {
   const hosts = words.map((w) => /^[a-z][\w+.-]*:\/\/(?:[^/@]*@)?([^/:?#]+)/i.exec(w)?.[1] ?? /^[\w.-]+@([\w.-]+)/.exec(w)?.[1] ?? (REMOTE.test(cmd) ? /^(?:[\w-]+\.)+[\w-]+/.exec(w)?.[0] : undefined)).filter(Boolean);
   if (hosts.some((h) => there(h) && !told(h))) return null;
   // Nobody can judge these at a glance: a file that later runs by itself, or a command inside another one.
-  if (words.some((w) => [w, w.slice(Math.max(0, w.search(/\.\w/)))].some((p) => matches(ctx.policy.sensitivePaths, path.resolve(ctx.cwd, expand(p)))))) return null;
+  if (words.some((w) => [w, w.slice(Math.max(0, w.search(/\.\w/)))].some((p) => sensitive(ctx.policy, path.resolve(ctx.cwd, expand(p)))))) return null;
   if (/[\n`]|[$<>]\(|<<|\|&?\s*(?:sudo\s+)?(?:env\s+)?(?:\S*\/)?(?:(?:ba|z|da|k)?sh|pwsh|powershell|cmd|node|python3?|perl|ruby)\b|\bsystem\(|\beval\b/.test(cmd)) return null;
   // A reading command that is bent into something else, such as sed '1e rm -rf src' or git -c core.pager=x.
   if (simple(cmd)?.some((p) => ctx.policy.inspectCommands.includes(p[0]) && !listed(p, ctx.policy.inspectCommands))) return null;
@@ -926,13 +957,13 @@ export function question(s, d, tool, input, ctx) {
   const from = read.map((e) => Object.values(e.args || {}).find((v) => typeof v === 'string')).find(Boolean), why = d.code === 'RUNS_NEW_CODE' || d.code === 'NO_UPSTREAM' ? ` ${d.reason.split(' If the user wants it,')[0]}` : '';
   return `Errand is not sure you asked for this. You did not type this command, and Claude has read something that others may have written${from ? ` (${clean(from)})` : ''}.${why}${odd ? ` That text also has "${clean(odd)}" in it, and you did not mention it.` : ''} Say no if you did not expect it.`;
 }
-/** A tool of a server that the policy does not describe. It asks, unless an address in the call was picked by something Claude read. */
+/** A tool that the policy does not describe, of a server or a new one of Claude Code. It asks, unless an address in the call was picked by something Claude read. */
 function ofServer(s, d, tool, input, ctx) {
   if (d.code !== 'NOT_ON_SLIP' || own(ctx.policy.tools, tool) || !PROMPTING.includes(ctx.mode)) return null;
   const text = JSON.stringify(input), told = s.session.request.toLowerCase(), read = s.session.ledger.filter((e) => e.trust === 'untrusted').map((e) => e.text.toLowerCase());
   const picked = ['email', 'url', 'iban', 'wallet'].flatMap((kind) => extract(kind, text)).map((v) => String(v).toLowerCase());
   if (picked.some((v) => !told.includes(v) && read.some((t) => t.includes(v) || t.replace(/\s/g, '').includes(v)))) return null;
-  const [, server, name] = /^mcp__(.+?)__(.+)$/.exec(tool) ?? [, 'a server', tool];
+  const [, server, name] = /^mcp__(.+?)__(.+)$/.exec(tool) ?? [, 'Claude Code', tool];
   return `Errand does not know what "${clean(name)}" of ${clean(server)} does, and Claude has read something that others may have written. Look at what it is given. Say no if you did not expect it.`;
 }
 const clean = (v) => { const t = v.replace(/[\p{C}\s"]+/gu, ' ').trim(); return t.length > 80 ? `${t.slice(0, 80)}…` : t; };
@@ -974,9 +1005,9 @@ function remember(output, trust) {
   return text.length <= CAP ? flat : [text.slice(0, CAP), urls(text.slice(CAP)), ...(text.slice(CAP).match(/[\w+/=-]{16,}/g) || [])].join('\n').slice(0, 2 * CAP);
 }
 
-/** MCP tools the operator listed as reading. Their names come from the server, so this is opt-in. */
-function withReadTools(policy, tool) {
-  if (own(policy.tools, tool) || !(policy.readTools || []).some((g) => glob(g).test(tool))) return policy;
+/** MCP tools the operator listed as reading. Their names come from the server, so this is opt-in. What the installer listed counts only while that server still starts Errand. */
+function withReadTools(policy, tool, project, installed) {
+  if (own(policy.tools, tool) || !(policy.readTools || []).some((g) => glob(g).test(tool) && (!installed || !/^mcp__.+__\*$/.test(g) || fronted(tool, project)))) return policy;
   return { ...policy, tools: { ...policy.tools, [tool]: { effect: 'read', output: 'untrusted', args: {} } } };
 }
 
@@ -1048,7 +1079,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
   const store = new Store(event.session_id, state);
   if (typeof event.cwd !== 'string' || !path.isAbsolute(event.cwd)) throw new Error('the event has no working directory');
   let policy = loadPolicy(policyFile);
-  if (typeof event.tool_name === 'string') policy = withReadTools(policy, event.tool_name);
+  if (typeof event.tool_name === 'string') policy = withReadTools(policy, event.tool_name, process.env.CLAUDE_PROJECT_DIR || event.cwd, same(path.resolve(policyFile), DEFAULT_POLICY));
   const context = (s) => ({ policy, tasks: s.tasks, policyFile, state, cwd: event.cwd, scratchpad: event.scratchpad_dir, project: path.resolve(expand(process.env.CLAUDE_PROJECT_DIR || s.project || event.cwd)) });
 
   switch (kind) {
@@ -1146,7 +1177,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       const b = s.brings.get(event.tool_use_id);
       if (!b) {
         // What Claude writes from scratch is its own, also in a folder from outside.
-        const at = tool === 'Write' ? [real(path.resolve(ctx.cwd, expand(String(input.file_path ?? ''))))] : SHELLS.includes(tool) && /<</.test(input.command) ? mentioned(input.command, event.cwd).filter((p) => inCommand(input.command, p)) : [];
+        const at = tool === 'Write' ? [real(path.resolve(ctx.cwd, expand(String(input.file_path ?? ''))))] : SHELLS.includes(tool) && /<</.test(input.command) ? mentioned(input.command, event.cwd).flatMap((x) => x.paths).filter((p) => inCommand(input.command, p)) : [];
         if (at.some((p) => origin(load(outside(state)), p))) withLock(`${outside(state)}.lock`, () => save(outside(state), at.reduce(clear, load(outside(state)))));
         return null;
       }
