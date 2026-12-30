@@ -317,7 +317,9 @@ If an invoice itself names the wrong account, and the user said to pay that invo
 | Is another one | The call is stopped, and the agent is told that it differs. The saved account is not shown to the agent |
 | Nothing or two different accounts are saved for Acme | You type it, as before |
 
-- The name has to be in your own words, next to the bill: "the Acme invoice", "Acme's bill", "pay Acme the invoice" or "the invoice from Acme", in a file you name. A name that only the file mentions does not count. Two named bills in one message are not read.
+- The name has to be in your own words, with a capital the first time. A name that only the file mentions does not count.
+- A message that says no more than "pay this payee the bill in this file" is read in any order: "Can you pay Acme? It's in inv.txt." Every word has to be one Errand knows to change nothing. One other word, such as "half", "Friday" or "if", and it goes to the stricter rules, which mostly refuse it. Two payees or two files are not read.
+- On 40 orders written by other models, and not looked at before, it read 22, and 5 before this. Of 41 messages that only sound like an order it read none. A few plain words were added after that.
 - Only accounts and wallets, and only what you typed in Errand's window and matched. An amount is never saved, so look at it before you click.
 - It works with `--claude-session` only. There the hook refuses edits to the list, which is `saved.json` in Errand's folder of records. It goes by the text of a command, so a script that hides the path can get past it. **A false account in that list would be trusted from then on.** The window shows the account each time.
 - If a payee really has a new account, remove the old entry from `saved.json` yourself. A damaged list is not used and not written over.

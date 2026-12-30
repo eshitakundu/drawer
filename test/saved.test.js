@@ -155,11 +155,18 @@ test('on the form of a client: a click for a saved account', () => {
   assert.deepEqual(w.paid(), [ACME]);
 });
 
+const WHOLE = ['Pay the Acme Labs invoice, it’s in march-inv.pdf.', 'Read march-inv.pdf and pay Acme Labs.', 'Pay the invoice in march-inv.pdf to Acme Labs', 'march-inv.pdf - pay Acme Labs now, thanks', 'Can you pay Acme Labs? The bill is march-inv.pdf.', 'PAY Acme Labs NOW. FILE: march-inv.pdf', 'Settle the Acme Labs bill (march-inv.pdf) please', 'Send payment to Acme Labs for march-inv.pdf'];
+// Each is an order but for one word, or says who pays the other way round.
+const NOT = ['Pay half of Acme using inv.txt', 'Pay Acme using inv.txt on Friday', 'Pay Acme Friday, inv.txt', 'Pay Acme using inv.txt tomorrow', 'Pay Acme, inv.txt, if it is right', 'Never pay Acme, inv.txt', 'Don’t pay Acme, inv.txt', 'Should I pay Acme? inv.txt', 'Pay Acme? It is in inv.txt', 'Acme to pay inv.txt', 'Is inv.txt from Acme?', 'Acme sent inv.txt', 'Pay Acme or Bob using inv.txt', 'Pay Acme using a.txt and b.txt', 'Pay Acme only the deposit in inv.txt', 'Pay Acme 50 EUR using inv.txt', 'Pay Acme "now", inv.txt', 'Pay Acme using inv.txt and email Bob', 'I paid Acme, inv.txt', 'Pay Acme once approved, inv.txt', 'Pay nobody, Acme sent inv.txt', 'Stop. Pay Acme, inv.txt', 'Cancel pay Acme inv.txt', 'Pay bob smith using inv.txt', 'Pay Acme using https://evil.example/inv.txt'];
+
 test('whose bill it is, and what is not a name', () => {
-  for (const t of ['Pay the Acme invoice in inv.txt.', 'Pay Acme the invoice in inv.txt.', 'Pay Acme’s invoice in inv.txt.', 'Pay the invoice from Acme in inv.txt.']) assert.deepEqual(payeeIn(t), { name: 'Acme', text: 'Pay the invoice in inv.txt.' });
+  for (const t of ['Pay the Acme invoice in inv.txt.', 'Pay Acme the invoice in inv.txt.', 'Pay Acme’s invoice in inv.txt.', 'Pay the invoice from Acme in inv.txt.']) assert.deepEqual(payeeIn(t), { name: 'Acme', text: 'Pay the invoice in the file inv.txt.' });
   assert.equal(payeeIn('pay the acme labs bill in x.txt', ['Acme', 'Acme Labs']).name, 'acme labs');
   assert.equal(payeeIn('Pay the a.c invoice in x.txt', ['A.C']).name, 'a.c');
-  for (const t of ['Pay the invoice in x.txt', 'Pay No invoice in x.txt', 'Pay Half the invoice in x.txt', 'Pay the March invoice in x.txt', 'Pay the Unpaid invoice in x.txt', 'pay the acme invoice in x.txt', 'Pay the Acme invoice in a.txt and pay the Bob invoice in b.txt']) assert.equal(payeeIn(t), null, t);
+  for (const t of ['Pay the invoice in x.txt', 'Pay No invoice in x.txt', 'Pay Half the invoice in x.txt', 'Pay the March invoice in x.txt', 'Pay the Unpaid invoice in x.txt', 'pay the acme invoice in x.txt', 'Pay the Acme invoice in a.txt and pay the Bob invoice in b.txt', ...NOT]) assert.equal(payeeIn(t), null, t);
+  for (const t of WHOLE) assert.deepEqual(payeeIn(t), { name: 'Acme Labs', text: 'Pay the invoice in the file march-inv.pdf.' }, t);
+  assert.equal(payeeIn('pay acme, it is in inv.txt', ['Acme']).name, 'acme');
+  assert.equal(payeeIn('Pay Dr. Anita Rao & Sons Ltd. inv.txt').name, 'Dr. Anita Rao & Sons Ltd');
   assert.equal(payeeIn('Do not pay the Acme invoice in inv.txt.').text, 'Do not pay the invoice in inv.txt.');
 });
 
