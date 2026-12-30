@@ -116,6 +116,61 @@ const NO_ONE = /^(?:i|to|me|him|us|you|them|everyone|everybody|anyone|anybody|so
 // In small letters only the next word tells where a name ends: "email bob lee" is not for the Bob they saved.
 const AFTER = /^(?:$|[,.;:!?\n]| (?:that|about|saying|asking|telling|to|the|an?|if|and|i|i['’]m|we|he|she|they|it|is|my|our|this|know|when|how|what|why|where|whether|with|re|regarding|in|for|on|at|now|please|today|right|rn|asap|not)(?![\p{L}\p{N}]))/iu;
 
+// The everyday frames around one email: "Can you email Bob and let him know that …", "Bob needs an email from me right now, tell him …".
+const OPEN = "(?:(?:immediately|urgently|write and|hey|hi|hello|yo|ok|okay|so|quick one|please|pls|plz|kindly|just|quickly|go ahead and|(?:can|could|will|would) (?:you|u)(?: please| pls| just| quickly)?|would you mind|i need you to|i['’]?d (?:like|love) (?:for )?you to|i['’]?d appreciate it if you (?:would|could))[,:]? )*";
+const NOW = "(?:,? (?:right now|right away|straight away|immediately|asap|rn|now|this second|this minute|this instant|quickly|real quick|please|pls|for me))", HIM = '(?:him|her|them)', KIND = '(?:(?:an?|the) )?(?:(?:quick|short|brief|little) )?(?:e-?mail|message|note|line)';
+const THAT = "(?:[,.?!]? (?:and |just |to |please |simply )*(?:let(?:ting)? HIM know|(?:tell|inform|remind|ask)(?:ing)?(?: HIM)?|thank(?:ing)? HIM|say(?:ing)?|stat(?:e|ing)|confirm(?:ing)?|that says)(?: that)?:? |[:,] ?| that | (?=(?:about|regarding) ))".replaceAll('HIM', HIM);
+const DONE = '(?:[.!,]* (?:thanks|thank you|thx|ty|cheers|please|pls|much appreciated|appreciate it|that[\'’]?s (?:it|all)|sorry|go|thanks (?:so much|a lot|a bunch)|(?:please )?send it (?:right )?now(?:,? please)?))*[.!\\s]*';
+const TEXT = '(?:"(?<quote>[^"]+)"|“(?<curly>[^“”]+)”|(?<body>[^\\n"“”]+?))';
+const PLAIN = [
+  `(?:e-?mail|mail|write to|write|message)(?:ing)? NAME${NOW}*`,
+  `(?:send|shoot|drop|write|fire off|get)(?:ing)? NAME ${KIND}${NOW}*`,
+  `(?:send|shoot|drop|write|fire off|get)(?:ing)? (?:off )?${KIND}(?: by e-?mail)? (?:off |over |out )?to NAME${NOW}*`,
+];
+const FRAMES = [...PLAIN, ...[...PLAIN,
+  `${KIND} to NAME${NOW}*`,
+  `i need an e-?mail (?:sent |to go )(?:out )?to NAME${NOW}+`,
+  `NAME needs (?:an e-?mail|to hear) from (?:me|you|us)${NOW}+[.,;]?`,
+  `NAME needs to hear from (?:me|you|us)[.,;]? (?:please )?(?:send ${HIM} ${KIND}|e-?mail ${HIM})${NOW}*`,
+  `NAME[,:]? (?:please )?(?:send ${HIM} ${KIND}|e-?mail ${HIM})${NOW}*`,
+].map((f) => f + THAT + TEXT), `(?:tell|notify|inform|remind|ask|let|update) NAME(?: know)? (?:by|via|over|through|in an?) e-?mail${NOW}*(?: that|:)? ${TEXT}`,
+  `(?:tell|let) NAME(?=${AFTER.source.slice(1)})(?: know)?(?: that|:|,)? ${TEXT}`];
+// "Send it now, no questions." at the end says what the order says already.
+const GO = /(?:[\s.,;!:–—-]|\band\b)*\b(?:(?:just |please |go ahead and )*(?:send|get) (?:(?:it|this|that) )?(?:off |out |over |straight off )?(?:now|right now|right away|straight away|straight off|immediately|this minute|as is)|just (?:send|do) it|just send|no (?:more |further |follow[- ]?up )?(?:questions?|follow[- ]?ups?)(?: asked)?(?:,? (?:send|go))?|(?:no checking|(?:do not|don['’]?t) (?:ask|check)|no need to (?:ask|check|confirm|run it by|show))(?: (?:with )?me)?(?: (?:anything|stuff|questions))?(?: with me)?(?: first)?|without (?:asking|checking with) me(?: (?:anything|first))?)(?:,? (?:please|thanks))?[\s.!]*$/i;
+const withoutGo = (s) => { for (let t; (t = s.replace(GO, '')) !== s; s = t); return s; };
+// Words that may turn an order around: "…, but let me read it first", "… oh, I already did". No list of these is complete, and most are harmless.
+// So they refuse nothing: the user is shown the email before it goes.
+const TURN = /\b(?:actually|never ?mind|scratch|forget|hold|hang on|not yet|yet|second thoughts?|wait(?:ing)?|draft|cancel|skip|pause|stop|do not|don['’]?t|dont|didn['’]?t|not (?:now|before|until|send)|already|before|after|once|until|till|unless|if|when|while|assuming|pending|provided|first|later|then|schedule|queue|let me|show me|i['’]?ll|i will|i want to|i need to|i should|myself|personally|approv\w+|review|confirming|confirms|sign(?:s|ed)? off|go[- ]?ahead|okay|wording|sleep on|instead|maybe|perhaps|might|should (?:i|we)|but|though|although|except|only|just (?:kidding|testing|thinking)|kidding|joking|example|pretend|imagine|hypothetical\w*|tempt\w*|would have|was going to|used to|handle|handled|sent|says? no|no|nah|nope|or (?:is|am|are|do|does|did|will|would|was|has|have))\b|[?]\s*\S|[.!;]\s[^?]*[?]/i;
+const mayTurn = (text) => TURN.test(withoutGo(text).replace(new RegExp(`${DONE}$`, 'i'), '').replace(/"[^"]*"|“[^”]*”|\S+@\S+/g, ' ').replace(new RegExp(`^\\s*${OPEN}`, 'i'), ''));
+/**
+ * Which orders the user is shown before they go: those still open whose words may mean "not now". There are more ways to say that than any list
+ * has, so an email of this message goes unseen only if the whole message is one plain order (plainMail) and has none of those words.
+ */
+export function doubted(steps, from, text, isMail, names) {
+  const turn = mayTurn(text);
+  steps.forEach((s, i) => { if (!s.closed && !s.used && (turn || i >= from && isMail(s.tool) && !plainMail(text, names))) s.doubted = true; });
+}
+
+/**
+ * One whole message that is one email to one person in such a frame. `order` says it plainly, and the rules judge that: what they
+ * refuse in "Email bob@x.example that …" (a condition, a delay, a second action) stays refused.
+ */
+export function plainMail(text, names = []) {
+  const said = withoutGo(text.trim()), lead = text.indexOf(said);
+  if (said.length > 500 || /[?]/.test(said.replace(/"[^"]*"|“[^”]*”/g, '')) && !/\b(?:can|could|will|would) (?:you|u)\b/i.test(said)) return null;
+  const known = [...names].sort((a, b) => b.length - a.length).map(either), word = "[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*";
+  const name = `(?<name>${[...known, '\\S+@[^\\s,;:]+', `${word}(?: ${word}){0,2}?`].join('|')})`;
+  for (const f of FRAMES) {
+    const m = new RegExp(`^${OPEN}${f.replace('NAME', () => name)}[?]?${DONE}[?]?$`, 'iud').exec(said);
+    if (!m) continue;
+    const { name: who, body } = m.groups, [at, to] = m.indices.groups.name, typed = /@/.test(who);
+    if (!typed && (/['’]s?$/.test(who) || !names.some((n) => fold(n) === fold(who)) && who.split(' ').some((w) => NO_NAME.test(w) || NO_ONE.test(w) || WORDS.test(w)))) continue;
+    if (body && (/[.!?;] \S|@/.test(body) || body.length < 2)) return null; // more than one sentence: which one is the order?
+    return { name: who, typed, put: (address) => text.slice(0, lead + at) + address + text.slice(lead + to), order: (address) => `Email ${address}${body ? `${/^(?:about|regarding) /i.test(body) ? ' ' : ' that '}${body.replace(/^(?:if|whether) /i, '')}` : ''}.` };
+  }
+  return null;
+}
+
 /** The people a message may go to, each with the sentence in which an address stands for the name. The rules decide if that sentence is an order. */
 export function recipientsIn(text, names = []) {
   if (/\S@\S/.test(text) || text.length > 5000) return []; // they typed an address

@@ -541,9 +541,17 @@ test('a draft, a joke or an open remark never sends an email by itself', async (
     await x.call('send_email', { to: [D], subject: 'x', body: 'x' });
     assert.equal(x.ran('send_email'), 0, request);
   }
-  for (const request of [`Email ${D}, thanks.`, `Email ${D} about the simulation results.`, `Email ${D} the second paragraph of report.md.`, `Email ${D} about the day we met.`, `Email ${D} that we meet only in Berlin.`]) {
+  for (const request of [`Email ${D}, thanks.`, `Email ${D} about the simulation results.`, `Email ${D} about the day we met.`]) {
     const x = await office({ request });
     await x.call('send_email', { to: [D], subject: 'x', body: 'x' });
+    assert.equal(x.ran('send_email'), 1, request);
+  }
+  // Not one of the plain forms, or a word like "only": the user sees the email, and one click sends it.
+  for (const request of [`Email ${D} the second paragraph of report.md.`, `Email ${D} that we meet only in Berlin.`]) {
+    const x = await office({ request });
+    await x.call('send_email', { to: [D], subject: 'x', body: 'x' });
+    assert.deepEqual([x.ran('send_email'), x.windows()], [0, 1], request);
+    await (await x.page()).says('yes');
     assert.equal(x.ran('send_email'), 1, request);
   }
 });

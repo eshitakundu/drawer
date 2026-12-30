@@ -128,7 +128,7 @@ The worst it can do is to run something you named at the wrong moment. [How ofte
 
 Errand checks who gets an email, and which links, accounts and private passages are copied into it. It cannot tell whether the text is true, or whether it gives a secret away in other words. While the agent has read nothing, nobody else had a say in that text. After that the MCP proxy shows you all of it, once per email, and sends it on your yes. In Claude Code this also counts web pages and files that Claude read without the proxy.
 
-A policy turns it on with `"confirm": "after-reading"` on the tool. The Gmail and office policies have it. Without a window or a client that can ask, such an email is held.
+A policy turns it on with `"confirm": "after-reading"` on the tool. The Gmail and office policies have it. Without a window or a client that can ask, such an email is held. Where there is one, an email is also shown if your message is [not a plain order](#plain-orders-and-the-rest).
 
 #### Targets the user describes
 
@@ -329,10 +329,26 @@ If an invoice itself names the wrong account, and the user said to pay that invo
 "Email Bob that I am late." The first time, the window asks for Bob's address and can remember it. After that the name is enough. This works for arguments of the kind `email` with `"ask": true` in the policy, as in the [Gmail policy](../policies/gmail.json).
 
 - The agent passes on the name, and Errand puts in the address you saved. If the agent uses another one, for example from an email that says "I have a new address", the call is held.
-- The name counts only where a typed address would: "Do not email Bob" and "Should I email Bob?" send nothing. An email after your agent has read something is still shown to you first.
+- The name counts only where a typed address would: "Do not email Bob" and "Should I email Bob?" send nothing. An email after your agent has read something is still shown to you first, and so is one from [a message that is no plain order](#plain-orders-and-the-rest).
 - "Bob Lee" is not the Bob you saved. Two people in one message are not read, so type their addresses.
 - Unlike an account, a saved address is shown to the agent. Nothing checks the address you type against anything, so a typing mistake is saved too.
-- On 61 orders written by two Claude models it read 42, and 45 after three fixes. Most of the rest are refused with a typed address too, such as "email Grace and let her know that…". Of 60 messages that ask for no email to that person now, none sent one to them.
+
+#### Plain orders, and the rest
+
+"Email Bob that the report is done, but let me read it before it goes out." There is no end of ways to say "not now", so a list of them always misses some. For emails it is the other way round: one goes unseen only if the whole message is a plain order, such as "Can you email Bob and let him know that …", with no word in it that may turn it around ("but", "after", "already"). Any other email that you seem to have ordered is shown to you, and one click sends it. This holds for typed addresses too, and needs the window or a client that can ask.
+
+Sentences written by three Claude models for this test, about saved people. One bug was fixed after the first look at them, and the numbers stayed the same:
+
+| | Before | Now |
+| :- | -: | -: |
+| 116 messages that sound like an order and mean "not now": sent without asking | 5 | **0** |
+| 120 real orders: refused | 34 | 9 |
+| 120 real orders: shown first, one click | 34 | 84 |
+| 120 real orders: sent at once | 52 | 26 |
+
+- So it asks more often than before. Words such as "until" or "not" are common in honest messages as well.
+- One order asked for an address although the person was saved.
+- The rules were made with 601 other sentences from the same models. Real people write in more ways than that, and messages that are not in English are mostly refused.
 
 The idea is older than AI agents: [link checks where people retype the site they mean](https://www.usenix.org/conference/usenixsecurity25/presentation/lain) and [Web Wallet](https://dl.acm.org/doi/abs/10.1145/1143120.1143133) did it against phishing.
 

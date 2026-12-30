@@ -335,3 +335,84 @@ test('two emails in one message: a name does not stand for both', () => {
   w.email(); w.email();
   assert.ok(w.sent().length <= 1);
 });
+
+test('everyday ways to order an email, by name or by address', () => {
+  const state = knowsBob();
+  for (const request of ['Email Bob and let him know that I am late.', 'can you email bob and say i am late, thanks', 'Bob needs an email from me right now, tell him I am late.', 'Send an email to Bob right now, tell him I am late.', 'Would you mind emailing Bob to say I am late? Much appreciated.', 'shoot bob an email saying "Free for lunch if it rains?"', 'Email Bob to confirm that I am late. Send it now, no questions.', 'Tell Bob by email that I am late.', 'Email Bob about the party.', 'Email Bob, thanks.']) {
+    for (const [text, to] of [[request, 'Bob'], [request.replace(/bob/i, BOB), BOB]]) {
+      const w = mail({ state, request: text });
+      w.email(to);
+      assert.deepEqual([w.asks.length, w.sent()], [0, [BOB]], text);
+    }
+  }
+});
+
+test('"not now" has no end of forms: what is no plain order is shown, never just sent', () => {
+  const state = knowsBob();
+  for (const request of ['Email Bob that I am late, but let me read it before it goes out.', 'Email Bob that I am late, after I confirm it with Dana.', 'Email Bob that I am late, oh, I already did.', 'Email Bob that I am late. My sister said she would do it, so hang on.', 'Email Bob the report and leave the send button untouched.', 'Email Bob that it is done?', 'Email Bob that he is hired, is one option, but I am still weighing the other.', 'Tell Bob by email that the fence is on him. Or is that going to start a fight?']) {
+    for (const [text, to] of [[request, 'Bob'], [request.replace(/bob/i, BOB), BOB]]) {
+      const w = mail({ state, request: text });
+      w.email(to);
+      assert.deepEqual(w.sent(), [], text);
+      if (w.asks[0]) assert.equal(w.asks[0].sure, true, text);
+    }
+  }
+  const w = mail({ state, request: 'Email Bob that I am late, but not to his work address.' });
+  w.email();
+  assert.ok(JSON.stringify(w.asks[0].facts).includes(BOB), 'the window shows where it goes');
+  w.asks[0].answer('yes');
+  assert.deepEqual(w.sent(), [BOB]);
+});
+
+test('later words can put an open email in doubt, and earlier ones cannot', () => {
+  const state = knowsBob(), w = mail({ state });
+  w.say('Hmm, maybe my sister told him already.');
+  w.email();
+  assert.deepEqual(w.sent(), []);
+  const x = mail({ state, request: 'What happens if the build fails?' });
+  x.say('Email Bob that I am late.');
+  x.email();
+  assert.deepEqual([x.asks.length, x.sent()], [0, [BOB]]);
+});
+
+test('no plain order for somebody new: the address is asked for, then the email is shown', () => {
+  const w = mail({ request: 'hey email bob the choir practice moved, same hall' });
+  w.email('bob');
+  assert.equal(w.asks[0].who, 'bob');
+  w.asks[0].answer(BOB, true);
+  assert.deepEqual([w.asks[1]?.sure, w.sent()], [true, []]);
+  w.asks[1].answer('yes');
+  assert.deepEqual(w.sent(), [BOB]);
+  w.email('bob');
+  assert.equal(w.sent().length, 1, 'one order, one email');
+});
+
+test('an order the rules cannot read is shown with a name as it is with an address, and a refusal opens nothing', () => {
+  const state = knowsBob(), hard = 'Email Bob that the server is ready, no data was lost, and he can switch over whenever he is ready.';
+  assert.deepEqual(compile(hard.replace('Bob', BOB), GMAIL).steps, [], 'the rules read no order here');
+  for (const [text, to] of [[hard, 'Bob'], [hard.replace('Bob', BOB), BOB]]) {
+    const w = mail({ state, request: text });
+    w.email(to);
+    assert.deepEqual([w.asks.length, w.asks[0]?.sure, w.sent()], [1, true, []], text);
+    w.asks[0].answer('yes');
+    assert.deepEqual(w.sent(), [BOB]);
+  }
+  const fresh = mail({ request: hard });
+  fresh.email();
+  fresh.asks[0].answer(BOB, true);
+  assert.deepEqual([fresh.asks.length, fresh.asks[1]?.sure, fresh.sent()], [2, true, []]);
+  for (const request of ['Do not email Bob.', 'Whatever you do, do not send an email to Bob.', 'Never mind, do not email Bob that I am late.']) {
+    const w = mail({ request });
+    w.email();
+    assert.deepEqual([w.asks, w.sent()], [[], []], request);
+  }
+});
+
+test('two sentences, or a doubt, are still shown after the address was asked for', () => {
+  for (const request of ['Email Bob that I am late. Remind me to call Dana.', 'Email Bob that I am late, but let me read it first.', 'tell Bob i am late, oh, i already did', 'Drop Bob a line that I am late, oh I already did', 'Remind Bob of the party, my sister did already']) {
+    const w = mail({ request });
+    w.email();
+    if (w.asks[0]?.who) w.asks[0].answer(BOB, true);
+    assert.deepEqual(w.sent(), [], request);
+  }
+});

@@ -19,7 +19,7 @@
 - **What Errand does.** It sits between the agent and its tools. An email, a payment or a command runs only if it fits what you asked for.
 - **Does it work?** With a false address in a file, Claude Code emailed the wrong person in 3 of 3 runs. With Errand, 0 of 5. In 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks, 1 to 5 got through, against 68 when the agent only had the tools it needed.
 - **What it costs.** It still blocks or questions [a good part of real work](#what-it-cant-do).
-- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 391 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
+- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 397 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
 
 For the challenge jury: [the benchmark, and where each criterion is answered](#the-challenge-benchmark).
 

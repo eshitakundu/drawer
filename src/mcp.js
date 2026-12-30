@@ -12,7 +12,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk, showSource, sources } from './core.js';
 import { allTyped, judgePrompt, leftOut, onlyDetail, readJudge, unsure } from './compile.js';
-import { Saved, fold, payeeIn, recipientsIn } from './saved.js';
+import { Saved, fold, doubted, payeeIn, plainMail, recipientsIn } from './saved.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
@@ -419,7 +419,7 @@ export class Gate {
   listen() {
     try {
       // A model may read the text, and that takes time. Other proxies must not wait for it, so: look, let go, read, look again.
-      for (let text; (text = this.keep(() => this.hear())) !== undefined;) this.slips.set(text, this.read(this.meaning(this.payeeOf(text)?.text ?? text), this.policy));
+      for (let text; (text = this.keep(() => this.hear())) !== undefined;) this.slips.set(text, this.read(this.meaning(this.payeeOf(text)?.text ?? text, true), this.policy));
       this.slips.clear();
       return null;
     } catch (e) { return `Errand cannot ${this.journal?.broken ? 'go on' : 'read what the user asked for'}: ${e.message}.`; }
@@ -445,7 +445,9 @@ export class Gate {
         this.refused = false;
         this.no = undefined;
         this.vouched = undefined;
-        this.mail = old ? undefined : this.mailOf(this.payeeOf(text)?.text ?? text);
+        if (!old) this.doubted(from, text);
+        const mail = old ? undefined : this.mailOf(this.payeeOf(text)?.text ?? text);
+        this.mail = mail?.typed ? undefined : mail;
         this.payee = old ? undefined : this.bill(this.payeeOf(text)?.name, session.steps.slice(from));
         if (requests.store) {
           this.pages();
@@ -476,19 +478,35 @@ export class Gate {
   mailOf(text) {
     if (!this.saved) return undefined;
     try {
-      const names = this.saved.names('email');
-      for (const { name, put } of recipientsIn(text, names)) {
-        const { steps } = compile(put(NOBODY), this.policy), mine = steps.filter((s) => Object.values(s.args ?? {}).some((r) => [r.is].flat().includes(NOBODY))), [s] = mine;
+      const names = this.saved.names('email'), plain = plainMail(text, names), all = [...(plain ? [plain] : []), ...recipientsIn(text, names)];
+      const found = (x, more) => { const list = x.typed ? [x.name] : this.saved.under('email', x.name); return { ...x, ...more, value: list.length === 1 ? list[0] : undefined, two: list.length > 1 }; };
+      for (const x of all) {
+        const { put, order = put } = x;
+        const { steps } = compile(order(NOBODY), this.policy), mine = steps.filter((s) => Object.values(s.args ?? {}).some((r) => [r.is].flat().includes(NOBODY))), [s] = mine;
         const arg = s && Object.keys(s.args).find((k) => [s.args[k].is].flat().includes(NOBODY)), a = arg && this.policy.tools[s.tool].args[arg];
         if (mine.length !== 1 || a.kind !== 'email' || a.ask !== true || steps.filter((x) => x.tool === s.tool).length !== 1) continue;
-        const all = this.saved.under('email', name);
-        return { name, put, tool: s.tool, arg, value: all.length === 1 ? all[0] : undefined, two: all.length > 1 };
+        return found(x, { order, tool: s.tool, arg });
       }
+      // No plain order. With a typed address the user would be asked whether they meant it, so with a name they are as well.
+      const asks = Object.entries(this.policy.tools).flatMap(([tool, t]) => t.effect === 'read' ? [] : Object.entries(t.args ?? {}).filter(([, a]) => a.role === 'target' && a.kind === 'email' && a.ask === true).map(([arg]) => [tool, arg]));
+      if (asks.length !== 1 || !all.length || all.some((x) => x.typed || fold(x.name) !== fold(all[0].name))) return undefined;
+      const [[tool, arg]] = asks, trial = new Session(this.policy), [x] = all;
+      trial.user(x.put(NOBODY), { steps: [], notes: [] });
+      const u = unsure(trial, tool, { [arg]: Array.isArray(this.policy.tools[tool].args[arg]) || this.policy.tools[tool].args[arg].list ? [NOBODY] : NOBODY });
+      if (u && !u.quiet) return found(x, { order: x.put, tool, arg, weak: true });
     } catch (e) { this.log(`saved addresses are not used: ${e.message}`); }
     return undefined;
   }
-  /** What the user wrote, with the address they saved in place of the name. */
-  meaning(text) { const m = this.mailOf(text); return m?.value ? m.put(m.value) : text; }
+  /** See doubted(). */
+  doubted(from, text) {
+    const isMail = (tool) => Object.values(this.policy.tools[tool]?.args ?? {}).some((a) => a.role === 'target' && a.kind === 'email');
+    let names = [];
+    try { names = this.saved?.names('email') ?? []; } catch { /* mailOf() says so */ }
+    doubted(this.session.steps, from, text, isMail, names);
+  }
+
+  /** What the user wrote, with the address they saved in place of the name. For the rules, in the plainest words. */
+  meaning(text, plain) { const m = this.mailOf(text); return m?.value ? m[plain ? 'order' : 'put'](m.value) : text; }
 
   /** Nobody is saved under this name, so the user gives the address. What the agent has in mind is shown nowhere: it may come from a stranger's email. */
   askWho(call) {
@@ -501,11 +519,13 @@ export class Gate {
       if (this.mail !== w || given === null) return stop(); // new words of the user came in meanwhile
       const v = meant('email', given);
       if (extract('email', v).length !== 1 || extract('email', v)[0] !== v) return ++tries < 3 ? { state: 'slip', again: true } : stop();
-      const [order] = compile(w.put(v), this.policy).steps.filter((s) => s.tool === tool), { session } = this;
-      if (!order || !this.kept(() => {
+      const [order] = compile(w.order(v), this.policy).steps.filter((s) => s.tool === tool), { session } = this;
+      if (!order && !w.weak || !this.kept(() => {
+        session.said.push(v);
+        if (w.weak) { session.heard = w.put(v); return; }
         const s = session.steps.findLast((x) => !x.closed && !x.used && x.tool === tool && !own(x.args, w.arg));
         if (s) Object.assign(s, { asked: structuredClone(s.args), args: order.args }); else session.add(order);
-        session.said.push(v);
+        this.doubted(session.steps.length - 1, w.put(v));
       })) return stop();
       let saved;
       if (!w.two && keep === true) try { this.saved.add('email', w.name, v); saved = true; } catch (e) { saved = false; this.log(`not saved: ${e.message}`); }
@@ -743,7 +763,7 @@ export class Gate {
    * Errand checks who gets a message and what is copied into it, and not what it says: a hijacked agent can write a lie, or tell a secret in its own words.
    * Before the agent has read anything, nobody else had a say in it. After that only the person can tell, so they see all of it.
    */
-  reads(t) { return t.confirm === 'after-reading' && this.session.tainted ? 'act' : null; }
+  reads(t, step) { return t.confirm === 'after-reading' && (this.session.tainted || step?.doubted && (this.window || this.canAsk)) ? 'act' : null; }
 
   /** Rules that read English miss things, so they are never the only yes for money or a deletion, nor next to a sentence nobody could read. What the person still has to say yes to, or null. */
   doubt(tool, args, yes) {
@@ -753,11 +773,11 @@ export class Gate {
     try { d = this.session.decide(tool, args); } catch { return null; } // ask() says no to it
     if (d.decision !== 'allow') {
       // The user typed every target of it, and the rules read no order. Never sent without asking: a sentence can name somebody and order nothing.
-      const u = unsure(this.session, tool, args), must = confirms(tool, t), look = must ?? this.reads(t);
+      const u = unsure(this.session, tool, args), must = confirms(tool, t), look = must ?? this.reads(t, u?.step);
       if (u?.quiet && (must || !this.judge)) return null;
       return u && { list: [u.text], key: `typed ${u.text}`, must: look, same: this.sameCall(tool, 'typed', args), from: {}, order: u.step, quiet: u.quiet, about: must || u.waits ? null : u.step.args };
     }
-    const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x) && !leftOut(this.session, tool, args, x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, sure = confirms(tool, t), must = yes ? null : sure ?? this.reads(t);
+    const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x) && !leftOut(this.session, tool, args, x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, sure = confirms(tool, t), must = yes ? null : sure ?? this.reads(t, step);
     const same = this.sameCall(tool, d.step, args);
     return list.length || must ? { list, key, must, same, about: this.judge && list.length && !sure ? allTyped(this.session, tool, args) : null, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
   }
