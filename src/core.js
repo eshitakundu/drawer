@@ -439,6 +439,7 @@ export class Session {
   user(request, slip) {
     this.said.push(String(request));
     this.heard = slip ? String(request) : ''; // the last message, for unsure(). One from an earlier turn comes without a slip
+    this.hint = slip?.notes?.find((n) => n.includes('Write the amount as')) ?? ''; // the one thing the person can do about it
     const answered = this.#answer(request);
     this.turn = this.log.length;
     if (answered) return this;
@@ -628,7 +629,7 @@ export class Session {
     const steps = this.steps.filter((s) => s.tool === tool && !s.closed);
     if (!steps.length) {
       const blame = this.#blame(t, args);
-      return hold('NOT_ON_SLIP', `You did not ask for "${tool}".` + (blame ? ` ${blame.text}` : ''), { blame: blame?.trace });
+      return hold('NOT_ON_SLIP', `You did not ask for "${tool}".` + (this.hint ? ` ${this.hint}.` : '') + (blame ? ` ${blame.text}` : ''), { blame: blame?.trace });
     }
     let best = null;
     for (const s of steps) {

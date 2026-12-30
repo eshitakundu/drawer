@@ -17,8 +17,17 @@ export function load(file) {
   try { list = JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return []; throw new Error(`the list of files from outside is damaged (${file})`); }
   if (!Array.isArray(list) || !list.every((e) => e && typeof e.path === 'string')) throw new Error(`the list of files from outside is damaged (${file})`);
   // A folder that was deleted and made again is another folder.
-  return list.filter((e) => { const st = look(e.path); return st && (e.ino === undefined || e.ino === st.ino); });
+  // One that a program renamed is still the same: it keeps its number and its birthday. So an entry whose place is empty stays, to know it by.
+  const here = [], gone = [];
+  for (const { gone: _, ...e } of list) {
+    const st = look(e.path);
+    if (st && (e.ino === undefined || e.ino === st.ino)) { here.push(e); continue; }
+    const at = e.id && !e.trusted && files(path.dirname(e.path)).map((f) => path.join(path.dirname(e.path), f.name)).find((p) => idOf(look(p)) === e.id);
+    if (at) here.push({ ...e, path: at }); else if (e.id && !e.trusted) gone.push({ ...e, gone: true });
+  }
+  return [...gone.slice(-100), ...here];
 }
+const idOf = (st) => (st?.birthtimeMs > 0 && st.birthtimeMs !== st.ctimeMs ? `${st.ino} ${st.birthtimeMs}` : undefined);
 export function save(file, list) {
   const next = `${file}.${process.pid}.new`;
   fs.writeFileSync(next, JSON.stringify(list), { mode: 0o600 });
@@ -28,12 +37,16 @@ const empty = (d, n = 200) => files(d).every((f) => f.isDirectory() && n-- > 0 &
 const look = (p) => { try { return fs.lstatSync(p); } catch { return null; } };
 const files = (dir) => { try { return fs.readdirSync(dir, { withFileTypes: true }); } catch { return []; } };
 const add = (list, e) => [...list.filter((x) => !inside(e.path, x.path)), e];
-export const mark = (list, p, source, more) => { const r = real(p), st = look(r); return !st || origin(list, r) ? list : add(list, { path: r, source, ...(st.isDirectory() && { ino: st.ino }), ...more }); };
+export const mark = (list, p, source, more) => { const r = real(p), st = look(r); return !st || origin(list, r) ? list : add(list, { path: r, source, ...(st.isDirectory() && { ino: st.ino }), id: `${st.ino} ${st.birthtimeMs}`, ...more }); };
 /** This one is fine: the user said so, or Claude wrote it in plain sight. */
 export const clear = (list, p) => { const r = real(p), st = look(r); return st ? add(list, { path: r, trusted: true, ...(st.isDirectory() && { ino: st.ino }) }) : list; };
 
 /** The entry that makes this path one from outside, or null. */
-export function origin(list, p) { const r = real(p), e = list.findLast((x) => inside(x.path, r)); return e && !e.trusted ? e : null; }
+export function origin(list, p) {
+  const r = real(p), e = list.findLast((x) => !x.gone && inside(x.path, r));
+  if (e || !list.some((x) => x.gone)) return e && !e.trusted ? e : null;
+  for (let d = r; ; d = path.dirname(d)) { const id = idOf(look(d)), was = id && list.find((x) => x.gone && x.id === id); if (was) { const { gone, ...x } = was; return { ...x, path: d }; } if (d === path.dirname(d)) return null; }
+}
 
 /** The user vouches for a path. Returns the new list and what was from outside there, or null if nothing was. */
 export function trust(list, p) {
@@ -92,13 +105,21 @@ function to(dir, t) {
   return at?.length ? at.find(look) ?? at[0] : path.resolve(dir, expand(t));
 }
 /** d=/tmp/x; cd "$d": with the plain values put in. */
-function filled(cmd) {
+export function filled(cmd) {
   // The lines under python - <<EOF are not commands. They stay as words of that one.
   cmd = cmd.replace(/^(.*)<<-?\s*(["']?)(\w+)\2(.*)\n([^]*?)\n\s*\3(?=\s|$)/gm, (all, before, q, end, after, body) => (/\b(?:ba|z|da|k)?sh\b|\|/.test(before + after) ? all : `${before} ${after} ${body.replace(/[\n;|&()`<>]/g, ' ')}`));
   // The same for code in quotes, unless a shell gets it. With a comment around, a quote may be only an apostrophe, so then nothing is changed.
-  if (!simple(cmd) && !cmd.includes('#')) cmd = cmd.replace(/(?<!\\)(?:"[^"\\`]*(?:\\.[^"\\`]*)*"|'[^']*')/g, (q, at, all) => (/\$\(/.test(q) || /\b(?:(?:ba|z|da|k)?sh|pwsh|powershell|cmd|eval|ssh|xargs)\b[^|;&\n]*$/.test(all.slice(0, at)) ? q : q.replace(/[\n;|&()<>]/g, ' ')));
-  for (const [, name, , value] of cmd.matchAll(/(?:^|[\s;&(])([A-Za-z_]\w*)=(["']?)([^\s"'$`;&|()]+)\2(?=[\s;&)]|$)/g)) cmd = cmd.replace(new RegExp(`\\$(?:${name}\\b|\\{${name}\\})`, 'g'), () => value);
-  return cmd;
+  // `shell`: does this part of the command start one? It is carried along, because looking back from every quote takes seconds on a long command.
+  let seen = 0, shell = false;
+  if (!simple(cmd) && !cmd.includes('#')) cmd = cmd.replace(/(?<!\\)(?:"[^"\\`]*(?:\\.[^"\\`]*)*"|'[^']*')/g, (q, at, all) => {
+    const since = all.slice(seen, at), cut = Math.max(...['|', ';', '&', '\n'].map((c) => since.lastIndexOf(c)));
+    shell = cut < 0 && shell || /\b(?:(?:ba|z|da|k)?sh|pwsh|powershell|cmd|eval|ssh|xargs)\b/.test(since.slice(cut + 1));
+    seen = at;
+    return /\$\(/.test(q) || shell ? q : q.replace(/[\n;|&()<>]/g, ' ');
+  });
+  const values = new Map();
+  for (const [, name, , value] of cmd.matchAll(/(?:^|[\s;&(])([A-Za-z_]\w*)=(["']?)([^\s"'$`;&|()]+)\2(?=[\s;&)]|$)/g)) if (!values.has(name)) values.set(name, value);
+  return values.size ? cmd.replace(/\$(?:([A-Za-z_]\w*)|\{([A-Za-z_]\w*)\})/g, (all, a, b) => values.get(a ?? b) ?? all) : cmd;
 }
 
 /** Paths a command names, as seen from this folder. A pattern such as page/*.py stands for its folder. */
@@ -113,8 +134,15 @@ function walk(cmd, cwd) {
   return started(cmd).flatMap((w) => {
     if (CD.test(base(w[0]))) { if (w[1]) dir = to(dir, w.at(-1)); return []; }
     if (/^(?:for|select|case|done|fi|esac|\}|\[\[)$/.test(w[0])) return []; // the loop, not a program
-    return [{ w, dir, name: base(w[0]) }];
+    const each = base(w[0]) === 'git' ? w.indexOf('foreach') : -1;
+    return [{ w, dir, name: base(w[0]) }, ...(each > 1 && w[each - 1] === 'submodule' ? submodules(dir).flatMap((d) => walk(w.slice(each + 1).filter((x, i) => i || x !== '--recursive').join(' '), d)) : [])];
   });
+}
+/** The folders of the submodules here, and of theirs. */
+function submodules(dir, deep = 0) {
+  let text = '';
+  try { text = fs.readFileSync(path.join(dir, '.gitmodules'), 'utf8'); } catch { /* none */ }
+  return deep > 4 ? [] : [...text.matchAll(/^\s*path\s*=\s*(.+?)\s*$/gm)].map((m) => path.join(dir, m[1])).flatMap((d) => [d, ...submodules(d, deep + 1)]);
 }
 
 /** Something in this marked folder that a program could run: { file, entry }. */

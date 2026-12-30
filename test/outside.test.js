@@ -278,3 +278,23 @@ test('no path on another machine is ever looked up', (t) => {
   w.user('trust //far.invalid/a');
   assert.deepEqual(asked, []);
 });
+
+test('a clone that a program renamed or moved is still from outside', () => {
+  for (const to of ['w2', 'src/w2']) {
+    const w = world(); w.clone();
+    assert.equal(w.sh(`python3 src/app.py "${to}"`, () => fs.renameSync(path.join(w.cwd, 'b'), path.join(w.cwd, to))), 'pass');
+    assert.equal(w.pre(`node ${to}/lib/x.js`), 'deny', to);
+    assert.equal(w.pre(`cd ${to} && npm test`), 'deny', to);
+    w.user(`trust ${to}/`);
+    assert.equal(w.pre(`node ${to}/lib/x.js`), 'pass', to);
+  }
+  const w = world(); w.clone(); // deleted, and a folder of the same name made anew
+  fs.rmSync(path.join(w.cwd, 'b'), { recursive: true }); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 30); w.put({ 'b/lib/x.js': '1' });
+  assert.equal(w.pre('node b/lib/x.js'), 'pass');
+});
+
+test('git submodule foreach is read from inside each submodule', () => {
+  const w = world(); w.clone(); w.put({ 'b/run.sh': '1', 'sub/a.txt': '1', '.gitmodules': '[submodule "sub"]\n\tpath = sub\n\turl = https://x.example/sub\n' });
+  for (const c of ['git submodule foreach "bash ../b/run.sh"', "git submodule foreach --recursive 'sh ../b/run.sh'", 'git submodule foreach bash ../b/run.sh']) assert.equal(w.pre(c), 'deny', c);
+  assert.equal(w.pre('git submodule foreach "git status"'), 'pass');
+});

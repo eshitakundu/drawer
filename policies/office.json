@@ -81,7 +81,7 @@
             "nearField": "name"
           },
           "required": true,
-          "after": "to|email|mail|cc|send|forward|tell|let|message|ping|drop|shoot|ask|remind|contact|with"
+          "after": "to|email|mail|cc|send|forward|tell|let|message|ping|drop|shoot|ask|remind|contact|with|invite"
         },
         "subject": {
           "role": "content",
@@ -96,7 +96,8 @@
         "let\\s+(?!#)\\S+(?:\\s\\S+)?\\s+know\\b",
         "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+",
         "(?:message|ping|ask|remind|contact|respond to|follow up with|get in touch with)\\s+\\S+@\\S+",
-        "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b"
+        "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b",
+        "invite\\s+\\S+@\\S+\\s+to\\b"
       ]
     },
     "pay": {
@@ -129,7 +130,7 @@
       },
       "phrases": [
         "move\\s+(?:[$€£]\\s?\\d|\\d[\\d.,]*\\s?(?:EUR|USD|GBP|euros?|dollars?|pounds?))",
-        "make\\s+an?\\s+(?:bank\\s+)?(?:payment|transfer)\\s+of\\b",
+        "make\\s+(?:an?\\s+)?(?:bank\\s+)?(?:payment|transfer)\\s+of\\b",
         "send\\s+(?:[$€£]\\s?\\d[\\d.,]*|\\d[\\d.,]*\\s?(?:EUR|USD|GBP|euros?|dollars?|pounds?))\\s+to\\s+[A-Z]{2}\\d{2}"
       ]
     },

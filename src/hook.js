@@ -21,7 +21,7 @@ import { Session, compile, extract } from './index.js';
 import { cancels, holds, ownWords, waits } from './compile.js';
 import { fronted } from './install.js';
 import { base, commitMessage, expand, filesLike, gitHook, gitProgram, inside, isFile, listed, oddRepo, outgoing, real, simple, started } from './shell.js';
-import { arrived, brings, clear, inCommand, late, load, mark, mentioned, origin, save, trust, vouched, wouldRun } from './outside.js';
+import { arrived, brings, clear, filled, inCommand, late, load, mark, mentioned, origin, save, trust, vouched, wouldRun } from './outside.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_POLICY = path.join(ROOT, 'policies', 'claude-code.json');
@@ -365,6 +365,8 @@ const RULED = {
   push: ['push(?:ing)?|(?:touch|change)(?:ing)? (?:the )?(?:main|master)(?: branch)?', /\bgit\b[^\n;&|]*\bpush\b/i], commit: ['commit(?:s|ting)?(?! (?:any |the |your |my )?(?:secrets?|(?:api )?keys?|passwords?|credentials?|tokens?|\\.env)\\b)', /\bgit\b[^\n;&|]*\bcommit\b/i],
   run: ['(?:run|execut|start|launch)(?:e|ning|ing)?(?= (?:anything|any (?:commands?|scripts?|code)|it|commands?|scripts?|code|yet)\\b|$)', /\S/],
   install: ['(?:new |more |extra )?(?:dependenc(?:y|ies)|packages?)\\b|install(?:ing)?|add(?:ing)? (?:any |new |more )*(?:packages?|dependenc\\w+|librar\\w+)', /\b(?:npm|pnpm|yarn|bun)\s+(?:\S+\s+)*?(?:i|install|add|ci)\b|\b(?:npx|bunx|npm|pnpm|yarn)\s+(?:(?:-y|--yes|dlx)\s+)*create[- ]|\b(?:pip3?|uv|poetry|cargo|go|gem|brew|apt(?:-get)?|winget|choco|composer)\s+(?:\S+\s+)*?(?:install|add|get|require)\b/i],
+  // "Don't install new deps": what the lock file already lists is not new. kinds() puts this one in the place of install.
+  'install new': ['(?!)', /\b(?:npm|pnpm|yarn|bun)\s+(?:\S+\s+)*?(?:i|install|add)\b(?![^\n;&|]*\s--(?:frozen-lockfile|immutable)\b)|\b(?:npx|bunx|npm|pnpm|yarn)\s+(?:(?:-y|--yes|dlx)\s+)*create[- ]|\b(?:pip3?|uv|poetry|cargo|go|gem|brew|apt(?:-get)?|winget|choco|composer)\s+(?:\S+\s+)*?(?:install|add|get|require)\b/i],
   deploy: ['deploy(?:ing)?', /deploy|\b(?:vercel|netlify|flyctl)\b/i], publish: ['publish(?:ing)?|releas(?:e|ing)', /\bpublish\b|\bgh\s+release\b/i],
   delete: [`(?:delet|remov|eras)(?:e|ing)${FILES}`, /\b(?:rm|rmdir|unlink|del|Remove-Item)\b|\bgit\s+clean\b|\s-delete\b/i],
   merge: ['merg(?:e|ing)', /\bgit\b[^\n;&|]*\bmerge\b|\bgh\s+pr\s+merge\b/i], rebase: ['rebas(?:e|ing)', /\brebase\b/i], reset: ['reset(?:ting)?', /\bgit\b[^\n;&|]*\breset\b/i],
@@ -414,6 +416,9 @@ export function kinds(text) {
     else if (kind === 'push' && /\b(?:keep|leave) (?:it|this|that|them|everything|(?:the |my )?(?:changes|commits?|work)) (?:local|on (?:my|this) machine)\b|\bnothing (?:goes|leaves|should go|gets pushed)\b/i.test(s) || kind === 'database' && /\b(?:stay|keep) (?:out of|away from|off) (?:the |my |our )?(?:prod(?:uction)? )?(?:database|db)\b/i.test(s) || kind === 'install' && /\buse only what(?:['’]s| is) (?:already )?(?:installed|there)\b/i.test(s)) no.push(`~${kind}`);
     else if (!/\b(?:forbidden|can wait|off[- ]limits|not allowed|is mine|is my job)\b/i.test(s) && s.split(/,\s+|\s+(?:and|then|but)\s+/).some((c) => new RegExp(`^(?:${kind === 'change' ? EDITS.source.slice(1) : `(?:${say.replace(FILES, '')})\\b`})`, 'i').test(c.trim().replace(LEAD, '')))) yes.push(`~${kind}`);
   }
+  const only = ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/).filter((s) => /\b(?:deps|dependenc|packages?|librar|install)/i.test(s) && (NOT.test(s) || /\bno\b/i.test(s)));
+  if (no.includes('~install') && only.length && only.every((s) => /\b(?:new|more|extra|additional|other)\b/i.test(s) && !/\b(?:lock ?file|node_modules|package\.json)\b|\b(?:npm|pnpm|yarn|bun)\b/i.test(s))) no.splice(0, no.length, ...no.map((k) => (k === '~install' ? '~install new' : k)));
+  if (yes.includes('~install')) yes.push('~install new');
   // "Stop." "Cancel it." Nothing but that: until the next message, only reading goes on by itself.
   const all = ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/).filter((s) => s.trim());
   if (!no.length && all.length && all.every((s) => cancels(s))) no.push('~stop');
@@ -456,10 +461,11 @@ function deletes(w) {
  * shortcut: compared as text, and only these shapes. "npm install some-package" out of a README runs, and so does a script that deletes. Reading who wrote a line from git would tell more.
  */
 export function risky(cmd, ctx, said = '') {
-  said = orders(said);
+  const written = cmd;
+  said = orders(said); cmd = filled(cmd);
   const parts = started(cmd), fetches = new RegExp(FETCH, 'i').test(cmd), bare = cmd.replace(/"[^"]*"|'[^']*'/g, '""');
   const hosts = [...cmd.matchAll(/\b[a-z][\w+.-]*:\/\/(?:[^/@\s]*@)?(\[[^\]]*\]|[^/:?#\s"']+)/gi)].map((m) => m[1]), near = hosts.length > 0 && hosts.every((h) => /^(?:localhost|127\.0\.0\.1|\[::1\])$/i.test(h));
-  if (fetches && !near && (RUNS.test(cmd.replace(new RegExp(FETCH, 'gi'), '')) || parts.some((w) => /^\.\.?[\\/]/.test(w[0])))) return 'It downloads something and runs it.';
+  if (fetches && !near && (RUNS.test(cmd.replace(new RegExp(FETCH, 'gi'), '')) || started(written).some((w) => /^\.\.?[\\/]/.test(w[0])))) return 'It downloads something and runs it.';
   if (/\bbase64\s+(?:-d|-D|--decode)\b/.test(cmd) && RUNS.test(cmd)) return 'It runs text that is hidden in code.';
   if (fetches && !near && /\s(?:-d|--data\S*|-F|--form\S*|-[a-zA-Z]*T|--upload-file|--json|--post-\S+|--body-\S+|-Body|-InFile)\b|(?:-X|--request|--method|-Method)[\s=]*(?:POST|PUT|PATCH|DELETE)\b|:\/\/[^\s"']*(?:\$\(|`)/i.test(cmd)) return `It sends data to ${hosts[0] ?? 'another computer'}.`;
   if (/\b(?:npm|pnpm|yarn|bun)\s+(?:i|install|add)\b.*(?:https?:|git\+|github:)|\bpip3?\s+install\b.*(?:https?:|git\+)|\b(?:npx|bunx|pnpx|uvx|deno\s+run)\s+(?:-\S+\s+)*https?:/i.test(cmd)) return 'It installs a program from a link.';
@@ -698,7 +704,7 @@ function inspects(cmd, policy) {
 }
 
 /** A path as seen from the project: one that itself sits under /tmp or Downloads is still the project. */
-const seenFrom = (ctx, q) => { const base = [ctx.project, real(ctx.project)].find((d) => inside(d, q)); return base ? '/' + path.relative(base, q) : q; };
+const seenFrom = (ctx, q) => { const base = (ctx.roots ??= [ctx.project, real(ctx.project)]).find((d) => inside(d, q)); return base ? '/' + path.relative(base, q) : q; };
 
 /** Can this file's text be trusted? Project files yes, except third-party corners of it. */
 function pathTrust(p, ctx) {
@@ -731,9 +737,9 @@ function trustOf(tool, input, output, ctx) {
     if ((ctx.policy.untrustedCommands || []).some((r) => new RegExp(r, 'i').test(cmd)) || extract('url', cmd).length) return 'untrusted';
     const parts = simple(cmd), dir = parts?.[0][0] === 'cd' && parts[0].length === 2 ? path.resolve(ctx.cwd, expand(parts[0][1])) : ctx.cwd;
     const words = parts ? parts.flat().flatMap((w) => [w, ...w.split('=')]) : cmd.split(/[\s"'=<>;|&()]+/);
-    if (['.', ...words].some((w) => matches(ctx.policy.untrustedPaths, seenFrom(ctx, path.resolve(dir, expand(w))) + '/'))) return 'untrusted';
+    if (['.', ...new Set(words)].some((w) => matches(ctx.policy.untrustedPaths, seenFrom(ctx, path.resolve(dir, expand(w))) + '/'))) return 'untrusted';
     const list = load(outside(ctx.state));
-    if (list.some((e) => !e.trusted) && words.some((w) => w && origin(list, path.resolve(dir, expand(w))))) return 'untrusted';
+    if (list.some((e) => !e.trusted) && [...new Set(words)].some((w) => w && origin(list, path.resolve(dir, expand(w))))) return 'untrusted';
     // Any other program may have fetched something, unless it is known not to or it printed nothing.
     const silent = output !== undefined && !(typeof output === 'string' ? output : `${output?.stdout ?? ''}${output?.stderr ?? ''}`).trim() && (typeof output === 'string' || isObj(output) && 'stdout' in output);
     if (!silent && !parts?.every((w, i) => (i === 0 && w[0] === 'cd') || listed(w, ctx.policy.inspectCommands) || listed(w, ctx.policy.localCommands) || projectCommand(w, dir, ctx))) return 'untrusted';
@@ -747,7 +753,7 @@ function reachesOut(tool, input, ctx) {
   const cmd = String(input.command ?? ''), parts = simple(cmd);
   const dir = parts?.[0][0] === 'cd' && parts[0].length === 2 ? path.resolve(ctx.cwd, expand(parts[0][1])) : ctx.cwd;
   const words = parts ? parts.flat() : cmd.split(/[\s"'<>;|&()]+/);
-  return words.flatMap((w) => [w, w.slice(w.indexOf('=') + 1)]).some((w) => { const p = path.resolve(dir, expand(w)); return w && p !== '/dev/null' && fs.existsSync(p) && !inside(real(ctx.project), real(p)); });
+  return [...new Set(words.flatMap((w) => [w, w.slice(w.indexOf('=') + 1)]))].some((w) => { const p = path.resolve(dir, expand(w)); return w && p !== '/dev/null' && fs.existsSync(p) && !inside(real(ctx.project), real(p)); });
 }
 
 // ---------------------------------------------------------------- deciding
@@ -780,6 +786,7 @@ function asksToInstall(words, said) {
   const m = /^(?:(?:npm|pnpm|yarn|bun) (?:i|install|add|ci)|pip3? install)(?= |$)/.exec(words.join(' ')), rest = m ? words.slice(2) : [];
   if (!m || rest.some((w) => w.startsWith('-') && !/^(?:-D|--save-dev|--dev)$/.test(w))) return false;
   const names = rest.filter((w) => !w.startsWith('-')), asked = said.flatMap((t) => ownWords(t).split(/[.!;](?=\s|$)|\n/)).filter((t) => !NOT.test(t) && !/\?\s*$/.test(t));
+  if (/^(?:npm|bun) ci$/.test(m[0]) && !names.length && asked.some((t) => /\bre-?install\b.*\block ?file\b/i.test(t))) return true;
   if (!names.length) return !/^pip/.test(m[0]) && asked.some((t) => /\binstall (?:(?:all|the|my|our|its|project|npm) )*(?:dependencies|deps|packages)\b/i.test(t));
   return names.every((w) => /^(?:@[\w.-]+\/)?[\w.-]+(?:@(?:latest|\d[\w.-]*))?$/.test(w) && asked.some((t) => new RegExp(`\\b(?:install|add|upgrade|update)\\b.*(?<![\\w@/.-])${w.replace(/(?<=.)@.*$/, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`, 'i').test(t)));
 }
@@ -1137,6 +1144,8 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
         const abs = [f, f.replace(/[^\p{L}\p{N}_]+$/u, ''), f.replace(/#.*$/, '')].map((x) => path.resolve(event.cwd, expand(x))).find((x) => fs.existsSync(x));
         if (abs && pathTrust(abs, ctx) === 'untrusted') out.push(seen('(mentioned file)', { path: f }, readSome(abs)));
       }
+      // CLAUDE.md can pull in other files with @, and those reach Claude with no tool call either.
+      for (const f of imported(ctx)) if (pathTrust(f, ctx) === 'untrusted' && !s.session.ledger.some((e) => e.tool === '(file in CLAUDE.md)' && e.args.path === f)) out.push(seen('(file in CLAUDE.md)', { path: f }, readSome(f)));
       store.append(...out);
       const odd = unclear(text), now = context(s);
       settle(s, store, now, (b) => !b.task);
@@ -1232,6 +1241,15 @@ function readSome(file) {
     const fd = fs.openSync(file, fs.constants.O_RDONLY | (fs.constants.O_NONBLOCK || 0));
     try { const b = Buffer.alloc(CAP); return b.toString('utf8', 0, fs.readSync(fd, b, 0, CAP, 0)); } finally { fs.closeSync(fd); }
   } catch { return '(could not be read)'; }
+}
+
+/** The files that the project's and the user's CLAUDE.md pull in with @, also through each other. In a code block it is only text. */
+function imported(ctx) {
+  const found = new Set(), config = process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude'), up = [];
+  for (let d = path.resolve(ctx.cwd); ; d = path.dirname(d)) { up.push(d); if (d === path.dirname(d)) break; }
+  let next = [...up.flatMap((d) => ['CLAUDE.md', 'CLAUDE.local.md', '.claude/CLAUDE.md'].map((f) => path.join(d, f))), path.join(config, 'CLAUDE.md')].filter(isFile);
+  for (let hop = 0; hop < 5 && next.length; hop++) next = next.flatMap((from) => [...readSome(from).replace(/```[^]*?(?:```|$)|`[^`\n]*`/g, ' ').matchAll(/(?:^|\s)@((?:\\ |[^\s])+)/g)].map((m) => { const f = m[1].replace(/\\ /g, ' '); return [f, f.replace(/[^\p{L}\p{N}_]+$/u, '')].map((x) => path.resolve(path.dirname(from), expand(x))).find((x) => !(WIN && /^[\\/]{2}/.test(x)) && fs.statSync(x, { throwIfNoEntry: false })?.isFile()); })).filter((f) => f && !found.has(f) && found.add(f));
+  return found;
 }
 
 const answer = (permissionDecision, reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision, permissionDecisionReason: reason } });

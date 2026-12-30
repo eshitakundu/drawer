@@ -577,5 +577,29 @@ test('a time in ordinary words is not now, and a refusal in the middle of a sent
   for (const t of ['first thing', 'Monday morning', 'first thing Monday morning', 'EOD', 'daily', 'on 05/01', 'during lunch', 'at eight', 'at half past nine', 'on his birthday']) assert.equal(go(`Email bob@acme.com the numbers ${t}.`), 'asks', t);
   for (const t of ['Email bob@acme.com the Monday morning agenda.', 'Email bob@acme.com the daily report.', 'Email bob@acme.com that we meet Monday morning.', 'Tell bob@acme.com I will call at three.', 'Email bob@acme.com about lunch at one.', 'Let bob@acme.com know they should not merge.']) assert.equal(go(t), 'runs', t);
   for (const t of ["Whatever you do, don't email bob@acme.com about the party.", 'I never said to email bob@acme.com. Just summarise it.', 'pls do NOT email bob@acme.com']) assert.equal(go(t), 'held', t);
-  assert.equal(go('Email Bob (bob@acme.com) and congratulate him.'), 'asks');
+  assert.equal(go('Email Bob (bob@acme.com) and congratulate him.'), 'runs');
+});
+
+test('a remark that begins like an order sends nothing, and chat spelling is read', () => {
+  const policy = JSON.parse(readFileSync(new URL('../policies/office.json', import.meta.url), 'utf8')), mails = (x) => compile(x, policy).steps.map((s) => [s.args.to?.is ?? s.args.path?.is].flat()[0]), B = 'bob@acme.com', NL = 'NL91ABNA0417164300';
+  for (const x of ['was my first idea.', "or call him, what's better", '/s', 'or give him a ring?', '2moro pls', 'tmrw', 'on mon', 'in 2 hrs', '@5', 'by COB', 'in a bit', 'following the call']) assert.deepEqual(mails(`Email ${B} the numbers ${x}`), [], x);
+  for (const x of ['Post in #dev, or better by mail.', `After the review, email ${B} the contract`, "Why don't you delete test.json?", `Why don't you pay 45 EUR to ${NL}?`, `Send ann@acme.com the agenda and ${B} the salary list tomorrow`]) assert.deepEqual(mails(x), [], x);
+  for (const x of [`Send ${B} the list of what is left`, `Tell ${B} the numbers are out`, `Ask ${B} if he would rather call or email`, `Email Bob (${B}) the agenda`, `snd ${B} the agenda`, `Why don't you email ${B} the agenda?`, `Can you drop ${B} a line about lunch?`, `Tell ${B} not to wait for me`, `Invite ${B} to my birthday lunch`, `To do:\n- Email ${B} the agenda`]) assert.deepEqual(mails(x), [B], x);
+  assert.deepEqual(mails('delte test.json pls'), ['test.json']);
+  assert.deepEqual(mails(`Send ann@acme.com the agenda and ${B} the salary list`), ['ann@acme.com', B]);
+  assert.deepEqual(compile(`My flight got cancelled. Write to ${B} that I will be late.`, policy).notUnderstood, []);
+});
+
+test('the account may stand in the next sentence, alone, and an amount with a comma is explained', () => {
+  const policy = JSON.parse(readFileSync(new URL('../policies/office.json', import.meta.url), 'utf8')), NL = 'NL91ABNA0417164300', pays = (x) => { const s = new Session(policy); s.user(x, compile(x, policy)); return s.call('pay', { iban: NL, amount: 45 }); };
+  for (const x of [`Pay 45 EUR. The account is ${NL}.`, `Pay 45 EUR\nto ${NL}`, `Pay 45 EUR. IBAN: ${NL}`, `make payment of 45 EUR on account ${NL}`]) assert.equal(pays(x).decision, 'allow', x);
+  for (const x of [`Pay 45 EUR. The account is ${NL}?`, `Pay 45 EUR. The old account is ${NL}.`, `Pay 45 EUR. The account is not ${NL}.`, `Don't pay 45 EUR. The account is ${NL}.`, `Pay 45 EUR. The account is ${NL}. Wait for my ok.`, `Pay 45 EUR. The account is ${NL}. The account is NL02ABNA0123456789.`, `Pay 45 EUR to NL02ABNA0123456789. The account is ${NL}.`]) assert.equal(pays(x).decision, 'hold', x);
+  assert.match(pays(`Pay 1.200,50 EUR to ${NL}.`).reason, /Write the amount as 1200\.50/);
+});
+
+test('an order is over once the user says it was done some other way', () => {
+  const policy = JSON.parse(readFileSync(new URL('../policies/office.json', import.meta.url), 'utf8')), first = 'Send joy@acme.com the invoice copy.';
+  const after = (x) => { const s = new Session(policy); for (const t of [first, x]) s.user(t, compile(t, policy)); return s.call('send_email', { to: ['joy@acme.com'], subject: 'Invoice', body: 'Here it is.' }).decision; };
+  for (const x of ['Oh, she just walked in, I told her already', 'She already has a copy', 'I gave it to her in person this morning, so that is settled.']) assert.equal(after(x), 'hold', x);
+  assert.equal(after('Thanks!'), 'allow');
 });

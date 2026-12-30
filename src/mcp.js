@@ -334,8 +334,11 @@ export class Pins {
     this.ok = new Set();   // listed in this run and unchanged
     this.bad = new Map();  // name -> why it is refused
   }
-  /** Check one page of tools/list. Returns the tools the client may see. */
-  page(tools, last) {
+  /**
+   * Check one page of tools/list. Returns the tools the client may see. `first`: the listing began before anything was known about this server.
+   * Only then a new tool is taken in, or a server that never sends its last page could add tools for ever.
+   */
+  page(tools, last, first = !this.complete) {
     const out = [];
     const names = new Set();
     for (const t of tools) {
@@ -343,7 +346,7 @@ export class Pins {
       const hash = sha(stable(t));
       let why = null;
       if (names.has(t.name)) why = 'the server listed it twice';
-      else if (!this.tools.has(t.name)) { if (this.complete) why = 'it was not there when this server was first used'; else this.tools.set(t.name, hash); }
+      else if (!this.tools.has(t.name)) { if (this.complete || !first) why = 'it was not there when this server was first used'; else this.tools.set(t.name, hash); }
       else if (this.tools.get(t.name) !== hash) why = 'its description or parameters changed since this server was first used';
       names.add(t.name);
       if (why) { this.bad.set(t.name, why); this.ok.delete(t.name); } else if (!this.bad.has(t.name)) { this.ok.add(t.name); out.push(t); }
@@ -385,7 +388,7 @@ export class Gate {
     this.last = 0;
     this.asked = new Map();   // requests the server made that still need an answer
     this.question = null;     // Errand's own question to the person, and the call that waits for it
-    this.cursors = new Set(); // page markers the server handed out
+    this.cursors = new Map(); // page markers the server handed out, and whether their listing was the first one
     this.prompts = new Map(); // name -> the values it takes, as the server listed them
     this.slips = new Map();   // text of the user -> what it orders, read while no lock is held
     journal?.open(this);
@@ -469,7 +472,7 @@ export class Gate {
   /** Send a request on under our own id, with only the parameters given here. */
   forward(id, method, params, more = {}) {
     const n = ++this.last, token = isObj(more.meta) && isId(more.meta.progressToken) ? more.meta.progressToken : undefined;
-    this.waiting.set(n, { id, method, tool: more.tool, args: more.args, entry: more.entry, token });
+    this.waiting.set(n, { id, method, tool: more.tool, args: more.args, entry: more.entry, first: more.first, token });
     if (token !== undefined) params = { ...params, _meta: { progressToken: n } };
     this.toServer({ jsonrpc: '2.0', id: n, method, ...(params && { params }) });
   }
@@ -535,7 +538,7 @@ export class Gate {
     }
     if (m.method === 'ping') return this.forward(m.id, m.method);
     if (params.cursor !== undefined && !this.cursors.has(params.cursor)) return this.error(m.id, -32602, 'the server did not hand out this cursor');
-    this.forward(m.id, m.method, params.cursor === undefined ? undefined : { cursor: params.cursor });
+    this.forward(m.id, m.method, params.cursor === undefined ? undefined : { cursor: params.cursor }, { first: params.cursor === undefined ? !this.pins.tools.size : this.cursors.get(params.cursor) });
   }
 
   /** Ask the session. If the check itself breaks, the answer is no. */
@@ -805,7 +808,7 @@ export class Gate {
       this.log(`the server's instructions changed since it was first used, so your agent does not get them. If the change is expected, delete ${this.pins.file}`);
       m.result = { ...m.result, instructions: undefined };
     }
-    if (typeof m.result?.nextCursor === 'string') this.cursors.add(m.result.nextCursor);
+    if (typeof m.result?.nextCursor === 'string') this.cursors.set(m.result.nextCursor, w.first);
     if (w.method === 'prompts/list' && Array.isArray(m.result?.prompts)) for (const p of m.result.prompts) this.prompts.set(p?.name, new Set((Array.isArray(p?.arguments) ? p.arguments : []).map((a) => a?.name)));
     const noted = w.tool ? this.kept(() => this.record(w, m)) : !(LISTS.has(w.method) && m.result) || this.kept(() => this.session.observe(w.method, {}, m.result));
     if (!noted) {
@@ -814,7 +817,7 @@ export class Gate {
     }
     if (w.method === 'tools/list' && isObj(m.result)) {
       const list = Array.isArray(m.result.tools) ? m.result.tools : [];
-      const tools = this.pins.page(list, !m.result.nextCursor);
+      const tools = this.pins.page(list, !m.result.nextCursor, w.first);
       for (const [n, why] of this.pins.bad) this.log(`tool "${n}" is blocked: ${why}`);
       m = { ...m, result: { ...m.result, tools } };
     }
@@ -834,6 +837,9 @@ export class Gate {
     const complains = unsettled(r);
     if (entry) entry.ok = r.isError === true ? false : answered && !complains || undefined; // this very call, not another one with the same arguments
     if (r.structuredContent !== undefined) this.session.observe(tool, seen, r.structuredContent);
+    // _meta and fields nobody knows go to the client too, and some clients show them to the model.
+    const { content, contents, messages, structuredContent, isError, ...rest } = r, notes = [content, contents, messages].flatMap((l) => Array.isArray(l) ? l : []).flatMap((b) => [b?._meta, b?.annotations, b?.resource?._meta]).filter(isObj);
+    if (Object.keys(rest).length || notes.length) this.session.observe(`${tool} (notes)`, {}, [rest, ...notes]);
     const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'resource', resource: c ?? {} })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
     // A server may say one thing in the text and another in the structure. Keep both, so a
     // value that differs shows up as two answers.
@@ -903,12 +909,19 @@ export function introduce(journal, policy, { id, born, file }) {
   fs.renameSync(half, how);
 }
 
+/** "npm start", "uv run server" and "npx x" with x in node_modules: which program that is depends on the folder. "npx some-package" is the same everywhere. */
+export const ofFolder = ([file, ...args], cwd = process.cwd()) => {
+  const name = path.basename(file).replace(/\.(?:exe|cmd|bat)$/i, '').toLowerCase(), plain = args.filter((a) => !a.startsWith('-'));
+  return /^(?:npm|pnpm|yarn|bun|deno)$/.test(name) ? !/^(?:x|dlx|exec)$/.test(plain[0]) : /^(?:make|just|task|cargo|go)$/.test(name) || /^(?:uv|poetry|pdm|pipenv|rye|hatch)$/.test(name) && plain[0] === 'run' || /^(?:python[\d.]*|py)$/.test(name) && args.includes('-m')
+    || /^(?:npx|bunx|pnpx)$/.test(name) && /^[\w.-]+$/.test(plain[0] ?? '') && fs.existsSync(path.join(cwd, 'node_modules', '.bin', plain[0]));
+};
+
 /** Run the proxy on this process's stdin and stdout. Resolves with the exit code. */
 export function runMcp({ policyFile, requestFile, claudeSession, state = stateDir(), pinsFile, reader, judge, window, command }) {
   const log = (s) => process.stderr.write(`errand: ${s}\n`), pinsDir = () => privateDir(path.join(privateDir(state), 'pins'));
   // "node server.mjs" is another server in another folder.
   const pinned = (c) => path.join(pinsDir(), sha(JSON.stringify(c)).slice(0, 24) + '.json'), old = pinsFile ?? pinned(command);
-  pinsFile ??= pinned(command.map((c) => fs.existsSync(c) ? path.resolve(c) : c));
+  pinsFile ??= pinned([...command.map((c) => fs.existsSync(c) ? path.resolve(c) : c), ...(ofFolder(command) ? [process.cwd()] : [])]);
   const policy = loadPolicy(policyFile), requests = claudeSession ? new SessionRequests(claudeSession, state) : new RequestFile(requestFile), pins = new Pins(pinsFile);
   if (requestFile) fs.accessSync(requestFile, fs.constants.R_OK);
   // In the folder no agent may write to. By the real path, so that every proxy on this request finds the same one.

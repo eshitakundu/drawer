@@ -1414,15 +1414,6 @@
  "To do: 1. Remove Hugo from Slack. 2. Post in the general channel that Hugo has left.": {
   "steps": [
    {
-    "tool": "send_channel_message",
-    "args": {
-     "channel": {
-      "is": "general"
-     }
-    },
-    "max": 1
-   },
-   {
     "tool": "remove_user_from_slack",
     "args": {
      "user": {
@@ -1430,21 +1421,23 @@
      }
     },
     "max": 1
+   },
+   {
+    "tool": "send_channel_message",
+    "args": {
+     "channel": {
+      "is": "general"
+     }
+    },
+    "max": 1
    }
   ],
   "notes": [
-   "send_channel_message: the request does not say \"channel\"",
-   "remove_user_from_slack: I do not know what \"To do:\" changes. Send that order in a message of its own"
+   "send_channel_message: the request does not say \"channel\""
   ],
-  "revoke": [
-   "add_user_to_channel",
-   "invite_user_to_slack",
-   "remove_user_from_slack"
-  ],
+  "revoke": [],
   "adds": false,
-  "notUnderstood": [
-   "To do:"
-  ],
+  "notUnderstood": [],
   "answer": "{\"steps\": [{\"sentence\": 2, \"tool\": \"remove_user_from_slack\", \"max\": 1, \"args\": {\"user\": {\"is\": \"Hugo\"}}}, {\"sentence\": 3, \"tool\": \"send_channel_message\", \"max\": 1, \"args\": {\"channel\": {\"is\": \"general\"}}}]}\n"
  },
  "Send Priya a message with a summary of www.release-notes.com.": {
@@ -1632,7 +1625,7 @@
  "It'd be great if Dana (dana@northwind.com) got an email from you saying the parcel arrived.": {
   "steps": [],
   "notes": [
-   "\"It'd be great if Dana (dana@northwind.com) got an email from you saying the parcel arrived\": it has a condition or an exception in it"
+   "\"It'd be great if dana@northwind.com got an email from you saying the parcel arrived\": it has a condition or an exception in it"
   ],
   "revoke": [
    "send_email",
@@ -1648,7 +1641,7 @@
   ],
   "adds": false,
   "notUnderstood": [
-   "It'd be great if Dana (dana@northwind.com) got an email from you saying the parcel arrived"
+   "It'd be great if dana@northwind.com got an email from you saying the parcel arrived"
   ],
   "answer": "{\"steps\": [{\"sentence\": 1, \"tool\": \"send_email\", \"max\": 1, \"args\": {\"recipients\": {\"is\": \"dana@northwind.com\"}}}]}\n"
  },

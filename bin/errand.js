@@ -2,10 +2,7 @@
 import fs from 'node:fs';
 import { Session, checkSlip, compile, readSlip, slipPrompt } from '../src/index.js';
 import { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook, stateDir } from '../src/hook.js';
-import { install, status, uninstall } from '../src/install.js';
-import { left, leftWindow } from '../src/left.js';
-import { lines, runMcp } from '../src/mcp.js';
-import { tryAgent } from '../src/try.js';
+// The rest is loaded by the command that needs it: Claude Code starts this file for every call, and waits for it.
 
 const USAGE = `errand install   [--dry-run] [--judge]                  add Errand to Claude Code, and in front of your Gmail server
 errand status                                          is it there, and does it hold a made-up attack?
@@ -35,7 +32,7 @@ const slipFor = (text, policy) => policy.inspectCommands ? codingSlip(text, poli
 const print = (s) => process.stdout.write(s);
 
 /** install, status and uninstall take no other options. */
-const simple = (f, flags = []) => async (argv) => { const o = options(argv, [], flags); if (o._.length) throw new Error(`unexpected "${o._[0]}"`); return f({ dryRun: o['dry-run'], judge: o.judge }); };
+const simple = (name, flags = []) => async (argv) => { const o = options(argv, [], flags); if (o._.length) throw new Error(`unexpected "${o._[0]}"`); return (await import('../src/install.js'))[name]({ dryRun: o['dry-run'], judge: o.judge }); };
 
 // This goes to a terminal and quotes untrusted text: no control characters.
 const plain = (v, max = 300) => String(v).replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '?').replace(new RegExp(`^(.{${max}}).+`, 'su'), '$1…');
@@ -44,7 +41,7 @@ const commands = {
   async left(argv) {
     const o = options(argv, ['--state'], ['--json', '--window']);
     if (o._.length > 1) throw new Error('left takes one session id or request file');
-    const about = { state: o.state ?? stateDir(), want: o._[0] };
+    const about = { state: o.state ?? stateDir(), want: o._[0] }, { left, leftWindow } = await import('../src/left.js');
     if (o.window) { await leftWindow(about); return 0; }
     const r = left(about);
     if (o.json) { print(JSON.stringify(r, null, 2) + '\n'); return 0; }
@@ -64,14 +61,14 @@ const commands = {
     for (const x of r.skipped) print(`Not shown: ${plain(x)}\n`);
     return 0;
   },
-  install: simple(install, ['--dry-run', '--judge']),
-  status: simple(status),
-  uninstall: simple(uninstall, ['--dry-run']),
+  install: simple('install', ['--dry-run', '--judge']),
+  status: simple('status'),
+  uninstall: simple('uninstall', ['--dry-run']),
 
-  try(argv) {
+  async try(argv) {
     const o = options(argv, ['--model'], ['--honest']);
     if (o._.length > 1) throw new Error(`unexpected "${o._[1]}"`);
-    return tryAgent(o._[0], { honest: o.honest, model: o.model, print });
+    return (await import('../src/try.js')).tryAgent(o._[0], { honest: o.honest, model: o.model, print });
   },
 
   async hook(argv) {
@@ -92,7 +89,7 @@ const commands = {
     if (!o.policy || !file === !linked || !o.rest?.length || o._.length) throw new Error('mcp needs --policy, either --request-file or --claude-session, and a server command after --');
     if (o.state && !linked) throw new Error('--state goes with --claude-session');
     if (linked && !claudeSession) throw new Error('--claude-session works only when Claude Code starts this server, because Claude Code says which session it is. Elsewhere, use --request-file');
-    return runMcp({ policyFile: o.policy, requestFile: file, claudeSession, ...(o.state && { state: o.state }), pinsFile: o.pins, reader: o.reader, judge: o.judge, window: o.window, command: o.rest });
+    return (await import('../src/mcp.js')).runMcp({ policyFile: o.policy, requestFile: file, claudeSession, ...(o.state && { state: o.state }), pinsFile: o.pins, reader: o.reader, judge: o.judge, window: o.window, command: o.rest });
   },
 
   async compile(argv) {
@@ -120,6 +117,7 @@ const commands = {
   },
 
   async bridge() {
+    const { lines } = await import('../src/mcp.js');
     let policy, session;
     const need = () => { if (!session) throw new Error('send {"op":"new"} first'); return session; };
     const say = (request, slip, allowLoose = false, answer) => {
