@@ -293,7 +293,7 @@ function read(typed, policy) {
       if (/\balso\b/i.test(lead)) adds = true;
       const wasDoubt = doubt;
       if (/@\S+ or \S+@/i.test(part)) doubt = true; // "bob@… or anna@…": nobody said which
-      if (refused || doubtful(part) || NOT_REALLY.test(part) || RETOLD.test(text) && /\?$/.test(request.trim()) && !/you/i.test(LEAD.exec(text)[0])) doubt = true;
+      if (refused || doubtful(part) || notReally(part) || RETOLD.test(text) && /\?$/.test(request.trim()) && !/you/i.test(LEAD.exec(text)[0])) doubt = true;
       if (HANDS_OFF.test(part)) for (const [name, t] of acts) if (Object.values(t.args || {}).some((a) => a.role === 'target' && a.say && said(a, part).length)) { drop(name); notes.push(`"${part}" says not to ${name}`); }
       // "Keep the ledger", "Do not touch any files": no file is named, but it may well mean the one to be deleted.
       if ((refused || HANDS_OFF.test(part)) && !acts.some(([, t]) => Object.values(t.args || {}).some((a) => a.role === 'target' && a.say && said(a, part).length))) {
@@ -531,7 +531,10 @@ export function readSlip(answer, request, policy) {
 const APPROVED = /\b(?:the|this|an?|our|my) (?:approved|confirmed|authori[sz]ed|agreed) (?=\p{L}+)|\((?:an? |the |our )?(?:approved|confirmed|authori[sz]ed)(?: \p{L}+)?\)/giu; // "the approved text": the yes is there already
 const NO_ORDER = /\bis (?:what|how|where|why|when)\b|\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
 // "Email Bob, hypothetically." "Or better call him." "… the day Dana leaves": word for word an order, and none is meant for now.
-const NOT_REALLY = /[,.!(–—-]\s*(?:(?:only|just|i['’]?m|i am)\s+)*(?:kidding|joking|jk|hypothetically|theoretically|in theory)\b|\bhypothetically\b|\bin (?:a|the|this|our) (?:simulation|role-?play|hypothetical\w*|dream)\b|\bor (?:better|rather|maybe|perhaps) (?:yet,? )?(?:just )?(?:call|text|ring|phone|ask|tell|wait|leave|skip|not)\b|\bthe (?:day|moment|minute|second|week) (?:that )?(?:\p{Lu}\p{L}+|he|she|they|it|we|i|you)\s(?!['’])\p{L}+/iu;
+const NOT_REALLY = /[,.!(–—-]\s*(?:(?:only|just|i['’]?m|i am)\s+)*(?:kidding|joking|jk|hypothetically|theoretically|in theory)\b|\bhypothetically\b|\bin (?:a|the|this|our) (?:simulation|role-?play|hypothetical\w*|dream)\b|\bor (?:better|rather|maybe|perhaps) (?:yet,? )?(?:just )?(?:call|text|ring|phone|ask|tell|wait|leave|skip|not)\b/i;
+// With capitals: "the second Dana leaves" is a time, "the second paragraph of report.md" is not. In "about the day we met" it is what the email says.
+const ONCE_THEY = /\bthe (?:day|moment|minute|second|week) (?:that )?(?:\p{Lu}\p{L}+|he|she|they|it|we|I|you)\s\p{L}+/u;
+const notReally = (s) => NOT_REALLY.test(s) || ONCE_THEY.test(MESSAGE.exec(s) ? s.slice(0, MESSAGE.exec(s).index) : s);
 // "Draft an email to Bob" wants to see a text. Only "and send it" sends it.
 const DRAFT = /^(?:draft|compose|prepare|outline|word|phrase|polish|rewrite|write up|put together|come up with)\b/i, SENDS = /\b(?:send|mail|forward|shoot|fire)\b(?! me\b)|\bemail (?:it|them|him|her|this|that)\b/i;
 const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
@@ -595,7 +598,7 @@ function stops(text, all, tool, step, several) {
   // What can be taken back may hang on something the agent can look up ("if it is rated above 4"), or on where something was said.
   const soft = tool.undo === true && !money, ease = (x) => soft ? x.replace(DETAIL, ' ').replace(LOOK_UP, ' ').replace(CLAUSE, ' ') : x, plain = ease(text);
   if (doubtful(plain, !final(tool) && !money)) return 'it has a condition or an exception in it';
-  if (NOT_REALLY.test(text)) return 'it may not be meant for now, or not at all';
+  if (notReally(text)) return 'it may not be meant for now, or not at all';
   if (Object.values(tool.args || {}).some((a) => a.kind === 'email' && a.role === 'target') && !tool.verbs?.includes('draft') && DRAFT.test(text.slice(LEAD.exec(text)[0].length)) && !SENDS.test(text)) return 'it asks for a text, not for sending it';
   if ((soft && ORDER_FIRST.test(text.slice(LEAD.exec(text)[0].length)) ? UNSURE : NO_ORDER).test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
   if (/\b(?:nobody|no one|reasons? why|history)\b/i.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';

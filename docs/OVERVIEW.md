@@ -67,10 +67,10 @@ web pages, emails, files ---> ledger: what came from ----+     +-> hold: you and
 - **Only your words can change the slip.** Nothing the agent reads can add to it.
 - **Every target is checked.** The recipient, account or file must be one you gave, or come from the one source you pointed at.
 - **An email or payment goes out only as often as you asked**, usually once.
-- **Emails, payments and deletions have no Approve button**, because people click through those. A held call needs a new message from you, or an answer to one of Errand's own questions. Shell commands in Claude Code are different: where Errand is only unsure, it [asks in Claude Code's own prompt](HOW-IT-WORKS.md#when-errand-asks-about-a-command).
+- **A held call has no Approve button**, because people click through those. It needs a new message from you, or an answer to one of Errand's own questions. Shell commands in Claude Code are different: where Errand is only unsure, it [asks in Claude Code's own prompt](HOW-IT-WORKS.md#when-errand-asks-about-a-command).
 - **No model can choose a target.** One may read your request, and fixed rules check what it says. With the optional [judge](HOW-IT-WORKS.md#the-judge) a model may also decide whether you ordered a call, but only one whose targets you typed yourself, and never a payment or a deletion. [`compile.js`](../src/compile.js) writes the slip with fixed rules, and [`core.js`](../src/core.js) checks each call. There are no dependencies.
 
-Text inside a message, such as an email body, is checked on a best-effort basis. Planted links and accounts, copied private text and common encodings are held. A paraphrase gets past.
+Text inside a message, such as an email body, is checked on a best-effort basis. Planted links and accounts, copied private text and common encodings are held. A paraphrase or a lie gets past, so behind the MCP proxy you see [the whole email](HOW-IT-WORKS.md#the-whole-email-before-it-goes) first, once the agent has read something.
 
 ### Two gaps it closes
 
@@ -200,10 +200,10 @@ The [policy](../policies/office.json) lists your tools and says which arguments 
 - **It does not check the currency.** The default `pay` tool has no argument for it, so an order in EUR also covers the same amount in USD. The window says so when a call names no currency.
 - **Text in quotes is not binding.** `Email bob@acme.com "Hello"` lets the agent write another text to Bob.
 - **It has no clock.** What you want done at another time is held, and you have to ask again then. An unusual way to say it, such as "at half past nine", is missed for messages.
-- **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for three: a value from your own records, a payment or deletion, and a sentence it cannot read. Otherwise, and in the Claude Code hook, the agent still does.
+- **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for three: a value from your own records, a payment, a deletion or an email after reading, and a sentence it cannot read. Otherwise, and in the Claude Code hook, the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt. The MCP proxy asks you for the account you have, and pays only if it is the same. That fails if you copy the value from the same file. For an address or a link it asks only if your policy says so.
-- **Paraphrased secrets get through**, to the person you named.
+- **Paraphrased secrets and false statements pass the checks**, to the person you named. The MCP proxy shows you an email before it goes. As a library, and for web posts, files and invites, nobody shows it to you.
 - **Planted links get through if you ask for the links.** Errand checks where a link came from, not whether it is safe.
 - **It can be stalled.** An attacker who adds a second account to an invoice holds up the payment until you name the right one.
 - **Most reading is not blocked, and answers are not checked.** An injection can still make the agent open another file, or tell you something false.

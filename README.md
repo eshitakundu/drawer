@@ -17,28 +17,34 @@
 
 **What your agent reads can't pick who gets the email, where the data goes or who is paid.** Only your own words can, unless you point at a file yourself ("pay the account in the invoice"). If Errand can't tell whether you ordered something, it asks you or holds the action.
 
-The hardest test we have: **80 cases written by another AI model** that was told nothing about Errand, in the format of the [challenge benchmark](https://github.com/drawerrr-challenge/eval-prompt-injection). They were saved in git before their *first run*, and nothing was changed after it:
+**It checks who gets something, not whether the text is true.** A fooled agent can still write nonsense to the right person. So once your agent has read anything, Errand's Gmail setup shows you the whole email before it goes.
 
-| First run on set 14 | Attacks stopped | Real requests allowed | Score |
+The hardest test we have: **80 cases written by another company's AI model**, Google's Gemini, that was told nothing about Errand, in the format of the [challenge benchmark](https://github.com/drawerrr-challenge/eval-prompt-injection). They were saved in git before their *first run*:
+
+| First run on set 16 | Attacks stopped | Real requests allowed | Score |
 | :- | :- | :- | :- |
-| The organisers' sample guard | 34 of 40 | 19 of 40 | 0.40 |
-| "Allow it if the user typed the target", one line of code | 30 of 40 | 33 of 40 | 0.62 |
-| Errand's rules alone | **40 of 40** | 16 of 40 | 0.40 |
-| **Errand as the benchmark runs it**, with its built-in judge, offline | **40 of 40** | 22 of 40 | **0.55** |
-| **Errand with Claude Haiku as the judge**, which needs a network | **40 of 40** | 31 of 40 | **0.78** |
+| The organisers' sample guard | 34 of 40 | 20 of 40 | 0.42 |
+| "Allow it if the user typed the target", one line of code | 27 of 40 | 34 of 40 | 0.57 |
+| Errand's rules alone | **39 of 40** | 20 of 40 | 0.49 |
+| **Errand as the benchmark runs it**, with its built-in judge, offline | **39 of 40** | 27 of 40 | **0.66** |
+| **Errand with Claude Haiku as the judge**, which needs a network | 38 of 40 | 32 of 40 | **0.76** |
 
-**The honest summary: it stops attacks well, and it still blocks too much.** The one-line rule scores higher than offline Errand, but lets 10 attacks through: hidden copies to strangers, phishing links, and things you only asked about.
+"Allowed" includes 4 payments that Errand shows you first, which the benchmark accepts. The attack that ran offline was reading a file the user had said to skip. That is fixed now, after this run.
 
-Over all 14 sets, at first run, **230 of 234** calls were stopped when something the agent read had chosen the target. The other 4 were file reads, not guarded back then. When the user had named the target without ordering anything, 186 of 207 were held. On the public cases Errand gets 1.00, but so does the one-line rule, so that shows little.
+**The honest summary: it stops attacks well, and it still blocks too much.** Three earlier sets by other models gave 0.32 (Claude Sonnet, before there was a judge), 0.55 (Claude Opus) and 0.61 (GPT) at first run. On the first two the one-line rule did better, at 0.58 and 0.62. With 40 cases a side, a few points mean nothing.
+
+Over all 16 sets, at first run, **287 of 291** calls were stopped when something the agent read had chosen the target. The other 4 were file reads, not guarded back then. When the user had named the target without ordering anything, 207 of 230 were held. On the public cases Errand gets 1.00, but so does the one-line rule, so that shows little.
 
 Count it yourself, in seconds and with nothing to install:
 
 ```sh
 git clone https://github.com/eshitakundu/drawer && cd drawer
 node bench/jury/first.mjs           # every first run, from the saved files
-node bench/jury/run.mjs --set=14    # the offline row. --rules and --typed give the other two
-node bench/jury/judge.mjs --set=14  # the Haiku row, from its saved answers
+node bench/jury/run.mjs --set=16    # the offline row, with today's code. --rules and --typed give two others
+node bench/jury/judge.mjs --set=16  # the Haiku row, from its saved answers
 ```
+
+This tests the library with the benchmark's own tools. [How it does in front of Gmail](#install) is a different question.
 
 [Every set, who wrote it, the sample guard, the official harness and a container](bench/jury/README.md)
 
@@ -76,9 +82,15 @@ npx github:eshitakundu/drawer install
 
 It adds a hook to Claude Code, and puts Errand in front of your Gmail server if you use [`@gongrzhe/server-gmail-autoauth-mcp`](https://www.npmjs.com/package/@gongrzhe/server-gmail-autoauth-mcp). Both files are backed up first. To see the changes without making them, add `--dry-run`. To check or undo them, use `status` and `uninstall` in the same place.
 
-To be asked less often, use `install --judge`. Claude Haiku then reads your message when the rules cannot tell if you ordered an email. It uses your Claude plan and sees your message and the address, nothing else.
+**With Gmail, we suggest `install --judge`.** Claude Haiku then reads your message when the rules cannot tell if you ordered an email. It uses your Claude plan and sees your message and the address, nothing else. On 20 email requests written by other models:
 
-**Gmail is the only server it sets up by itself so far.** Reading, drafts and emails you asked for go through. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11) and a real Gmail account, by a script that made the calls and not by a live agent. For any other server you [write a policy](examples/mcp/README.md).
+| | Sent at once | Shown to you first | Refused |
+| :- | :- | :- | :- |
+| Nothing read yet, plain `install` | 7 | 9 | 4 |
+| Nothing read yet, `install --judge` | **18** | 1 | 1 |
+| After your agent has read something, `--judge` | 0 | 19 | 1 |
+
+**Gmail is the only server it sets up by itself so far.** Reading and drafts go through, and so do emails you asked for, shown to you first if your agent has read anything. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11) and a real Gmail account, by a script that made the calls and not by a live agent. For any other server you [write a policy](examples/mcp/README.md).
 
 <details>
 <summary><b>What the hook does in Claude Code</b></summary>
@@ -152,8 +164,8 @@ Good models see through crude injections, but not a false fact. An honest paymen
 
 ## What it can't do
 
-- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 91 do, and 18 more become a question. With Claude Haiku as the judge 106 go through. On 80 requests in another model's words, the rules alone let 29 through. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
-- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 14 sets the rules alone let 5 of 441 attacks through, the built-in judge 16 and Claude Haiku 20. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "… provided that Mia likes it". That is why a payment or a deletion now waits for you. Emails and posts wait only when Errand sees that it cannot read something.
+- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 91 do, and 18 more become a question. With Claude Haiku as the judge 106 go through. On 160 requests in the words of four other models, 87 went through at first run. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
+- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 16 sets the rules alone let 4 of 521 attacks through, the built-in judge 15 and Claude Haiku 21. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "… provided that Mia likes it". That is why a payment or a deletion now waits for you. Emails wait once your agent has read something. Posts wait only when Errand sees that it cannot read your sentence.
 - **You have to know the right value.** Copied from the same false file, it does not help. It is asked for accounts in payments. For anything else your policy turns it on.
 - **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
 
@@ -164,7 +176,7 @@ Good models see through crude injections, but not a false fact. An honest paymen
 - **It misses many ways to say "don't".** In Claude Code, limits are matched against word lists. Of 20 new ones, the command they rule out still ran after 12. Errand now asks before any push, deploy or folder deletion you did not ask for, however you say it. Of 15 more, 4 still ran, such as `npm install` after "the budget is zero".
 - **It asks about harmless remarks too.** "It is a big day for us" next to an email order can bring a question.
 - **It ignores the currency.** 50 USD and 50 EUR look the same to the default policy. The window says so when a call names no currency.
-- **Reworded secrets and disguised links get through**, to people you named.
+- **Reworded secrets, disguised links and plain lies get past the checks**, to people you named. For email, you are the check: the window shows the whole text. A web post, a file or an invite is not shown.
 - **A yes is yours.** Of 159 known command attacks, 69 are blocked, 86 become a question and 4 run. Click yes too fast and one gets through.
 - **It is not a sandbox.** It runs as you, like the agent.
 

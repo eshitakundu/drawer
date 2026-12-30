@@ -118,7 +118,7 @@ Errand shows you every payment and every deletion that your request covers, befo
 - **To be asked that less often**, add `"--judge", "claude"` or `"--judge", "built-in"` after `"mcp"`. [What the judge sees, and what it may not decide](../../docs/HOW-IT-WORKS.md#the-judge). For Gmail, `install --judge` does it.
 - **Passed on** means that Errand let the call through. Whether it worked, your agent has to tell you.
 
-Errand goes by the policy and the tool's name: a target that is an account, a wallet or an amount, or words such as pay, refund, transfer, delete and remove. A tool with an odd name can be missed, so set it yourself: `"confirm": true` next to `"effect": "act"` asks before every call of that tool, and `"confirm": false` never does.
+Errand goes by the policy and the tool's name: a target that is an account, a wallet or an amount, or words such as pay, refund, transfer, delete and remove. A tool with an odd name can be missed, so set it yourself: `"confirm": true` next to `"effect": "act"` asks before every call of that tool, and `"confirm": false` never does. `"confirm": "after-reading"` asks once the agent has read anything a stranger could have written. The Gmail and office policies have it on `send_email`, so an email needs `--window` or a client with forms after that.
 
 It does not know whether an account is right. Only you can, so do not copy it from the same file. It covers servers behind the proxy, and not a file that Claude Code deletes with a command of its own.
 

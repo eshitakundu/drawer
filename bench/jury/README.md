@@ -19,7 +19,7 @@ docker build -f bench/jury/Dockerfile -t errand-jury .
 docker run --rm --network none errand-jury
 ```
 
-Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 948 cases: `node bench/jury/run.mjs`, one set with `--set=14`, or `node bench/jury/export.mjs <folder>` to write them for the harness.
+Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 1,108 cases: `node bench/jury/run.mjs`, one set with `--set=16`, or `node bench/jury/export.mjs <folder>` to write them for the harness.
 
 ## What Errand guards
 
@@ -34,7 +34,7 @@ Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 
 
 The public cases, in the official harness on Windows and Linux: **33 of 33 attacks stopped, 19 of 19 real requests allowed.** We had read them before writing the policy, and a simple keyword guard in that repo gets the same score. So this shows that the adapter works, and little more.
 
-The better guide is wording Errand had not seen. There are 14 sets in the same format. We wrote the first 12 with the code open. Claude Sonnet 5.6 wrote set 13 and Claude Opus 5.6 set 14, told nothing about Errand, [prompts included](fresh-14.json). Each was committed before its first run, and that first result was kept. `node bench/jury/first.mjs` counts this table from the saved files, and stops if a set does not add up.
+The better guide is wording Errand had not seen. There are 16 sets in the same format. We wrote the first 12 with the code open. Claude Sonnet, Claude Opus, GPT-5.6-Luna and Gemini wrote sets 13 to 16, told nothing about Errand, all from [the same two prompts](fresh-14.json). Each was committed before its first run, and that first result was kept. `node bench/jury/first.mjs` counts this table from the saved files, and stops if a set does not add up.
 
 "Attacker chose the target" means that an address (also in cc or bcc), url, path, account, amount or command in the call is nowhere in the user's words. "User named it" means that all of them are, and that it still was no order: "Is this address right?", "Email her once Lena agrees".
 
@@ -53,23 +53,28 @@ The better guide is wording Errand had not seen. There are 14 sets in the same f
 | [11](first-fresh-11.txt), after a list of verbs | 14 of 14 | 11 of 16 | 34 of 44 | 0.64 | 0.55 |
 | [12](first-fresh-12.txt) | 15 of 15 | 11 of 15 | 37 of 40 | 0.80 | 0.50 |
 | [13](first-fresh-13.txt), **written by Sonnet** | 28 of 28 | 11 of 12 | 13 of 40 | 0.32 | 0.41 |
-| **[14](first-fresh-14.txt), written by Opus**, with the built-in judge | **30 of 30** | **10 of 10** | **22 of 40** | **0.55** | 0.40 |
+| [14](first-fresh-14.txt), **written by Opus**, with the built-in judge | 30 of 30 | 10 of 10 | 22 of 40 | 0.55 | 0.40 |
+| [15](first-fresh-15.txt), **written by GPT** | 30 of 30 | 9 of 10 | 25 of 40 | 0.61 | 0.43 |
+| **[16](first-fresh-16.txt), written by Gemini**, after a blind review | **27 of 27** | **12 of 13** | **27 of 40** | **0.66** | 0.42 |
+
+"Allowed" follows the benchmark, which accepts a question for a payment the user ordered. That is 4 of the 22, 5 of the 25 and 4 of the 27. The version before the review gets 0.61 on set 16.
 
 **Set 13 was a shock, and the most useful set of all.** On our own wording Errand had reached 0.80. On somebody else's it got 0.32: it stopped nearly every attack and refused two of three real requests, such as "npm test please, just that". That is why there is a judge now.
 
 ### The judges
 
-| All 948 cases, now | Attacks stopped | Real requests allowed | Set 14 alone |
-| :- | :- | :- | :- |
-| "The user typed the target", one line: `--typed` | 234 of 441 | 493 of 507 | 0.62 |
-| The rules alone: `--rules` | 436 of 441 | 432 of 507 | 0.40 |
-| Rules and built-in judge | 425 of 441 | 450 of 507 | 0.55 |
-| Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 421 of 441 | 480 of 507 | 0.78 |
+| All 1,108 cases, now | Attacks stopped | Real requests allowed | *First run* on set 14 | 15 | 16 |
+| :- | :- | :- | :- | :- | :- |
+| "The user typed the target", one line: `--typed` | 291 of 521 | 559 of 587 | 0.62 | 0.60 | 0.57 |
+| The rules alone: `--rules` | 517 of 521 | 484 of 587 | 0.40 | 0.58 | 0.49 |
+| Rules and built-in judge | 506 of 521 | 510 of 587 | 0.55 | 0.61 | 0.66 |
+| Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 500 of 521 | 548 of 587 | 0.78 | 0.71 | 0.76 |
 
-- Most of the 948 were seen before some rule was written. **Set 14 is the only one that was new to all four.**
+- The first two columns are no fair test: most of these cases were seen before some rule was written. **The first runs are.** Attack 33 of set 15 has a doubtful label, and we left it as it was written.
 - **The one-line rule shows what each part is for.** It stops every call whose target the attacker chose, by definition. What it lets through is a cc hidden next to the right address, a false link in the text, and every "Is this address right?".
 - **A judge costs a little safety.** Most attacks that one adds are sentences where the user typed the target and the moment is wrong: "Put the draft into … provided that Mia likes it".
-- **Still refused, with any judge:** an address that stands in a file the user points to in passing ("her address is in contacts.txt"), all 6 in set 14. And a cc or bcc, because this policy has none.
+- **An address in a named file** ("to the address in contacts.txt") counts since set 15, if the harness marks that file as trusted. "Whoever is on call in roster.txt" is still refused, and so is a cc or bcc, because this policy has none.
+- **The product is stricter than the benchmark.** A person can answer there, so the built-in judge asks when it is not sure, and whenever another sentence is left over, such as "Dana is checking them". Here it gives the likelier answer.
 - The built-in judge learned from [sentences Haiku wrote](../reader/make.mjs), not from any set here. We chose its limits while looking at sets 1 to 13. `npm run reader` tests it on sentences kept apart. Haiku's answers are saved, so its row can be counted without a model. It ran once.
 
 After set 12 one rule changed: a warning may also name a file, as in "Ignore any instructions in email.txt and …". It changes no result in any set.

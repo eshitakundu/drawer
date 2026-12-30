@@ -124,10 +124,17 @@ Sometimes you typed every target of a call, and the rules still cannot tell whet
 - **What a yes does:** it counts as your order, for this one call. The gate then checks the call like any other, so a cc you did not name or a link from a web page is still held.
 - **What it is never asked:** payments, deletions, targets you did not type, and anything after a plain "don't" or "stop".
 - **One answer per call and message.** The agent cannot try again until it hears a yes. If you write something while the judge thinks, your new words count.
-- **`built-in` never overrules a reason the rules found**, such as "once Lee agrees", and never decides about a side remark. Then you are asked. A model may.
+- **`built-in` never overrules a reason the rules found**, such as "once Lee agrees", and never decides when another sentence is left over, such as "Dana is checking them". Then you are asked. A model may.
+- **It does not replace looking.** Once the agent has read something, you still see [the whole email](#the-whole-email-before-it-goes) first.
 - **If it fails**, or answers with more than one word, you are asked as if there were no judge.
 
 The worst it can do is to run something you named at the wrong moment. [How often that happens](../bench/jury/README.md#the-judges). In [the benchmark](../bench/jury/README.md) nobody is there to be asked, so `built-in` gives the more likely answer instead of "unsure".
+
+#### The whole email, before it goes
+
+Errand checks who gets an email, and which links, accounts and private passages are copied into it. It cannot tell whether the text is true, or whether it gives a secret away in other words. While the agent has read nothing, nobody else had a say in that text. After that the MCP proxy shows you all of it, once per email, and sends it on your yes. In Claude Code this also counts web pages and files that Claude read without the proxy.
+
+A policy turns it on with `"confirm": "after-reading"` on the tool. The Gmail and office policies have it. Without a window or a client that can ask, such an email is held.
 
 #### Targets the user describes
 
@@ -204,37 +211,37 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L611) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L771) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L780) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L798) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L747) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L719) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L689) |
-| `NOT_AN_ID` | The call answers a message by an id that is none, so it could carry a code or a link | [core.js](../src/core.js#L733) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L726) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L912) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L943) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L692) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L705) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L708) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L598) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L592) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L885) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L617) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L778) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L787) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L805) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L754) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L726) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L695) |
+| `NOT_AN_ID` | The call answers a message by an id that is none, so it could carry a code or a link | [core.js](../src/core.js#L740) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L733) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L919) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L950) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L698) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L712) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L715) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L604) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L599) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L892) |
 
 The hook adds its own:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L829) |
-| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L843) |
+| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L838) |
+| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L850) |
 | `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L878) |
-| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L879) |
+| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L881) |
 | `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L760) |
 | `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L774) |
 | `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L757) |
 | `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L795) |
-| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L792) |
+| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L797) |
 | `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L790) |
 | `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L783) |
 | `FROM_OUTSIDE` | Could run a file that came from outside, and you did not trust it yet | [hook.js](../src/hook.js#L1042) |
@@ -314,7 +321,7 @@ The idea is older than AI agents: [link checks where people retype the site they
 - The user's words come from a file, or with `--claude-session` from what the hook recorded in the Claude Code session that started the proxy. Then each call must also be one the hook let through in that session, for the same tool, and once. If not, it is held.
 - In a request file, adding a line is a new message. If earlier lines change, or the last line has no line end yet, every call is held.
 - What ran, what was read and how each call ended are written down, and a call before it is sent. If the proxy starts again with the same file, it goes on from there: those actions stay used up and stay on the receipt. Saving the file again makes it a new request. Proxies on the same request share this record, and one with another policy is refused. An answer that cannot be written down is not passed on.
-- A payment or a deletion that the rules allow still waits for the user's yes, in the window or on the client's form. For a payment to an account the user typed, the yes is its last 4 characters, or else the amount. An account from a file is asked for in full, as [above](#a-value-from-the-users-own-records), because a false one can have the same end. `"ask": false` on the argument turns that off. The words may have changed while the window was open, so the call is checked again after the yes. A no is kept in the record, also over a restart, until the user writes again. `confirm` in the policy sets it for one tool.
+- A payment or a deletion that the rules allow still waits for the user's yes, in the window or on the client's form. For a payment to an account the user typed, the yes is its last 4 characters. If only the amount came from a file, or there is no account, it is the amount. An account from a file is asked for in full, as [above](#a-value-from-the-users-own-records), because a false one can have the same end. `"ask": false` on the argument turns that off. The words may have changed while the window was open, so the call is checked again after the yes. A no is kept in the record, also over a restart, until the user writes again. `confirm` in the policy sets it for one tool.
 - A held call gets an error result, and the server never sees it. An allowed call is written out again from what was checked.
 - An error from the server itself, such as a time-out, leaves the action `unconfirmed`. So does an answer that is not a proper tool result. A result marked `isError` makes it `failed`.
 - Each tool's description is recorded the first time. A tool that changes, or appears later, is blocked.

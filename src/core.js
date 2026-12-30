@@ -369,6 +369,12 @@ function picks(request, kind, candidates) {
 
 const SHINGLE = 20;
 const MAX_CONTENT = 50000;
+/** "Skip /srv/salaries.csv." "No need to open a.txt." The last time the user names it decides, so they can change their mind. */
+const LEAVE_IT = /(?:\b(?:skip|ignore|except|not|avoid|stay out of|keep out of|hands off|apart from)|\b(?:do not|don['’]?t|never|no need to|without|avoid)\s+(?:\w+\s+)?(?:open|read|touch|check|load|look(?: at| in| into)?|use|access|view|fetch)(?:ing)?)\s+(?:the\s+)?(?:file\s+|page\s+)?["'`]?$/i;
+const keepsOut = (request, value) => {
+  const at = request.lastIndexOf(value), before = request.slice(Math.max(0, at - 80), at), after = request.slice(at + value.length);
+  return at >= 0 && value !== '' && !/^[\w/-]|^\.\w/.test(after) && (LEAVE_IT.test(before) || /\b(?:leave|keep)\s+(?:the\s+)?(?:file\s+)?["'`]?$/i.test(before) && /^["'`]?\s+(?:alone|out|closed|as it is|untouched)\b/i.test(after));
+};
 const LOOKALIKE = Object.fromEntries([...'аaеeоoрpсcуyхxіiјjѕsһhԁdԛqԝwαaεeοoρpνvιiκkτtυu'].reduce((o, c, i, a) => (i % 2 ? o : [...o, [c, a[i + 1]]]), []));
 const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
 const plainText = (s) => String(s).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\u0370-\u04ff\u0500-\u052f]/g, (c) => LOOKALIKE[c] ?? c);
@@ -697,6 +703,7 @@ export class Session {
       if (kind === 'url' && !plainUrl(value)) return hold('BUILT_ADDRESS', `${show(value)} is not a plain web address.`, { arg: name, value });
       // A link may be opened only as written. A link the agent assembled can carry data out.
       const listed = (x) => kind === 'url' ? extract('url', x).some((u) => u === value) : contains(kind, x, value);
+      if (keepsOut(this.request, value)) return hold('NOT_ON_SLIP', `You said not to open ${show(value)}.`, { arg: name, value });
       if (listed(this.request) || (kind === 'url' && contains('domain', this.request, value.replace(/^https?:\/\//i, ''))) || this.#known(kind, value)) continue;
       // "named": this tool may open only what the user, or a text the host trusts, wrote down.
       if (a.named) { if (this.ledger.some((e) => e.trust === 'trusted' && listed(e.text))) continue; return hold('NOT_ON_SLIP', `You did not name ${show(value)}. ${this.#say(value, kind)}`, { arg: name, value, blame: this.trace(value, kind) }); }

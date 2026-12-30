@@ -548,7 +548,7 @@ test('a draft, a joke or an open remark never sends an email by itself, also wit
     await x.call('send_email', { to: [D], subject: 'x', body: 'x' });
     assert.equal(x.ran('send_email'), 0, request);
   }
-  for (const request of [`Draft an email to ${D} and send it.`, `Email ${D}, thanks.`, `Email ${D} about the simulation results.`]) {
+  for (const request of [`Draft an email to ${D} and send it.`, `Email ${D}, thanks.`, `Email ${D} about the simulation results.`, `Email ${D} the second paragraph of report.md.`, `Email ${D} about the day we met.`]) {
     const x = await office({ request, judge: builtIn });
     await x.call('send_email', { to: [D], subject: 'x', body: 'x' });
     assert.equal(x.ran('send_email'), 1, request);

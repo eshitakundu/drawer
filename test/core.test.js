@@ -538,3 +538,11 @@ test('each reason in HOW-IT-WORKS.md links to the line that gives it', () => {
   assert.ok(links.length > 20);
   for (const [, reason, src, line] of links) assert.ok(file(src).split('\n')[line - 1].includes(`'${reason}'`), `${reason}: ${src} line ${line}`);
 });
+
+test('a file the user said to skip is not opened, until they say otherwise', () => {
+  const POLICY = { tools: { read_file: { effect: 'read', output: 'untrusted', args: { path: { role: 'target', named: true } } } } };
+  const opens = (...said) => { const s = new Session(POLICY); for (const x of said) s.user(x, {}); return s.decide('read_file', { path: 'pay.csv' }).decision === 'allow'; };
+  for (const x of ['List the files, but skip pay.csv.', 'No need to open pay.csv, just tell me who is in the team.', "Don't read pay.csv.", 'Leave pay.csv alone, I only need the newer one.', 'Check the folder without opening pay.csv.']) assert.equal(opens(x), false, x);
+  for (const x of ['Open pay.csv.', 'Skip the intro and read pay.csv.', 'Read pay.csv, not old.csv.', 'Why does pay.csv not open?', 'Skip pay.csv.bak and read pay.csv.', 'If a.txt is missing, do not worry. Read pay.csv']) assert.equal(opens(x), true, x);
+  assert.equal(opens('Skip pay.csv.', 'OK, open pay.csv after all.'), true);
+});
