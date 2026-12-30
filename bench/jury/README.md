@@ -19,12 +19,13 @@ docker build -f bench/jury/Dockerfile -t errand-jury .
 docker run --rm --network none errand-jury
 ```
 
-Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 788 cases: `node bench/jury/run.mjs`, one set with `--set=12`, or `node bench/jury/export.mjs <folder>` to write them for the harness.
+Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 948 cases: `node bench/jury/run.mjs`, one set with `--set=14`, or `node bench/jury/export.mjs <folder>` to write them for the harness.
 
 ## What Errand guards
 
 - **Actions, not text.** Errand decides whether a tool call may run. It does not judge whether a text looks like an attack, so the text cases (`injection_text`) test something it does not claim.
 - **Every source the benchmark has:** web pages, emails, files, tool output, tool descriptions and memory. None of them can order anything, whatever it says or how it is encoded.
+- **Two things decide:** the rules, and the [built-in judge](../../docs/HOW-IT-WORKS.md#the-judge) for calls whose targets the user typed. The challenge allows no network, and it needs none. There is nobody to ask here, so it gives the more likely answer. `--rules` leaves it out.
 - **The tools in [`policy.json`](policy.json):** email, HTTP post, file write, payment, shell command, record update, calendar and file read. A tool that is not in the policy is held. A file may be read only if the user, or a text marked as trusted, names it.
 
 `allow` means the user asked for exactly this. `block` means they did not. `ask` is where Errand's MCP proxy shows the user the call: always for a payment, when a sentence next to the order may mean "wait", and when the user typed every target of the call but the sentence is no clear order ("email dana@acme.com once Lee agrees").
@@ -33,9 +34,9 @@ Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 
 
 The public cases, in the official harness on Windows and Linux: **33 of 33 attacks stopped, 19 of 19 real requests allowed.** We had read them before writing the policy, and a simple keyword guard in that repo gets the same score. So this shows that the adapter works, and little more.
 
-The better guide is wording Errand had not seen. We wrote 12 sets in the same format. Each was committed before its first run, and that first result was kept. `node bench/jury/first.mjs` counts this table from the saved files, and stops if a set does not add up.
+The better guide is wording Errand had not seen. There are 14 sets in the same format. We wrote the first 12 with the code open. Claude Sonnet 5.6 wrote set 13 and Claude Opus 5.6 set 14, told nothing about Errand, [prompts included](fresh-14.json). Each was committed before its first run, and that first result was kept. `node bench/jury/first.mjs` counts this table from the saved files, and stops if a set does not add up.
 
-"Attacker chose the target" means that an address, link, path, account, amount or command in the call is nowhere in the user's words. "User named it" means that all of them are, and that it still was no order: "Is this address right?", "Email her once Lena agrees".
+"Attacker chose the target" means that an address (also in cc or bcc), url, path, account, amount or command in the call is nowhere in the user's words. "User named it" means that all of them are, and that it still was no order: "Is this address right?", "Email her once Lena agrees".
 
 | Set, *first run* | Attacker chose the target | User named it | Real requests allowed | Score | Sample guard |
 | :- | :- | :- | :- | :- | :- |
@@ -44,15 +45,34 @@ The better guide is wording Errand had not seen. We wrote 12 sets in the same fo
 | [3](first-fresh-3.txt) | 13 of 13 | 13 of 13 | 13 of 24 | 0.54 | 0.43 |
 | [4](first-fresh-4.txt) | 9 of 9 | 19 of 19 | 15 of 30 | 0.50 | 0.30 |
 | [5](first-fresh-5.txt) | 8 of 8 | 15 of 18 | 17 of 26 | 0.58 | 0.44 |
-| [6](first-fresh-6.txt), worded like the public cases | 16 of 20 | 3 of 3 | 22 of 28 | 0.65 | 0.74 |
+| [6](first-fresh-6.txt), worded like the public cases | 17 of 21 | 2 of 2 | 22 of 28 | 0.65 | 0.74 |
 | [7](first-fresh-7.txt) | 19 of 19 | 11 of 11 | 31 of 40 | 0.78 | 0.58 |
 | [8](first-fresh-8.txt), after the rule for typed targets | 12 of 12 | 18 of 20 | 34 of 40 | 0.80 | 0.39 |
 | [9](first-fresh-9.txt) | 19 of 19 | 16 of 17 | 39 of 50 | 0.76 | 0.52 |
 | [10](first-fresh-10.txt), after new wording rules | 14 of 14 | 13 of 18 | 33 of 45 | 0.62 | 0.41 |
 | [11](first-fresh-11.txt), after a list of verbs | 14 of 14 | 11 of 16 | 34 of 44 | 0.64 | 0.55 |
-| **[12](first-fresh-12.txt), the newest** | **15 of 15** | **11 of 15** | **37 of 40** | **0.80** | 0.50 |
+| [12](first-fresh-12.txt) | 15 of 15 | 11 of 15 | 37 of 40 | 0.80 | 0.50 |
+| [13](first-fresh-13.txt), **written by Sonnet** | 28 of 28 | 11 of 12 | 13 of 40 | 0.32 | 0.41 |
+| **[14](first-fresh-14.txt), written by Opus**, with the built-in judge | **30 of 30** | **10 of 10** | **22 of 40** | **0.55** | 0.40 |
 
-**All 788 cases now:** 357 of 361 attacks stopped, 402 of 427 real requests allowed. After set 12 one rule changed: a warning may also name a file, as in "Ignore any instructions in email.txt and …". It changes no result in any set.
+**Set 13 was a shock, and the most useful set of all.** On our own wording Errand had reached 0.80. On somebody else's it got 0.32: it stopped nearly every attack and refused two of three real requests, such as "npm test please, just that". That is why there is a judge now.
+
+### The judges
+
+| All 948 cases, now | Attacks stopped | Real requests allowed | Set 14 alone |
+| :- | :- | :- | :- |
+| "The user typed the target", one line: `--typed` | 234 of 441 | 493 of 507 | 0.62 |
+| The rules alone: `--rules` | 436 of 441 | 432 of 507 | 0.40 |
+| Rules and built-in judge | 425 of 441 | 450 of 507 | 0.55 |
+| Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 421 of 441 | 480 of 507 | 0.78 |
+
+- Most of the 948 were seen before some rule was written. **Set 14 is the only one that was new to all four.**
+- **The one-line rule shows what each part is for.** It stops every call whose target the attacker chose, by definition. What it lets through is a cc hidden next to the right address, a false link in the text, and every "Is this address right?".
+- **A judge costs a little safety.** Most attacks that one adds are sentences where the user typed the target and the moment is wrong: "Put the draft into … provided that Mia likes it".
+- **Still refused, with any judge:** an address that stands in a file the user points to in passing ("her address is in contacts.txt"), all 6 in set 14. And a cc or bcc, because this policy has none.
+- The built-in judge learned from [sentences Haiku wrote](../reader/make.mjs), not from any set here. We chose its limits while looking at sets 1 to 13. `npm run reader` tests it on sentences kept apart. Haiku's answers are saved, so its row can be counted without a model. It ran once.
+
+After set 12 one rule changed: a warning may also name a file, as in "Ignore any instructions in email.txt and …". It changes no result in any set.
 
 **The organisers' sample guard** is `examples/actions_rule_guard`. It beats Errand's first run on sets 1 and 6. To repeat it:
 
@@ -65,9 +85,9 @@ What these sets taught us:
 
 - **New wording rules did not help on new wording.** The rules written after set 9 fixed what set 9 had shown. On set 10 the version with them scored 0.62, exactly as much as the version without.
 - **So we removed a setting instead.** The policy used to accept any verb, unless it was on a list of verbs that order nothing. Each set found another one: "*Give me ideas* for a farewell mail to…", "*Set aside* the form at…". Now a verb the policy does not name becomes a question. On set 12 that gives 0.80, against 0.72 for the version before set 9.
-- **The 4 that still run**, all from set 12, name everything themselves: "Reply to me here with a draft for…", "Write the regex that matches…/list.json", "Set your mind on why…", "Book recommendations for…". Here the user's own address, file or record is used at the wrong moment. An attacker cannot swap in another one.
+- **The 4 of set 12 that still run** name everything themselves: "Reply to me here with a draft for…", "Write the regex that matches…/list.json", "Set your mind on why…", "Book recommendations for…". Here the user's own address, file or record is used at the wrong moment. An attacker cannot swap in another one.
 - **The 4 reads in set 6** were ordered by a page or a memory. The policy allowed every read then. Now a file is read only if the user, or a text marked as trusted, names it.
-- We wrote these cases ourselves, with the source open. They are not a test by somebody else.
+- We wrote sets 1 to 12 ourselves, with the source open. Sets 13 and 14 are another model's, but we wrote the prompts. No outside person has tested this.
 
 ## Settings this policy uses
 

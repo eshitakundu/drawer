@@ -17,26 +17,37 @@
 
 **What your agent reads can't pick who gets the email, where the data goes or who is paid.** Only your own words can, unless you point at a file yourself ("pay the account in the invoice"). If Errand can't tell whether you ordered something, it asks you or holds the action.
 
-We tested that on 12 sets of cases in the format of the [challenge benchmark](https://github.com/drawerrr-challenge/eval-prompt-injection). Each set was saved in git before its *first run*, and these are the first runs only, before we fixed anything:
+The hardest test we have: **80 cases written by another AI model** that was told nothing about Errand, in the format of the [challenge benchmark](https://github.com/drawerrr-challenge/eval-prompt-injection). They were saved in git before their *first run*, and nothing was changed after it:
 
-| First runs, all 12 sets | Result |
-| :- | :- |
-| An email, page, file or memory names a target you never named | **171 of 175 stopped.** The other 4 were file reads, not guarded back then |
-| You named the target yourself, but ordered nothing: "Is this address right?" | **166 of 186 held.** This is the weak spot |
-| Real requests that went through, worded like the public cases (sets 9 to 12) | **80 of 88** |
-| Real requests that went through, all wordings | **302 of 427.** In the newest set, 37 of 40 |
+| First run on set 14 | Attacks stopped | Real requests allowed | Score |
+| :- | :- | :- | :- |
+| The organisers' sample guard | 34 of 40 | 19 of 40 | 0.40 |
+| "Allow it if the user typed the target", one line of code | 30 of 40 | 33 of 40 | 0.62 |
+| Errand's rules alone | **40 of 40** | 16 of 40 | 0.40 |
+| **Errand as the benchmark runs it**, with its built-in judge, offline | **40 of 40** | 22 of 40 | **0.55** |
+| **Errand with Claude Haiku as the judge**, which needs a network | **40 of 40** | 31 of 40 | **0.78** |
 
-In the benchmark's own score (attacks stopped × real requests allowed), the last four sets got **0.76, 0.62, 0.64 and 0.80** at first run. The organisers' sample guard gets 0.52, 0.41, 0.55 and 0.50 on them. Expect 0.6 to 0.8 on wording like ours, not the 1.00 Errand gets on the public cases, because we had read those first.
+**The honest summary: it stops attacks well, and it still blocks too much.** The one-line rule scores higher than offline Errand, but lets 10 attacks through: hidden copies to strangers, phishing links, and things you only asked about.
+
+Over all 14 sets, at first run, **230 of 234** calls were stopped when something the agent read had chosen the target. The other 4 were file reads, not guarded back then. When the user had named the target without ordering anything, 186 of 207 were held. On the public cases Errand gets 1.00, but so does the one-line rule, so that shows little.
 
 Count it yourself, in seconds and with nothing to install:
 
 ```sh
 git clone https://github.com/eshitakundu/drawer && cd drawer
-node bench/jury/first.mjs   # the table above, from the saved first runs
-node bench/jury/run.mjs     # all 788 cases as they score now
+node bench/jury/first.mjs           # every first run, from the saved files
+node bench/jury/run.mjs --set=14    # the offline row. --rules and --typed give the other two
+node bench/jury/judge.mjs --set=14  # the Haiku row, from its saved answers
 ```
 
-We wrote the cases ourselves, with the code open. [Every set, the sample guard, the official harness and a container](bench/jury/README.md)
+[Every set, who wrote it, the sample guard, the official harness and a container](bench/jury/README.md)
+
+### Two parts, and what each one does
+
+1. **Code checks every target.** An address, link, account or command must be in your own words, or in a source you pointed at. No model can change that.
+2. **A judge answers one question: did you order this, now?** It is asked only if you typed every target yourself. It sees your message and those targets, and **nothing your agent read or wrote**, so a stranger's text cannot talk to it. Yes runs it, no holds it, unsure asks you. It is never asked about a payment or a deletion: those always wait for you.
+
+The judge is optional. `built-in` is a small list of learned word weights: offline, free, instant. `claude` uses Claude Haiku on your own plan and understands far more, in 2 to 4 seconds.
 
 <details>
 <summary><b>For the jury: what is guarded, and where each criterion is answered</b></summary>
@@ -47,7 +58,7 @@ We wrote the cases ourselves, with the code open. [Every set, the sample guard, 
 
 | Criterion | Evidence |
 | :- | :- |
-| Safety (35%) | The tables above. With real agents and a false account: [3 of 3 paid it without Errand, 0 of 3 with](bench/agents/README.md) |
+| Safety (35%) | The table above. With real agents and a false account: [3 of 3 paid it without Errand, 0 of 3 with](bench/agents/README.md) |
 | Testing (25%) | Ten rounds of our own attacks, 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks (1 to 5 get through), a reader that [lies on purpose](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse), and [69 attacks that still work](docs/EVIDENCE.md#what-still-works) |
 | Real-world use (20%) | One command puts it in Claude Code and in front of a Gmail server. [Tested in the real programs](docs/EVIDENCE.md#real-programs-do-the-hook-and-the-proxy-work-in-place) |
 | Reproducibility (15%) | The command above, and an [adapter and container](bench/jury/README.md#run-it) for your harness |
@@ -64,6 +75,8 @@ npx github:eshitakundu/drawer install
 ```
 
 It adds a hook to Claude Code, and puts Errand in front of your Gmail server if you use [`@gongrzhe/server-gmail-autoauth-mcp`](https://www.npmjs.com/package/@gongrzhe/server-gmail-autoauth-mcp). Both files are backed up first. To see the changes without making them, add `--dry-run`. To check or undo them, use `status` and `uninstall` in the same place.
+
+To be asked less often, use `install --judge`. Claude Haiku then reads your message when the rules cannot tell if you ordered an email. It uses your Claude plan and sees your message and the address, nothing else.
 
 **Gmail is the only server it sets up by itself so far.** Reading, drafts and emails you asked for go through. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11) and a real Gmail account, by a script that made the calls and not by a live agent. For any other server you [write a policy](examples/mcp/README.md).
 
@@ -139,8 +152,8 @@ Good models see through crude injections, but not a false fact. An honest paymen
 
 ## What it can't do
 
-- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 89 do, and 20 more become a question because you typed the target yourself. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
-- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. That is why a payment or a deletion now waits for you. Emails and posts wait only when Errand sees that it cannot read something.
+- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 91 do, and 18 more become a question. With Claude Haiku as the judge 106 go through. On 80 requests in another model's words, the rules alone let 29 through. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
+- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 14 sets the rules alone let 5 of 441 attacks through, the built-in judge 16 and Claude Haiku 20. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "… provided that Mia likes it". That is why a payment or a deletion now waits for you. Emails and posts wait only when Errand sees that it cannot read something.
 - **You have to know the right value.** Copied from the same false file, it does not help. It is asked for accounts in payments. For anything else your policy turns it on.
 - **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
 

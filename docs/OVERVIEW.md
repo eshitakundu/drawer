@@ -68,7 +68,7 @@ web pages, emails, files ---> ledger: what came from ----+     +-> hold: you and
 - **Every target is checked.** The recipient, account or file must be one you gave, or come from the one source you pointed at.
 - **An email or payment goes out only as often as you asked**, usually once.
 - **Emails, payments and deletions have no Approve button**, because people click through those. A held call needs a new message from you, or an answer to one of Errand's own questions. Shell commands in Claude Code are different: where Errand is only unsure, it [asks in Claude Code's own prompt](HOW-IT-WORKS.md#when-errand-asks-about-a-command).
-- **No model decides.** One may read your request, and fixed rules check what it says. [`compile.js`](../src/compile.js) writes the slip with fixed rules, and [`core.js`](../src/core.js) checks each call. There are no dependencies.
+- **No model can choose a target.** One may read your request, and fixed rules check what it says. With the optional [judge](HOW-IT-WORKS.md#the-judge) a model may also decide whether you ordered a call, but only one whose targets you typed yourself, and never a payment or a deletion. [`compile.js`](../src/compile.js) writes the slip with fixed rules, and [`core.js`](../src/core.js) checks each call. There are no dependencies.
 
 Text inside a message, such as an email body, is checked on a best-effort basis. Planted links and accounts, copied private text and common encodings are held. A paraphrase gets past.
 

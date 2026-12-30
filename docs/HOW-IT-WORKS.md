@@ -110,6 +110,25 @@ node bin/errand.js mcp --policy p.json --request-file request.txt --reader "clau
 
 The command must not give the model tools or project files. If it fails or takes over a minute, only the rules read the request. The Claude Code hook has no such setting yet.
 
+#### The judge
+
+Sometimes you typed every target of a call, and the rules still cannot tell whether your sentence orders it: "Rough morning. bob@acme.com still has no idea lunch moved to one, would you let him know?" By itself the proxy asks you, or holds the call. With `--judge` something else answers first:
+
+| `--judge` | What it is | Speed, on our laptop |
+| :- | :- | :- |
+| `built-in` | [`order.js`](../src/order.js): word weights learned from [4,231 sentences](../bench/reader/make.mjs) that Claude Haiku wrote. No network | under 0.1 s |
+| `claude` | Claude Haiku 5.5 through `claude -p`, on your plan, without tools, settings or project files | 2 to 4 s |
+| `"any command"` | Gets the question on its input and prints yes, no or unsure | |
+
+- **What it sees:** your last message, the name of the tool and the targets you typed. Never what the agent read, and not the subject, text or note of the call, which the agent wrote. So no text of a stranger reaches it. If your message shows somebody else's text, such as a pasted letter, it is not asked.
+- **What a yes does:** it counts as your order, for this one call. The gate then checks the call like any other, so a cc you did not name or a link from a web page is still held.
+- **What it is never asked:** payments, deletions, targets you did not type, and anything after a plain "don't" or "stop".
+- **One answer per call and message.** The agent cannot try again until it hears a yes. If you write something while the judge thinks, your new words count.
+- **`built-in` never overrules a reason the rules found**, such as "once Lee agrees", and never decides about a side remark. Then you are asked. A model may.
+- **If it fails**, or answers with more than one word, you are asked as if there were no judge.
+
+The worst it can do is to run something you named at the wrong moment. [How often that happens](../bench/jury/README.md#the-judges). In [the benchmark](../bench/jury/README.md) nobody is there to be asked, so `built-in` gives the more likely answer instead of "unsure".
+
 #### Targets the user describes
 
 "Post it in the channel with the most users" names no channel. A model can turn that into one of these, and the rules check it against the user's sentence:
