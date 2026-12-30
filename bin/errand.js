@@ -7,12 +7,12 @@ import { left, leftWindow } from '../src/left.js';
 import { lines, runMcp } from '../src/mcp.js';
 import { tryAgent } from '../src/try.js';
 
-const USAGE = `errand install   [--dry-run]                            add Errand to Claude Code, and in front of your Gmail server
+const USAGE = `errand install   [--dry-run] [--judge]                  add Errand to Claude Code, and in front of your Gmail server
 errand status                                          is it there, and does it hold a made-up attack?
 errand uninstall [--dry-run]
 errand try     claude|codex|cursor [--honest] [--model m] does your own agent fall for a false address? Pretend mailbox, your plan
 errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
-errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--window] -- <server command...>
+errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--judge claude|"model command"] [--window] -- <server command...>
 errand compile "<request>" --policy p.json             show the slip a request becomes
 errand left    [session id | request file] [--window] [--state dir] what is left of what you asked for (servers behind the proxy)
 errand receipt <session id> [--policy p.json] [--state dir] [--json]
@@ -35,7 +35,7 @@ const slipFor = (text, policy) => policy.inspectCommands ? codingSlip(text, poli
 const print = (s) => process.stdout.write(s);
 
 /** install, status and uninstall take no other options. */
-const simple = (f, flags = []) => async (argv) => { const o = options(argv, [], flags); if (o._.length) throw new Error(`unexpected "${o._[0]}"`); return f({ dryRun: o['dry-run'] }); };
+const simple = (f, flags = []) => async (argv) => { const o = options(argv, [], flags); if (o._.length) throw new Error(`unexpected "${o._[0]}"`); return f({ dryRun: o['dry-run'], judge: o.judge }); };
 
 // This goes to a terminal and quotes untrusted text: no control characters.
 const plain = (v, max = 300) => String(v).replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '?').replace(new RegExp(`^(.{${max}}).+`, 'su'), '$1…');
@@ -64,7 +64,7 @@ const commands = {
     for (const x of r.skipped) print(`Not shown: ${plain(x)}\n`);
     return 0;
   },
-  install: simple(install, ['--dry-run']),
+  install: simple(install, ['--dry-run', '--judge']),
   status: simple(status),
   uninstall: simple(uninstall, ['--dry-run']),
 
@@ -87,12 +87,12 @@ const commands = {
   },
 
   async mcp(argv) {
-    const o = options(argv, ['--policy', '--request-file', '--state', '--pins', '--reader'], ['--claude-session', '--window']);
+    const o = options(argv, ['--policy', '--request-file', '--state', '--pins', '--reader', '--judge'], ['--claude-session', '--window']);
     const file = o['request-file'], linked = o['claude-session'], claudeSession = linked && process.env.CLAUDE_CODE_SESSION_ID;
     if (!o.policy || !file === !linked || !o.rest?.length || o._.length) throw new Error('mcp needs --policy, either --request-file or --claude-session, and a server command after --');
     if (o.state && !linked) throw new Error('--state goes with --claude-session');
     if (linked && !claudeSession) throw new Error('--claude-session works only when Claude Code starts this server, because Claude Code says which session it is. Elsewhere, use --request-file');
-    return runMcp({ policyFile: o.policy, requestFile: file, claudeSession, ...(o.state && { state: o.state }), pinsFile: o.pins, reader: o.reader, window: o.window, command: o.rest });
+    return runMcp({ policyFile: o.policy, requestFile: file, claudeSession, ...(o.state && { state: o.state }), pinsFile: o.pins, reader: o.reader, judge: o.judge, window: o.window, command: o.rest });
   },
 
   async compile(argv) {

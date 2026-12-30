@@ -5,12 +5,13 @@
 // to them. If the agent has a tool that can write either, the gate is worth nothing: keep
 // them outside anything the agent can reach.
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk, showSource, sources } from './core.js';
-import { onlyDetail, unsure } from './compile.js';
+import { judgePrompt, onlyDetail, readJudge, unsure } from './compile.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
@@ -357,10 +358,10 @@ export class Pins {
 
 /** The proxy without any I/O: feed it lines, it calls back with messages. */
 export class Gate {
-  constructor({ policy, requests, pins, toServer, toClient, log = () => {}, read = compile, journal, window }) {
+  constructor({ policy, requests, pins, toServer, toClient, log = () => {}, read = compile, journal, window, judge }) {
     policy = { ...policy, tools: Object.fromEntries(Object.entries(policy.tools).map(([k, t]) => [k, asksAccount(k, t)])) };
     for (const [k, v] of Object.entries(READS)) if (!own(policy.tools, k)) policy.tools[k] = v;
-    Object.assign(this, { policy, requests, pins, toServer, toClient, log, read, journal, window });
+    Object.assign(this, { policy, requests, pins, toServer, toClient, log, read, journal, window, judge });
     this.session = new Session(policy);
     // Ids and progress tokens are free text too, so the server only sees our own numbers.
     this.waiting = new Map(); // our id -> { id, method, tool, args, token }
@@ -713,6 +714,18 @@ export class Gate {
     if (odd) {
       const said = odd.list.map((x) => `"${x}"`).join(', ').slice(0, 400);
       if (this.no?.has(odd.same) || this.no?.size > 2) return this.held(m, tool, 'The user was shown this call and said no.'); // the agent cannot bring it back until the user writes again
+      if (odd.order && !odd.must && this.judge && !this.refused && !this.question) {
+        const about = JSON.stringify([odd.same, this.session.heard]), said = (this.verdicts ??= new Map()).get(about);
+        // One answer per call and message: the agent cannot ask until it hears a yes. And from the top again, because the user may have written meanwhile.
+        if (!said) { this.verdicts.set(about, this.judge(judgePrompt(this.session.heard, odd.order))); return this.toolCall(m, params, meta); }
+        if (said === 'no') return this.held(m, tool, `The user wrote ${odd.list.map((x) => `"${x}"`).join(', ').slice(0, 400)}. That was read as no order for this.`, 'They can say it as a plain order in a new message.');
+        if (said === 'yes') {
+          this.verdicts.set(about, 'used');
+          this.log(`a model read ${JSON.stringify(odd.order.typed)} as an order for ${tool}`);
+          this.kept(() => this.session.add(odd.order));
+          return this.toolCall(m, params, meta);
+        }
+      }
       if (odd.order && (this.refused || !(this.window || this.canAsk))) return this.held(m, tool, this.refused ? 'The user was asked about it and said no.' : `The user wrote ${said}. Errand cannot tell if that orders this, and has no way to ask here.`, 'They can say it as a plain order in a new message.');
       if (said && this.refused) return this.held(m, tool, `The user also wrote ${said}, and said no when asked about it.`);
       if (this.question) return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
@@ -839,6 +852,13 @@ const withReader = (command, log) => (request, policy) => {
   try { return readSlip(execSync(command, { input: prompt, encoding: 'utf8', timeout: 60_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }), request, policy); } catch (e) { log(`the reader gave no answer (${e.code ?? `exit ${e.status}`}), so only the rules read the request`); return compile(request, policy); }
 };
 
+// No tools, no settings, no project files and no saved session: it gets the prompt and nothing else.
+const CLAUDE = 'claude -p --model claude-haiku-5-5 --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence --system-prompt "You check one thing: whether a user ordered a specific action. Answer with one word: yes, no or unsure."';
+/** The same for one question: did the user order this? "claude" is short for the command above. Without an answer the person is asked, as if there were no judge. */
+export const withJudge = (command, log) => (prompt) => {
+  try { return readJudge(execSync(command === 'claude' ? CLAUDE : command, { input: prompt, encoding: 'utf8', timeout: 30_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], ...(command === 'claude' && { cwd: os.tmpdir() }) })); } catch (e) { log(`the judge gave no answer (${e.code ?? `exit ${e.status}`})`); return 'unsure'; }
+};
+
 /** For `errand left`: whose record this is, and the policy it was made with, because that file can change or go. */
 export function introduce(journal, policy, { id, born, file }) {
   const how = `${journal.file.slice(0, -4)}-${journal.policy.slice(0, 12)}.how`, half = `${how}.${process.pid}`;
@@ -848,7 +868,7 @@ export function introduce(journal, policy, { id, born, file }) {
 }
 
 /** Run the proxy on this process's stdin and stdout. Resolves with the exit code. */
-export function runMcp({ policyFile, requestFile, claudeSession, state = stateDir(), pinsFile, reader, window, command }) {
+export function runMcp({ policyFile, requestFile, claudeSession, state = stateDir(), pinsFile, reader, judge, window, command }) {
   const log = (s) => process.stderr.write(`errand: ${s}\n`), pinsDir = () => privateDir(path.join(privateDir(state), 'pins'));
   pinsFile ??= path.join(pinsDir(), sha(JSON.stringify(command)).slice(0, 24) + '.json');
   const policy = loadPolicy(policyFile), requests = claudeSession ? new SessionRequests(claudeSession, state) : new RequestFile(requestFile), pins = new Pins(pinsFile);
@@ -868,7 +888,7 @@ export function runMcp({ policyFile, requestFile, claudeSession, state = stateDi
       setTimeout(() => child.kill('SIGKILL'), 10_000).unref();
     };
     const send = (s) => (m) => { if (s.writable) s.write(JSON.stringify(m) + '\n'); };
-    const gate = new Gate({ policy, requests, pins, journal, log, ...(window && { window: (q, answer, failed) => (window === true ? askInWindow : window)(q, safe(answer), safe(failed)) }), ...(reader && { read: withReader(reader, log) }), toServer: send(child.stdin), toClient: send(process.stdout) });
+    const gate = new Gate({ policy, requests, pins, journal, log, ...(window && { window: (q, answer, failed) => (window === true ? askInWindow : window)(q, safe(answer), safe(failed)) }), ...(reader && { read: withReader(reader, log) }), ...(judge && { judge: withJudge(judge, log) }), toServer: send(child.stdin), toClient: send(process.stdout) });
     try { introduce(journal, policy, requests); } catch (e) { log(`"errand left" will not show this: ${e.message}`); }
     // A bug while checking must never become a forwarded call or a silent one.
     const safe = (f) => (l) => { try { return f(l); } catch (e) { log(`stopping: ${e.stack}`); stop(); resolve(1); } };

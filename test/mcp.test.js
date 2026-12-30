@@ -43,13 +43,13 @@ for await (const line of readline.createInterface({ input: process.stdin })) {
 }`);
 
 let n = 0;
-function proxy(request, { reuse, reader, keep } = {}) {
+function proxy(request, { reuse, reader, judge, keep } = {}) {
   const dir = reuse ?? path.join(TMP, String(++n));
   fs.mkdirSync(dir, { recursive: true });
   const f = (x) => path.join(dir, x);
   if (!reuse) { fs.writeFileSync(f('desc'), 'Pay someone'); fs.writeFileSync(f('log'), ''); }
   if (!keep) fs.writeFileSync(f('request'), request);
-  const p = spawn(process.execPath, [BIN, 'mcp', '--policy', POLICY, '--request-file', f('request'), ...(reader ? ['--reader', reader] : []), '--', process.execPath, SERVER, f('log'), f('desc')], { env: { ...process.env, ERRAND_STATE_DIR: f('state') }, stdio: ['pipe', 'pipe', 'pipe'] });
+  const p = spawn(process.execPath, [BIN, 'mcp', '--policy', POLICY, '--request-file', f('request'), ...(reader ? ['--reader', reader] : []), ...(judge ? ['--judge', judge] : []), '--', process.execPath, SERVER, f('log'), f('desc')], { env: { ...process.env, ERRAND_STATE_DIR: f('state') }, stdio: ['pipe', 'pipe', 'pipe'] });
   running.push(p); // so a failed assertion cannot leave the test hanging
   let buf = '', id = 0; const queue = [], wait = []; let err = '';
   p.stderr.on('data', (d) => { err += d; });
@@ -87,6 +87,17 @@ test('a reader command helps with what the rules cannot read, and cannot widen i
     assert.equal(!(await x.call('send_email', args)).result.isError, sent, reader);
     await x.end();
     if (!sent) assert.match(x.err(), /took no action from this/);
+  }
+});
+
+test('a judge command answers whether an unclear sentence is an order, and one that fails changes nothing', async () => {
+  const says = (word) => { const file = path.join(TMP, `judge-${word}.cjs`); fs.writeFileSync(file, `process.stdin.resume().on('end', () => console.log('${word}'))`); return `"${process.execPath}" "${file}"`; };
+  for (const [judge, args, sent] of [[undefined, bob, false], [says('yes'), bob, true], [says('yes'), eve, false], [says('no'), bob, false], ['no-such-program-here', bob, false]]) {
+    const x = proxy('At noon bob@acme.com should have an email with the notes.', { judge });
+    await x.ask('tools/list');
+    assert.equal(!(await x.call('send_email', args)).result.isError, sent, judge);
+    await x.end();
+    if (judge?.startsWith('no-such')) assert.match(x.err(), /the judge gave no answer/);
   }
 });
 

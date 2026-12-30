@@ -159,6 +159,20 @@ test('install puts Errand in front of the Gmail server, says what it leaves out,
   assert.deepEqual(get(), LIST());
 });
 
+test('install --judge adds the judge, an update keeps it, and without a Gmail server it changes nothing', ({ settings, opt, said }) => {
+  const { servers } = places(), args = () => JSON.parse(fs.readFileSync(servers, 'utf8')).mcpServers.gmail.args;
+  assert.throws(() => install({ ...opt, judge: true }), /no Gmail server/);
+  assert.equal(fs.existsSync(settings), false);
+  fs.writeFileSync(servers, JSON.stringify(LIST()));
+  assert.equal(install({ ...opt, judge: true }), 0, said());
+  assert.deepEqual(args().slice(1, 6), ['mcp', '--window', '--judge', 'claude', '--claude-session']);
+  assert.match(said(), /uses your Claude plan/);
+  assert.equal(install(opt), 0);
+  assert.equal(args()[3], '--judge');
+  assert.equal(uninstall(opt), 0);
+  assert.deepEqual(JSON.parse(fs.readFileSync(servers, 'utf8')), LIST());
+});
+
 test('no hand-over to a server of the same name that Errand does not know, and none under a hook policy of the user', ({ settings, program, said, opt, get }) => {
   const { servers } = places(), list = { mcpServers: { mail: GMAIL }, projects: { '/other': { mcpServers: { mail: FILES } } } };
   fs.writeFileSync(servers, JSON.stringify(list));

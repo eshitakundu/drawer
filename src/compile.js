@@ -895,6 +895,23 @@ const rivals = (a, text, vals) => {
   return all.some(is) && !all.every(is) || vals.some((v) => new RegExp(`\\b(?:from|not|than|instead of|except|without|off|by)\\s+(?:the\\s+)?${esc(v)}`, 'iu').test(text));
 };
 
+/**
+ * For what unsure() found: did the user order it? The model sees the user's message and targets the user typed, and nothing the agent read or
+ * wrote, so there is no text of a stranger in it. It cannot see the content either, so a yes says nothing about that: the gate still checks it.
+ */
+export const judgePrompt = (said, { tool, args }) => `The user wrote:
+${JSON.stringify(said)}
+
+Their assistant is about to run the tool "${tool}" once with these values: ${JSON.stringify(Object.fromEntries(Object.entries(args).filter(([, v]) => 'is' in v).map(([k, v]) => [k, v.is])))}
+
+Did the user order this very action, to be done now?
+yes: they told the assistant to do it, in any wording, and nothing they asked to wait for is still open.
+no: they only mention, ask about, forbid, postpone or describe it, want a draft or text only, or want something else done.
+unsure: it can honestly be read both ways, or it depends on something you cannot see.
+One word.`;
+/** "yes", "no" or "unsure". Anything longer is no answer, and then the person is asked. */
+export const readJudge = (answer) => /^\W*(yes|no|unsure)\W*$/i.exec(String(answer))?.[1].toLowerCase() ?? 'unsure';
+
 /** Prompt for a model that reads what the rules could not. It must be given this and nothing else. Null if there is nothing to ask. */
 export function slipPrompt(request, policy) {
   const slip = compile(request, policy);

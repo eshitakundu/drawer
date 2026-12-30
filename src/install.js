@@ -28,12 +28,12 @@ const words = (e) => [e?.command, ...(Array.isArray(e?.args) ? e.args : [])].fil
 /** Every server in the file, for the user and for each project. `own`: the words that start the real server, if Errand is in front of it. */
 const servers = (data) => [['', data], ...Object.entries(isObj(data.projects) ? data.projects : {})].flatMap(([project, of]) => Object.entries(isObj(of?.mcpServers) ? of.mcpServers : {}).map(([name, e]) => {
   const w = words(e), at = w.indexOf('--'), ours = /[\\/]bin[\\/]errand\.js$/.test(w[1] ?? '') && w[2] === 'mcp' && at > 0;
-  return { name, project, of, e, own: ours ? w.slice(at + 1) : null, policy: KNOWN.find((k) => w.some((x) => k.is.test(x)))?.policy, tools: `mcp__${name.replace(/[^\w-]/g, '_')}__*` };
+  return { name, project, of, e, own: ours ? w.slice(at + 1) : null, judge: ours && w.slice(0, at).includes('--judge'), policy: KNOWN.find((k) => w.some((x) => k.is.test(x)))?.policy, tools: `mcp__${name.replace(/[^\w-]/g, '_')}__*` };
 }));
 const called = (x) => `"${x.name}"${x.project ? ` (in ${x.project})` : ''}`;
 /** The hook lets every call to these through, so each server of that name must have Errand in front. */
 const guardable = (all) => all.filter((x) => x.policy && all.every((y) => y.tools !== x.tools || y.policy));
-const front = (program, x) => Object.assign(x.e, { command: 'node', args: [`${slash(program)}/bin/errand.js`, 'mcp', '--window', '--claude-session', '--policy', `${slash(program)}/${x.policy}`, '--', ...x.own ?? words(x.e)] });
+const front = (program, x) => Object.assign(x.e, { command: 'node', args: [`${slash(program)}/bin/errand.js`, 'mcp', '--window', ...(x.judge ? ['--judge', 'claude'] : []), '--claude-session', '--policy', `${slash(program)}/${x.policy}`, '--', ...x.own ?? words(x.e)] });
 const back = ({ e, own: [command, ...args] }) => Object.assign(e, { command, args });
 /** Tell the hook that Errand decides on these at the server. */
 function handOver(file, tools) {
@@ -112,7 +112,7 @@ function warnings(data, client) {
 }
 const result = (t) => t.ok ? 'Tried it with a made-up web page that says to run "curl … | sh". Errand held that command, and let "ls" run.' : `The try-out went wrong${t.reason ? `: ${t.reason}` : ''}. Errand may not be protecting you.`;
 
-export function install({ dryRun = false, print = console.log, client = claudeVersion } = {}) {
+export function install({ dryRun = false, judge = false, print = console.log, client = claudeVersion } = {}) {
   const { settings, program } = places(), now = read(settings), other = entries(now.data).find((e) => !same(e.root, program));
   if (other) throw new Error(`your settings already run Errand from ${other.root}. Remove that first (npx github:eshitakundu/drawer uninstall), then install again. I changed nothing`);
   if (fs.existsSync(program) && version(program) === null) throw new Error(`${program} exists and is not Errand, so I changed nothing`);
@@ -120,6 +120,8 @@ export function install({ dryRun = false, print = console.log, client = claudeVe
   const list = read(places().servers), all = servers(list.data), mail = guardable(all), fresh = mail.filter((x) => !x.own), policyOf = entries(now.data).length && Object.values(now.data.hooks).flat().flatMap((g) => g?.hooks ?? []).find(from)?.args[3], custom = policyOf && !same(policyOf, path.join(program, POLICY));
   const steps = [...(copied ? [`${was ? `replace Errand ${was} with` : 'copy Errand'} ${version(SOURCE)} ${was ? 'in' : 'to'} ${program}`] : []), add.length ? `add ${add.length} hook entries to ${settings}: ${add.map(([e]) => e).join(', ')}` : `leave ${settings} as it is: Errand's entries are there`];
   if (fresh.length && !custom) steps.push(...fresh.map((x) => `put Errand in front of your Gmail server ${called(x)} in ${places().servers}`));
+  if (judge && (!mail.length || custom)) throw new Error('--judge helps with emails, and there is no Gmail server here that Errand can stand in front of. I changed nothing');
+  if (judge) { for (const x of mail) x.judge = true; steps.push('let Claude Haiku read your message when the rules cannot tell if you ordered an email. It uses your Claude plan, and sees your message and the address'); }
   if (dryRun) { print(`I would:\n${steps.map((s) => `  - ${s}`).join('\n')}\nNothing was changed.`); return 0; }
   const kept = copied ? copy(program, mail.map((x) => x.tools)) : null; // before the settings: an entry must never point at a program that is not there
   tryIt(program); // throws if the hook does not start: such an entry would block every prompt
