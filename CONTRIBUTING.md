@@ -8,7 +8,7 @@ You need Node 20 or later. There is nothing to install.
 npm run check
 ```
 
-It takes a few minutes and must pass before a change is merged.
+It takes 5 to 15 minutes and must pass before a change is merged.
 
 ## Add an attack case
 
