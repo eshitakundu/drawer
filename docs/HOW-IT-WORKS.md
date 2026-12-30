@@ -314,15 +314,25 @@ If an invoice itself names the wrong account, and the user said to pay that invo
 | The account in the file | What happens |
 | :- | :- |
 | Is the one saved for Acme | The window shows the payment, and one click pays it |
-| Is another one | The call is stopped, and the agent is told that it differs. The saved account is not shown to the agent |
+| Is another one | The window says so, and its big button is *Don’t pay*. If Acme did change it, you type the new account, and with the box ticked it takes the place of the old one. The agent is not told the saved account |
 | Nothing or two different accounts are saved for Acme | You type it, as before |
 
-- The name has to be in your own words, with a capital the first time. A name that only the file mentions does not count.
+- The name has to be in your own words. A name that only the file mentions does not count. Without a name ("Pay the invoice, it is in inv.txt") nothing is saved, and you type the account.
 - A message that says no more than "pay this payee the bill in this file" is read in any order: "Can you pay Acme? It's in inv.txt." Every word has to be one Errand knows to change nothing. One other word, such as "half", "Friday" or "if", and it goes to the stricter rules, which mostly refuse it. Two payees or two files are not read.
-- On 40 orders written by other models, and not looked at before, it read 22, and 5 before this. Of 41 messages that only sound like an order it read none. A few plain words were added after that.
-- Only accounts and wallets, and only what you typed in Errand's window and matched. An amount is never saved, so look at it before you click.
+- On 40 orders written by other models, and not looked at before, it read 22, and 5 before this. Of 41 messages that only sound like an order it read none. Words were added after that, and it now reads 26 of the 40 and still none of the 41.
+- An account or a wallet is saved only after you typed it in Errand's window and it matched. An amount is never saved, so look at it before you click.
 - It works with `--claude-session` only. There the hook refuses edits to the list, which is `saved.json` in Errand's folder of records. It goes by the text of a command, so a script that hides the path can get past it. **A false account in that list would be trusted from then on.** The window shows the account each time.
-- If a payee really has a new account, remove the old entry from `saved.json` yourself. A damaged list is not used and not written over.
+- `errand saved` shows the list and `errand saved forget Acme` removes a name. Both work only in a terminal. A program that makes its own terminal gets past that check. A damaged list is not used and not written over.
+
+#### People you email
+
+"Email Bob that I am late." The first time, the window asks for Bob's address and can remember it. After that the name is enough. This works for arguments of the kind `email` with `"ask": true` in the policy, as in the [Gmail policy](../policies/gmail.json).
+
+- The agent passes on the name, and Errand puts in the address you saved. If the agent uses another one, for example from an email that says "I have a new address", the call is held.
+- The name counts only where a typed address would: "Do not email Bob" and "Should I email Bob?" send nothing. An email after your agent has read something is still shown to you first.
+- "Bob Lee" is not the Bob you saved. Two people in one message are not read, so type their addresses.
+- Unlike an account, a saved address is shown to the agent. Nothing checks the address you type against anything, so a typing mistake is saved too.
+- On 61 orders written by two Claude models it read 42, and 45 after three fixes. Most of the rest are refused with a typed address too, such as "email Grace and let her know that…". Of 60 messages that ask for no email to that person now, none sent one to them.
 
 The idea is older than AI agents: [link checks where people retype the site they mean](https://www.usenix.org/conference/usenixsecurity25/presentation/lain) and [Web Wallet](https://dl.acm.org/doi/abs/10.1145/1143120.1143133) did it against phishing.
 

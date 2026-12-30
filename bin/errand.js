@@ -12,6 +12,7 @@ errand hook    [--policy p.json] [--state dir]          Claude Code hook (event 
 errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--judge claude|"model command"] [--window] -- <server command...>
 errand compile "<request>" --policy p.json             show the slip a request becomes
 errand left    [session id | request file] [--window] [--state dir] what is left of what you asked for (servers behind the proxy)
+errand saved   [forget <name>]                         the accounts and addresses you had it remember
 errand receipt <session id> [--policy p.json] [--state dir] [--json]
 errand bridge                                          JSON lines on stdin and stdout
 `;
@@ -59,6 +60,17 @@ const commands = {
     if (r.problem) print(`${plain(r.problem)}\n`);
     else if (!r.items.some((x) => ['open', 'failed', 'unknown', 'old'].includes(x.state)) && !r.ignored.length) print(of('again').length ? 'Nothing else is open. Check what failed.\n' : r.items.length ? 'Errand has no open order on its list. It can miss part of a request, so compare the list with what you asked.\n' : 'You asked for no action.\n');
     for (const x of r.skipped) print(`Not shown: ${plain(x)}\n`);
+    return 0;
+  },
+  /** Only for a person at a terminal: an agent has no business in this list. */
+  async saved(argv) {
+    const o = options(argv, ['--state']), [what, ...name] = o._;
+    if (what !== undefined && (what !== 'forget' || !name.length)) throw new Error('use "errand saved" or "errand saved forget <name>"');
+    if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('"errand saved" works only when you run it in a terminal yourself');
+    const { Saved } = await import('../src/saved.js'), list = new Saved(o.state ?? stateDir());
+    if (what) { const n = list.forget(name.join(' ')); print(n ? `Forgotten. Errand will ask you for ${plain(name.join(' '))} next time.\n` : `Nothing is saved for ${plain(name.join(' '))}.\n`); return 0; }
+    const all = list.read();
+    print(all.length ? `${all.map((e) => `${plain(e.name)}: ${plain(e.value)}`).join('\n')}\n` : 'Nothing is saved yet.\n');
     return 0;
   },
   install: simple('install', ['--dry-run', '--judge']),

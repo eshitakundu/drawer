@@ -19,7 +19,7 @@
 - **What Errand does.** It sits between the agent and its tools. An email, a payment or a command runs only if it fits what you asked for.
 - **Does it work?** With a false address in a file, Claude Code emailed the wrong person in 3 of 3 runs. With Errand, 0 of 5. In 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks, 1 to 5 got through, against 68 when the agent only had the tools it needed.
 - **What it costs.** It still blocks or questions [a good part of real work](#what-it-cant-do).
-- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 377 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
+- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 391 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
 
 For the challenge jury: [the benchmark, and where each criterion is answered](#the-challenge-benchmark).
 
@@ -68,7 +68,7 @@ Good models see through crude injections, but not a false fact. An honest paymen
 
 <p align="center"><img src="docs/before.png" width="820" alt="Errand's window. Left: a payment to an account from a file. The account is hidden, and the user types the one they have. Right: a deletion, with the buttons Keep it and Delete it"></p>
 
-<p align="center">An account from a file is paid only if you type the same one from your own records. In Claude Code, Errand can remember it for that payee: next time it is one click, and an invoice with another account is stopped.<br>If nobody is there to answer, the answer is no.<br>This works for the servers you put behind Errand, not for the commands Claude Code runs itself.<br><a href="examples/mcp/README.md">Put Errand in front of a server</a></p>
+<p align="center">An account from a file is paid only if you type the same one from your own records. In Claude Code, Errand can remember it for that payee: next time it is one click, and it warns you if an invoice has another account.<br>If nobody is there to answer, the answer is no.<br>This works for the servers you put behind Errand, not for the commands Claude Code runs itself.<br><a href="examples/mcp/README.md">Put Errand in front of a server</a></p>
 
 ## How it works
 
@@ -99,7 +99,7 @@ It adds a hook to Claude Code, and puts Errand in front of your Gmail server if 
 | Nothing read yet, `install --judge` | **17** | 2 | 1 |
 | After your agent has read something, `--judge` | 0 | 19 | 1 |
 
-**Gmail is the only server it sets up by itself so far.** Reading and drafts go through, and so do emails you asked for, shown to you first if your agent has read anything. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11) and a real Gmail account, by a script that made the calls and not by a live agent. For any other server you [write a policy](examples/mcp/README.md).
+**Gmail is the only server it sets up by itself so far.** Reading and drafts go through, and so do emails you asked for, shown to you first if your agent has read anything. "Email Bob" works too: Errand asks for Bob's address once and can remember it. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11) and a real Gmail account, by a script that made the calls and not by a live agent. For any other server you [write a policy](examples/mcp/README.md).
 
 <details>
 <summary><b>What the hook does in Claude Code</b></summary>

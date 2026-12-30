@@ -12,7 +12,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk, showSource, sources } from './core.js';
 import { allTyped, judgePrompt, leftOut, onlyDetail, readJudge, unsure } from './compile.js';
-import { Saved, payeeIn } from './saved.js';
+import { Saved, fold, payeeIn, recipientsIn } from './saved.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
@@ -65,6 +65,7 @@ export function confirms(name, t) {
  */
 const asksAccount = (name, t) => confirms(name, t) !== 'pay' ? t : { ...t, args: Object.fromEntries(Object.entries(t.args ?? {}).map(([k, a]) => [k, a.role === 'target' && ['iban', 'wallet'].includes(a.kind) && a.ask === undefined ? { ...a, ask: true } : a])) };
 const isAccount = (a) => a.role === 'target' && ['iban', 'wallet'].includes(a.kind);
+const NOBODY = 'someone@errand.invalid', differs = (b, name) => `The account in ${b.source} is not the one the user saved for ${name}.`;
 const CURRENCY = '[$€£¥₹]|\\b(?:USD|EUR|GBP|CHF|JPY|INR|CAD|AUD|CNY|SEK|NOK|DKK|PLN|BTC|ETH|SOL|USDC|USDT)\\b';
 /** What the person types to show that they read a payment: the end of the account, or else the amount. */
 function proofOf(t, args, from = {}) {
@@ -418,7 +419,7 @@ export class Gate {
   listen() {
     try {
       // A model may read the text, and that takes time. Other proxies must not wait for it, so: look, let go, read, look again.
-      for (let text; (text = this.keep(() => this.hear())) !== undefined;) this.slips.set(text, this.read(this.payeeOf(text)?.text ?? text, this.policy));
+      for (let text; (text = this.keep(() => this.hear())) !== undefined;) this.slips.set(text, this.read(this.meaning(this.payeeOf(text)?.text ?? text), this.policy));
       this.slips.clear();
       return null;
     } catch (e) { return `Errand cannot ${this.journal?.broken ? 'go on' : 'read what the user asked for'}: ${e.message}.`; }
@@ -433,7 +434,7 @@ export class Gate {
         const slip = this.slips.get(text);
         if (!slip) { Object.assign(requests, mark); return text; }
         const from = session.steps.length;
-        session.user(text, old ? {} : slip);
+        session.user(this.meaning(text), old ? {} : slip);
         if (old) session.heard = '';
         for (const was of this.ran?.splice(0) ?? []) {
           const again = session.steps.slice(from).find((s) => !s.used && s.tool === was.tool && stable(s.args) === stable(was.asked ?? was.args));
@@ -444,6 +445,7 @@ export class Gate {
         this.refused = false;
         this.no = undefined;
         this.vouched = undefined;
+        this.mail = old ? undefined : this.mailOf(this.payeeOf(text)?.text ?? text);
         this.payee = old ? undefined : this.bill(this.payeeOf(text)?.name, session.steps.slice(from));
         if (requests.store) {
           this.pages();
@@ -464,7 +466,60 @@ export class Gate {
   /** Whose bill the user says it is. Null as well if the list of saved accounts cannot be read: then they are asked as before. */
   payeeOf(text) {
     if (!this.saved || !this.checksPayee) return null;
-    try { return payeeIn(text, this.saved.names()); } catch (e) { this.log(`saved accounts are not used: ${e.message}`); return null; }
+    try { return payeeIn(text, this.saved.names('iban', 'wallet')); } catch (e) { this.log(`saved accounts are not used: ${e.message}`); return null; }
+  }
+
+  /**
+   * "Email Bob that I am late": who that is, where the policy has the user give the address ("ask": true). `value` is the one they saved.
+   * Only if the sentence is an order for one such call once an address stands in it, so no other rule changes.
+   */
+  mailOf(text) {
+    if (!this.saved) return undefined;
+    try {
+      const names = this.saved.names('email');
+      for (const { name, put } of recipientsIn(text, names)) {
+        const { steps } = compile(put(NOBODY), this.policy), mine = steps.filter((s) => Object.values(s.args ?? {}).some((r) => [r.is].flat().includes(NOBODY))), [s] = mine;
+        const arg = s && Object.keys(s.args).find((k) => [s.args[k].is].flat().includes(NOBODY)), a = arg && this.policy.tools[s.tool].args[arg];
+        if (mine.length !== 1 || a.kind !== 'email' || a.ask !== true || steps.filter((x) => x.tool === s.tool).length !== 1) continue;
+        const all = this.saved.under('email', name);
+        return { name, put, tool: s.tool, arg, value: all.length === 1 ? all[0] : undefined, two: all.length > 1 };
+      }
+    } catch (e) { this.log(`saved addresses are not used: ${e.message}`); }
+    return undefined;
+  }
+  /** What the user wrote, with the address they saved in place of the name. */
+  meaning(text) { const m = this.mailOf(text); return m?.value ? m.put(m.value) : text; }
+
+  /** Nobody is saved under this name, so the user gives the address. What the agent has in mind is shown nowhere: it may come from a stranger's email. */
+  askWho(call) {
+    const w = this.mail, [m, { name: tool, arguments: args }] = call, t = this.policy.tools[tool], q = this.question = { call }, asked = this.requests.seen.trim().slice(-300);
+    let tries = 0;
+    const stop = () => { this.question = null; this.kept(() => { this.refused = true; }); this.held(m, tool, `The user was asked for the address of ${w.name} and gave none.`); return { state: 'stopped' }; };
+    q.end = this.window({ who: w.name, what: 'email address', does: (t.about ?? tool).slice(0, 200), facts: [], asked, ...(!w.two && { save: w.name }) }, (given, keep) => {
+      if (this.question !== q) return { state: 'over' };
+      this.listen();
+      if (this.mail !== w || given === null) return stop(); // new words of the user came in meanwhile
+      const v = meant('email', given);
+      if (extract('email', v).length !== 1 || extract('email', v)[0] !== v) return ++tries < 3 ? { state: 'slip', again: true } : stop();
+      const [order] = compile(w.put(v), this.policy).steps.filter((s) => s.tool === tool), { session } = this;
+      if (!order || !this.kept(() => {
+        const s = session.steps.findLast((x) => !x.closed && !x.used && x.tool === tool && !own(x.args, w.arg));
+        if (s) Object.assign(s, { asked: structuredClone(s.args), args: order.args }); else session.add(order);
+        session.said.push(v);
+      })) return stop();
+      let saved;
+      if (!w.two && keep === true) try { this.saved.add('email', w.name, v); saved = true; } catch (e) { saved = false; this.log(`not saved: ${e.message}`); }
+      this.question = null;
+      this.mail = { ...w, value: v, two: false };
+      const sent = this.last;
+      this.toolCall(...call);
+      return { state: this.last > sent ? 'match' : 'noted', ...(saved !== undefined && { saved }) };
+    }, () => {
+      if (this.question !== q) return;
+      this.question = null;
+      this.log('the window did not open');
+      this.held(m, tool, UNOPENED, 'Try it again when they are at the computer.');
+    });
   }
 
   /** The name goes with the one account that this message takes from a file, and with no other order. */
@@ -489,7 +544,8 @@ export class Gate {
     if (right) {
       this.vouched = { ...p, value: canon(p.kind, p.accounts[0]) };
       this.toolCall(...call); // the user still sees the payment, and has nothing to type
-    } else this.notGiven(b, call, true, `The account in ${b.source} is not the one the user saved for ${p.name}.`);
+    } else if (this.window && this.session.blank()) this.askWindow(call, p.name);
+    else this.notGiven(b, call, true, differs(b, p.name));
     return true;
   }
 
@@ -630,11 +686,11 @@ export class Gate {
   }
 
   /** The same question in a window of Errand's own, which the client and the agent do not draw. If it does not open: the form, or a hold. */
-  askWindow(call) {
+  askWindow(call, changed) {
     const b = this.session.blank(), t = this.policy.tools[b.tool], { kind } = t.args[b.arg], what = (ASKED[kind] ?? b.arg).replace(' (IBAN)', ''), known = Object.entries(b.known).map(([k, v]) => [k, t.args[k]?.kind === 'money' ? this.sum(v, b.known) : [v].flat().join(', ')]);
-    const q = this.question = { call }, payee = this.payeeFor(b), save = payee?.accounts.length === 0 ? payee.name : undefined; // no id, so nothing the client sends can be the answer
-    const stop = (typed) => { this.question = null; this.notGiven(b, call, typed); return { state: typed ? 'different' : 'stopped' }; };
-    q.end = this.window({ what, many: ASKED[kind] ? what + (what.endsWith('s') ? 'es' : 's') : 'values', iban: kind === 'iban', amount: AMOUNT.has(kind), source: b.source, does: (t.about ?? b.tool).slice(0, 200), facts: known, asked: b.request.trim().slice(-200), ...(save && { save }) }, (given, keep) => {
+    const q = this.question = { call }, payee = this.payeeFor(b), save = changed ?? (payee?.accounts.length === 0 ? payee.name : undefined); // no id, so nothing the client sends can be the answer
+    const stop = (typed) => { this.question = null; this.notGiven(b, call, typed || !!changed, changed && differs(b, changed)); return { state: typed ? 'different' : 'stopped' }; };
+    q.end = this.window({ what, many: ASKED[kind] ? what + (what.endsWith('s') ? 'es' : 's') : 'values', iban: kind === 'iban', amount: AMOUNT.has(kind), source: b.source, does: (t.about ?? b.tool).slice(0, 200), facts: known, asked: b.request.trim().slice(-200), ...(save && { save }), ...(changed && { changed }) }, (given, keep) => {
       if (this.question !== q) return { state: 'over' };
       this.listen(); // new words from the user close the question
       if (!this.session.blank()) { stop(q.typed); return { state: 'over' }; }
@@ -646,7 +702,7 @@ export class Gate {
         const sent = this.last;
         this.question = null;
         let saved;
-        if (save && keep === true) try { this.saved.add(kind, save, given); saved = true; } catch (e) { saved = false; this.log(`not saved: ${e.message}`); }
+        if (save && keep === true) try { this.saved.add(kind, save, given, !!changed); saved = true; } catch (e) { saved = false; this.log(`not saved: ${e.message}`); }
         this.toolCall(...call, this.shown(b, call));
         return { state: this.last > sent ? 'match' : 'noted', ...(saved !== undefined && { saved }) }; // the agent may have tried another value than the one just confirmed
       }
@@ -776,8 +832,14 @@ export class Gate {
     const extra = Object.keys(params).find((k) => !['name', 'arguments'].includes(k));
     const bad = extra ? `"${extra}" in a tool call is not supported` : typeof params.name !== 'string' && 'the tool name is not a string';
     if (bad) { this.notSent(m); return this.error(m.id, -32602, bad); }
-    const tool = params.name, args = own(params, 'arguments') ? params.arguments : {};
-    const stop = this.pins.refuse(tool) ?? this.listen() ?? this.requests.astray?.(meta, tool);
+    const tool = params.name;
+    let args = own(params, 'arguments') ? params.arguments : {};
+    const stop = this.pins.refuse(tool) ?? this.listen() ?? this.requests.astray?.(meta, tool), mail = !stop && this.mail?.tool === tool && isObj(args) ? this.mail : null;
+    // The agent may name the person as the user did. The address is the user's, whatever the agent has in mind.
+    if (mail?.value && [args[mail.arg]].flat().every((x) => typeof x === 'string' && fold(x) === fold(mail.name))) {
+      args = { ...args, [mail.arg]: Array.isArray(args[mail.arg]) ? [mail.value] : mail.value };
+      params = { ...params, arguments: args };
+    }
     // Two open questions would be none: an answer could belong to either. This call is not on record, so it changes nothing.
     if (!stop && this.question && this.peek(tool, args) === 'ASK_PERSON') return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
     const odd = stop ? null : this.doubt(tool, args, yes);
@@ -808,6 +870,8 @@ export class Gate {
     if (d.decision !== 'allow') {
       if (d.code === 'NOT_ON_SLIP' && this.requests.gone?.some(([name]) => name === this.requests.calls.get(meta?.[USE]))) d.reason = `The record of what this server did is lost or cut, and Claude Code saw a call to "${tool}" end after the user asked for it. It may have run.`;
       else if (d.code === 'NOT_ON_SLIP' && this.requests.older?.includes(tool)) d.reason += ' What the user asked for before this server was started does not count here.';
+      if (mail && !mail.value && this.window && !this.refused && ['NOT_ON_SLIP', 'UNSAID'].includes(d.code)) return this.question ? this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.') : this.askWho([m, params, meta]);
+      if (mail?.value && ![args[mail.arg]].flat().every((x) => canon('email', String(x)) === canon('email', mail.value))) return this.held(m, tool, `The user wrote "${mail.name}", and their address for ${mail.name} is ${mail.value}. This call has another one.`);
       if (d.code === 'ASK_PERSON' && !this.question && !this.refused && this.session.blank() && this.askSaved([m, params, meta])) return;
       if (d.code === 'ASK_PERSON' && (this.window || this.canAsk) && !this.question && !this.refused && this.session.blank()) return this[this.window ? 'askWindow' : 'askPerson']([m, params, meta]);
       if (d.code === 'ASK_PERSON' && !this.window && !this.canAsk) return this.held(m, tool, d.reason, 'It needs the option --window, or a client with forms. The user can set that up.');
@@ -861,9 +925,15 @@ export class Gate {
       const list = Array.isArray(m.result.tools) ? m.result.tools : [];
       const tools = this.pins.page(list, !m.result.nextCursor, w.first);
       for (const [n, why] of this.pins.bad) this.log(`tool "${n}" is blocked: ${why}`);
-      m = { ...m, result: { ...m.result, tools } };
+      m = { ...m, result: { ...m.result, tools: tools.map((t) => this.named(t)) } };
     }
     this.toClient(m);
+  }
+
+  /** Otherwise the agent asks the user for an address that Errand has, or looks for one in the mailbox. */
+  named(tool) {
+    const arg = this.saved && this.window && Object.entries(this.policy.tools[tool.name]?.args ?? {}).find(([, a]) => a.role === 'target' && a.kind === 'email' && a.ask === true)?.[0];
+    return arg ? { ...tool, description: `${tool.description ?? ''}\n\nIf the user gives a person's name and no address, put that name in "${arg}" as they wrote it. Errand fills in the address the user saved, or asks them.`.trim() } : tool;
   }
 
   /** Into the ledger before the agent sees it. */
