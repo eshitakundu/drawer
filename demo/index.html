@@ -33,7 +33,7 @@ h1,h2,h3,.end strong{font-family:Gloock,Georgia,serif;font-weight:400;letter-spa
 /* The first screen is dark red. It turns black while Errand holds something: red is only for the attack. */
 .top{display:flow-root;overflow-x:clip;background:var(--deep);transition:background-color .25s,color .25s}.held .top{background:var(--ink)}
 header{display:flex;justify-content:space-between;align-items:center;padding:16px var(--edge)}
-header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}nav{display:flex;gap:28px}nav a:hover,nav [aria-current],footer a:hover{text-decoration:underline}
+header a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}nav{display:flex;gap:28px}nav a:hover,footer a:hover{text-decoration:underline}nav [aria-current]{font-weight:700;text-decoration:underline;text-decoration-color:var(--red);text-decoration-thickness:3px;text-underline-offset:.45em}
 .demo{display:grid;grid-template-columns:minmax(300px,1fr) minmax(0,1.12fr);gap:clamp(32px,5vw,80px);padding:0 var(--edge)}
 .left{position:sticky;bottom:0;align-self:end;height:calc(100svh - 108px);min-height:520px;display:flex;flex-direction:column;gap:16px;padding-top:12px}.left p{max-width:27em}.left .note{font-size:15px}
 .picks{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:8px}.picks button{padding:6px 13px;border:1.5px solid #f4f1ea80;border-radius:4px;font-size:16px}.picks button:hover{border-color:var(--bone)}.picks [aria-pressed=true]{background:var(--bone);border-color:var(--bone);color:var(--ink)}

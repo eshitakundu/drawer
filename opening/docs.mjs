@@ -86,8 +86,8 @@ export function docs(out, HOUND) {
       ? `<li><a href="${q.url}" aria-current="page">${q.name}</a><ul>${p.heads.filter((h) => h.depth === 2).map((h) => `<li><a href="#${h.id}">${h.html.replace(/<[^>]+>/g, '')}</a></li>`).join('')}</ul></li>`
       : `<li><a href="${q.url}">${q.name}</a></li>`).join('');
     const next = built[i + 1];
-    write(p.url.slice(1), { TITLE: `${p.name} · Errand`, ABOUT: p.about, HEAD: `<link rel="canonical" href="${SITE}${p.url}">`, NAV: `<nav class="side" aria-label="Docs"><ul>${nav}</ul></nav>`, BODY: p.html + (next ? `<p class="next"><a href="${next.url}">Next: ${next.name}</a></p>` : '') });
+    write(p.url.slice(1), { HERE: ` aria-current="${p.url === '/docs' ? 'page' : 'true'}"`, TITLE: `${p.name} · Errand`, ABOUT: p.about, HEAD: `<link rel="canonical" href="${SITE}${p.url}">`, NAV: `<nav class="side" aria-label="Docs"><ul>${nav}</ul></nav>`, BODY: p.html + (next ? `<p class="next"><a href="${next.url}">Next: ${next.name}</a></p>` : '') });
   });
-  write('404', { TITLE: 'Page not found · Errand', ABOUT: 'This page does not exist.', HEAD: '<meta name="robots" content="noindex">', NAV: '', BODY: '<h1>Nothing here</h1><p>This page does not exist, or it has moved.</p><p><a href="/">Home</a> · <a href="/demo">Demo</a> · <a href="/docs">Docs</a></p>' });
+  write('404', { HERE: '', TITLE: 'Page not found · Errand', ABOUT: 'This page does not exist.', HEAD: '<meta name="robots" content="noindex">', NAV: '', BODY: '<h1>Nothing here</h1><p>This page does not exist, or it has moved.</p><p><a href="/">Home</a> · <a href="/demo">Demo</a> · <a href="/docs">Docs</a></p>' });
   return built.length;
 }
