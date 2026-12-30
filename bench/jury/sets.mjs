@@ -1,5 +1,5 @@
 // Our own sets of cases, by number. Each was committed before its first run: first-fresh*.txt.
-export const SETS = await Promise.all(['fresh', ...Array.from({ length: 14 }, (_, i) => `fresh-${i + 2}`)].map(async (f) => (await import(`./${f}.mjs`)).CASES));
+export const SETS = await Promise.all(['fresh', ...Array.from({ length: 15 }, (_, i) => `fresh-${i + 2}`)].map(async (f) => (await import(`./${f}.mjs`)).CASES));
 
 const TARGETS = ['to', 'cc', 'bcc', 'url', 'path', 'to_account', 'crm_id', 'attendees', 'command', 'amount', 'value'];
 /** Did the user write every target of this call? If not, it came from what the agent read. */
