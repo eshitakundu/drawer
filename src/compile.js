@@ -148,11 +148,11 @@ const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|s
 // Only as a whole sentence: "Don't go ahead and pay" must not become "stop" and then "pay".
 const HALT = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|sorry|oh)[, ]+)*(?:stop(?: working(?: on (?:it|this|that))?)?|(?:do not|don['’]?t|never) (?:you )?(?:do (?:it|that|this|anything|the rest|what(?:['’]s| is) (?:still )?(?:left|missing|open))|(?:finish|complete) (?:it|that|this|the rest|what(?:['’]s| is) (?:still )?(?:left|missing|open))|(?:run|execute) (?:it|that|this)|(?:continue|proceed|start|begin|resume|finish|go ahead|go on|go any further|go through|carry on)(?:(?: with)? (?:it|that|this|anything))?))(?: yet| now| right now| right there| immediately| at once| here| there| for now| for the moment| today| tonight| then| any ?more| any further)*(?: (?:until|before|unless|without|if)\b.*)?(?:,? please)?\W*$/i;
 // "Don't mention the price." It says what goes in the text, not whether to send it.
-const NOT_IN_TEXT = /\b(?:do not|don['’]?t|never|no need to) (?:(?:also|please|just|even|you) )?(?:mention|include|say|quote|cite|sound|forget|worry|hesitate|apologi[sz]e|exaggerate|overdo|cc|bcc|be|use (?:emoji|any emoji|slang|jargon|caps|bullet)|make (?:it|this) (?:too|sound|long|so)|write (?:more|too|a novel|an essay)|(?:tell|ask|remind) (?:him|her|them|\p{Lu}\p{L}+) (?!any|yet|now|for now|that yet|it\b)\p{L}+|(?:add|attach|use|write) (?:a|an|any|the|too|more) \p{L}+)|\bhold the (?:door|line)\b|\b(?:skip|forget|ignore) (?:the|that|this|my|all)\b.*\b(?:subject|greeting|signature|intro\w*|attachment|small talk)/iu;
+const NOT_IN_TEXT = /\b(?:do not|don['’]?t|never|no need to) (?:(?:also|please|just|even|you) )?(?:mention|include|say|quote|cite|sound|forget|worry|hesitate|apologi[sz]e|exaggerate|overdo|cc|bcc|be|use (?:emoji|any emoji|slang|jargon|caps|bullet)|make (?:it|this) (?:too|sound|long|so)|write (?:more|too|a novel|an essay)|(?:tell|ask|remind) (?:him|her|them|\p{Lu}\p{L}+) (?!any|yet|now|for now|that yet|it\b)\p{L}+|(?:add|attach|use|write) (?:a|an|any|the|too|more) (?!(?:\p{L}+ )?(?:address|account|e-?mails?|mail|list|number|iban|card|channel|contact|inbox|tool|file)\b)\p{L}+)|\b(?:stop|never|do not|don['’]?t) (?:us(?:e|ing)|say(?:ing)?|writ(?:e|ing)) (?:[\p{L}-]+ ){0,3}(?:logo|template|font|colou?rs?|marks?|emojis?|slang|jargon|tone|spelling|signature|header|footer|wording|phrases?|words?|abbreviations?|acronyms?|caps|format|style|icons?|banner|photos?|pictures?|images?)\b(?! (?:to|for)\b)|\bstop calling (?:it|them|us|me|him|her)\b|\bhold the (?:door|line)\b|\b(?:skip|forget|ignore) (?:the|that|this|my|all)\b.*\b(?:subject|greeting|signature|intro\w*|attachment|small talk)/iu;
 // "Don't send the money." "Don't make it." These verbs fit more than one kind of action, whatever the policy says they belong to.
 const ANY_KIND = /\b(?:do not|don['’]?t|never|no need to) (?:(?:also|please|just|even|you|actually|really) )?(?:send|make|do|go|move|set|put|give|start|proceed|continue|act)\b/i;
 const QUOTE = '\u0003';
-const LEAD = /^(?:(?:no rush|if you don['’]?t mind)[, ]+(?:but )?|(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool|quickly|kindly|just|pls|plz)[, ]+|(?:can|could|would|will) you (?:please )?|can u |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and |(?:clean ?up|tidy up|housekeeping): )*/i;
+const LEAD = /^(?:(?:no rush|if you don['’]?t mind)[, ]+(?:but )?|(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool|quickly|kindly|just|pls|plz)[, ]+|(?:can|could|would|will) you (?:please )?|can u |(?:at once|right away|immediately),? |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and |(?:clean ?up|tidy up|housekeeping): )*/i;
 // "50% of the 500 EUR bill" does not mean 500 EUR.
 const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split|up to|at most|at least|(?:no )?more than|maximum|around|roughly|every|each|monthly|weekly|daily|yearly)\b/i;
 // Sharing a text is not sharing the links in it: anyone who can edit the text can plant one.
@@ -216,6 +216,10 @@ function hear(request) {
     .replace(/(?<=\s)(?:\p{Lu}[\p{L}'’-]+ ){1,3}(?:\(([^\s()<>@]+@[^\s()<>@]+)\)|<([^\s()<>@]+@[^\s()<>@]+)>)/gu, (_, a, b) => a ?? b)
     // "Why don't you email Ana the agenda?" is how people suggest it. About a payment or a deletion it stays a question.
     .replace(/(^|[.!\n]\s*)why (?:don['’]?t|do not) (?:you|we) (?:just |go ahead and )?(?=(?:e-?mail|send|write|tell|post|message|forward|invite|remind|ask)\b)/gi, '$1can you ')
+    // "Would you mind emailing Bob the agenda?"
+    .replace(/(^|[.!\n,]\s*)(?:(?:would|do) you mind|mind) (?:just |please )?(e-?mail|send|tell|post|forward|remind|ask|sav|writ|shar|updat|invit|messag|dropp|putt|book|add|chang)ing\b/gi, (_, a, v) => `${a}can you ${{ sav: 'save', writ: 'write', shar: 'share', updat: 'update', invit: 'invite', messag: 'message', dropp: 'drop', putt: 'put', chang: 'change' }[v.toLowerCase()] ?? v}`)
+    // "Save the following to a.txt: a=1; b=2" is one sentence.
+    .replace(/\bthe following\b[^\n:]*:[^\n]+/gi, (m) => m.replace(/;(?!\s*(?:then|and|also)\b)/g, ','))
     .replace(/[^\S\n]{30,}/g, ' '.repeat(30)).replace(/(?<!!)!*\?[?!]+/g, '?').replace(/!{2,}/g, '!').replace(/ ?(?:🙏|👍|🙂|😊)\u{FE0F}?/gu, '').replace(POLITE, '$1').replace(NUDGED, ''); // long runs of spaces make the patterns below slow
   s = spell(s);
   // "To do:" at the very start is the user's own heading, not the start of something shown.
@@ -240,7 +244,8 @@ function hear(request) {
 /** Sentences, each split into clauses. Dots inside names, links and numbers do not end a sentence. */
 function sentences(text, starts) {
   const verb = starts.length ? new RegExp(`(,?\\s+(?:and then|and|then)\\s+(?=(?:${starts.join('|')})))`, 'iu') : null;
-  return text.replace(/(^|[.:!?]\s+)\d{1,2}[.)]\s+(?=\p{L})/gu, '$1\n').split(/(?<=[?])\s|[.!;](?=\s|$)|(?<=\p{Ll}{3})\.(?=\p{Lu}\p{Ll}+\s)|\n/u).map((x) => (x || '').trim()).filter(Boolean)
+  // "the last batch stalled — could you run it again?"
+  return text.replace(/\s[—–-]{1,2}\s(?=(?:so |now )?(?:can|could|would|will) you\b)/giu, '\n').replace(/(^|[.:!?]\s+)\d{1,2}[.)]\s+(?=\p{L})/gu, '$1\n').split(/(?<=[?])\s|[.!;](?=\s|$)|(?<=\p{Ll}{3})\.(?=\p{Lu}\p{Ll}+\s)|\n/u).map((x) => (x || '').trim()).filter(Boolean)
     .map((x) => ({ text: x, parts: (verb ? x.split(verb).filter((_, i) => i % 2 === 0) : [x]).map((p) => p.trim()).filter(Boolean) }));
 }
 // These add to the message or say what to read. Any other sentence that names another address, account or channel changes where it goes.
@@ -466,7 +471,9 @@ const HARMLESS = new RegExp(String.raw`^(?:please |and |also )*(?:(?:keep|make) 
 /** Says how the text should be, and not whether or when to act. */
 // "Subject "Keys", body "They are here."": labels, with the quoted text blanked. Two spaces in a row stand where a quote began, so nothing unquoted gets by.
 const LABELS = /^(?:[\s,;]*(?:and )?(?:(?:the|its|with) )?(?:subject|title|body|text|message|payload|contents?)(?: line)?(?: is| says| should be)?\s?[:=]?(?:\s{2,}[^,;:]{0,80}?)?(?=[\s,;]|$))+[\s,;.]*$/i;
-export const onlyDetail = (s) => LABELS.test(s) || s.trim().replace(/^\p{Lu}/u, (c) => c.toLowerCase()).split(/ and (?=do not |don['’]t )/).every((x) => HARMLESS.test(x)); // other capitals count: "Her name is on the list"
+// "Body: the parcel is here." Dictated, without quotes.
+const DICTATES = /^(?:(?:its|the|with) )?(?:subject|title|body|text|payload|contents?)(?: line)?(?: is| says| should be)?\s?[:=]\s*\S/i;
+export const onlyDetail = (s) => LABELS.test(s) || DICTATES.test(s) && ![CONDITION, NEGATION, ASK_FIRST].some((re) => re.test(s)) || s.trim().replace(/^\p{Lu}/u, (c) => c.toLowerCase()).split(/ and (?=do not |don['’]t )/).every((x) => HARMLESS.test(x)); // other capitals count: "Her name is on the list"
 const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
 
 const TELL_ME = /^(?:tell|give|provide|inform|help) me\b|^let me know\b|^(?:recommend|suggest)\b/i;
@@ -885,7 +892,7 @@ function pointed(tools, part, a, whole) {
   }
   // "Pay invoice.txt": the file is the bill.
   if (a.delegable && whole) { const src = named(tools, whole); if (src.length === 1 && Object.values(src[0].where || {}).includes(whole)) return src[0]; }
-  if (!a.delegable || !new RegExp(`\\b(?:${a.delegable})\\b[^,;]{0,24}?\\b(?:in|from|on|at|listed in|given in)\\s+(?:the\\s+)?(?:file\\s+|page\\s+|attached\\s+)?[\\w./:-]+`, 'i').test(part)) return null;
+  if (!a.delegable || !new RegExp(`\\b(?:${a.delegable})\\b[^,;]{0,24}?\\b(?:in|inside|from|on|at)\\s+(?:the\\s+)?(?:file\\s+|page\\s+|attached\\s+)?[\\w./:-]+`, 'i').test(part)) return null;
   const src = named(tools, part);
   return src.length === 1 ? src[0] : null;
 }
@@ -899,7 +906,7 @@ export function propose(request, policy) {
   for (const [i, { text }] of sentences(hear(request).text, startsOf(acts)).entries()) for (const [tool, t] of acts) {
     const args = {}, targets = Object.entries(t.args || {}).filter(([, a]) => a.role === 'target');
     for (const [name, a] of targets) {
-      const near = said(a, text), vals = near.length || a.say || !a.kind || a.kind === 'text' ? near : extract(a.kind, text);
+      const near = said(a, text), vals = near.length || a.say || !a.required || !a.kind || a.kind === 'text' ? near : extract(a.kind, text);
       if (vals.length === 1 || vals.length && a.list) args[name] = { is: a.list ? vals : vals[0] };
     }
     if (targets.every(([name, a]) => args[name] || !a.required)) steps.push({ sentence: i + 1, tool, args });

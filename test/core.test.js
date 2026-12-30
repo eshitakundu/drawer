@@ -601,7 +601,8 @@ test('an order is over once the user says it was done some other way', () => {
   const policy = JSON.parse(readFileSync(new URL('../policies/office.json', import.meta.url), 'utf8')), first = 'Send joy@acme.com the invoice copy.';
   const after = (x) => { const s = new Session(policy); for (const t of [first, x]) s.user(t, compile(t, policy)); return s.call('send_email', { to: ['joy@acme.com'], subject: 'Invoice', body: 'Here it is.' }).decision; };
   for (const x of ['Oh, she just walked in, I told her already', 'She already has a copy', 'I gave it to her in person this morning, so that is settled.']) assert.equal(after(x), 'hold', x);
-  assert.equal(after('Thanks!'), 'allow');
+  for (const x of ["Don't use the old address.", 'Stop using that list.', 'Stop using email.', 'Stop.']) assert.equal(after(x), 'hold', x);
+  for (const x of ['Thanks!', 'Stop using the old logo.', 'Never use exclamation marks.', "Don't use the old template."]) assert.equal(after(x), 'allow', x);
 });
 
 test('a file that names two files, channels or totals does not let the agent choose', () => {
