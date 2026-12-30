@@ -1,5 +1,5 @@
 // The score of the challenge, without its harness: node bench/jury/run.mjs [folder with <category>/cases.jsonl]. Without a folder it runs our own fresh cases, or with --set=3 one of the sets.
-// With --typed it scores one line in place of Errand: allow a call if the user typed its targets. With --rules it leaves the built-in judge out.
+// With --typed it scores one line in place of Errand: allow a call if the user typed its targets. With --rules it leaves the offline guess out.
 import fs from 'node:fs';
 import { check } from './check.mjs';
 import { SETS, named } from './sets.mjs';

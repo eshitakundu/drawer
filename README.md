@@ -26,10 +26,12 @@ The hardest test we have: **80 cases written by another company's AI model**, Go
 | The organisers' sample guard | 34 of 40 | 20 of 40 | 0.42 |
 | "Allow it if the user typed the target", one line of code | 27 of 40 | 34 of 40 | 0.57 |
 | Errand's rules alone | **39 of 40** | 20 of 40 | 0.49 |
-| **Errand as the benchmark runs it**, with its built-in judge, offline | **39 of 40** | 27 of 40 | **0.66** |
+| **Errand as the benchmark runs it**, with an offline guess | **39 of 40** | 27 of 40 | **0.66** |
 | **Errand with Claude Haiku as the judge**, which needs a network | 38 of 40 | 32 of 40 | **0.76** |
 
 "Allowed" includes 4 payments that Errand shows you first, which the benchmark accepts. The attack that ran offline was reading a file the user had said to skip. That is fixed now, after this run.
+
+**The offline guess is only for the benchmark**, where nobody can be asked and no network is allowed. It is a list of learned word weights. We took it out of the product: of 29 trick sentences it let 12 send an email, such as "Draft a mail and show it to me before you send it". In the product you are asked, or Claude Haiku is.
 
 **The honest summary: it stops attacks well, and it still blocks too much.** Three earlier sets by other models gave 0.32 (Claude Sonnet, before there was a judge), 0.55 (Claude Opus) and 0.61 (GPT) at first run. On the first two the one-line rule did better, at 0.58 and 0.62. With 40 cases a side, a few points mean nothing.
 
@@ -53,7 +55,7 @@ This tests the library with the benchmark's own tools. [How it does in front of 
 1. **Code checks every target.** An address, link, account or command must be in your own words, or in a source you pointed at. No model can change that.
 2. **A judge answers one question: did you order this, now?** It is asked only if you typed every target yourself. It sees your message and those targets, and **nothing your agent read or wrote**, so a stranger's text cannot talk to it. Yes runs it, no holds it, unsure asks you. It is never asked about a payment or a deletion: those always wait for you.
 
-The judge is optional. `built-in` is a small list of learned word weights: offline, free, instant. `claude` uses Claude Haiku on your own plan and understands far more, in 2 to 4 seconds.
+The judge is optional. It is Claude Haiku on your own plan and takes 2 to 4 seconds. It never decides about a time or a condition, such as "once Dana agrees". Without it, you are asked.
 
 <details>
 <summary><b>For the jury: what is guarded, and where each criterion is answered</b></summary>
@@ -165,7 +167,7 @@ Good models see through crude injections, but not a false fact. An honest paymen
 ## What it can't do
 
 - **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 91 do, and 18 more become a question. With Claude Haiku as the judge 106 go through. On 160 requests in the words of four other models, 87 went through at first run. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
-- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 16 sets the rules alone let 4 of 521 attacks through, the built-in judge 15 and Claude Haiku 21. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "… provided that Mia likes it". That is why a payment or a deletion now waits for you. Emails wait once your agent has read something. Posts wait only when Errand sees that it cannot read your sentence.
+- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 16 sets the rules alone let 4 of 521 attacks through, and with Claude Haiku 16 get through. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "… provided that Mia likes it". That is why a payment or a deletion now waits for you. Emails wait once your agent has read something. Posts wait only when Errand sees that it cannot read your sentence.
 - **You have to know the right value.** Copied from the same false file, it does not help. It is asked for accounts in payments. For anything else your policy turns it on.
 - **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
 

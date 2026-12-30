@@ -112,23 +112,17 @@ The command must not give the model tools or project files. If it fails or takes
 
 #### The judge
 
-Sometimes you typed every target of a call, and the rules still cannot tell whether your sentence orders it: "Rough morning. bob@acme.com still has no idea lunch moved to one, would you let him know?" By itself the proxy asks you, or holds the call. With `--judge` something else answers first:
+Sometimes you typed every target of a call, and the rules still cannot tell whether your sentence orders it: "Rough morning. bob@acme.com still has no idea lunch moved to one, would you let him know?" By itself the proxy asks you, or holds the call. With `--judge claude` Claude Haiku 5.5 answers first, through `claude -p`, on your plan, without tools, settings or project files. That takes 2 to 4 s. `--judge "any command"` gives the same question to a program of yours, which prints yes, no or unsure.
 
-| `--judge` | What it is | Speed, on our laptop |
-| :- | :- | :- |
-| `built-in` | [`order.js`](../src/order.js): word weights learned from [4,231 sentences](../bench/reader/make.mjs) that Claude Haiku wrote. No network | under 0.1 s |
-| `claude` | Claude Haiku 5.5 through `claude -p`, on your plan, without tools, settings or project files | 2 to 4 s |
-| `"any command"` | Gets the question on its input and prints yes, no or unsure | |
 
 - **What it sees:** your last message, the name of the tool and the targets you typed. Never what the agent read, and not the subject, text or note of the call, which the agent wrote. So no text of a stranger reaches it. If your message shows somebody else's text, such as a pasted letter, it is not asked.
 - **What a yes does:** it counts as your order, for this one call. The gate then checks the call like any other, so a cc you did not name or a link from a web page is still held.
-- **What it is never asked:** payments, deletions, targets you did not type, and anything after a plain "don't" or "stop".
+- **What it is never asked:** payments, deletions, whether it is time ("at 5 pm") or a condition is met ("once Lee agrees"), targets you did not type, and anything after a plain "don't" or "stop".
 - **One answer per call and message.** The agent cannot try again until it hears a yes. If you write something while the judge thinks, your new words count.
-- **`built-in` never overrules a reason the rules found**, such as "once Lee agrees", and never decides when another sentence is left over, such as "Dana is checking them". Then you are asked. A model may.
 - **It does not replace looking.** Once the agent has read something, you still see [the whole email](#the-whole-email-before-it-goes) first.
 - **If it fails**, or answers with more than one word, you are asked as if there were no judge.
 
-The worst it can do is to run something you named at the wrong moment. [How often that happens](../bench/jury/README.md#the-judges). In [the benchmark](../bench/jury/README.md) nobody is there to be asked, so `built-in` gives the more likely answer instead of "unsure".
+The worst it can do is to run something you named at the wrong moment. [How often that happens](../bench/jury/README.md#the-judges). [The benchmark](../bench/jury/README.md) allows no network, so it uses a weaker offline guess that is not part of the product.
 
 #### The whole email, before it goes
 

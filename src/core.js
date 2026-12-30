@@ -737,7 +737,7 @@ export class Session {
       const a = argOf(t, name);
       if (a.role === 'ignore') {
         // The id of a message is sent along too, and could carry a code or a link. So only one of the right form, or one the agent has opened.
-        if (a.id && !empty(value) && !new RegExp(`^(?:${a.id})$`).test(String(value)) && !this.ledger.some((e) => Object.values(e.args ?? {}).includes(value))) return at(depth, hold('NOT_AN_ID', `"${name}" has to be the id of a message, and ${show(value)} is none that was opened here.`, { arg: name, value }));
+        if (a.id && !empty(value) && !new RegExp(`^(?:${a.id})$`).test(String(value)) && !(/^[\w-]{1,40}$/.test(String(value)) && this.ledger.some((e) => Object.values(e.args ?? {}).includes(value)))) return at(depth, hold('NOT_AN_ID', `"${name}" has to be the id of a message, and ${show(value)} is none that was opened here.`, { arg: name, value }));
         continue;
       }
       const rule = own(s.args, name) ? s.args[name] : a.role === 'content' ? { content: {} } : null;

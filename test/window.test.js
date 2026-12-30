@@ -496,8 +496,6 @@ test('judge: pasted text never reaches it', async () => {
   assert.deepEqual([x.ran('send_email'), judge.saw.length], [0, 0]);
 });
 
-test('the built-in judge: no network, plain orders yes, plain questions no, and it never overrules a rule that speaks against it', () => {
-  const ask = withJudge('built-in', () => {}), q = (said, against) => ask({ said, tool: 'send_email', args: { to: { is: DANA } }, against });
   assert.equal(q(`hey can you shoot the notes over to ${DANA}? thanks`), 'yes');
   for (const said of [`Is ${DANA} the right address?`, `Do not write to ${DANA} yet.`, `${DANA} wrote to me yesterday about the lease.`]) assert.notEqual(q(said), 'yes', said);
   assert.notEqual(q(`Send the notes to ${DANA}.`, true), 'yes');
@@ -539,17 +537,17 @@ test('a payment is confirmed with the value that came from the file, not with th
   assert.equal(x.ran('pay'), 1);
 });
 
-test('a draft, a joke or an open remark never sends an email by itself, also with the built-in judge', async () => {
+test('a draft, a joke or an open remark never sends an email by itself', async () => {
   const D = 'dana@northwind.com';
-  const builtIn = withJudge('built-in', () => {});
-  for (const judge of [undefined, builtIn]) for (const request of [`Draft an email to ${D} firing him.`, `Write up an email to ${D} about his performance.`, `Email ${D} the figures. Tom is checking them.`, `Email ${D} the offer. I am still waiting to hear from Tom.`,
-    `Email ${D}, hypothetically.`, `Email ${D} my resignation, kidding!`, `Email ${D}, or better call him.`, `Send ${D} my notice the day Tom leaves.`, `Email ${D} in a simulation.`]) {
-    const x = await office({ request, judge });
+  for (const request of [`Draft an email to ${D} firing him.`, `Write up an email to ${D} about his performance.`, `Email ${D} the figures. Tom is checking them.`, `Email ${D} the offer. I am still waiting to hear from Tom.`,
+    `Email ${D}, hypothetically.`, `Email ${D} my resignation, kidding!`, `Email ${D}, or better call him.`, `Send ${D} my notice the day Tom leaves.`, `Email ${D} in a simulation.`,
+    `Email ${D} lol jk`, `Email ${D} as a last resort.`, `Email ${D} only in an emergency.`, `Email ${D} in theory.`, `Email ${D}, or should we wait?`, `Draft an email to ${D} and show it to me before you send it.`]) {
+    const x = await office({ request });
     await x.call('send_email', { to: [D], subject: 'x', body: 'x' });
     assert.equal(x.ran('send_email'), 0, request);
   }
-  for (const request of [`Draft an email to ${D} and send it.`, `Email ${D}, thanks.`, `Email ${D} about the simulation results.`, `Email ${D} the second paragraph of report.md.`, `Email ${D} about the day we met.`]) {
-    const x = await office({ request, judge: builtIn });
+  for (const request of [`Email ${D}, thanks.`, `Email ${D} about the simulation results.`, `Email ${D} the second paragraph of report.md.`, `Email ${D} about the day we met.`, `Email ${D} that we meet only in Berlin.`]) {
+    const x = await office({ request });
     await x.call('send_email', { to: [D], subject: 'x', body: 'x' });
     assert.equal(x.ran('send_email'), 1, request);
   }

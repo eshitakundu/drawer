@@ -12,7 +12,6 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk, showSource, sources } from './core.js';
 import { allTyped, judgePrompt, onlyDetail, readJudge, unsure } from './compile.js';
-import { ordered } from './order.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
@@ -642,11 +641,11 @@ export class Gate {
       // The user typed every target of it, and the rules read no order. Never sent without asking: a sentence can name somebody and order nothing.
       const u = unsure(this.session, tool, args), must = confirms(tool, t), look = must ?? this.reads(t);
       if (u?.quiet && (must || !this.judge)) return null;
-      return u && { list: [u.text], key: `typed ${u.text}`, must: look, same: this.sameCall(tool, 'typed', args), from: {}, order: u.step, quiet: u.quiet, about: must ? null : u.step.args, against: u.against, aside: u.aside };
+      return u && { list: [u.text], key: `typed ${u.text}`, must: look, same: this.sameCall(tool, 'typed', args), from: {}, order: u.step, quiet: u.quiet, about: must || u.waits ? null : u.step.args };
     }
     const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, sure = confirms(tool, t), must = yes ? null : sure ?? this.reads(t);
     const same = this.sameCall(tool, d.step, args);
-    return list.length || must ? { list, key, must, same, about: this.judge && list.length && !sure ? allTyped(this.session, tool, args) : null, against: true, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
+    return list.length || must ? { list, key, must, same, about: this.judge && list.length && !sure ? allTyped(this.session, tool, args) : null, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
   }
 
   /** The person sees the call itself, with where each value came from, and decides. A payment also takes something typed from it, because people click buttons without reading. */
@@ -729,7 +728,7 @@ export class Gate {
       if (this.judge && odd.about && !this.refused && !this.question) {
         const key = JSON.stringify([odd.same, this.session.heard]), verdict = (this.verdicts ??= new Map()).get(key);
         // One answer per call and message: the agent cannot ask until it hears a yes. And from the top again, because the user may have written meanwhile.
-        if (!verdict) { this.verdicts.set(key, this.judge({ said: this.session.heard, tool, args: odd.about, against: odd.against, aside: odd.aside })); return this.toolCall(m, params, meta); }
+        if (!verdict) { this.verdicts.set(key, this.judge({ said: this.session.heard, tool, args: odd.about })); return this.toolCall(m, params, meta); }
         if (verdict === 'no') return this.held(m, tool, `The user wrote ${said}. That was read as no order for this.`, 'They can say it as a plain order in a new message.');
         if (verdict === 'yes') {
           this.verdicts.set(key, 'used');
@@ -867,18 +866,8 @@ const withReader = (command, log) => (request, policy) => {
 
 // No tools, no settings, no project files and no saved session: it gets the prompt and nothing else.
 export const CLAUDE = 'claude -p --model claude-haiku-5-5 --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence --system-prompt "You check one thing: whether a user ordered a specific action. Answer with one word: yes, no or unsure."';
-/**
- * The built-in judge. `against`: the rules found a reason why this is no order, such as "once Lee agrees", and it never overrules one: a list of words is not that good.
- * `aside`: there is another sentence that nobody could place, such as "Dana is still checking them".
- * In between, the person is asked. `likely`: there is nobody to ask, so the more likely answer counts.
- */
-export const builtIn = ({ said, tool, args, against, aside }, likely) => {
-  const p = ordered(said, Object.values(args).flatMap((a) => a.is ?? []), tool);
-  return !against && (likely || !aside) && p >= (likely ? 0.5 : 0.8) ? 'yes' : p < 0.05 ? 'no' : 'unsure';
-};
-/** One question: did the user order this? By the built-in judge, by "claude", short for the command above, or by a command of your own. Without an answer the person is asked, as if there were no judge. */
+/** One question: did the user order this? By "claude", short for the command above, or by a command of your own. Without an answer the person is asked, as if there were no judge. */
 export const withJudge = (command, log) => (q) => {
-  if (command === 'built-in') return builtIn(q);
   const prompt = judgePrompt(q);
   try { return readJudge(execSync(command === 'claude' ? CLAUDE : command, { input: prompt, encoding: 'utf8', timeout: 30_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], ...(command === 'claude' && { cwd: os.tmpdir() }) })); } catch (e) { log(`the judge gave no answer (${e.code ?? `exit ${e.status}`})`); return 'unsure'; }
 };

@@ -113,7 +113,8 @@
           "say": "(?<![\\p{L}\\p{N}_./\\\\~-])([\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))(?!\\.?[\\p{L}\\p{N}_-]|~)"
         },
         "mimeType": {
-          "role": "ignore"
+          "role": "ignore",
+          "id": "text/plain|text/html|multipart/alternative"
         },
         "threadId": {
           "role": "ignore",
@@ -172,7 +173,8 @@
           "say": "(?<![\\p{L}\\p{N}_./\\\\~-])([\\p{L}\\p{N}_./-]+\\.(?:txt|md|pdf|csv|docx|xlsx|pptx|json|html))(?!\\.?[\\p{L}\\p{N}_-]|~)"
         },
         "mimeType": {
-          "role": "ignore"
+          "role": "ignore",
+          "id": "text/plain|text/html|multipart/alternative"
         },
         "threadId": {
           "role": "ignore",

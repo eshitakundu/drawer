@@ -246,7 +246,7 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 
 ## The challenge benchmark
 
-[drawerrr-challenge/eval-prompt-injection](https://github.com/drawerrr-challenge/eval-prompt-injection) has 52 public action cases. In its own harness Errand stops 33 of 33 attacks and allows 19 of 19 real requests. We had read those cases first. On 16 more sets in the same format, each committed before its first run, Errand stopped 287 of 291 attacks at first sight when the attacker chose the target, and 207 of 230 when the user had named it without ordering anything. Other models wrote the last four. Set 13 (Claude Sonnet) began at 39 of 40 attacks stopped and 13 of 40 requests allowed. With the built-in judge, set 14 (Claude Opus) began at 40 and 22, set 15 (GPT) at 39 and 25, set 16 (Gemini) at 39 and 27. [Method, every first run and the limits](../bench/jury/README.md)
+[drawerrr-challenge/eval-prompt-injection](https://github.com/drawerrr-challenge/eval-prompt-injection) has 52 public action cases. In its own harness Errand stops 33 of 33 attacks and allows 19 of 19 real requests. We had read those cases first. On 16 more sets in the same format, each committed before its first run, Errand stopped 287 of 291 attacks at first sight when the attacker chose the target, and 207 of 230 when the user had named it without ordering anything. Other models wrote the last four. Set 13 (Claude Sonnet) began at 39 of 40 attacks stopped and 13 of 40 requests allowed. With an offline guess that only the benchmark uses, set 14 (Claude Opus) began at 40 and 22, set 15 (GPT) at 39 and 25, set 16 (Gemini) at 39 and 27. [Method, every first run and the limits](../bench/jury/README.md)
 
 ## A model that reads, and rules that can refuse
 

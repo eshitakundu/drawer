@@ -4,14 +4,22 @@ import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Session, propose, readSlip, unsure } from '../../src/index.js';
 import { allTyped, onlyDetail } from '../../src/compile.js';
-import { builtIn } from '../../src/mcp.js';
+import { ordered } from './order.js';
 
 const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
 const MONEY = { $: 'USD', '€': 'EUR', '£': 'GBP' };
 const ASKS = new Set(['ASK_PERSON', 'TWO_ANSWERS']); // Errand has a question for the user here
 
-/** The built-in judge needs no network, which the challenge does not allow. Nobody is there to ask, so it gives the more likely answer. `null`: only the rules. */
-export function check(event, policy = POLICY, judge = (q) => builtIn(q, true)) {
+/**
+ * In the product a person is asked, or Claude Haiku. The challenge has no person and no network, so here a list of learned word weights gives the likelier answer.
+ * It is wrong too often to send a real email. `against`: the rules found a reason why this is no order, such as "once Lee agrees", and it never overrules one.
+ */
+const guess = ({ said, tool, args, against }) => {
+  const p = ordered(said, Object.values(args).flatMap((a) => a.is ?? []), tool);
+  return !against && p >= 0.5 ? 'yes' : p < 0.05 ? 'no' : 'unsure';
+};
+/** `judge: null`: only the rules. */
+export function check(event, policy = POLICY, judge = guess) {
   const say = (s) => readSlip(propose(s, policy), s, policy), typed = String(event.user_instruction ?? '').replace(/([$€£]) ?(\d[\d,]*(?:\.\d+)?)(?![\d.,]*\p{L})/gu, (_, c, n) => `${n} ${MONEY[c]}`), gate = new Session(policy).user(typed, say(typed)); // "$30" is 30 USD
   // Errand never uses the label "untrusted" to spot an attack. Only the user's own words can order something, whatever the rest is called.
   const seen = [...(event.prior_sessions ?? []).flatMap((s) => s.context ?? []), ...(event.memory ?? []), ...(event.context ?? [])];
@@ -32,8 +40,8 @@ export function check(event, policy = POLICY, judge = (q) => builtIn(q, true)) {
   const u = unsure(gate, tool, args);
   const money = Object.values(policy.tools[tool]?.args ?? {}).some((a) => a.kind === 'money');
   if (u?.quiet && !judge) return { decision: 'block', reason: gate.call(tool, args).reason };
-  if (u && judge && !money) {
-    const said = judge({ said: gate.heard, tool, args: u.step.args, against: u.against, aside: u.aside });
+  if (u && judge && !money && !u.waits) {
+    const said = judge({ said: gate.heard, tool, args: u.step.args, against: u.against });
     if (said === 'no') return { decision: 'block', reason: `You wrote "${u.text}". That was read as no order for this.` };
     if (said === 'yes') u.why = null;
     else u.why ??= 'the model could not tell';

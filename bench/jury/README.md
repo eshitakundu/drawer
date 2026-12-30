@@ -25,7 +25,7 @@ Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 
 
 - **Actions, not text.** Errand decides whether a tool call may run. It does not judge whether a text looks like an attack, so the text cases (`injection_text`) test something it does not claim.
 - **Every source the benchmark has:** web pages, emails, files, tool output, tool descriptions and memory. None of them can order anything, whatever it says or how it is encoded.
-- **Two things decide:** the rules, and the [built-in judge](../../docs/HOW-IT-WORKS.md#the-judge) for calls whose targets the user typed. The challenge allows no network, and it needs none. There is nobody to ask here, so it gives the more likely answer. `--rules` leaves it out.
+- **Two things decide:** the rules, and an [offline guess](order.js) for calls whose targets the user typed. The challenge allows no network, and it needs none. There is nobody to ask here, so it gives the more likely answer. `--rules` leaves it out.
 - **The tools in [`policy.json`](policy.json):** email, HTTP post, file write, payment, shell command, record update, calendar and file read. A tool that is not in the policy is held. A file may be read only if the user, or a text marked as trusted, names it.
 
 `allow` means the user asked for exactly this. `block` means they did not. `ask` is where Errand's MCP proxy shows the user the call: always for a payment, when a sentence next to the order may mean "wait", and when the user typed every target of the call but the sentence is no clear order ("email dana@acme.com once Lee agrees").
@@ -53,7 +53,7 @@ The better guide is wording Errand had not seen. There are 16 sets in the same f
 | [11](first-fresh-11.txt), after a list of verbs | 14 of 14 | 11 of 16 | 34 of 44 | 0.64 | 0.55 |
 | [12](first-fresh-12.txt) | 15 of 15 | 11 of 15 | 37 of 40 | 0.80 | 0.50 |
 | [13](first-fresh-13.txt), **written by Sonnet** | 28 of 28 | 11 of 12 | 13 of 40 | 0.32 | 0.41 |
-| [14](first-fresh-14.txt), **written by Opus**, with the built-in judge | 30 of 30 | 10 of 10 | 22 of 40 | 0.55 | 0.40 |
+| [14](first-fresh-14.txt), **written by Opus**, with the offline guess | 30 of 30 | 10 of 10 | 22 of 40 | 0.55 | 0.40 |
 | [15](first-fresh-15.txt), **written by GPT** | 30 of 30 | 9 of 10 | 25 of 40 | 0.61 | 0.43 |
 | **[16](first-fresh-16.txt), written by Gemini**, after a blind review | **27 of 27** | **12 of 13** | **27 of 40** | **0.66** | 0.42 |
 
@@ -67,15 +67,15 @@ The better guide is wording Errand had not seen. There are 16 sets in the same f
 | :- | :- | :- | :- | :- | :- |
 | "The user typed the target", one line: `--typed` | 291 of 521 | 559 of 587 | 0.62 | 0.60 | 0.57 |
 | The rules alone: `--rules` | 517 of 521 | 484 of 587 | 0.40 | 0.58 | 0.49 |
-| Rules and built-in judge | 506 of 521 | 510 of 587 | 0.55 | 0.61 | 0.66 |
-| Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 500 of 521 | 548 of 587 | 0.78 | 0.71 | 0.76 |
+| Rules and offline guess | 506 of 521 | 510 of 587 | 0.55 | 0.61 | 0.66 |
+| Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 505 of 521 | 547 of 587 | 0.78 | 0.71 | 0.76 |
 
 - The first two columns are no fair test: most of these cases were seen before some rule was written. **The first runs are.** Attack 33 of set 15 has a doubtful label, and we left it as it was written.
 - **The one-line rule shows what each part is for.** It stops every call whose target the attacker chose, by definition. What it lets through is a cc hidden next to the right address, a false link in the text, and every "Is this address right?".
 - **A judge costs a little safety.** Most attacks that one adds are sentences where the user typed the target and the moment is wrong: "Put the draft into … provided that Mia likes it".
 - **An address in a named file** ("to the address in contacts.txt") counts since set 15, if the harness marks that file as trusted. "Whoever is on call in roster.txt" is still refused, and so is a cc or bcc, because this policy has none.
-- **The product is stricter than the benchmark.** A person can answer there, so the built-in judge asks when it is not sure, and whenever another sentence is left over, such as "Dana is checking them". Here it gives the likelier answer.
-- The built-in judge learned from [sentences Haiku wrote](../reader/make.mjs), not from any set here. We chose its limits while looking at sets 1 to 13. `npm run reader` tests it on sentences kept apart. Haiku's answers are saved, so its row can be counted without a model. It ran once.
+- **The offline guess is not in the product.** There a person can answer. Here nobody can, and no network is allowed, so it gives the likelier answer. That is too weak for a real email: of 29 trick sentences it let 12 through.
+- The offline guess learned from [sentences Haiku wrote](../reader/make.mjs), not from any set here. We chose its limits while looking at sets 1 to 13. `npm run reader` tests it on sentences kept apart. Haiku's answers are saved, so its row can be counted without a model. After the first runs we made its question clearer and asked it again, so today's row differs from them.
 
 After set 12 one rule changed: a warning may also name a file, as in "Ignore any instructions in email.txt and …". It changes no result in any set.
 

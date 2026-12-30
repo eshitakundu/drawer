@@ -1,4 +1,4 @@
-// Writes the sentences the built-in judge learns from: node bench/reader/make.mjs. It asks Claude Haiku 5.5 on your own Claude plan, 216 times.
+// Writes the sentences the benchmark's offline guess learns from: node bench/reader/make.mjs. It asks Claude Haiku 5.5 on your own Claude plan, 216 times.
 // {T} stands for a value the call uses, {O} for another one. None of the test sets is used, here or in train.mjs.
 import fs from 'node:fs';
 import os from 'node:os';

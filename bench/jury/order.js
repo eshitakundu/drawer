@@ -1,4 +1,4 @@
-// The built-in judge: did the user order this? A small list of learned weights for words and their neighbours, so it needs no network and no model.
+// The benchmark's offline guess: did the user order this? A small list of learned weights for words and their neighbours, so it needs no network and no model.
 // Like every judge it is asked only about calls whose targets the user typed, and never about a payment or a deletion.
 // It was trained on sentences a model wrote: bench/reader. What it is unsure about goes to the person.
 import fs from 'node:fs';

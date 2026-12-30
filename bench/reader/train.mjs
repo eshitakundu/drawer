@@ -1,7 +1,7 @@
-// Learns the weights of the built-in judge from sentences.json and writes src/order.json: node bench/reader/train.mjs
+// Learns the weights of the benchmark's offline guess from sentences.json and writes bench/jury/order.json: node bench/reader/train.mjs
 // Plain logistic regression, always with the same result. --check keeps every fifth sentence apart and only reports.
 import fs from 'node:fs';
-import { chance, features } from '../../src/order.js';
+import { chance, features } from '../jury/order.js';
 
 const DEMO = { mail: 'send_email', post: 'http_post', write: 'file_write', run: 'shell_exec', update: 'record_update', invite: 'calendar_create' };
 const all = JSON.parse(fs.readFileSync(new URL('./sentences.json', import.meta.url), 'utf8')).map(([sort, y, text]) => ({ y, x: features(text.replaceAll('{T}', 'V4LUE').replaceAll('{O}', 'https://o.test/x'), ['V4LUE'], DEMO[sort]) }));
@@ -24,6 +24,6 @@ if (process.argv.includes('--check')) {
   console.log(`kept apart: orders read as orders ${right(1)}, the rest read as none ${right(0)}`);
 } else {
   const w = learn(all);
-  fs.writeFileSync(new URL('../../src/order.json', import.meta.url), `${JSON.stringify(w)}\n`);
+  fs.writeFileSync(new URL('../jury/order.json', import.meta.url), `${JSON.stringify(w)}\n`);
   console.log(`${Object.keys(w).length} weights`);
 }

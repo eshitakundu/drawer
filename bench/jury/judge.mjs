@@ -1,4 +1,4 @@
-// The same cases with Claude Haiku as the judge, in place of the built-in one: node bench/jury/judge.mjs [--set=13]
+// The same cases with Claude Haiku as the judge, in place of the offline guess: node bench/jury/judge.mjs [--set=13]
 // It replays the saved answers in judge-answers.json. With --ask it first gets the missing ones from Claude Haiku 5.5, on your own Claude plan.
 import fs from 'node:fs';
 import os from 'node:os';
