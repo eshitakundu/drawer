@@ -65,7 +65,7 @@ footer{padding:12px var(--edge) 28px;font-size:16px;display:flex;flex-wrap:wrap;
 @media(max-width:900px){
  /* The demo comes right after the choices, with its button always in reach, and the hound sits below it. */
  nav{gap:22px}.demo{display:flex;flex-direction:column;gap:12px;position:relative}.left{display:contents}h1{font-size:clamp(34px,9vw,60px);padding-top:4px}.picks{gap:6px}.picks button{padding:7px 10px;font-size:15px}.left p.note{order:2;padding-top:8px}
- .stage{order:3;flex:none;height:clamp(150px,30svh,300px);margin-top:4px}.pause{right:var(--edge);top:16px;bottom:auto}
+ .stage{order:3;flex:none;height:clamp(150px,30svh,300px);margin-top:4px}.pause{right:var(--edge);bottom:calc(clamp(150px,30svh,300px) - 60px)}
  .chat{order:1;align-self:stretch;margin:4px 0 0;min-height:0;border-radius:6px}.foot{position:sticky;bottom:0;padding-top:12px;padding-bottom:16px;background:#fbf9f4;border-radius:0 0 6px 6px}.bar,#log,.foot{padding-left:16px;padding-right:16px}.three{grid-template-columns:minmax(0,1fr);gap:28px}
 }
 @media(max-height:700px) and (min-width:901px){.left p.note{display:none}}
