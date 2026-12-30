@@ -839,7 +839,8 @@ export class Gate {
     if (r.structuredContent !== undefined) this.session.observe(tool, seen, r.structuredContent);
     // _meta and fields nobody knows go to the client too, and some clients show them to the model.
     const { content, contents, messages, structuredContent, isError, ...rest } = r, notes = [content, contents, messages].flatMap((l) => Array.isArray(l) ? l : []).flatMap((b) => [b?._meta, b?.annotations, b?.resource?._meta]), said = [rest, ...notes].filter((x) => isObj(x) && stable(x).replace(/"_meta":\{\}/, '') !== '{}');
-    if (said.length) this.session.observe(tool, {}, said); // as much trusted as the tool itself
+    // As much trusted as the tool itself, but no value may come from here.
+    if (said.length) { this.session.observe(tool, {}, said); this.session.ledger.at(-1).tool += ' (notes)'; }
     const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'resource', resource: c ?? {} })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
     // A server may say one thing in the text and another in the structure. Keep both, so a
     // value that differs shows up as two answers.

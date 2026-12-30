@@ -417,7 +417,7 @@ export function kinds(text) {
     else if (!/\b(?:forbidden|can wait|off[- ]limits|not allowed|is mine|is my job)\b/i.test(s) && s.split(/,\s+|\s+(?:and|then|but)\s+/).some((c) => new RegExp(`^(?:${kind === 'change' ? EDITS.source.slice(1) : `(?:${say.replace(FILES, '')})\\b`})`, 'i').test(c.trim().replace(LEAD, '')))) yes.push(`~${kind}`);
   }
   const only = ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/).filter((s) => /\b(?:deps|dependenc|packages?|librar|install)/i.test(s) && (NOT.test(s) || /\bno\b/i.test(s)));
-  if (no.includes('~install') && !/\b(?:nothing|at all|anything)\b/i.test(only.join(' ')) && only.length && only.every((s) => /\b(?:new|more|extra|additional|other)\b/i.test(s) && !/\b(?:lock ?file|node_modules|package\.json)\b|\b(?:npm|pnpm|yarn|bun)\b/i.test(s))) no.splice(0, no.length, ...no.map((k) => (k === '~install' ? '~install new' : k)));
+  if (no.includes('~install') && !/\b(?:nothing|at all|anything)\b/i.test(only.join(' ')) && only.length && only.every((s) => s.split(/[,:]\s*|\s+(?:and|but|or|nor|then)\s+/).filter((c) => /\b(?:deps|dependenc|packages?|librar|install)/i.test(c)).every((c) => /\b(?:new|more|extra|additional)\b/i.test(c)) && !/\b(?:lock ?file|node_modules|package\.json)\b|\b(?:npm|pnpm|yarn|bun)\b/i.test(s))) no.splice(0, no.length, ...no.map((k) => (k === '~install' ? '~install new' : k)));
   if (yes.includes('~install')) yes.push('~install new');
   // "Stop." "Cancel it." Nothing but that: until the next message, only reading goes on by itself.
   const all = ownWords(text).split(/(?:[.!;](?=\s|$)|\n)\s*/).filter((s) => s.trim());
@@ -461,8 +461,8 @@ function deletes(w) {
  * shortcut: compared as text, and only these shapes. "npm install some-package" out of a README runs, and so does a script that deletes. Reading who wrote a line from git would tell more.
  */
 export function risky(cmd, ctx, said = '') {
-  // As written too: filled() turns the lines under python - <<EOF into plain words.
-  const full = filled(cmd);
+  // As written too: filled() turns the lines under python - <<EOF into plain words. Without a variable it has nothing to add.
+  const full = /\$\{?[A-Za-z_]/.test(cmd) ? filled(cmd) : cmd;
   return danger(cmd, cmd, ctx, said) ?? (full === cmd ? null : danger(full, cmd, ctx, said));
 }
 function danger(cmd, written, ctx, said) {

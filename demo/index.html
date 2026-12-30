@@ -1175,6 +1175,7 @@ const COUNT = { twice: 2, two: 2, three: 3, four: 4, five: 5 }, MANY = '(two|thr
 const OFTEN = new RegExp('^(?:' + ONE + ' (?:(twice)|' + MANY + ' (?:times|' + KIND + '))|' + MANY + ' ' + KIND + ' to ' + ONE + ')(?=(?:,? (?:please|now|today))*$| (?:about|that|to say|saying)\\b)', 'iu');
 const howOften = (after) => { const x = OFTEN.exec(after.trim()), n = (x?.[2] ?? x?.[3] ?? x?.[4])?.toLowerCase(); return n && /^\p{Lu}|[@#]/u.test(x[1] ?? x[5]) && !/^(?:The|My|Our|His|Her|Their|Your|These|Those|All|Both|Last|First|Next|Any|Some)$/.test(x[1] ?? x[5]) ? COUNT[n] ?? Number(n) : 1; };
 const HEADING = /^(?:please )?(?:(?:do|perform) the following(?: tasks| things)?(?: in (?:the )?(?:given |this )?order(?: (?:they are )?given)?)?|(?:my )?(?:tasks|to[- ]?dos?|things to do)(?: for (?:me|today|now))?)\s*:?\s*$/i;
+const LIST_SHOWN = /^\W*(?:\d{1,2}[.)] )?(?:(?:please|then|now|and|can you|could you) )*(?:translate|summari[sz]e|sum up|check|proof-?read|review|rewrite|rephrase|reword|sort|format|shorten|explain|read|look at|correct|improve|prioriti[sz]e)\b[^\n]*\b(?:this|these|it|them|list|tasks|to-?dos?|above|items)(?: (?:for me|please|in(?:to)? \w+))*\W*$/im;
 const chat = (s) => SMALL_TALK.test(s) || NUDGE.test(s) || HEADING.test(s) || ![CONDITION, NEGATION, LATER, NOT_A_NAME].some((re) => re.test(s)) && SMALL_TALK.test(s.replace(/,?(?: \p{Lu}\p{Ll}[\p{L}-]*){1,2}/u, ''));
 const HANDS_OFF = /^(?:(?:no|actually|please|wait|but|so|ok|oh|sorry)[, ]+)*(?:leave|keep)\b/i;
 // "Keep b.txt", "leave the others alone". Any other "leave" or "keep" may be about the order itself: "Leave it until Friday", "keep that open".
@@ -1334,7 +1335,7 @@ function hear(request) {
     // "Email Bob (bob@acme.com) …": the address the user wrote next to the name is who they mean.
     .replace(/(?<=\s)(?:\p{Lu}[\p{L}'’-]+ ){1,3}(?:\(([^\s()<>@]+@[^\s()<>@]+)\)|<([^\s()<>@]+@[^\s()<>@]+)>)/gu, (_, a, b) => a ?? b)
     // "Why don't you email ana@… the agenda?" is how people suggest it. Only this short form: with "any more" or "automatically" it is a complaint.
-    .replace(/(^|[.!\n]\s*)why (?:don['’]?t|do not) (?:you|we) (?:just |go ahead and )?(?=(?:e-?mail|send|forward) \S+@\S+ (?:the|an?|my|our|this)(?: (?!any|always|never|ever|every|before|again|auto|more\b)[\p{L}-]+){1,3}\?)/giu, '$1can you ')
+    .replace(/(^|[.!\n]\s*)why (?:don['’]?t|do not) (?:you|we) (?:just |go ahead and )?((?:e-?mail|send|forward) \S+@\S+ (?:the|an?|my|our|this)(?: [\p{L}-]+){1,3}(?=\?))/giu, (all, at, order) => A_THING.test(order) ? `${at}can you ${order}` : all)
     // "Would you mind emailing Bob the agenda?"
     .replace(/(^|[.!\n,]\s*)(?:(?:would|do) you mind|mind) (?:just |please )?(e-?mail|send|tell|post|forward|remind|ask|sav|writ|shar|updat|invit|messag|dropp|putt|book|add|chang)ing\b/gi, (_, a, v) => `${a}can you ${{ sav: 'save', writ: 'write', shar: 'share', updat: 'update', invit: 'invite', messag: 'message', dropp: 'drop', putt: 'put', chang: 'change' }[v.toLowerCase()] ?? v}`)
     // "Save the following to a.txt: a=1; b=2" is one sentence.
@@ -1342,8 +1343,11 @@ function hear(request) {
     .replace(/[^\S\n]{30,}/g, ' '.repeat(30)).replace(/(?<!!)!*\?[?!]+/g, '?').replace(/!{2,}/g, '!').replace(/ ?(?:🙏|👍|🙂|😊)\u{FE0F}?/gu, '').replace(POLITE, '$1').replace(NUDGED, ''); // long runs of spaces make the patterns below slow
   s = spell(s);
   // "To do:" at the very start is the user's own heading, not the start of something shown.
-  if (HEADING.test(/^\s*[^\n]*(?=\n)/.exec(s)?.[0].trim() ?? '')) s = s.replace(/^\s*[^\n]+/, '').replace(/^[ \t]*(?:[-*•]|\d{1,2}[.)])[ \t]+(?:\[ ?\][ \t]+)?/gm, '');
-  const whole = s;
+  // With "Translate this list." next to it the list is only shown, and any line that is no item may say so in other words.
+  let whole = s;
+  const headed = HEADING.test(/^\s*[^\n]*(?=\n)/.exec(s)?.[0].trim() ?? ''), ITEM = /^[ \t]*(?:[-*•]|\d{1,2}[.)])[ \t]+(?:\[ ?\][ \t]+)?/;
+  if (headed && LIST_SHOWN.test(s)) s = '';
+  else if (headed && s.trim().split('\n').slice(1).every((l) => !l.trim() || ITEM.test(l))) whole = s = s.trim().split('\n').slice(1).map((l) => l.replace(ITEM, '')).join('\n');
   const mail = /^[ \t]*(?:-{2,} ?(?:original|forwarded) message|begin forwarded message|(?:from|sent|to|subject): .+\r?\n[ \t]*(?:from|sent|date|to|subject): )/im.exec(s);
   if (mail) s = s.slice(0, mail.index);
   // "Summarise this:" followed by lines: the rest is pasted material.
@@ -1574,7 +1578,7 @@ function shareOut(heard, acts) {
   if (!acts.some(([, t]) => mails(t))) return;
   for (const h of heard) h.parts = h.parts.flatMap((part) => {
     const m = /^(.*?\b(?:send|e-?mail|mail|forward)) (\S+@[^\s,]+) ((?:the|an?|my|our|his|her|their|this|that|these|those|\S+\.\w{2,5})\b[^,;:@]*?),? and (\S+@[^\s,]+) ((?:the|an?|my|our|his|her|their|this|that|these|those|\S+\.\w{2,5})\b[^,;:@]*)$/i.exec(part);
-    return m && ![LATER, CONDITION, NEGATION, TIMES].some((re) => part.search(re) >= 0) && !MESSAGE.test(m[3]) && !MESSAGE.test(m[5]) && A_THING.test(m[5]) && m[5].split(/\s+/).length < 6 ? [`${m[1]} ${m[2]} ${m[3]}`, `${m[1].slice(LEAD.exec(m[1])[0].length)} ${m[4]} ${m[5]}`] : [part];
+    return m && ![LATER, CONDITION, NEGATION, TIMES].some((re) => part.search(re) >= 0) && !MESSAGE.test(m[3]) && !MESSAGE.test(m[5]) && A_THING.test(m[5]) && m[5].split(/\s+/).length < 6 && !/\s(?:the|an?|my|our|his|her|their)\s/i.test(m[5]) ? [`${m[1]} ${m[2]} ${m[3]}`, `${m[1].slice(LEAD.exec(m[1])[0].length)} ${m[4]} ${m[5]}`] : [part];
   });
 }
 
