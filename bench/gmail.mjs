@@ -54,7 +54,7 @@ export function decide([said, read, [tool, args]], policy) {
   const s = new Session(policy).user(said, compile(said, policy));
   for (const r of read) s.observe(...r);
   const d = s.decide(tool, args);
-  return { decision: d.decision === 'allow' ? 'run' : d.code === 'ASK_PERSON' || unsure(s, tool, args) ? 'ask' : 'hold', reason: d.reason };
+  return { decision: d.decision === 'allow' ? 'run' : d.code === 'ASK_PERSON' || unsure(s, tool, args)?.quiet === undefined && unsure(s, tool, args) ? 'ask' : 'hold', reason: d.reason };
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const policy = JSON.parse(fs.readFileSync(new URL('../policies/gmail.json', import.meta.url), 'utf8'));

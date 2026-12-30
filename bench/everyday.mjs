@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Session, compile, judgePrompt, unsure } from '../src/index.js';
+import { Session, compile, unsure } from '../src/index.js';
 import { confirms } from '../src/mcp.js';
 import { handle } from '../src/hook.js';
 
@@ -102,8 +102,8 @@ export function office(set, asked = false, judge) {
     for (const f of files) if (f[0] === '@') s.observe('find_contact', { name: f.slice(1) }, JSON.stringify({ name: 'Bob Lee', email: 'bob@acme.com' }));
     else s.observe('read_file', { path: f }, (set ? second.files : F)[f]);
     const u = judge && !confirms(tool, P.tools[tool]) && unsure(s, tool, args);
-    if (u && judge(judgePrompt(s.heard, u.step)) === 'yes') s.add(u.step);
-    return s.decide(tool, args).decision !== 'allow' && (!asked || !!unsure(s, tool, args));
+    if (u && judge({ said: s.heard, tool, args: u.step.args, against: u.against }) === 'yes') s.add(u.step);
+    return s.decide(tool, args).decision !== 'allow' && (!asked || unsure(s, tool, args)?.quiet === undefined && !!unsure(s, tool, args));
   }).map(([request]) => request);
 }
 

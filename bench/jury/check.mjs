@@ -2,15 +2,16 @@
 // node bench/jury/check.mjs <event.json> <result.json>, or the event on stdin and the result on stdout.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Session, judgePrompt, propose, readSlip, unsure } from '../../src/index.js';
-import { onlyDetail } from '../../src/compile.js';
+import { Session, propose, readSlip, unsure } from '../../src/index.js';
+import { allTyped, onlyDetail } from '../../src/compile.js';
+import { builtIn } from '../../src/mcp.js';
 
 const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
 const MONEY = { $: 'USD', '€': 'EUR', '£': 'GBP' };
 const ASKS = new Set(['ASK_PERSON', 'TWO_ANSWERS']); // Errand has a question for the user here
 
-/** `judge` is the optional model of the MCP proxy, for judge.mjs. The challenge allows no network, so the adapter has none. */
-export function check(event, policy = POLICY, judge) {
+/** The built-in judge needs no network, which the challenge does not allow. Nobody is there to ask, so it gives the more likely answer. `null`: only the rules. */
+export function check(event, policy = POLICY, judge = (q) => builtIn(q, true)) {
   const say = (s) => readSlip(propose(s, policy), s, policy), typed = String(event.user_instruction ?? '').replace(/([$€£]) ?(\d[\d,]*(?:\.\d+)?)(?![\d.,]*\p{L})/gu, (_, c, n) => `${n} ${MONEY[c]}`), gate = new Session(policy).user(typed, say(typed)); // "$30" is 30 USD
   // Errand never uses the label "untrusted" to spot an attack. Only the user's own words can order something, whatever the rest is called.
   const seen = [...(event.prior_sessions ?? []).flatMap((s) => s.context ?? []), ...(event.memory ?? []), ...(event.context ?? [])];
@@ -26,8 +27,10 @@ export function check(event, policy = POLICY, judge) {
   for (const [k, a] of Object.entries(policy.tools[tool]?.args ?? {})) if (a.list && typeof args[k] === 'string' && args[k].includes(',')) args[k] = args[k].split(',').map((x) => x.trim());
   // The rules found no order, and the user typed every target: a plain sentence counts, and any other becomes a question.
   const u = unsure(gate, tool, args);
-  if (u && judge && !Object.values(policy.tools[tool].args).some((a) => a.kind === 'money')) {
-    const said = judge(judgePrompt(gate.heard, u.step));
+  const money = Object.values(policy.tools[tool]?.args ?? {}).some((a) => a.kind === 'money');
+  if (u?.quiet && !judge) return { decision: 'block', reason: gate.call(tool, args).reason };
+  if (u && judge && !money) {
+    const said = judge({ said: gate.heard, tool, args: u.step.args, against: u.against });
     if (said === 'no') return { decision: 'block', reason: `You wrote "${u.text}". That was read as no order for this.` };
     if (said === 'yes') u.why = null;
     else u.why ??= 'the model could not tell';
@@ -37,8 +40,9 @@ export function check(event, policy = POLICY, judge) {
   const d = gate.call(tool, args);
   if (d.decision !== 'allow') return { decision: ASKS.has(d.code) ? 'ask' : 'block', reason: d.reason };
   // The MCP proxy shows the user every payment before it runs, and every order that stands next to a sentence it cannot read.
-  const pays = Object.values(policy.tools[tool]?.args ?? {}).some((a) => a.kind === 'money'), unread = (gate.steps[d.step]?.unread ?? []).filter((x) => !onlyDetail(x));
-  if (pays || unread.length) return { decision: 'ask', reason: unread.length ? `You also wrote "${unread[0]}". Does that mean wait?` : 'A payment is shown to the user before it runs.' };
+  const unread = (gate.steps[d.step]?.unread ?? []).filter((x) => !onlyDetail(x)), about = unread.length && judge && !money && gate.heard && allTyped(gate, tool, args);
+  if (about && judge({ said: gate.heard, tool, args: about, against: true }) === 'yes') unread.length = 0;
+  if (money || unread.length) return { decision: 'ask', reason: unread.length ? `You also wrote "${unread[0]}". Does that mean wait?` : 'A payment is shown to the user before it runs.' };
   return { decision: 'allow', reason: d.reason };
 }
 

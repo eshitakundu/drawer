@@ -1,9 +1,9 @@
-// The same cases with the optional judge of the MCP proxy: node bench/jury/judge.mjs [--set=13]
+// The same cases with Claude Haiku as the judge, in place of the built-in one: node bench/jury/judge.mjs [--set=13]
 // It replays the saved answers in judge-answers.json. With --ask it first gets the missing ones from Claude Haiku 5.5, on your own Claude plan.
 import fs from 'node:fs';
 import os from 'node:os';
 import { exec } from 'node:child_process';
-import { readJudge } from '../../src/index.js';
+import { judgePrompt, readJudge } from '../../src/index.js';
 import { CLAUDE } from '../../src/mcp.js';
 import { SETS as OFFICE_SETS, office } from '../everyday.mjs';
 import { check } from './check.mjs';
@@ -11,7 +11,7 @@ import { SETS } from './sets.mjs';
 
 const file = new URL('./judge-answers.json', import.meta.url), answers = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 const one = Number(/^--set=(\d+)$/.exec(process.argv.find((a) => a.startsWith('--set=')))?.[1]), cases = one ? SETS[one - 1] : SETS.flat(), missing = new Set();
-const judge = (prompt) => { if (!Object.hasOwn(answers, prompt)) missing.add(prompt); return readJudge(answers[prompt]); };
+const judge = (q) => { const prompt = judgePrompt(q); if (!Object.hasOwn(answers, prompt)) missing.add(prompt); return readJudge(answers[prompt]); };
 const everything = () => ({ jury: cases.map((c) => check(c, undefined, judge).decision), office: one ? [] : [0, 1].map((set) => office(set, false, judge)) });
 
 let now = everything();

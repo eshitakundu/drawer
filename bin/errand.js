@@ -12,7 +12,7 @@ errand status                                          is it there, and does it 
 errand uninstall [--dry-run]
 errand try     claude|codex|cursor [--honest] [--model m] does your own agent fall for a false address? Pretend mailbox, your plan
 errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
-errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--judge claude|"model command"] [--window] -- <server command...>
+errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--judge built-in|claude|"model command"] [--window] -- <server command...>
 errand compile "<request>" --policy p.json             show the slip a request becomes
 errand left    [session id | request file] [--window] [--state dir] what is left of what you asked for (servers behind the proxy)
 errand receipt <session id> [--policy p.json] [--state dir] [--json]

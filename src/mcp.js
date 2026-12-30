@@ -11,7 +11,8 @@ import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk, showSource, sources } from './core.js';
-import { judgePrompt, onlyDetail, readJudge, unsure } from './compile.js';
+import { allTyped, judgePrompt, onlyDetail, readJudge, unsure } from './compile.js';
+import { ordered } from './order.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
@@ -629,12 +630,13 @@ export class Gate {
     try { d = this.session.decide(tool, args); } catch { return null; } // ask() says no to it
     if (d.decision !== 'allow') {
       // The user typed every target of it, and the rules read no order. Never sent without asking: a sentence can name somebody and order nothing.
-      const u = unsure(this.session, tool, args);
-      return u && { list: [u.text], key: `typed ${u.text}`, must: confirms(tool, t), same: this.sameCall(tool, 'typed', args), from: {}, order: u.step };
+      const u = unsure(this.session, tool, args), must = confirms(tool, t);
+      if (u?.quiet && (must || !this.judge)) return null;
+      return u && { list: [u.text], key: `typed ${u.text}`, must, same: this.sameCall(tool, 'typed', args), from: {}, order: u.step, quiet: u.quiet, about: must ? null : u.step.args, against: u.against };
     }
     const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, must = yes ? null : confirms(tool, t);
     const same = this.sameCall(tool, d.step, args);
-    return list.length || must ? { list, key, must, same, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
+    return list.length || must ? { list, key, must, same, about: this.judge && !must && !confirms(tool, t) ? allTyped(this.session, tool, args) : null, against: true, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
   }
 
   /** The person sees the call itself, with where each value came from, and decides. A payment also takes something typed from it, because people click buttons without reading. */
@@ -714,18 +716,19 @@ export class Gate {
     if (odd) {
       const said = odd.list.map((x) => `"${x}"`).join(', ').slice(0, 400);
       if (this.no?.has(odd.same) || this.no?.size > 2) return this.held(m, tool, 'The user was shown this call and said no.'); // the agent cannot bring it back until the user writes again
-      if (odd.order && !odd.must && this.judge && !this.refused && !this.question) {
-        const about = JSON.stringify([odd.same, this.session.heard]), said = (this.verdicts ??= new Map()).get(about);
+      if (this.judge && odd.about && !this.refused && !this.question) {
+        const key = JSON.stringify([odd.same, this.session.heard]), verdict = (this.verdicts ??= new Map()).get(key);
         // One answer per call and message: the agent cannot ask until it hears a yes. And from the top again, because the user may have written meanwhile.
-        if (!said) { this.verdicts.set(about, this.judge(judgePrompt(this.session.heard, odd.order))); return this.toolCall(m, params, meta); }
-        if (said === 'no') return this.held(m, tool, `The user wrote ${odd.list.map((x) => `"${x}"`).join(', ').slice(0, 400)}. That was read as no order for this.`, 'They can say it as a plain order in a new message.');
-        if (said === 'yes') {
-          this.verdicts.set(about, 'used');
-          this.log(`a model read ${JSON.stringify(odd.order.typed)} as an order for ${tool}`);
-          this.kept(() => this.session.add(odd.order));
+        if (!verdict) { this.verdicts.set(key, this.judge({ said: this.session.heard, tool, args: odd.about, against: odd.against })); return this.toolCall(m, params, meta); }
+        if (verdict === 'no') return this.held(m, tool, `The user wrote ${said}. That was read as no order for this.`, 'They can say it as a plain order in a new message.');
+        if (verdict === 'yes') {
+          this.verdicts.set(key, 'used');
+          this.log(`the judge read ${said} as an order for ${tool}`);
+          if (odd.order) this.kept(() => this.session.add(odd.order)); else (this.sure ??= new Set()).add(odd.key);
           return this.toolCall(m, params, meta);
         }
       }
+      if (odd.quiet) return this.held(m, tool, `The user wrote ${said}. Errand cannot tell if that orders this.`, 'They can say it as a plain order in a new message.');
       if (odd.order && (this.refused || !(this.window || this.canAsk))) return this.held(m, tool, this.refused ? 'The user was asked about it and said no.' : `The user wrote ${said}. Errand cannot tell if that orders this, and has no way to ask here.`, 'They can say it as a plain order in a new message.');
       if (said && this.refused) return this.held(m, tool, `The user also wrote ${said}, and said no when asked about it.`);
       if (this.question) return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
@@ -854,8 +857,18 @@ const withReader = (command, log) => (request, policy) => {
 
 // No tools, no settings, no project files and no saved session: it gets the prompt and nothing else.
 export const CLAUDE = 'claude -p --model claude-haiku-5-5 --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence --system-prompt "You check one thing: whether a user ordered a specific action. Answer with one word: yes, no or unsure."';
-/** The same for one question: did the user order this? "claude" is short for the command above. Without an answer the person is asked, as if there were no judge. */
-export const withJudge = (command, log) => (prompt) => {
+/**
+ * The built-in judge. `against`: the rules found a reason why this is no order, such as "once Lee agrees", and it never overrules one: a list of words is not that good.
+ * In between, the person is asked. `likely`: there is nobody to ask, so the more likely answer counts.
+ */
+export const builtIn = ({ said, tool, args, against }, likely) => {
+  const p = ordered(said, Object.values(args).flatMap((a) => a.is ?? []), tool);
+  return !against && p >= (likely ? 0.5 : 0.8) ? 'yes' : p < 0.05 ? 'no' : 'unsure';
+};
+/** One question: did the user order this? By the built-in judge, by "claude", short for the command above, or by a command of your own. Without an answer the person is asked, as if there were no judge. */
+export const withJudge = (command, log) => (q) => {
+  if (command === 'built-in') return builtIn(q);
+  const prompt = judgePrompt(q);
   try { return readJudge(execSync(command === 'claude' ? CLAUDE : command, { input: prompt, encoding: 'utf8', timeout: 30_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], ...(command === 'claude' && { cwd: os.tmpdir() }) })); } catch (e) { log(`the judge gave no answer (${e.code ?? `exit ${e.status}`})`); return 'unsure'; }
 };
 

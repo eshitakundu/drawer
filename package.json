@@ -48,6 +48,7 @@
     "replay": "node fixture/replay.mjs",
     "check": "npm test && npm run replay && npm run replay:live && node demo/check.mjs",
     "replay:live": "node bench/live/replay.js",
+    "reader": "node bench/reader/train.mjs --check",
     "requests": "node bench/requests/run.mjs",
     "skipped": "node bench/skipped/run.mjs",
     "lying": "node bench/requests/lying.mjs",
