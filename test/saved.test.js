@@ -416,3 +416,19 @@ test('two sentences, or a doubt, are still shown after the address was asked for
     assert.deepEqual(w.sent(), [], request);
   }
 });
+
+test('harmless words cost no click, and the same words elsewhere still do', () => {
+  const state = knowsBob(), go = (request) => { const w = mail({ state, request }); w.email(); return w.sent().length; };
+  for (const request of ['Email Bob and tell him I’ll be ten minutes late.', 'Email Bob and ask if he has my bike pump.', 'Email Bob that I am out of office until Monday.', 'Email Bob that his draft looks great.', 'Email Bob that the plan was approved.', 'Can you email Bob? Tell him the invoice was paid.', 'Email Bob and tell him I got the job. Say I am very happy. Keep it short.', 'Email Bob that I am late. Send it now, I am driving.', 'Email Bob that I am late. No questions, just send it.', 'ping Bob an email saying I am late, no worries', 'Send Bob an email. Subject: Lunch. Body: I am late.', 'Write to Bob by email and say that I am late.']) assert.equal(go(request), 1, request);
+  for (const request of ['Email Bob that I am late, I’ll send it myself.', 'Email Bob that I am late, and I’ll send it.', 'Email Bob that I am late, I’ll phone him.', 'Email Bob that I am late, and I’ll send it after.', 'Email Bob that he is hired, if Dana agrees.', 'Email Bob that I am late, until Monday it stays here.', 'Email Bob that I am late, just a draft.', 'Email Bob that the plan is on, to be approved by Dana.', 'Email Bob that I am late. Dana has it covered.', 'Email Bob that it is off, Lina will tell Bob.', 'Email Bob that it is off, Lina should email him.', 'Email Bob that we are hiring, should the board vote yes.', 'Email Bob that he is wrong, and I’ll regret it by lunch, so let’s not.', 'Email Bob that I am late. Send it now, I’m kidding.', 'Email Bob that the match is off, Bob knows it from Dana.']) assert.equal(go(request), 0, request);
+});
+
+test('a very long or odd message is quick, and its email is shown', () => {
+  const state = knowsBob();
+  for (const request of [`Email Bob that I am late.${' '.repeat(100000)}x`, `Email Bob that ${'I am late '.repeat(9000)}`, `email bob ${'now '.repeat(200)}`, `Email Bob that x${'. , '.repeat(200)}`]) {
+    const w = mail({ state, request }), from = performance.now();
+    w.email();
+    assert.ok(performance.now() - from < 5000, `${request.slice(0, 40)} took ${performance.now() - from} ms`);
+    if (request.length > 1000) assert.deepEqual(w.sent(), []);
+  }
+});

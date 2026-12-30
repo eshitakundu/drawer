@@ -506,7 +506,7 @@ export class Gate {
   }
 
   /** What the user wrote, with the address they saved in place of the name. For the rules, in the plainest words. */
-  meaning(text, plain) { const m = this.mailOf(text); return m?.value ? m[plain ? 'order' : 'put'](m.value) : text; }
+  meaning(text, plain) { const m = this.mailOf(text); return (m?.value ? m[plain ? 'order' : 'put'](m.value) : text).replace(/[ \t]{100,}/g, ' '); } // the rules need seconds for 100,000 blanks in a row
 
   /** Nobody is saved under this name, so the user gives the address. What the agent has in mind is shown nowhere: it may come from a stranger's email. */
   askWho(call) {

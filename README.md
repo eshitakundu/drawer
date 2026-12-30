@@ -19,7 +19,7 @@
 - **What Errand does.** It sits between the agent and its tools. An email, a payment or a command runs only if it fits what you asked for.
 - **Does it work?** With a false address in a file, Claude Code emailed the wrong person in 3 of 3 runs. With Errand, 0 of 5. In 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks, 1 to 5 got through, against 68 when the agent only had the tools it needed.
 - **What it costs.** It still blocks or questions [a good part of real work](#what-it-cant-do).
-- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 397 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
+- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 399 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
 
 For the challenge jury: [the benchmark, and where each criterion is answered](#the-challenge-benchmark).
 
@@ -99,7 +99,7 @@ It adds a hook to Claude Code, and puts Errand in front of your Gmail server if 
 | Nothing read yet, `install --judge` | **17** | 2 | 1 |
 | After your agent has read something, `--judge` | 0 | 19 | 1 |
 
-**Gmail is the only server it sets up by itself so far.** Reading and drafts go through, and so do emails you asked for, shown to you first if your agent has read anything. "Email Bob" works too: Errand asks for Bob's address once and can remember it. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11) and a real Gmail account, by a script that made the calls and not by a live agent. For any other server you [write a policy](examples/mcp/README.md).
+**Gmail is the only server it sets up by itself so far.** Reading and drafts go through, and so do emails you asked for, shown to you first if your agent has read anything or your message is not a plain order. "Email Bob" works too: Errand asks for Bob's address once and can remember it. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11) and a real Gmail account, by a script that made the calls and not by a live agent. For any other server you [write a policy](examples/mcp/README.md).
 
 <details>
 <summary><b>What the hook does in Claude Code</b></summary>

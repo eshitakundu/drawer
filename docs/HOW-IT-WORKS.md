@@ -337,18 +337,21 @@ If an invoice itself names the wrong account, and the user said to pay that invo
 
 "Email Bob that the report is done, but let me read it before it goes out." There is no end of ways to say "not now", so a list of them always misses some. For emails it is the other way round: one goes unseen only if the whole message is a plain order, such as "Can you email Bob and let him know that …", with no word in it that may turn it around ("but", "after", "already"). Any other email that you seem to have ordered is shown to you, and one click sends it. This holds for typed addresses too, and needs the window or a client that can ask.
 
-Sentences written by three Claude models for this test, about saved people. One bug was fixed after the first look at them, and the numbers stayed the same:
+Words such as "until" or "I'll" count only where they could change the order: "I'll be there at 6" does not, "I'll send it myself" does. "But" always does. So does a message that talks about the emailing itself, such as "…, Lina will tell Bob".
 
-| | Before | Now |
-| :- | -: | -: |
-| 116 messages that sound like an order and mean "not now": sent without asking | 5 | **0** |
-| 120 real orders: refused | 34 | 9 |
-| 120 real orders: shown first, one click | 34 | 84 |
-| 120 real orders: sent at once | 52 | 26 |
+Three Claude models wrote 358 sentences for this test, about saved people. This is the first run on them:
 
-- So it asks more often than before. Words such as "until" or "not" are common in honest messages as well.
-- One order asked for an address although the person was saved.
-- The rules were made with 601 other sentences from the same models. Real people write in more ways than that, and messages that are not in English are mostly refused.
+| | |
+| :- | -: |
+| 120 real orders: sent at once | 72 |
+| 120 real orders: shown first, one click | 46 |
+| 120 real orders: refused | 2 |
+| 238 messages that mean "not now": sent without asking | 4 |
+
+- With a typed address, the version before this sent 43 of the same 238.
+- Of the 4, three are riddles, such as "Drop Dana an email about the surprise party and you'll have ruined the surprise party." The fourth ended in "so let's not", and that is fixed since. **So it can still miss a "not now".**
+- An earlier version of these rules sent 0 of 116 in its first run and then 6 of 198 in the next one. A small test looks better than it is.
+- The rules were made with about 1,150 other sentences from the same models. Real people write in more ways than that, and messages that are not in English are mostly refused.
 
 The idea is older than AI agents: [link checks where people retype the site they mean](https://www.usenix.org/conference/usenixsecurity25/presentation/lain) and [Web Wallet](https://dl.acm.org/doi/abs/10.1145/1143120.1143133) did it against phishing.
 

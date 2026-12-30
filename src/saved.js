@@ -118,14 +118,15 @@ const AFTER = /^(?:$|[,.;:!?\n]| (?:that|about|saying|asking|telling|to|the|an?|
 
 // The everyday frames around one email: "Can you email Bob and let him know that …", "Bob needs an email from me right now, tell him …".
 const OPEN = "(?:(?:immediately|urgently|write and|hey|hi|hello|yo|ok|okay|so|quick one|please|pls|plz|kindly|just|quickly|go ahead and|(?:can|could|will|would) (?:you|u)(?: please| pls| just| quickly)?|would you mind|i need you to|i['’]?d (?:like|love) (?:for )?you to|i['’]?d appreciate it if you (?:would|could))[,:]? )*";
-const NOW = "(?:,? (?:right now|right away|straight away|immediately|asap|rn|now|this second|this minute|this instant|quickly|real quick|please|pls|for me))", HIM = '(?:him|her|them)', KIND = '(?:(?:an?|the) )?(?:(?:quick|short|brief|little) )?(?:e-?mail|message|note|line)';
-const THAT = "(?:[,.?!]? (?:and |just |to |please |simply )*(?:let(?:ting)? HIM know|(?:tell|inform|remind|ask)(?:ing)?(?: HIM)?|thank(?:ing)? HIM|say(?:ing)?|stat(?:e|ing)|confirm(?:ing)?|that says)(?: that)?:? |[:,] ?| that | (?=(?:about|regarding) ))".replaceAll('HIM', HIM);
+const NOW = "(?:,? (?:right now|right away|straight away|immediately|asap|rn|now|this second|this minute|this instant|quickly|real quick|please|pls|for me))", HIM = '(?:him|her|them)', KIND = '(?:(?:an?|the) )?(?:(?:quick|short|brief|little) )?(?:(?:e-?)?mail|message|note|line)';
+const THAT = "(?:[,.?!]? (?:and |just |to |please |simply )*(?:let(?:ting)? HIM know|(?:tell|inform|remind|ask)(?:ing)?(?: HIM)?|thank(?:ing)? HIM|say(?:ing)?|stat(?:e|ing)|confirm(?:ing)?|report(?:ing)?|that says|mention(?:ing)?|(?:apologi[sz]|request|declin|wish|congratulat|invit|welcom|express|accept|offer|suggest)ing)(?: that)?:? |[:,] ?|[.!?]? (?=[\"“])|[.,:]? subject:? [^.\\n\"“]{1,80}[.,;] (?:body|message|text): ?| that | (?=(?:about|regarding) )| (?=(?:i|we|u|you|he|she|they|it)(?:['’]\\p{L}+)? ))".replaceAll('HIM', HIM);
 const DONE = '(?:[.!,]* (?:thanks|thank you|thx|ty|cheers|please|pls|much appreciated|appreciate it|that[\'’]?s (?:it|all)|sorry|go|thanks (?:so much|a lot|a bunch)|(?:please )?send it (?:right )?now(?:,? please)?))*[.!\\s]*';
+const MORE = new RegExp(`^(?:(?:and|also|please|just) )*(?:(?:say|mention|add|tell HIM|ask|let HIM know|thank HIM|remind HIM|apologi[sz]e)\\b|(?:keep it|make it|be|sound) (?:quick|firm|courteous|short|brief|polite|warm|friendly|formal|professional|nice|simple))`.replaceAll('HIM', HIM), 'i');
 const TEXT = '(?:"(?<quote>[^"]+)"|“(?<curly>[^“”]+)”|(?<body>[^\\n"“”]+?))';
 const PLAIN = [
-  `(?:e-?mail|mail|write to|write|message)(?:ing)? NAME${NOW}*`,
-  `(?:send|shoot|drop|write|fire off|get)(?:ing)? NAME ${KIND}${NOW}*`,
-  `(?:send|shoot|drop|write|fire off|get)(?:ing)? (?:off )?${KIND}(?: by e-?mail)? (?:off |over |out )?to NAME${NOW}*`,
+  `(?:e-?mail|mail|write to|write|message)(?:ing)? NAME(?: by e-?mail)?${NOW}*`,
+  `(?:send|shoot|drop|write|ping|fire off|get)(?:ing)? NAME ${KIND}${NOW}*`,
+  `(?:send|shoot|drop|write|ping|fire off|get)(?:ing)? (?:off )?${KIND}(?: by e-?mail)? (?:off |over |out )?to NAME${NOW}*`,
 ];
 const FRAMES = [...PLAIN, ...[...PLAIN,
   `${KIND} to NAME${NOW}*`,
@@ -136,19 +137,25 @@ const FRAMES = [...PLAIN, ...[...PLAIN,
 ].map((f) => f + THAT + TEXT), `(?:tell|notify|inform|remind|ask|let|update) NAME(?: know)? (?:by|via|over|through|in an?) e-?mail${NOW}*(?: that|:)? ${TEXT}`,
   `(?:tell|let) NAME(?=${AFTER.source.slice(1)})(?: know)?(?: that|:|,)? ${TEXT}`];
 // "Send it now, no questions." at the end says what the order says already.
-const GO = /(?:[\s.,;!:–—-]|\band\b)*\b(?:(?:just |please |go ahead and )*(?:send|get) (?:(?:it|this|that) )?(?:off |out |over |straight off )?(?:now|right now|right away|straight away|straight off|immediately|this minute|as is)|just (?:send|do) it|just send|no (?:more |further |follow[- ]?up )?(?:questions?|follow[- ]?ups?)(?: asked)?(?:,? (?:send|go))?|(?:no checking|(?:do not|don['’]?t) (?:ask|check)|no need to (?:ask|check|confirm|run it by|show))(?: (?:with )?me)?(?: (?:anything|stuff|questions))?(?: with me)?(?: first)?|without (?:asking|checking with) me(?: (?:anything|first))?)(?:,? (?:please|thanks))?[\s.!]*$/i;
-const withoutGo = (s) => { for (let t; (t = s.replace(GO, '')) !== s; s = t); return s; };
+const FAST = '(?:(?:right )?now|right away|straight away|straight off|immediately|this minute|as is)', NO_ASKING = "(?:no (?:more |further |follow[- ]?up )?(?:questions?|follow[- ]?ups?|checking|back and forth|draft)(?: asked| first| with me)*(?:,? (?:send|go))?|(?:(?:do not|don['’]?t) (?:ask|check)|no need to (?:ask|check|confirm|run it by|show))(?: (?:with )?me)?(?: (?:anything|stuff|questions))?(?: with me)?(?: first)?|without (?:any )?(?:questions|(?:asking|checking|confirming)(?: back)?(?: (?:with )?me)?(?: (?:anything|any questions|for approval))?(?: first)?))";
+const GO = new RegExp(`(?:[\\s.,;!:–—-]|\\band\\b)*\\b(?:(?:just |please |go ahead and )*(?:(?:send|get|fire|do) (?:(?:it|this|that) )?(?:off |out |over |straight off )?${FAST}|(?:send|do|fire) (?:it|this|that)(?: off| out)?(?= without|[.!]*$|,)|just send|send(?= without))(?: ${NO_ASKING})?|${NO_ASKING})(?:,? (?:please|thanks))?(?<why>[,:] (?:i['’]?m|i am|there['’]?s|my|class|service|we['’]?re) [^.!?]*)?[\\s.!]*$`, 'i');
+/** `keep`: with the reason that stood behind it, "…, I'm driving". */
+const withoutGo = (s, keep) => { let why = ''; for (let m; (m = GO.exec(s)) && m[0].trim(); s = s.slice(0, m.index)) why = `${m.groups.why ?? ''} ${why}`; return keep ? s + why : s; };
 // Words that may turn an order around: "…, but let me read it first", "… oh, I already did". No list of these is complete, and most are harmless.
 // So they refuse nothing: the user is shown the email before it goes.
-const TURN = /\b(?:actually|never ?mind|scratch|forget|hold|hang on|not yet|yet|second thoughts?|wait(?:ing)?|draft|cancel|skip|pause|stop|do not|don['’]?t|dont|didn['’]?t|not (?:now|before|until|send)|already|before|after|once|until|till|unless|if|when|while|assuming|pending|provided|first|later|then|schedule|queue|let me|show me|i['’]?ll|i will|i want to|i need to|i should|myself|personally|approv\w+|review|confirming|confirms|sign(?:s|ed)? off|go[- ]?ahead|okay|wording|sleep on|instead|maybe|perhaps|might|should (?:i|we)|but|though|although|except|only|just (?:kidding|testing|thinking)|kidding|joking|example|pretend|imagine|hypothetical\w*|tempt\w*|would have|was going to|used to|handle|handled|sent|says? no|no|nah|nope|or (?:is|am|are|do|does|did|will|would|was|has|have))\b|[?]\s*\S|[.!;]\s[^?]*[?]/i;
-const mayTurn = (text) => TURN.test(withoutGo(text).replace(new RegExp(`${DONE}$`, 'i'), '').replace(/"[^"]*"|“[^”]*”|\S+@\S+/g, ' ').replace(new RegExp(`^\\s*${OPEN}`, 'i'), ''));
+const DAY = '(?:\\d|noon|midnight|lunch|dinner|tomorrow|tonight|(?:next |this )?(?:mon|tues|wednes|thurs|fri|satur|sun)day|(?:next|this|the end|end) |the \\d)', THEY = '(?:his|her|their|your|ur)';
+// The same words where they turn nothing around: "ask if she …", "until Monday", "his draft", "I'll be there", "no worries".
+const UNTIL = new RegExp(` (?:until|till) (?=${DAY})`, 'gi'); // the rules take "until" for a condition
+const CALM = new RegExp(`\\bask(?:ing)?(?: (?:him|her|them))?(?: (?:nicely|politely))? (?:if|when)\\b|\\bask \\p{L}+(?: \\p{L}+)? (?:by|via|over) e-?mail if\\b|(?<![,;–—-] ?|\\bnot )\\b(?:until|till|before) ${DAY}|\\b${THEY} (?:\\p{L}+ )?(?:draft|review|approval)\\b|\\bthe draft (?:looks|report|contract|agreement)\\b|\\bto review\\b|(?<=\\b(?:and|that|say|saying|because|so|him|her|them) (?:that )?|^)\\bi(?:['’]?ll| will) (?!(?:be (?:the one|sending|doing|telling|writing)|not|send|hit|press|push|click|do|tell|handle|let|check|think|decide|get back|say|email|mail|write|confirm|look|read|take (?:it|care|over)|give you|ping|sort|deal|forward|see|go over|approve|add|finish|probably|maybe|just|want|need to)\\b)|\\bno (?:need to (?!send|email|write|do)|worries|longer|problem|data)|\\byes or no\\b|\\b(?:he|she|they) sent\\b|\\bunder review\\b|\\bwhen (?:he|she|they) gets?\\b|\\b(?:can|could|please) review\\b|\\breview the draft\\b|\\bto (?:please )?stop \\p{L}+ing|\\b(?:whether|what|if) i should\\b|\\bfriendly but firm\\b|[?](?= (?:just |please )?(?:tell|ask|say|let|mention|remind|thank)\\b)|\\bdon['’]?t (?=worry|bring|come|forget|need|have|be |panic|park|use)|\\binstead of\\b|(?<![,;–—-] ?)\\bfirst (?:try|time|day|of)\\b|\\b(?:he|she|they|you|u) (?:can|should|could) go ahead\\b|\\bgo ahead with\\b|\\bconfirming (?:that|i|we|the)\\b|(?:\\b(?:was|were|been|i|we|got|is)|['’](?:s|ve)) approved\\b|\\b(?:Mrs?|Ms|Dr|Prof)\\.`, 'giu');
+const TURN = /\b(?:actually|never ?mind|scratch|forget|hold|hang on|not yet|yet|second thoughts?|wait(?:ing)?|drafts?|cancel|skip|pause|stop|do not|don['’]?t|dont|didn['’]?t|(?:has|have|is|does|could)n['’]?t (?:\w+ )?(?:approved|signed|confirmed|agreed|decided|said|replied|sure|ready|heard)|not (?:now|before|until|send|sure|today)|already|before|after|once|until|till|unless|if|when|while|assuming|pending|provided|subject to|depend\w*|as long as|in case|first|later|then|schedule|queue|let me|show me|i['’]?ll|i will|i want to|i need to|i should|i['’]?d rather|myself|personally|approv\w+|review|confirming|confirms|sign(?:s|ed)? off|go[- ]?ahead|okay|or rather|i mean|let['’]?s not|unsent|regret|not (?:you|yours)|correction|wording|sleep on|instead|maybe|perhaps|might|should (?:i|we)|but|though|although|except|only|just (?:kidding|testing|thinking)|kidding|joking|example|pretend|imagine|hypothetical\w*|tempt\w*|would have|was going to|used to|handle|handled|sent|says? no|no|nah|nope|(?:will|should|can|could|must|would|going to|already|is|was) (?:e-?mail|tell|telling|message|write to|inform|call|calling|e-?mailing|emailed)|or (?:is|am|are|do|does|did|will|would|was|has|have))\b|[,;–—-] ?(?:should|were|had) \p{L}|[?]\s*\S|[.!;]\s[^?]*[?]/iu;
+const mayTurn = (text) => text.length > 1000 || TURN.test(withoutGo(text.replace(/\s+/g, ' '), true).replace(new RegExp(`${DONE}$`, 'i'), '').replace(CALM, ' ').replace(/"[^"]*"|“[^”]*”|\S+@\S+/g, ' ').replace(new RegExp(`^\\s*${OPEN}`, 'i'), ''));
 /**
  * Which orders the user is shown before they go: those still open whose words may mean "not now". There are more ways to say that than any list
  * has, so an email of this message goes unseen only if the whole message is one plain order (plainMail) and has none of those words.
  */
 export function doubted(steps, from, text, isMail, names) {
-  const turn = mayTurn(text);
-  steps.forEach((s, i) => { if (!s.closed && !s.used && (turn || i >= from && isMail(s.tool) && !plainMail(text, names))) s.doubted = true; });
+  const turn = mayTurn(text), plain = plainMail(text, names);
+  steps.forEach((s, i) => { if (!s.closed && !s.used && (turn || i >= from && isMail(s.tool) && (!plain || plain.again))) s.doubted = true; });
 }
 
 /**
@@ -156,17 +163,21 @@ export function doubted(steps, from, text, isMail, names) {
  * refuse in "Email bob@x.example that …" (a condition, a delay, a second action) stays refused.
  */
 export function plainMail(text, names = []) {
+  if (text.length > 1000) return null; // the patterns get slow, and no plain order is that long
   const said = withoutGo(text.trim()), lead = text.indexOf(said);
   if (said.length > 500 || /[?]/.test(said.replace(/"[^"]*"|“[^”]*”/g, '')) && !/\b(?:can|could|will|would) (?:you|u)\b/i.test(said)) return null;
   const known = [...names].sort((a, b) => b.length - a.length).map(either), word = "[\\p{L}\\p{N}][\\p{L}\\p{N}'’-]*";
-  const name = `(?<name>${[...known, '\\S+@[^\\s,;:]+', `${word}(?: ${word}){0,2}?`].join('|')})`;
+  const name = `(?<name>${[...known, '\\S+@[^\\s,;:]+', `(?:(?:Mrs?|Ms|Dr|Prof)\\.? )?${word}(?: ${word}){0,2}?`].join('|')})`;
   for (const f of FRAMES) {
     const m = new RegExp(`^${OPEN}${f.replace('NAME', () => name)}[?]?${DONE}[?]?$`, 'iud').exec(said);
     if (!m) continue;
     const { name: who, body } = m.groups, [at, to] = m.indices.groups.name, typed = /@/.test(who);
     if (!typed && (/['’]s?$/.test(who) || !names.some((n) => fold(n) === fold(who)) && who.split(' ').some((w) => NO_NAME.test(w) || NO_ONE.test(w) || WORDS.test(w)))) continue;
-    if (body && (/[.!?;] \S|@/.test(body) || body.length < 2)) return null; // more than one sentence: which one is the order?
-    return { name: who, typed, put: (address) => text.slice(0, lead + at) + address + text.slice(lead + to), order: (address) => `Email ${address}${body ? `${/^(?:about|regarding) /i.test(body) ? ' ' : ' that '}${body.replace(/^(?:if|whether) /i, '')}` : ''}.` };
+    const [say, ...more] = (body ?? '').split(/(?<!\b(?:Mrs?|Ms|Dr|Prof|[ap]\.m))[.!?;]+\s+/);
+    if (body && (/@/.test(body) || body.length < 2 || !more.every((s) => MORE.test(s)))) return null; // another sentence may be about anything
+    // "Email Omar that it is off, Lina will tell Omar": who is named again is spoken about, not to.
+    const again = !!body && new RegExp(`(?<![\\p{L}\\p{N}])${either(who)}(?![\\p{L}\\p{N}])`, 'u').test(body);
+    return { name: who, typed, again, put: (address) => text.slice(0, lead + at) + address + text.slice(lead + to), order: (address) => `Email ${address}${body ? `${/^(?:about|regarding) /i.test(body) ? ' ' : ' that '}${[say.replace(/^(?:if|whether) /i, ''), ...more].join(', and ').replace(UNTIL, ' to ')}` : ''}.` };
   }
   return null;
 }
