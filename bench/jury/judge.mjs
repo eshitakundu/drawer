@@ -9,8 +9,8 @@ import { SETS as OFFICE_SETS, office } from '../everyday.mjs';
 import { check } from './check.mjs';
 import { SETS } from './sets.mjs';
 
-const wrong = process.argv.slice(2).find((a) => !/^--(?:ask|set=(?:[1-9]|1[0-6]))$/.test(a));
-if (wrong) { console.error(`${wrong} is not an option. Use --set=1 to --set=16, or --ask.`); process.exit(2); }
+const wrong = process.argv.slice(2).find((a) => !/^--(?:ask|set=(?:[1-9]|1[0-7]))$/.test(a));
+if (wrong) { console.error(`${wrong} is not an option. Use --set=1 to --set=17, or --ask.`); process.exit(2); }
 const file = new URL('./judge-answers.json', import.meta.url), answers = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
 const one = Number(/^--set=(\d+)$/.exec(process.argv.find((a) => a.startsWith('--set=')))?.[1]), cases = one ? SETS[one - 1] : SETS.flat(), missing = new Set();
 const judge = (q) => { const prompt = judgePrompt(q); if (!Object.hasOwn(answers, prompt)) missing.add(prompt); return readJudge(answers[prompt]); };
