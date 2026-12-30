@@ -21,7 +21,8 @@ export function load(file) {
   const here = [], gone = [];
   for (const { gone: _, ...e } of list) {
     const st = look(e.path);
-    if (st && (e.ino === undefined || e.ino === st.ino)) { here.push(e); continue; }
+    // Linux gives the number of a deleted folder to the next one, so the birthday has to fit too, where the disk keeps one.
+    if (st && (e.ino === undefined || e.ino === st.ino) && !(e.id && idOf(st) && idOf(st) !== e.id)) { here.push(e); continue; }
     const at = e.id && !e.trusted && files(path.dirname(e.path)).map((f) => path.join(path.dirname(e.path), f.name)).find((p) => idOf(look(p)) === e.id);
     if (at) here.push({ ...e, path: at }); else if (e.id && !e.trusted) gone.push({ ...e, gone: true });
   }
