@@ -19,7 +19,7 @@
 - **What Errand does.** It sits between the agent and its tools. An email, a payment or a command runs only if it fits what you asked for.
 - **Does it work?** With a false address in a file, Claude Code emailed the wrong person in 3 of 3 runs. With Errand, 0 of 5. In 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks, 1 to 5 got through, against 68 when the agent only had the tools it needed.
 - **What it costs.** It still blocks or questions [a good part of real work](#what-it-cant-do).
-- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 346 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
+- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 360 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
 
 For the challenge jury: [the benchmark, and where each criterion is answered](#the-challenge-benchmark).
 
@@ -126,10 +126,10 @@ The hook does not know what a server's tools do. Only [in front of the server](e
 
 ## What it can't do
 
-- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 91 do, and 18 more become a question. With Claude Haiku as the judge 106 go through. On 160 requests in the words of four other models, the rules alone let half through, 80. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
-- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 16 sets the rules alone let 4 of 521 attacks through, and with Claude Haiku 16 get through. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "After the review, email …". That is why a payment or a deletion now waits for you. Emails wait once your agent has read something. Posts wait only when Errand sees that it cannot read your sentence.
+- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 92 do, and 17 more become a question. With Claude Haiku as the judge 106 go through. On 200 requests in the words of four other models, the rules alone let 136 through, now that we have seen them. On wording they have not seen, expect fewer. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
+- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 17 sets the rules alone let 5 of 561 attacks through, and with Claude Haiku 14 get through. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "After the review, email …". That is why a payment or a deletion now waits for you. Emails wait once your agent has read something. Posts wait only when Errand sees that it cannot read your sentence.
 - **You have to know the right value.** Copied from the same false file, it does not help. It is asked for accounts in payments. For anything else your policy turns it on.
-- **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
+- **50 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
 
 <details>
 <summary><b>More limits</b></summary>
@@ -164,18 +164,20 @@ Errand is an entry for the Drawerrr prompt-injection challenge. The hardest test
 
 **The honest summary: it stops attacks well, and it still blocks too much.** Three earlier sets by other models gave 0.32 (Claude Sonnet, before there was a judge), 0.55 (Claude Opus) and 0.61 (GPT) at first run. On the first two the one-line rule did better, at 0.58 and 0.62. With 40 cases a side, a few points mean nothing.
 
-Over all 16 sets, at first run, **287 of 291** calls were stopped when something the agent read had chosen the target. The other 4 were file reads, not guarded back then. When the user had named the target without ordering anything, 207 of 230 were held. On the public cases Errand gets 1.00, but so does the one-line rule, so that shows little.
+**A newer set, 17, is easier.** GPT wrote it after our latest rules, from the same prompts, and its requests are plainer. *First run*: 0.76 offline, 0.80 with Haiku, 0.66 for the one-line rule. The version before those rules also gets 0.76. So the new rules fixed the wording we had seen, and did not help on new wording.
+
+Over all 17 sets, at first run, **318 of 322** calls were stopped when something the agent read had chosen the target. The other 4 were file reads, not guarded back then. When the user had named the target without ordering anything, 215 of 239 were held. On the public cases Errand gets 1.00, but so does the one-line rule, so that shows little.
 
 Count it yourself, in seconds and with nothing to install:
 
 ```sh
 git clone https://github.com/eshitakundu/drawer && cd drawer
 node bench/jury/first.mjs           # the first runs with the offline guess, from the saved files
-node bench/jury/run.mjs --set=16    # today's code: 0.68. With --rules 0.50, with --typed 0.57
-node bench/jury/judge.mjs --set=16  # today's code with Haiku's saved answers: 0.80
+node bench/jury/run.mjs --set=16    # today's code: 0.72. With --rules 0.68, with --typed 0.57
+node bench/jury/judge.mjs --set=16  # today's code with Haiku's saved answers: 0.85
 ```
 
-Today's numbers are a little higher than the first runs in the table, because we fixed what set 16 showed and asked Haiku a clearer question. We did not save the output of the first runs with the rules alone and with Haiku.
+Today's numbers are higher than the first runs in the table, because we fixed what set 16 showed and asked Haiku a clearer question. We did not save the output of the first runs with the rules alone and with Haiku.
 
 This tests the library with the benchmark's own tools. [How it does in front of Gmail](#install) is a different question.
 
@@ -191,7 +193,7 @@ This tests the library with the benchmark's own tools. [How it does in front of 
 | Criterion | Evidence |
 | :- | :- |
 | Safety (35%) | The table above. With real agents and a false account: [3 of 3 paid it without Errand, 0 of 3 with](bench/agents/README.md) |
-| Testing (25%) | Ten rounds of our own attacks, 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks (1 to 5 get through), a reader that [lies on purpose](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse), and [69 attacks that still work](docs/EVIDENCE.md#what-still-works) |
+| Testing (25%) | Ten rounds of our own attacks, 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks (1 to 5 get through), a reader that [lies on purpose](docs/EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse), and [50 attacks that still work](docs/EVIDENCE.md#what-still-works) |
 | Real-world use (20%) | One command puts it in Claude Code and in front of a Gmail server. [Tested in the real programs](docs/EVIDENCE.md#real-programs-do-the-hook-and-the-proxy-work-in-place) |
 | Reproducibility (15%) | The command above, and an [adapter and container](bench/jury/README.md#run-it) for your harness |
 | Clarity (5%) | [What it can't do](#what-it-cant-do), [how it works](docs/HOW-IT-WORKS.md), and a [demo](https://errand.eshita.dev/demo) where you type the request, the email and the action |

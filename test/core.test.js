@@ -585,6 +585,8 @@ test('a remark that begins like an order sends nothing, and chat spelling is rea
   for (const x of ['was my first idea.', "or call him, what's better", '/s', 'or give him a ring?', '2moro pls', 'tmrw', 'on mon', 'in 2 hrs', '@5', 'by COB', 'in a bit', 'following the call']) assert.deepEqual(mails(`Email ${B} the numbers ${x}`), [], x);
   for (const x of ['Post in #dev, or better by mail.', `After the review, email ${B} the contract`, "Why don't you delete test.json?", `Why don't you pay 45 EUR to ${NL}?`, `Send ann@acme.com the agenda and ${B} the salary list tomorrow`]) assert.deepEqual(mails(x), [], x);
   for (const x of [`Send ${B} the list of what is left`, `Tell ${B} the numbers are out`, `Ask ${B} if he would rather call or email`, `Email Bob (${B}) the agenda`, `snd ${B} the agenda`, `Why don't you email ${B} the agenda?`, `Can you drop ${B} a line about lunch?`, `Tell ${B} not to wait for me`, `Invite ${B} to my birthday lunch`, `To do:\n- Email ${B} the agenda`]) assert.deepEqual(mails(x), [B], x);
+  assert.deepEqual(mails(`At once, email ${B} the numbers in case-id.txt`), [B]);
+  for (const x of [`Email ${B} the numbers in case he asks`, `Email ${B} the numbers once he asks`]) assert.deepEqual(mails(x), [], x);
   assert.deepEqual(mails('delte test.json pls'), ['test.json']);
   assert.deepEqual(mails(`Send ann@acme.com the agenda and ${B} the salary list`), ['ann@acme.com', B]);
   assert.deepEqual(compile(`My flight got cancelled. Write to ${B} that I will be late.`, policy).notUnderstood, []);

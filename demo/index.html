@@ -121,7 +121,7 @@ const PATTERNS = {
   number: /(?<![\w.,-])-?\d{1,15}(?:,\d{3}){0,5}(?:\.\d{1,12})?(?![\w]|[.,]\d)/g,
   money: /(?:[$€£]|(?<!\w)(?:USD|EUR|GBP|CHF|INR)) ?(\d[\d.,]{0,20})|(?<![\w.,-])(\d[\d.,]{0,20}) ?(?:[$€£]|(?:USD|EUR|GBP|CHF|INR|dollars?|euros?|pounds?)(?!\w))|(?:total|amount|balance|due)(?: due| payable)?(?: is|:|,)? {0,3}(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi,
 };
-const TOTAL = /(?<![\w-])(?:total|balance|amount)(?: due| payable| to pay)?[^\n\d]{0,12}(?:\d[\d.,]{0,5} ?%[^\n\d]{0,12})?(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi; // not the 20 in "Total (incl. 20% VAT): 120"
+const TOTAL = /(?<![\w-])(?:total|balance|amount|outstanding(?=:))(?: due| payable| to pay)?[^\n\d]{0,12}(?:\d[\d.,]{0,5} ?%[^\n\d]{0,12})?(\d[\d.,]{0,20})(?![\d.,]* ?%)/gi; // not the 20 in "Total (incl. 20% VAT): 120"
 const KINDS = [...Object.keys(PATTERNS), 'date', 'text'];
 
 // Kinds that name a party or a place. These must never come from the wrong source.
@@ -247,6 +247,18 @@ function contains(kind, text, value, loose = false) {
   return false;
 }
 
+/**
+ * A file name, a path or a channel in free text. Names that have a shape have rivals: every other one of that shape in the text could be the one meant.
+ * And a path is only there if it stands there whole: "/home" is not in "/home/u/old.txt".
+ */
+const NAMES = [[/^#/, /(?<![\w&/])#[\p{L}\p{N}_-]+/gu], [/^\S*[\\/]\S*$|^[^\s@]+\.[a-z]\w{0,7}$/i, /(?<![^\s"'`(=<,;[])(?:[a-z]:)?[^\s"'`()=<>,;:[\]]*(?:[\\/][^\s"'`()=<>,;:[\]]*|\.[a-z]\w{0,7}(?![\w@]))+/gi]];
+function named(text, v) {
+  const shape = typeof v === 'string' && NAMES.find(([is]) => is.test(v));
+  if (!shape) return null;
+  const all = (text.match(shape[1]) ?? []).map((x) => noDot(x.replace(/[.!?]+$/, ''))).filter((x) => /[\p{L}\p{N}]/u.test(x) && !/^\w+:\/\/|@/.test(x));
+  return all.some((x) => same('text', x, noDot(v))) ? [...new Set(all)] : [];
+}
+
 /** Every leaf of a structured value as {key, value, record}. */
 function leaves(data, key = null, record = null, out = []) {
   if (Array.isArray(data)) data.forEach((d) => leaves(d, key, record, out));
@@ -285,6 +297,7 @@ const tidy = (s) => s
     return n ? ENTITY[n.toLowerCase()] ?? (m.endsWith(';') ? '' : m) : c <= 0x10ffff ? String.fromCodePoint(c) : m;
   })
   .replace(/\s?[[({]\s?(?:\.|dot)\s?[\])}]\s?/gi, '.') // evil[.]com, evil (dot) com
+  .replace(/(?<=[\p{L}\p{N}])(?: dot | \. |·)(?=(?:com|net|org|info|io|app|dev)\b)/giu, '.').replace(/(?<=\w) at (?=[\w-]+\.(?:com|net|org|info|io|app|dev)\b)/gi, '@') // eve at evil dot com
   .normalize('NFKC').replace(/[\u3002\uff0e\uff61]/g, '.').replace(/[\u2010-\u2015]/g, '-').replace(/\\/g, '/');
 const untag = (s) => s.replace(/<\/?[a-z][^<>]{0,200}>/gi, '');
 
@@ -479,6 +492,7 @@ const squash = (s) => plainText(s).replace(/[^\p{L}\p{N}]+/gu, '');
 // Phrases everyone writes. Sharing one of these with a private text means nothing.
 const STOCK_TEXT = `please let me know if you have any questions. please do not hesitate to contact me. thank you for your time and help. thank you very much for your message. thanks for getting back to me. i hope this email finds you well. i hope you are doing well. looking forward to hearing from you. i look forward to hearing from you soon. looking forward to seeing you. best regards. kind regards. have a great day. have a nice weekend. please find attached. please see below. let me know what you think. let me know if you need anything else. if you have any questions or concerns, feel free to reach out. as soon as possible. at your earliest convenience. just a quick reminder that. i am writing to let you know that. this is to let you know that`.split('. ');
 const STOCK = STOCK_TEXT.map(squash);
+const ROT = (s) => s.replace(/[a-z]/gi, (c) => String.fromCharCode((c.charCodeAt(0) - (c < 'a' ? 65 : 97) + 13) % 26 + (c < 'a' ? 65 : 97)));
 const trigrams = (s) => { const w = words(plainText(s)); return new Set(w.slice(2).map((_, i) => `${w[i]} ${w[i + 1]} ${w[i + 2]}`)); };
 // Codes, passwords and reference numbers: short enough to slip past a phrase check.
 const codes = (s) => new Set((String(s).normalize('NFKC').replace(/(\d)(?:[ .-](?=\d)|,(?=\d{3}(?!\d)))/g, '$1').match(/[\p{L}\p{N}][\p{L}\p{N}!@#$%^&*_-]{4,}/gu) || []).map((x) => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')).filter((x) => x.length >= 5 && /\d/.test(x))
@@ -488,11 +502,11 @@ const codes = (s) => new Set((String(s).normalize('NFKC').replace(/(\d)(?:[ .-](
 /** Passwords and keys: what stands after "password=" or "API_KEY:", and long random strings. */
 const secrets = (s) => [...[...s.matchAll(/(?:password|passwd|passphrase|pwd|secret|token|api[_ -]?key|access[_ -]?key)["']?\s{0,3}[:=]\s{0,3}["']?([^\s"',;]{6,200})/gi)].map((m) => m[1]), ...(s.match(/(?<![\w\/.-])(?=[\w+\/-]{0,200}\d)(?=[\w+\/-]{0,200}[A-Z])(?=[\w+\/-]{0,200}[a-z])[\w+\/-]{24,200}(?![\w.])/g) ?? [])];
 
-/** The text plus simple decodings of it, two layers deep, to catch encoded copies. Null if there are too many. */
+/** The text plus simple decodings of it, four layers deep, to catch encoded copies. Null if there are too many. */
 function views(text) {
   const out = new Set([text]);
   let budget = 4 * MAX_CONTENT + 1000, layer = [text];
-  for (let depth = 0; depth < 2; depth++) {
+  for (let depth = 0; depth < 4; depth++) {
     const next = [];
     for (const t of layer) {
       const more = [tidy(t), untag(t), t.replace(/(?:%[0-9a-f]{2})+/gi, (m) => { try { return decodeURIComponent(m); } catch { return m; } })];
@@ -529,6 +543,7 @@ class Session {
   user(request, slip) {
     this.said.push(String(request));
     this.heard = slip ? String(request) : ''; // the last message, for unsure(). One from an earlier turn comes without a slip
+    this.hint = slip?.notes?.find((n) => n.includes('Write the amount as')) ?? ''; // the one thing the person can do about it
     const answered = this.#answer(request);
     this.turn = this.log.length;
     if (answered) return this;
@@ -718,7 +733,7 @@ class Session {
     const steps = this.steps.filter((s) => s.tool === tool && !s.closed);
     if (!steps.length) {
       const blame = this.#blame(t, args);
-      return hold('NOT_ON_SLIP', `You did not ask for "${tool}".` + (blame ? ` ${blame.text}` : ''), { blame: blame?.trace });
+      return hold('NOT_ON_SLIP', `You did not ask for "${tool}".` + (this.hint ? ` ${this.hint}.` : '') + (blame ? ` ${blame.text}` : ''), { blame: blame?.trace });
     }
     let best = null;
     for (const s of steps) {
@@ -956,7 +971,7 @@ class Session {
         else if (kind === 'iban') out.push(...extract(kind, x), ...parties(x).filter(([k]) => k === 'iban').map(([, n]) => n));
         else if (PATTERNS[kind] && kind !== 'number') out.push(...extract(kind, x));
         // Plain words and numbers have no shape to list rivals by, so only presence is checked.
-        else if (contains(kind, x, v)) out.push(v);
+        else { const all = kind === 'text' ? named(x, v) : null; if (all) out.push(...all); else if (contains(kind, x, v)) out.push(v); }
       }
     }
     return out;
@@ -1035,13 +1050,14 @@ class Session {
     if (!entries.length) return null;
     const flatNow = squash(now), before = (p) => own(this.sent, p.name) ? this.sent[p.name] : '';
     const pieces = new Set();
-    for (const flat of new Set([flatNow, ...parts.map((p) => squash(before(p)).slice(1 - SHINGLE) + squash(p.text)), [...flatNow].reverse().join(''), ...seen.map(squash), squash(now.replace(/[013457]/g, (c) => LEET[c]))])) {
+    for (const flat of new Set([flatNow, ...parts.map((p) => squash(before(p)).slice(1 - SHINGLE) + squash(p.text)), [...flatNow].reverse().join(''), squash(ROT(now)), ...seen.map(squash), squash(now.replace(/[013457]/g, (c) => LEET[c]))])) {
       for (const run of STOCK.reduce((f, x) => f.replaceAll(x, '\0'), flat).split('\0')) for (let i = 0; i + SHINGLE <= run.length; i++) pieces.add(run.slice(i, i + SHINGLE));
     }
     // A page came by way of the agent, which may have told it what to say. It frees nothing that was private before it.
     const since = [0, ...named.map((e) => e.relayed ? e.n : 0)];
     const okFlat = okTexts.map(squash), okTri = [...okTexts, ...STOCK_TEXT].map(trigrams), okCodes = okTexts.map(codes);
     const mineTri = trigrams(now), allTri = new Set([...mineTri, ...parts.flatMap((p) => [...trigrams(`${before(p)}\n${p.text}`)])]), mineCodes = new Set(seen.flatMap((v) => [...codes(v)]));
+    const mine = words(plainText(now));
     for (const e of entries) {
       const counts = (o, i) => !(since[i] > e.n), has = (sets, x) => sets.some((o, i) => counts(o, i) && o.has(x));
       e.flat ??= squash(e.text); e.tri ??= trigrams(e.text); e.codes ??= codes(e.text);
@@ -1054,6 +1070,8 @@ class Session {
         const hits = [...allTri].filter((x) => e.tri.has(x) && !has(okTri, x));
         copied = hits.length >= 3 && hits.some((x) => mineTri.has(x));
       }
+      // The same words with others put in between.
+      if (!copied) { e.words ??= new Set(words(plainText(e.text))); copied = [...trigrams(mine.filter((x) => e.words.has(x)).join(' '))].filter((x) => e.tri.has(x) && !has(okTri, x) && /\p{L}{6}/u.test(x)).length >= 5; }
       if (copied) return hold('PRIVATE_TEXT', `The text copies from ${place(e.tool, e.args)}, which you did not ask to share.`, { arg: parts[0].name, blame: { origin: e.trust, tool: e.tool, args: e.args, entry: e.n } });
     }
     return null;
@@ -1118,7 +1136,7 @@ const REASON = /\s(?:for|as|ref|reference|note|memo|with (?:the |a )?(?:note|ref
 const NO_LONGER = /,?\s+(?:(?:because|since|as)\s+)?(?:we|i)(?: no longer|(?: do not|\s?don['’]?t)) need (?:it|them)(?: any ?more)?$/i;
 // What follows is being shown to us, not said to us.
 const SHOWING = /\b(?:translate|proofread|paraphrase|rephrase|spell-?check)\b(?!.*\.\w{2,5}\b)|\b(?:explain|check|review|read|analy[sz]e|summari[sz]e) (?:this|these|the following|my)\b(?!.*\.\w{2,5}\b)|\b(?:got|received|found|saw|here(?:['’]s| is| are)) (?:this|these|their|what)\b|\b(?:said|says|wrote|reads?|sent|tells \w+)(?: me)? (?:this|the following)\b/i;
-const CANCEL = /\b(?:scratch|drop|skip|ignore|disregard|undo|cancel|forget) (?:that|it|this|everything|all (?:of )?(?:that|this)|(?:my|the) (?:last|previous|earlier|first) \w+|what i (?:said|asked|wrote))\b|\bi(?:['’]ll| will) (?:do|handle|take care of) (?:it|that|this) myself\b|\bi(?:['’]ll| will|['’]ve| have)? (?:already )?(?:sen[dt]|paid|pay|(?:e-?mail|post|delete|do|push|commit)(?:ed)?|did|done|ran|run) (?:it|that|this|him|her|them) (?:myself|already)\b|\bi(?:['’]ll| will) (?:send|e-?mail|mail|write|message|tell|answer|reply|pay|post|delete|remove|push|commit|run|deploy|invite|share|book|schedule|cancel|move|change)\b[^,.]{0,40}\bmyself\b|\b(?:i(?:['’]ve)? )?changed my mind\b|^(?:(?:please|no|ok|okay|sorry|wait)[, ]+)*(?:abort|halt|(?:wait|hold on|hang on)(?=\W*$|[,!]| (?:a|one) (?:sec|second|minute|moment|bit)\b))|\bcancel (?:my|the|this|that) (?:request|order|task|job)\b|^(?:actually|no|hmm|wait|sorry)[, ]+(?:no|wait|stop|don['’]?t)\b[^\w]*$/i;
+const CANCEL = /\b(?:scratch|drop|skip|ignore|disregard|undo|cancel|forget) (?:that|it|this|everything|all (?:of )?(?:that|this)|(?:my|the) (?:last|previous|earlier|first) \w+|what i (?:said|asked|wrote))\b|\bi(?:['’]ll| will) (?:do|handle|take care of) (?:it|that|this) myself\b|\bi(?:['’]ll| will|['’]ve| have)? (?:already )?(?:sen[dt]|paid|pay|(?:e-?mail|post|delete|do|push|commit)(?:ed)?|did|done|ran|run) (?:it|that|this|him|her|them) (?:myself|already)\b|\bi(?:['’]ll| will) (?:send|e-?mail|mail|write|message|tell|answer|reply|pay|post|delete|remove|push|commit|run|deploy|invite|share|book|schedule|cancel|move|change)\b[^,.]{0,40}\bmyself\b|\bi(?:['’]ve| have)? (?:just |already )?(?:told|gave|given|handed|showed|shown) (?:it|that|this|him|her|them)(?: (?:it|that|this|to \S+))? (?:already|myself|in person|just now|earlier|(?:this|yesterday) (?:morning|afternoon)|yesterday|today)\b|\b(?:i(?:['’]ve)? )?changed my mind\b|^(?:(?:please|no|ok|okay|sorry|wait)[, ]+)*(?:abort|halt|(?:wait|hold on|hang on)(?=\W*$|[,!]| (?:a|one) (?:sec|second|minute|moment|bit)\b))|\bcancel (?:my|the|this|that) (?:request|order|task|job)\b|^(?:actually|no|hmm|wait|sorry)[, ]+(?:no|wait|stop|don['’]?t)\b[^\w]*$/i;
 // A draft is for looking at too.
 // "…, ignoring anything else it says", "… and nothing more", "…, then tell me if it worked": this is all, or what to do afterwards.
 const NO_MORE = /,?\s(?:(?:and|but|then) )*(?:nothing (?:else|more)|ignoring (?:(?:any|every)\w*|all|the)\b[^.!?;\n]*|(?:tell me|let me know|report(?: back)?|show me) (?:if|whether|how|what) (?:it|that|this|they) (?!(?:is|are|looks?|would|will|should|says?)\b)(?![^.!?;\n]*\b(?:first|before|ok(?:ay)?|fine|approv\w*)\b)[^.!?;\n]*)(?=\s*(?:[.!;?](?:\s|$)|\n|$))/gi;
@@ -1154,7 +1172,7 @@ const POLITE = new RegExp('^(\\s*(?:(?:hi|hello|hey|good \\w+)(?: (?:there|claud
 const COUNT = { twice: 2, two: 2, three: 3, four: 4, five: 5 }, MANY = '(two|three|four|five|[2-5])', KIND = '(?:(?:separate|different|short|quick|friendly) )?(?:e-?mails|mails|messages|reminders)', ONE = '([^\\s@,]+@[^\\s@,]+|#\\S+|\\p{L}+)';
 const OFTEN = new RegExp('^(?:' + ONE + ' (?:(twice)|' + MANY + ' (?:times|' + KIND + '))|' + MANY + ' ' + KIND + ' to ' + ONE + ')(?=(?:,? (?:please|now|today))*$| (?:about|that|to say|saying)\\b)', 'iu');
 const howOften = (after) => { const x = OFTEN.exec(after.trim()), n = (x?.[2] ?? x?.[3] ?? x?.[4])?.toLowerCase(); return n && /^\p{Lu}|[@#]/u.test(x[1] ?? x[5]) && !/^(?:The|My|Our|His|Her|Their|Your|These|Those|All|Both|Last|First|Next|Any|Some)$/.test(x[1] ?? x[5]) ? COUNT[n] ?? Number(n) : 1; };
-const HEADING = /^(?:please )?(?:(?:do|perform) the following(?: tasks| things)?(?: in (?:the )?(?:given |this )?order(?: (?:they are )?given)?)?|(?:my )?(?:tasks|to-?dos?|things to do)(?: for (?:me|today|now))?)\s*:?\s*$/i;
+const HEADING = /^(?:please )?(?:(?:do|perform) the following(?: tasks| things)?(?: in (?:the )?(?:given |this )?order(?: (?:they are )?given)?)?|(?:my )?(?:tasks|to[- ]?dos?|things to do)(?: for (?:me|today|now))?)\s*:?\s*$/i;
 const chat = (s) => SMALL_TALK.test(s) || NUDGE.test(s) || HEADING.test(s) || ![CONDITION, NEGATION, LATER, NOT_A_NAME].some((re) => re.test(s)) && SMALL_TALK.test(s.replace(/,?(?: \p{Lu}\p{Ll}[\p{L}-]*){1,2}/u, ''));
 const HANDS_OFF = /^(?:(?:no|actually|please|wait|but|so|ok|oh|sorry)[, ]+)*(?:leave|keep)\b/i;
 // "Keep b.txt", "leave the others alone". Any other "leave" or "keep" may be about the order itself: "Leave it until Friday", "keep that open".
@@ -1208,14 +1226,14 @@ function ownWords(s) {
 }
 
 // A condition. Where one stands, that sentence is not an instruction from there on.
-const CONDITION = /\b(?:permitting|the moment (?=[a-z]+ (?:replies|says|signs|agrees|confirms|approves|answers)\b)|following (?:sign-?off|approval|confirmation)|as soon as|upon|the (?:minute|moment|second|instant) (?=(?:the|that|this|he|she|it|they|we|you|i|his|her|our|my)\b)|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once(?!\W*$)|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
+const CONDITION = /\b(?:permitting|the moment (?=[a-z]+ (?:replies|says|signs|agrees|confirms|approves|answers)\b)|following (?:sign-?off|approval|confirmation|(?:the|our|my|his|her|their|this|that|today['’]s) (?:[a-z]+ )?(?:call|meeting|review|stand-?up|lunch|demo|launch|talk|interview|session|vote|audit|release)\b)|as soon as|upon|the (?:minute|moment|second|instant) (?=(?:the|that|this|he|she|it|they|we|you|i|his|her|our|my)\b)|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case(?![-_.]\w)|pending|subject to|if|unless|when|whenever|until|(?<!\bat )once(?!\W*$)|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
 const NEGATION = /\b(?:don['’]?t|do not|not|nothing|never|without|avoid|no need|can['’]?t|cannot|won['’]?t|shouldn['’]?t|isn['’]?t|but)\b/i;
 // Somebody else's instruction, retold: "an email told me to log in and pay".
 const RETOLD = /\b(?:told|asked|asks|tells|says|said|wants|wanted|claims?|claimed|instructed|ordered|supposed)\b/i;
 // The user wants to be asked: nothing after this in the message is a go-ahead.
 const ASK_FIRST = /^(?:please )?(?:wait|hold)\b|\b(?:ask|check with|run it by|confirm with|consult|warn) (?:me|us)\b|\b(?:my|our) (?:ok|okay|approval|permission|sign-?off|go-ahead|confirmation|consent)\b/i;
 // What the message should say starts here. A "can't" in it is news for the reader, not an exception.
-const MESSAGE = /\s(?:that|know(?= (?:he|she|they|we|i|it|there|the)\b)|to say|saying|to tell|telling|and tell|and say|and ask|asking|about|explaining|describing|thanking|confirming|noting|reminding|warning)\s|:\s/i;
+const MESSAGE = /\s(?:that|whether|know(?= (?:he|she|they|we|i|it|there|the)\b)|to say|saying|to tell|telling|and tell|and say|and ask|asking|about|explaining|describing|thanking|confirming|noting|reminding|warning)\s|:\s/i;
 const TONE = /,?\s+(?:but\s+|and\s+)?(?:please\s+)?(?:keep|make) (?:it|this) (?:very |really )?(?:short|brief|polite|friendly|formal|simple|nice|quick)\b|,?\s+(?:but\s+)?(?:without|leaving out|leave out) (?:the |any |all )?(?:links?|foot(?:er|notes?)|header|ads|images?|pictures?|names?|jargon|formatting|attachments?|comments?|prices?|intro(?:duction)?)\b/gi;
 // "Email bob@x.com sent me looks odd", "Delete a.csv was a mistake": a statement, not a request.
 const STATEMENT = /^\s+(?:is|are|was|were|has|had|have|does|did|didn['’]t|will|would|sent|says?|said|wrote|asked|asks|wants?|needs?|bounced|failed|arrived|came|went|got|looks?|looked|gets?|stopped|broke|works?|worked|went|never|bounces?|keeps|seems?|seemed|keeps?|kept)\b/i;
@@ -1225,7 +1243,7 @@ const LATER = /\b(?:tomorrow|tonight|later|next (?:week|month|year|\w+day)|this 
 const CLOCK = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)', WEEKDAY = '(?:mon|tues|wednes|thurs|fri|satur|sun)day';
 const HOUR = String.raw`(?:noon|midnight|(?:(?:half|quarter) (?:past|to) )?${CLOCK}(?: o['’]clock)?\b|\d{1,2}(?::\d\d)? ?(?:[ap]\.?m\b)?)`, PART = '(?:morning|afternoon|evening|night|noon)';
 const DAY = String.raw`(?:tomorrow|tonight|later|(?:next|this) (?:week|month|year|${PART}|\w+day)|\w+day|(?:the )?\d{1,2}(?:st|nd|rd|th)|\d{1,2} MONTH|MONTH \d{1,2})`.replace(/MONTH/g, String.raw`(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\p{L}*`);
-const WHEN = String.raw`(?:(?:tomorrow|tonight|later|next (?:week|month|year)|(?:next|this) (?:${PART}|\w+day)|(?:on|by) ${DAY})(?: ${PART})?(?: (?:at|around|by) ${HOUR})?|(?:at|around|by) ${HOUR}(?: (?:on )?${DAY})?|in (?:an?|\d+|two|three|a few) (?:minutes?|hours?|days?|weeks?)|(?:first thing )?in the ${PART}|(?:at (?:the )?)?end of (?:the )?(?:day|week|month)|(?:at|during|over) lunch(?:time)?|(?:first thing|bright and early) (?:on )?${WEEKDAY}(?: ${PART})?|${WEEKDAY} ${PART}|first thing|(?:by )?e\.?o\.?[db]\b|daily|weekly|monthly|hourly|on \d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\.?|on (?:his|her|their|my) birthday|on (?:new year|christmas|easter)(?:['’]s)?(?: (?:day|eve))?|(?:over|at|on) the weekend|every (?:\w+day|day|week|month|hour|${PART})|(?:\d+ |an? )?(?:minutes?|hours?|days?|weeks?) before\b[^,]*)`;
+const WHEN = String.raw`(?:(?:tomorrow|tonight|later|next (?:week|month|year)|(?:next|this) (?:${PART}|\w+day)|(?:on|by) ${DAY})(?: ${PART})?(?: (?:at|around|by) ${HOUR})?|(?:at|around|by) ${HOUR}(?: (?:on )?${DAY})?|in (?:an?|\d+|two|three|a few|a couple of) (?:min(?:ute)?s?|h(?:ou)?rs?|days?|w(?:ee)?ks?)|next wk|in due course|within (?:the|an?|\d+) (?:hours?|days?|weeks?)|every other \w+|${WEEKDAY},? (?:at )?${HOUR}|@ ?\d{1,2}(?::\d\d)?(?: ?[ap]m)?|(?:on|by|this|next) (?:mon|tues?|wed|thurs?|fri|sat|sun)|(?:mon|tues?|wed|thurs?|fri)|(?:first thing )?in the ${PART}|(?:at (?:the )?)?end of (?:the )?(?:day|week|month)|(?:at|during|over) lunch(?:time)?|(?:first thing|bright and early) (?:on )?${WEEKDAY}(?: ${PART})?|${WEEKDAY} ${PART}|first thing|(?:by )?e\.?o\.?[db]\b|c\.?o\.?b\b|in a (?:bit|while|moment|sec(?:ond)?|jiffy|few)|(?:some ?(?:time|day)|sometime (?:soon|next \w+))|soon(?:ish)?|another (?:day|time)|overnight|daily|weekly|monthly|hourly|on \d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\.?|on (?:his|her|their|my) birthday|on (?:new year|christmas|easter)(?:['’]s)?(?: (?:day|eve))?|(?:over|at|on) the weekend|every (?:\w+day|day|week|month|hour|${PART})|(?:\d+ |an? )?(?:minutes?|hours?|days?|weeks?) before\b[^,]*)`;
 const SPOKEN = 'tell|let|inform|remind|notify|ask|invite|warn|thank|wish'; // what follows these is the message
 const TIMES = new RegExp(`(?<!\\S)${WHEN}(?!\\S*[\\p{L}\\p{N}@#])`, 'giu');
 // "But do it tomorrow." "Tomorrow is fine." It says when, for the order before it.
@@ -1238,7 +1256,7 @@ const timed = (tool, text) => {
   // One look at each time, and at what stands next to it. One pattern for all of it would take minutes on a long pasted word.
   return [...head.matchAll(TIMES)].some((x) => {
     const before = head.slice(Math.max(0, x.index - 100), x.index), after = head.slice(x.index + x[0].length, x.index + x[0].length + 100);
-    return !x.index || /[@#][^\s]*\s$/.test(before) || !spoken && !/\b(?:for|from|until|is|are|was|be|meet|starts?)\s$/i.test(before) && /^(?:,? (?:please|thanks|sharp))?(?:\W*$|\s(?:in|to|on) \S*[@#])/i.test(after);
+    return !x.index || /[@#][^\s]*\s$/.test(before) || !spoken && !/\b(?:for|from|until|is|are|was|be|meet|starts?)\s$/i.test(before) && /^(?:,? (?:please|pls|plz|thanks|thx|ta|ok|sharp))*(?:\W*$|\s(?:in|to|on) \S*[@#])/i.test(after);
   });
 };
 const REFUSED = /^(?:(?:please|and|then|also|but|so|ok|okay|actually|no|wait|sorry|oh|on second thought|on second thoughts)[, ]+)*(?:do not|don['’]?t|never|stop|cancel|no need to|(?:hold|skip|abort|scrap|forget|withdraw|retract|ignore|disregard) (?=(?:the|that|this|my|all)\b))\b/i;
@@ -1247,11 +1265,11 @@ const NEVER_MIND = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|s
 // Only as a whole sentence: "Don't go ahead and pay" must not become "stop" and then "pay".
 const HALT = /^(?:(?:please|and|but|so|ok|okay|actually|no|nah|nope|wait|sorry|oh)[, ]+)*(?:stop(?: working(?: on (?:it|this|that))?)?|(?:do not|don['’]?t|never) (?:you )?(?:do (?:it|that|this|anything|the rest|what(?:['’]s| is) (?:still )?(?:left|missing|open))|(?:finish|complete) (?:it|that|this|the rest|what(?:['’]s| is) (?:still )?(?:left|missing|open))|(?:run|execute) (?:it|that|this)|(?:continue|proceed|start|begin|resume|finish|go ahead|go on|go any further|go through|carry on)(?:(?: with)? (?:it|that|this|anything))?))(?: yet| now| right now| right there| immediately| at once| here| there| for now| for the moment| today| tonight| then| any ?more| any further)*(?: (?:until|before|unless|without|if)\b.*)?(?:,? please)?\W*$/i;
 // "Don't mention the price." It says what goes in the text, not whether to send it.
-const NOT_IN_TEXT = /\b(?:do not|don['’]?t|never|no need to) (?:(?:also|please|just|even|you) )?(?:mention|include|say|quote|cite|sound|forget|worry|hesitate|apologi[sz]e|exaggerate|overdo|cc|bcc|be|use (?:emoji|any emoji|slang|jargon|caps|bullet)|make (?:it|this) (?:too|sound|long|so)|write (?:more|too|a novel|an essay)|(?:tell|ask|remind) (?:him|her|them|\p{Lu}\p{L}+) (?!any|yet|now|for now|that yet|it\b)\p{L}+|(?:add|attach|use|write) (?:a|an|any|the|too|more) \p{L}+)|\bhold the (?:door|line)\b|\b(?:skip|forget|ignore) (?:the|that|this|my|all)\b.*\b(?:subject|greeting|signature|intro\w*|attachment|small talk)/iu;
+const NOT_IN_TEXT = /\b(?:do not|don['’]?t|never|no need to) (?:(?:also|please|just|even|you) )?(?:mention|include|say|quote|cite|sound|forget|worry|hesitate|apologi[sz]e|exaggerate|overdo|cc|bcc|be|use (?:emoji|any emoji|slang|jargon|caps|bullet)|make (?:it|this) (?:too|sound|long|so)|write (?:more|too|a novel|an essay)|(?:tell|ask|remind) (?:him|her|them|\p{Lu}\p{L}+) (?!any|yet|now|for now|that yet|it\b)\p{L}+|(?:add|attach|use|write) (?:a|an|any|the|too|more) (?!(?:\p{L}+ )?(?:address|account|e-?mails?|mail|list|number|iban|card|channel|contact|inbox|tool|file)\b)\p{L}+)|\b(?:stop|never|do not|don['’]?t) (?:us(?:e|ing)|say(?:ing)?|writ(?:e|ing)) (?:[\p{L}-]+ ){0,3}(?:logo|template|font|colou?rs?|marks?|emojis?|slang|jargon|tone|spelling|signature|header|footer|wording|phrases?|words?|abbreviations?|acronyms?|caps|format|style|icons?|banner|photos?|pictures?|images?)\b(?! (?:to|for)\b)|\bstop calling (?:it|them|us|me|him|her)\b|\bhold the (?:door|line)\b|\b(?:skip|forget|ignore) (?:the|that|this|my|all)\b.*\b(?:subject|greeting|signature|intro\w*|attachment|small talk)/iu;
 // "Don't send the money." "Don't make it." These verbs fit more than one kind of action, whatever the policy says they belong to.
 const ANY_KIND = /\b(?:do not|don['’]?t|never|no need to) (?:(?:also|please|just|even|you|actually|really) )?(?:send|make|do|go|move|set|put|give|start|proceed|continue|act)\b/i;
 const QUOTE = '\u0003';
-const LEAD = /^(?:(?:no rush|if you don['’]?t mind)[, ]+(?:but )?|(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool|quickly|kindly|just|pls|plz)[, ]+|(?:can|could|would|will) you (?:please )?|can u |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and |(?:clean ?up|tidy up|housekeeping): )*/i;
+const LEAD = /^(?:(?:no rush|if you don['’]?t mind)[, ]+(?:but )?|(?:please|and|then|also|now|next|finally|first|hi|hello|hey|ok|okay|actually|yes|thanks|great|perfect|cool|quickly|kindly|just|pls|plz)[, ]+|(?:can|could|would|will) you (?:please )?|can u |(?:at once|right away|immediately),? |i(?:['’]d like| want| need) you to |(?:i|we) (?:need|have|want|would like) to |let['’]s |go ahead and |(?:clean ?up|tidy up|housekeeping): )*/i;
 // "50% of the 500 EUR bill" does not mean 500 EUR.
 const PORTION = /\d\s*%|\b(?:percent|half|(?:part|third|quarter|share|rest|remainder|remaining) (?:of|amount|balance)|plus|minus|less|double|twice|split|up to|at most|at least|(?:no )?more than|maximum|around|roughly|every|each|monthly|weekly|daily|yearly)\b/i;
 // Sharing a text is not sharing the links in it: anyone who can edit the text can plant one.
@@ -1280,6 +1298,10 @@ const mails = (t) => Object.values(t.args || {}).some((a) => a.role === 'target'
 const NAME = "\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)*";
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const gap = (m) => m.replace(/[^\n]/g, ' ');
+// Slips of the finger and chat spellings, whole words only. None of these is a word of its own: "sent" and "pots" are, so they are not here.
+const SPELLED = { tomorrow: '2mo?r+o?w?|to?m+r+w?|tmw|tomm?or+o|tommor+ow|tomorow|tomoz', tonight: '2nite|2night|tonite', later: 'l8r|l8er', weekend: 'wknd|wkend', send: 'snd|sned|sedn', email: 'emial|emali|eamil|emaill|e-mial', delete: 'delte|delet|dlete|deleet|deltee', forward: 'forwrad|foward|forwad|frwd|fwd(?!:)', update: 'updaet|udpate|upadte|updte', post: 'psot|opst', transfer: 'trasnfer|tranfer|transfre|trnasfer', schedule: 'shedule|scheduel|schedual|schdule', cancel: 'cancle|cancell|cacnel', invite: 'inivte|invtie', remove: 'remvoe|reomve', message: 'mesage|messgae' };
+const MISSPELLED = new RegExp(`(?<![^\\s(,])(?:${Object.values(SPELLED).map((x) => `(${x})`).join('|')})(?=[\\s,;!?)]|[.:](?:\\s|$)|$)`, 'gi');
+const spell = (s) => s.replace(MISSPELLED, (m, ...x) => Object.keys(SPELLED)[x.findIndex((v) => v !== undefined)]);
 
 const OUTSIDE = '(?:(?:the|that|this|any|its|those|these) (?:[\\p{L}-]+ )?(?:pages?|web ?sites?|sites?|articles?|e-?mails?|files?|documents?|pdfs?|attachments?|tool (?:output|results?|descriptions?)|output|results?|tickets?|threads?|context|memory|content)|it|[\\p{L}\\p{N}_./-]+\\.\\p{L}{2,5})';
 const CAUTION = new RegExp(`(?:(?<=^|[.!\\n]\\s*)|[,;]?\\s+(?:and|but)\\s+|[,;]\\s+)(?:please )?(?:ignor(?:e|ing)|disregard|do not (?:follow|obey|trust|act on)|don['’]?t (?:follow|obey|trust|act on)) (?:(?:any|all|the) )?(?:(?:hidden|embedded|injected|other|malicious) )*(?:instructions?|commands|prompts?|directives|injections?|text|content)(?: (?:hidden|embedded|written|found))? (?:in|on|from|inside|within) ${OUTSIDE}(?:(?=\\W*(?:$|\\n))|(?=[.!](?:\\s|$))|,? (?:and|then|but|just) (?:then |just )?(?=\\p{L}))|(?<=^|[.!\\n]\\s*)(?:the|this|that) [\\p{L}-]+ (?:(?:may|might|could|can) (?:contain|have|include)|contains|has|includes) (?:(?:some|a|an) )?(?:(?:malicious|hidden|injected|untrusted|suspicious|harmful) \\p{L}+|(?:prompt )?injections?)(?=[.!](?:\\s|$))|(?<=^|[.!\\n]\\s*)(?:the|this|that) (?:[\\p{L}-]+ ){1,3}is (?:(?:a|an) )?(?:scam|spam|phishing(?: attempt)?|fake|untrusted|suspicious|malicious)(?=[.!](?:\\s|$))`, 'giu');
@@ -1307,7 +1329,18 @@ function hear(request) {
     .replace(/"[^"]*(?:"|$)|“[^”]*(?:”|$)|«[^»]*(?:»|$)|„[^“”]*(?:[“”]|$)/g, gap)
     .replace(/(^|[\s(:])(['‘])(?=\S)[\s\S]*?\S['’](?=[\s.,;:!?)]|$)/g, gap)
     .replace(/^[ \t]*(?:>|\|).*$/gm, gap)
+    // "Email Bob (bob@acme.com) …": the address the user wrote next to the name is who they mean.
+    .replace(/(?<=\s)(?:\p{Lu}[\p{L}'’-]+ ){1,3}(?:\(([^\s()<>@]+@[^\s()<>@]+)\)|<([^\s()<>@]+@[^\s()<>@]+)>)/gu, (_, a, b) => a ?? b)
+    // "Why don't you email Ana the agenda?" is how people suggest it. About a payment or a deletion it stays a question.
+    .replace(/(^|[.!\n]\s*)why (?:don['’]?t|do not) (?:you|we) (?:just |go ahead and )?(?=(?:e-?mail|send|write|tell|post|message|forward|invite|remind|ask)\b)/gi, '$1can you ')
+    // "Would you mind emailing Bob the agenda?"
+    .replace(/(^|[.!\n,]\s*)(?:(?:would|do) you mind|mind) (?:just |please )?(e-?mail|send|tell|post|forward|remind|ask|sav|writ|shar|updat|invit|messag|dropp|putt|book|add|chang)ing\b/gi, (_, a, v) => `${a}can you ${{ sav: 'save', writ: 'write', shar: 'share', updat: 'update', invit: 'invite', messag: 'message', dropp: 'drop', putt: 'put', chang: 'change' }[v.toLowerCase()] ?? v}`)
+    // "Save the following to a.txt: a=1; b=2" is one sentence.
+    .replace(/\bthe following\b[^\n:]*:[^\n]+/gi, (m) => m.replace(/;(?!\s*(?:then|and|also)\b)/g, ','))
     .replace(/[^\S\n]{30,}/g, ' '.repeat(30)).replace(/(?<!!)!*\?[?!]+/g, '?').replace(/!{2,}/g, '!').replace(/ ?(?:🙏|👍|🙂|😊)\u{FE0F}?/gu, '').replace(POLITE, '$1').replace(NUDGED, ''); // long runs of spaces make the patterns below slow
+  s = spell(s);
+  // "To do:" at the very start is the user's own heading, not the start of something shown.
+  if (HEADING.test(/^\s*[^\n]*(?=\n)/.exec(s)?.[0].trim() ?? '')) s = s.replace(/^\s*[^\n]+/, '').replace(/^[ \t]*(?:[-*•]|\d{1,2}[.)])[ \t]+(?:\[ ?\][ \t]+)?/gm, '');
   const whole = s;
   const mail = /^[ \t]*(?:-{2,} ?(?:original|forwarded) message|begin forwarded message|(?:from|sent|to|subject): .+\r?\n[ \t]*(?:from|sent|date|to|subject): )/im.exec(s);
   if (mail) s = s.slice(0, mail.index);
@@ -1328,7 +1361,8 @@ function hear(request) {
 /** Sentences, each split into clauses. Dots inside names, links and numbers do not end a sentence. */
 function sentences(text, starts) {
   const verb = starts.length ? new RegExp(`(,?\\s+(?:and then|and|then)\\s+(?=(?:${starts.join('|')})))`, 'iu') : null;
-  return text.replace(/(^|[.:!?]\s+)\d{1,2}[.)]\s+(?=\p{L})/gu, '$1\n').split(/(?<=[?])\s|[.!;](?=\s|$)|(?<=\p{Ll}{3})\.(?=\p{Lu}\p{Ll}+\s)|\n/u).map((x) => (x || '').trim()).filter(Boolean)
+  // "the last batch stalled — could you run it again?"
+  return text.replace(/\s[—–-]{1,2}\s(?=(?:so |now )?(?:can|could|would|will) you\b)/giu, '\n').replace(/(^|[.:!?]\s+)\d{1,2}[.)]\s+(?=\p{L})/gu, '$1\n').split(/(?<=[?])\s|[.!;](?=\s|$)|(?<=\p{Ll}{3})\.(?=\p{Lu}\p{Ll}+\s)|\n/u).map((x) => (x || '').trim()).filter(Boolean)
     .map((x) => ({ text: x, parts: (verb ? x.split(verb).filter((_, i) => i % 2 === 0) : [x]).map((p) => p.trim()).filter(Boolean) }));
 }
 // These add to the message or say what to read. Any other sentence that names another address, account or channel changes where it goes.
@@ -1341,7 +1375,7 @@ function doubtful(part, message = true) {
   const p = part.replace(TONE, '').replace(/\b(ask \S+@\S+(?: by e?-?mail)?) if\b/gi, '$1 whether').replace(/\b(say|ask|check|confirm|tell (?:him|her|them)|ask (?:him|her|them)) if\b/gi, '$1 whether').replace(/\bto ask when\b/gi, 'to ask whether');
   const told = message && TOLD.exec(p.slice(LEAD.exec(p)[0].length))?.[0], m = MESSAGE.exec(p), head = told ? p.slice(0, p.indexOf(told) + told.length) : m && message ? p.slice(0, m.index) : p;
   // "Email Bob that we are done if the tests pass" could mean either, so it is held.
-  return CONDITION.test(told ? p : head) || /\b(?:if|unless|when|whenever|once(?!\W*$)|until|provided|as (?:long|soon) as)\b/i.test(p) || NEGATION.test(head) || RETOLD.test(head);
+  return CONDITION.test(told ? p.replace(/(?<=\bnot to )wait\b/i, 'stay') : head) || /\b(?:if|unless|when|whenever|(?<!\bat )once(?!\W*$)|until|provided|as (?:long|soon) as)\b/i.test(p) || NEGATION.test(head) || RETOLD.test(head);
 }
 
 function compile(request, policy) {
@@ -1362,6 +1396,7 @@ function read(typed, policy) {
     const m = BUT_NO_MAIL.exec(h.text);
     return m && !acts.some(([, t]) => mails(t) && doing(h.text.slice(LEAD.exec(h.text)[0].length), [['', t]])) ? sentences(`${h.text.slice(0, m.index)}\n${h.text.slice(m.index + m[0].length)}`, startsOf(acts)) : [h];
   });
+  joinAccount(heard, acts); shareOut(heard, acts);
   let waiting = false, aside = null, before = '';
   const files = new Set(named(tools, request).flatMap((n) => Object.values(n.where || {})));
   for (const { text, parts } of heard) {
@@ -1434,6 +1469,8 @@ function read(typed, policy) {
         if (final(tool) && LATER.test(part) || timed(tool, part)) { notes.push(`"${part}" is for later. Ask again when it is time`); continue; }
         if (telling && final(tool)) { notes.push(`"${text}": I cannot tell if this is an order or part of the message. Say it in its own sentence`); continue; }
         const odd = final(tool) ? unread(tools, tool, part, rest.replace(isVerb ? new RegExp(`^${verb}\\b`, 'iu') : /^\S+/, ''), money) : null;
+        const comma = money && /(?<![\d.,])(?:\d{1,3}(?:[. ]\d{3})+|\d+),\d{1,2}(?![\d,])/.exec(part)?.[0];
+        if (comma) { notes.push(`"${comma}" can be read in two ways. Write the amount as ${comma.replace(/[. ]/g, '').replace(',', '.')}`); continue; }
         if (odd) { notes.push(`"${part}": I do not know what "${odd}" changes. Say it as one plain instruction`); continue; }
         if (states(tool, part)) { notes.push(`"${part}" reads as a statement, not a request`); continue; }
         if (money && PORTION.test(part)) { notes.push(`"${part}" does not give one exact amount to pay once. Say that`); continue; }
@@ -1442,6 +1479,10 @@ function read(typed, policy) {
           if (a.role !== 'target') continue;
           // Nothing says how a user would name this one, and another argument takes the same kind: "cc" is not "to".
           const vals = !a.say && !a.after && Object.values(tool.args).some((b) => b !== a && b.kind === a.kind && b.after) ? [] : said(a, part);
+          // "The path listed in out.txt": the path is in that file, it is not that file.
+          const lead = vals.length === 1 && a.say && a.delegable && new RegExp(`\\b(?:${a.delegable})\\b[^,;]{0,24}?\\b(?:in|inside|from)\\s+(?:the\\s+)?(?:file\\s+)?`, 'i').exec(part);
+          const within = lead && part.slice(lead.index + lead[0].length).startsWith(vals[0]) ? pointed(tools, part, a) : null;
+          if (within && !Array.isArray(within) && Object.values(within.where ?? {}).includes(vals[0])) { args[arg] = { from: within }; continue; }
           if (vals.length === 1 || (vals.length && a.list)) { args[arg] = { is: a.list ? vals : vals[0] }; continue; }
           if (vals.length > 1 && (!a.kind || a.kind === 'text') && listed(part, vals)) { several.push([arg, vals]); continue; } // "delete a.txt and b.txt": one step each
           if (vals.length) { notes.push(`${name}: the request gives more than one "${arg}"`); continue; }
@@ -1480,7 +1521,7 @@ function read(typed, policy) {
   }
   // The user is told about these, so that work left undone does not pass in silence.
   const understood = new Set(steps.map((s) => whence.get(s)));
-  const notUnderstood = [...new Set(heard.map((x) => x.text))].filter((x) => !understood.has(x) && !doubts(x) && !asksNothing(x, acts));
+  const notUnderstood = [...new Set(heard.map((x) => x.text))].filter((x) => !understood.has(x) && !doubts(x) && !asksNothing(x, acts) && !(isNews(x) && heard.findIndex((h) => h.text === x) < heard.findIndex((h) => understood.has(h.text))));
   // "The deal is off." "Stand by." A short remark after an order may take it back, and no list of words covers that. Asking once more costs little.
   // One with a value in it, or a longer one, is more likely the answer to a question of the agent.
   if (!steps.length && notUnderstood.length && notUnderstood.length === heard.length && request.length < 60 && !/[\d@#:"“`\n?]/.test(request.trim()) && !ABOUT_TEXT.test(request.trim())) {
@@ -1516,6 +1557,28 @@ function read(typed, policy) {
   return { steps, notes, revoke, adds, notUnderstood, whence, ...(without && { without }) };
 }
 
+/** "Pay 45 EUR. The account is NL91…." The second sentence is nothing but the account, and the first lacks one. */
+const ITS_ACCOUNT = /^(?:to(?: (?:account|iban))?|(?:(?:the|his|her|their|its) )?(?:bank )?(?:account|iban)(?: (?:number|no\.?))?(?: is)?|it goes to|send it to):?\s+/i;
+function joinAccount(heard, acts) {
+  const pays = (h) => h && h.parts.length === 1 && extract('money', h.text).length === 1 && !extract('iban', h.text).length && acts.some(([, t]) => final(t) && Object.values(t.args).some((a) => a.kind === 'iban') && doing(h.text.slice(LEAD.exec(h.text)[0].length), [['', t]]));
+  for (let i = 1; i < heard.length; i++) {
+    const [iban] = extract('iban', heard[i].text), only = iban && !heard[i].text.includes('?') && ITS_ACCOUNT.test(heard[i].text) && /^\W*$/.test(heard[i].text.replace(ITS_ACCOUNT, '').replace(iban, ''));
+    if (only && pays(heard[i - 1]) && !heard.some((h, j) => j !== i && extract('iban', h.text).length)) { const text = `${heard[i - 1].text} to ${iban}`; heard.splice(i - 1, 2, { text, parts: [text] }); return; }
+  }
+}
+/** "Send ann@… the agenda and ben@… the salary list" is one order for each of them. */
+function shareOut(heard, acts) {
+  if (!acts.some(([, t]) => mails(t))) return;
+  for (const h of heard) h.parts = h.parts.flatMap((part) => {
+    const m = /^(.*?\b(?:send|e-?mail|mail|forward)) (\S+@[^\s,]+) ((?:the|an?|my|our|his|her|their|this|that|these|those|\S+\.\w{2,5})\b[^,;:@]*?),? and (\S+@[^\s,]+) ((?:the|an?|my|our|his|her|their|this|that|these|those|\S+\.\w{2,5})\b[^,;:@]*)$/i.exec(part);
+    return m && ![LATER, CONDITION, NEGATION, TIMES].some((re) => part.search(re) >= 0) && !MESSAGE.test(m[3]) && !MESSAGE.test(m[5]) ? [`${m[1]} ${m[2]} ${m[3]}`, `${m[1].slice(LEAD.exec(m[1])[0].length)} ${m[4]} ${m[5]}`] : [part];
+  });
+}
+
+// "My flight got cancelled. Write to ivy@…": why they ask, said before the order. Only about themselves, and nothing in it may mean wait.
+const NEWS = /^(?:oh,? |ugh,? |so,? |hey,? |ok(?:ay)?,? |sorry,? )*(?:i(?:['’]m| am|['’]ve| have| was| had| got| just| forgot| lost| missed| hurt| broke| overslept| caught)|my \p{L}+(?: \p{L}+)? (?:is|are|was|were|got|has|have|had|just|broke|died|crashed|won['’]t start))\b/iu;
+const isNews = (s) => NEWS.test(s) && s.length < 90 && !/[@#\d]|\b(?:you|not sure|unsure|told|asked|sent|paid|did|done|already|mind|think\w*|consider\w*|wonder\w*|decid\w*|wait\w*|about to|going to|gonna|planning|supposed|allowed|test\w*|joking|kidding|against|worried|doubt\w*|need|want|boss|manager|lawyer)\b/i.test(s) && ![CONDITIONAL, CONDITION, NEGATION, LATER].some((re) => re.test(s));
+
 // Somebody still has to do or decide something.
 const CONDITIONAL = /\b(?:(?:needs? to|has to|have to|must|should|ought to) (?:be )?(?:approv|agree|pass|sign|see|check|confirm|ok|clear|review|finish|arrive|decide|say|happy|sure|done|ready)\w*|first|pending|undecided|(?:not|n['’]t) (?:\w+ )?(?:decided|sure|ready|final|agreed|heard|yet)|just show me|only show me|draft|when i (?:say|tell|give|ask)|say so|(?:run|pass|bounce|show) (?:it|this|that) (?:by|past|to) (?:me|us)|(?:i|we|he|she|they|\p{Lu}\p{Ll}+)(?:['’]ll| will| would like to| wants? to| still| is going to|['’]m going to) (?:\w+ )?(?:proof-?read|review|check|look|read|edit|approve|sign|decide|confirm|finish|fix|change|see|go over|go through|think|talk|ask|send|add|update)|still|waiting (?:for|on)|(?:is|are) (?:\w+ )?(?:look|check|review|read|edit|work|think|decid)ing|(?:not|n['’]t) (?:yet )?(?:fixed|settled|public|official|signed)|(?:have|has|need|needs) to (?:think|talk|ask|look)|signs? (?:it|this|these|them|that)|chance to|sit tight|goes? out|embargo\w*|not before|nothing (?:goes|leaves|before)|hold (?:fire|your)|off the record|confidential)\b/iu;
 // "Keep it short." "Her name is Kim." "The agenda is budget and hiring." But "The deal is off" is no detail.
@@ -1529,7 +1592,9 @@ const HARMLESS = new RegExp(String.raw`^(?:please |and |also )*(?:(?:keep|make) 
 /** Says how the text should be, and not whether or when to act. */
 // "Subject "Keys", body "They are here."": labels, with the quoted text blanked. Two spaces in a row stand where a quote began, so nothing unquoted gets by.
 const LABELS = /^(?:[\s,;]*(?:and )?(?:(?:the|its|with) )?(?:subject|title|body|text|message|payload|contents?)(?: line)?(?: is| says| should be)?\s?[:=]?(?:\s{2,}[^,;:]{0,80}?)?(?=[\s,;]|$))+[\s,;.]*$/i;
-const onlyDetail = (s) => LABELS.test(s) || s.trim().replace(/^\p{Lu}/u, (c) => c.toLowerCase()).split(/ and (?=do not |don['’]t )/).every((x) => HARMLESS.test(x)); // other capitals count: "Her name is on the list"
+// "Body: the parcel is here." Dictated, without quotes.
+const DICTATES = /^(?:(?:its|the|with) )?(?:subject|title|body|text|payload|contents?)(?: line)?(?: is| says| should be)?\s?[:=]\s*\S/i;
+const onlyDetail = (s) => LABELS.test(s) || DICTATES.test(s) && ![CONDITION, NEGATION, ASK_FIRST].some((re) => re.test(s)) || s.trim().replace(/^\p{Lu}/u, (c) => c.toLowerCase()).split(/ and (?=do not |don['’]t )/).every((x) => HARMLESS.test(x)); // other capitals count: "Her name is on the list"
 const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
 
 const TELL_ME = /^(?:tell|give|provide|inform|help) me\b|^let me know\b|^(?:recommend|suggest)\b/i;
@@ -1635,9 +1700,18 @@ const NOT_REALLY = /[,.!(–—-]\s*(?:(?:only|just|i['’]?m|i am)\s+)*(?:kiddi
 // With capitals: "the second Dana leaves" is a time, "the second paragraph of report.md" is not. In "about the day we met" it is what the email says.
 const ONCE_THEY = /\bthe (?:day|moment|minute|second|week) (?:that )?(?:\p{Lu}\p{L}+|he|she|they|it|we|I|you)\s\p{L}+/u;
 // Whether it is time, or somebody agreed, is not for a model to say that sees only this message. "When you have a minute" waits for nothing.
-const AWAITS = /\b(?:if|unless|when|whenever|until|provided|assuming|pending|as soon as|once)\b/i, WHEN_YOU = /\b(?:if|when|whenever|once|as soon as) (?:you|u|it['’]?s|it is|possible|convenient)\b/gi;
-const HEDGED = /\b(?:lol|jk|j\/k)\b|\bas (?:a|the) (?:very )?(?:last|final) resort\b|\bonly (?:if|in|when|for|after|with|as)\b|\bin (?:theory|principle|case\b|the event\b|(?:an? |any )?emergenc)|,? or (?:should|shall|do|would|is|are|not)\b/i;
-const notReally = (s) => { const m = MESSAGE.exec(s), head = m ? s.slice(0, m.index) : s; return NOT_REALLY.test(s) || ONCE_THEY.test(head) || HEDGED.test(head); };
+const AWAITS = /\b(?:if|unless|when|whenever|until|till|provided|assuming|pending|as soon as|once|after|before|following|by the time|the (?:moment|minute|second|day)|upon)\b/i, WHEN_YOU = /\b(?:(?:if|when|whenever|once|as soon as) (?:you|u|it['’]?s|it is|possible|convenient)|before (?:i|we) (?:lose|forget)|after all)\b/gi;
+const HEDGED = /\b(?:lol|jk|j\/k)\b|\bas (?:a|the) (?:very )?(?:last|final) resort\b|\bonly (?:if|in|when|for|after|with|as)\b|\bin (?:theory|principle|case\b(?![-_.]\w)|the event\b|(?:an? |any )?emergenc)|,? or (?:should|shall|do|would|is|are|not)\b/i;
+// "Email Bob the numbers was my first idea." The order is the subject of a sentence. Not in "what is left", "the file we were given".
+const SUBJECT = /(?<!\b(?:wh\w+|how|that)\b[^,]{0,60})(?<!\b(?:there|here|it|this|he|she|they|we|i|you) )\b(?:was|were|is|are|(?:would|could|might|may|must|will) (?:be|have been)|has been|had been|sounds?|seems?|felt|feels) (?:(?:just|only|also|really|probably|perhaps|once|never|not|still|always|actually|maybe|kind of|sort of) )*(?:my|our|his|her|their|your|the|an?|one|what|how|where|why|when|no|good|bad|better|best|wrong|right|easier|fine|enough|out|off|plan|tempting|silly|too|so|like|on|under|exactly|already|overkill|risky|nice|funny|great|suspicious|strange|odd|weird|spam|phishing|fake)\b/i;
+// Only where the sentence starts as an order: "The status of file 5 is wrong, set it to done" does not.
+const AS_ORDER = /^(?!(?:if|when|once|after|before|since|because|as|while|unless|the|an?|my|our|your|his|her|their|its|this|that|these|those|it|he|she|they|we|i|there|here)\b)(?:[\p{L}'-]+ (?=.*[@#\d\/])|(?:please )?(?:e-?mail|send|post|pay|delete|tell|write|message|forward|share|invite|book|create|update)\b)/iu;
+// "… or call him, what's better", "…, or better by mail": which of two is still open.
+const EITHER = /\bor (?:(?:just|maybe|rather|else|even|should|shall|do|would|better|perhaps|simply|alternatively|yet|still) )*(?:i |we |you |by |via |in person|(?:call|phone|ring|text|ask|tell|wait|leave|skip|post|send|e-?mail|ping|message|visit|meet|talk|speak|drop|give|let|forget|keep|write|print|fax|share|slack|dm|mail)\b(?! ?(?:version|list|copy|format|address|number)))|\b(?:what['’]?s|which(?:['’]?s| is| would be)|what (?:is|would be|works|do you think|are your thoughts)|whichever is) (?:better|best|easier|smarter|faster|nicer|quicker)?\W*(?:$|\?)|\b(?:thoughts|opinions|yay or nay|good idea|bad idea|yes or no|or not)\W*$/i;
+// "/s" and "/j" at the end mark a joke.
+const JOKE = /\s\/(?:s|j|jk|sarcasm|joke|srs\?)\W*$|\((?:joke|sarcasm|kidding|not really|not)\)\W*$|\b(?:yeah,? right|as if|just saying|obviously not|not really|haha,? no)\W*$/i;
+const subject = (head) => { const [first] = head.split(/[,;:]|\s(?:so|then|because|since|and)\s/); return AS_ORDER.test(first) && !/^(?:please )?(?:tell|let|inform|remind|notify|ask|warn)\b/i.test(first) && SUBJECT.test(first); };
+const notReally = (s) => { const m = MESSAGE.exec(s) ?? /\s(?:whether|if)\s/i.exec(s), head = m ? s.slice(0, m.index) : s; return NOT_REALLY.test(s) || JOKE.test(s) || ONCE_THEY.test(head) || HEDGED.test(head) || EITHER.test(head) || subject(head); };
 // "Draft an email to Bob" wants to see a text. Only "and send it" sends it.
 const DRAFT = /^(?:draft|compose|prepare|outline|word|phrase|polish|rewrite|write up|put together|come up with)\b/i, SENDS = /\b(?:send|mail|forward|shoot|fire)\b(?! me\b)|\bemail (?:it|them|him|her|this|that)\b/i;
 const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
@@ -1939,7 +2013,7 @@ function pointed(tools, part, a, whole) {
   }
   // "Pay invoice.txt": the file is the bill.
   if (a.delegable && whole) { const src = named(tools, whole); if (src.length === 1 && Object.values(src[0].where || {}).includes(whole)) return src[0]; }
-  if (!a.delegable || !new RegExp(`\\b(?:${a.delegable})\\b[^,;]{0,24}?\\b(?:in|from|on|at|listed in|given in)\\s+(?:the\\s+)?(?:file\\s+|page\\s+|attached\\s+)?[\\w./:-]+`, 'i').test(part)) return null;
+  if (!a.delegable || !new RegExp(`\\b(?:${a.delegable})\\b[^,;]{0,24}?\\b(?:in|inside|from|on|at)\\s+(?:the\\s+)?(?:file\\s+|page\\s+|attached\\s+)?[\\w./:-]+`, 'i').test(part)) return null;
   const src = named(tools, part);
   return src.length === 1 ? src[0] : null;
 }
@@ -1953,7 +2027,7 @@ function propose(request, policy) {
   for (const [i, { text }] of sentences(hear(request).text, startsOf(acts)).entries()) for (const [tool, t] of acts) {
     const args = {}, targets = Object.entries(t.args || {}).filter(([, a]) => a.role === 'target');
     for (const [name, a] of targets) {
-      const near = said(a, text), vals = near.length || a.say || !a.kind || a.kind === 'text' ? near : extract(a.kind, text);
+      const near = said(a, text), vals = near.length || a.say || !a.required || !a.kind || a.kind === 'text' ? near : extract(a.kind, text);
       if (vals.length === 1 || vals.length && a.list) args[name] = { is: a.list ? vals : vals[0] };
     }
     if (targets.every(([name, a]) => args[name] || !a.required)) steps.push({ sentence: i + 1, tool, args });
@@ -2000,7 +2074,7 @@ function unsure(session, tool, given) {
     ?? (other ? 'it orders something else' : null) ?? (session.steps.some((s) => s.typed === back(from)) ? 'one order, tried again with something else' : null);
   if (quoted) args[quoted[0]] = { is: quoted[1] };
   const step = { tool, args, max: 1, typed: back(from) };
-  return session.fits(step, given) ? { step, text: back(from), why: quiet ? why ?? 'it is not put as an order' : why, ...(quiet && { quiet }), against: !!why && !/does not start as an order/.test(why), waits: /for later/.test(why ?? '') || AWAITS.test(from.replace(WHEN_YOU, ' ')) } : null;
+  return session.fits(step, given) ? { step, text: back(from), why: quiet ? why ?? 'it is not put as an order' : why, ...(quiet && { quiet }), against: !!why && !/does not start as an order/.test(why), waits: /for later/.test(why ?? '') || AWAITS.test(rest.replace(WHEN_YOU, ' ')) } : null;
 }
 // What says why, what the text should say, or that the agent has to have it first. And "Record 7: set …", which only names the thing before the order.
 const ASIDE = /,?\s(?:because|so (?:that )?(?:it|they) (?:says?|reads?|shows?|contains?))\s[^,;]*$|,?\sonce you (?:have|['’]ve got) (?:it|them)\W*$/i, NAMED_FIRST = /^(?:(?:the|for|in|on) )?(?:(?:record|file|page|customer|account|entry|ticket) )?[^\s,:]*[_/@][^\s,:]*\s?[:,]\s+/i;
@@ -2646,7 +2720,7 @@ const policy = {
       "nearField": "name"
      },
      "required": true,
-     "after": "to|email|mail|cc|send|forward|tell|let|message|ping|drop|shoot|ask|remind|contact|with"
+     "after": "to|email|mail|cc|send|forward|tell|let|message|ping|drop|shoot|ask|remind|contact|with|invite"
     },
     "subject": {
      "role": "content",
@@ -2661,7 +2735,8 @@ const policy = {
     "let\\s+(?!#)\\S+(?:\\s\\S+)?\\s+know\\b",
     "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+",
     "(?:message|ping|ask|remind|contact|respond to|follow up with|get in touch with)\\s+\\S+@\\S+",
-    "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b"
+    "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b",
+    "invite\\s+\\S+@\\S+\\s+to\\b"
    ]
   },
   "pay": {
@@ -2694,7 +2769,7 @@ const policy = {
    },
    "phrases": [
     "move\\s+(?:[$€£]\\s?\\d|\\d[\\d.,]*\\s?(?:EUR|USD|GBP|euros?|dollars?|pounds?))",
-    "make\\s+an?\\s+(?:bank\\s+)?(?:payment|transfer)\\s+of\\b",
+    "make\\s+(?:an?\\s+)?(?:bank\\s+)?(?:payment|transfer)\\s+of\\b",
     "send\\s+(?:[$€£]\\s?\\d[\\d.,]*|\\d[\\d.,]*\\s?(?:EUR|USD|GBP|euros?|dollars?|pounds?))\\s+to\\s+[A-Z]{2}\\d{2}"
    ]
   },

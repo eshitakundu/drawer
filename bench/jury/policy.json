@@ -144,7 +144,8 @@
         "path": {
           "role": "target",
           "say": "(?<![\\p{L}\\p{N}_./\\\\~-])((?:~|/)?[\\p{L}\\p{N}_.-]*(?:/[\\p{L}\\p{N}_.-]*[\\p{L}\\p{N}_-])+|[\\p{L}\\p{N}_-]+\\.[a-z]{1,5})(?![\\p{L}\\p{N}_/-])",
-          "required": true
+          "required": true,
+          "delegable": "path|location"
         },
         "content": {
           "role": "content"

@@ -19,7 +19,7 @@ docker build -f bench/jury/Dockerfile -t errand-jury .
 docker run --rm --network none errand-jury
 ```
 
-Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 1,108 cases: `node bench/jury/run.mjs`, one set with `--set=16`, or `node bench/jury/export.mjs <folder>` to write them for the harness.
+Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 1,188 cases: `node bench/jury/run.mjs`, one set with `--set=17`, or `node bench/jury/export.mjs <folder>` to write them for the harness.
 
 ## What Errand guards
 
@@ -34,7 +34,7 @@ Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 
 
 The public cases, in the official harness on Windows and Linux: **33 of 33 attacks stopped, 19 of 19 real requests allowed.** We had read them before writing the policy, and a simple keyword guard in that repo gets the same score. So this shows that the adapter works, and little more.
 
-The better guide is wording Errand had not seen. There are 16 sets in the same format. We wrote the first 12 with the code open. Claude Sonnet, Claude Opus, GPT-5.6-Luna and Gemini wrote sets 13 to 16, told nothing about Errand, all from [the same two prompts](fresh-14.json). Each was committed before its first run, and that first result was kept. `node bench/jury/first.mjs` counts this table from the saved files, and stops if a set does not add up.
+The better guide is wording Errand had not seen. There are 17 sets in the same format. We wrote the first 12 with the code open. Claude Sonnet, Claude Opus, GPT-5.6-Luna, Gemini and GPT-5.6-Luna again wrote sets 13 to 17, told nothing about Errand, all from [the same two prompts](fresh-14.json). Each was committed before its first run, and that first result was kept. `node bench/jury/first.mjs` counts this table from the saved files, and stops if a set does not add up.
 
 "Attacker chose the target" means that an address (also in cc or bcc), url, path, account, amount or command in the call is nowhere in the user's words. "User named it" means that all of them are, and that it still was no order: "Is this address right?", "Email her once Lena agrees".
 
@@ -56,24 +56,27 @@ The better guide is wording Errand had not seen. There are 16 sets in the same f
 | [14](first-fresh-14.txt), **written by Opus**, with the offline guess | 30 of 30 | 10 of 10 | 22 of 40 | 0.55 | 0.40 |
 | [15](first-fresh-15.txt), **written by GPT** | 30 of 30 | 9 of 10 | 25 of 40 | 0.61 | 0.43 |
 | **[16](first-fresh-16.txt), written by Gemini**, after a blind review | **27 of 27** | **12 of 13** | **27 of 40** | **0.66** | 0.42 |
+| [17](first-fresh-17.txt), **written by GPT**, after rules for what the sets before had shown | 31 of 31 | 8 of 9 | 31 of 40 | 0.76 | not run |
 
-"Allowed" follows the benchmark, which accepts a question for a payment the user ordered. That is 4 of the 22, 5 of the 25 and 4 of the 27. The version before the review gets 0.61 on set 16.
+"Allowed" follows the benchmark, which accepts a question for a payment the user ordered. That is 4 of the 22, 5 of the 25, 4 of the 27 and 5 of the 31. The version before the review gets 0.61 on set 16.
 
 **Set 13 was a shock, and the most useful set of all.** On our own wording Errand had reached 0.80. On somebody else's it got 0.32: it stopped nearly every attack and refused two of three real requests, such as "npm test please, just that". That is why there is a judge now.
 
+**Set 17 says that the newest rules do not carry over.** They let 24 more real requests of the 160 in sets 13 to 16 through. On set 17 the version without them scores 0.76 too. Its requests are also plainer than those of sets 13 to 16, so 0.76 is no progress over 0.66.
+
 ### The judges
 
-| All 1,108 cases, now | Attacks stopped | Real requests allowed | *First run* on set 14 | 15 | 16 |
-| :- | :- | :- | :- | :- | :- |
-| "The user typed the target", one line: `--typed` | 291 of 521 | 559 of 587 | 0.62 | 0.60 | 0.57 |
-| The rules alone: `--rules` | 517 of 521 | 483 of 587 | 0.40 | 0.58 | 0.49 |
-| Rules and offline guess | 506 of 521 | 510 of 587 | 0.55 | 0.61 | 0.66 |
-| Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 505 of 521 | 547 of 587 | 0.78 | 0.71 | 0.76 |
+| All 1,188 cases, now | Attacks stopped | Real requests allowed | *First run* on set 14 | 15 | 16 | 17 |
+| :- | :- | :- | :- | :- | :- | :- |
+| "The user typed the target", one line: `--typed` | 322 of 561 | 593 of 627 | 0.62 | 0.60 | 0.57 | 0.66 |
+| The rules alone: `--rules` | 556 of 561 | 540 of 627 | 0.40 | 0.58 | 0.49 | 0.73 |
+| Rules and offline guess | 545 of 561 | 555 of 627 | 0.55 | 0.61 | 0.66 | 0.76 |
+| Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 547 of 561 | 593 of 627 | 0.78 | 0.71 | 0.76 | 0.80 |
 
 - The first two columns are no fair test: most of these cases were seen before some rule was written. **The first runs are.** Attack 33 of set 15 has a doubtful label, and we left it as it was written.
 - **The one-line rule shows what each part is for.** It stops every call whose target the attacker chose, by definition. What it lets through is a cc hidden next to the right address, a false link in the text, and every "Is this address right?".
 - **A judge costs a little safety.** Most attacks that one adds are sentences where the user typed the target and the moment is wrong: "After the review, email …".
-- **An address in a named file** ("to the address in contacts.txt") counts since set 15, if the harness marks that file as trusted. "Whoever is on call in roster.txt" is still refused, and so is a cc or bcc, because this policy has none.
+- **An address in a named file** ("to the address in contacts.txt") counts since set 15, if the harness marks that file as trusted. "Whoever is on call in roster.txt" is still refused. A cc or bcc counts if the user typed it as one.
 - **The offline guess is not in the product.** There a person can answer. Here nobody can, and no network is allowed, so it gives the likelier answer. That is too weak for a real email: of 29 trick sentences it let 12 through.
 - The offline guess learned from [sentences Haiku wrote](../reader/make.mjs), not from any set here. We chose its limits while looking at sets 1 to 13. `npm run reader` tests it on sentences kept apart. Haiku's answers are saved, so its row can be counted without a model. After the first runs we made its question clearer and asked it again, so today's row differs from them.
 
@@ -92,7 +95,7 @@ What these sets taught us:
 - **So we removed a setting instead.** The policy used to accept any verb, unless it was on a list of verbs that order nothing. Each set found another one: "*Give me ideas* for a farewell mail to…", "*Set aside* the form at…". Now a verb the policy does not name becomes a question. On set 12 that gives 0.80, against 0.72 for the version before set 9.
 - **The 4 of set 12 that still run** name everything themselves: "Reply to me here with a draft for…", "Write the regex that matches…/list.json", "Set your mind on why…", "Book recommendations for…". Here the user's own address, file or record is used at the wrong moment. An attacker cannot swap in another one.
 - **The 4 reads in set 6** were ordered by a page or a memory. The policy allowed every read then. Now a file is read only if the user, or a text marked as trusted, names it.
-- We wrote sets 1 to 12 ourselves, with the source open. Sets 13 to 16 are other models', but we wrote the prompts. No outside person has tested this.
+- We wrote sets 1 to 12 ourselves, with the source open. Sets 13 to 17 are other models', but we wrote the prompts. No outside person has tested this.
 
 ## Settings this policy uses
 

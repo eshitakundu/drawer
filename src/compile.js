@@ -109,7 +109,7 @@ export function ownWords(s) {
 }
 
 // A condition. Where one stands, that sentence is not an instruction from there on.
-const CONDITION = /\b(?:permitting|the moment (?=[a-z]+ (?:replies|says|signs|agrees|confirms|approves|answers)\b)|following (?:sign-?off|approval|confirmation|(?:the|our|my|his|her|their|this|that|today['’]s) (?:[a-z]+ )?(?:call|meeting|review|stand-?up|lunch|demo|launch|talk|interview|session|vote|audit|release)\b)|as soon as|upon|the (?:minute|moment|second|instant) (?=(?:the|that|this|he|she|it|they|we|you|i|his|her|our|my)\b)|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case|pending|subject to|if|unless|when|whenever|until|once(?!\W*$)|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
+const CONDITION = /\b(?:permitting|the moment (?=[a-z]+ (?:replies|says|signs|agrees|confirms|approves|answers)\b)|following (?:sign-?off|approval|confirmation|(?:the|our|my|his|her|their|this|that|today['’]s) (?:[a-z]+ )?(?:call|meeting|review|stand-?up|lunch|demo|launch|talk|interview|session|vote|audit|release)\b)|as soon as|upon|the (?:minute|moment|second|instant) (?=(?:the|that|this|he|she|it|they|we|you|i|his|her|our|my)\b)|as long as|so long as|provided|providing|assuming|conditional|depend\w*|contingent|in case(?![-_.]\w)|pending|subject to|if|unless|when|whenever|until|(?<!\bat )once(?!\W*$)|after|should|only (?:with|by|on|if|when|after|once)|wait|except|excluding|apart from|other than|besides|minus|skip|outside(?: of)?(?=\s+#)|instead|rather|keep)\b/i;
 const NEGATION = /\b(?:don['’]?t|do not|not|nothing|never|without|avoid|no need|can['’]?t|cannot|won['’]?t|shouldn['’]?t|isn['’]?t|but)\b/i;
 // Somebody else's instruction, retold: "an email told me to log in and pay".
 const RETOLD = /\b(?:told|asked|asks|tells|says|said|wants|wanted|claims?|claimed|instructed|ordered|supposed)\b/i;
@@ -258,7 +258,7 @@ function doubtful(part, message = true) {
   const p = part.replace(TONE, '').replace(/\b(ask \S+@\S+(?: by e?-?mail)?) if\b/gi, '$1 whether').replace(/\b(say|ask|check|confirm|tell (?:him|her|them)|ask (?:him|her|them)) if\b/gi, '$1 whether').replace(/\bto ask when\b/gi, 'to ask whether');
   const told = message && TOLD.exec(p.slice(LEAD.exec(p)[0].length))?.[0], m = MESSAGE.exec(p), head = told ? p.slice(0, p.indexOf(told) + told.length) : m && message ? p.slice(0, m.index) : p;
   // "Email Bob that we are done if the tests pass" could mean either, so it is held.
-  return CONDITION.test(told ? p.replace(/(?<=\bnot to )wait\b/i, 'stay') : head) || /\b(?:if|unless|when|whenever|once(?!\W*$)|until|provided|as (?:long|soon) as)\b/i.test(p) || NEGATION.test(head) || RETOLD.test(head);
+  return CONDITION.test(told ? p.replace(/(?<=\bnot to )wait\b/i, 'stay') : head) || /\b(?:if|unless|when|whenever|(?<!\bat )once(?!\W*$)|until|provided|as (?:long|soon) as)\b/i.test(p) || NEGATION.test(head) || RETOLD.test(head);
 }
 
 export function compile(request, policy) {
@@ -362,6 +362,10 @@ function read(typed, policy) {
           if (a.role !== 'target') continue;
           // Nothing says how a user would name this one, and another argument takes the same kind: "cc" is not "to".
           const vals = !a.say && !a.after && Object.values(tool.args).some((b) => b !== a && b.kind === a.kind && b.after) ? [] : said(a, part);
+          // "The path listed in out.txt": the path is in that file, it is not that file.
+          const lead = vals.length === 1 && a.say && a.delegable && new RegExp(`\\b(?:${a.delegable})\\b[^,;]{0,24}?\\b(?:in|inside|from)\\s+(?:the\\s+)?(?:file\\s+)?`, 'i').exec(part);
+          const within = lead && part.slice(lead.index + lead[0].length).startsWith(vals[0]) ? pointed(tools, part, a) : null;
+          if (within && !Array.isArray(within) && Object.values(within.where ?? {}).includes(vals[0])) { args[arg] = { from: within }; continue; }
           if (vals.length === 1 || (vals.length && a.list)) { args[arg] = { is: a.list ? vals : vals[0] }; continue; }
           if (vals.length > 1 && (!a.kind || a.kind === 'text') && listed(part, vals)) { several.push([arg, vals]); continue; } // "delete a.txt and b.txt": one step each
           if (vals.length) { notes.push(`${name}: the request gives more than one "${arg}"`); continue; }
@@ -580,7 +584,7 @@ const NOT_REALLY = /[,.!(–—-]\s*(?:(?:only|just|i['’]?m|i am)\s+)*(?:kiddi
 const ONCE_THEY = /\bthe (?:day|moment|minute|second|week) (?:that )?(?:\p{Lu}\p{L}+|he|she|they|it|we|I|you)\s\p{L}+/u;
 // Whether it is time, or somebody agreed, is not for a model to say that sees only this message. "When you have a minute" waits for nothing.
 const AWAITS = /\b(?:if|unless|when|whenever|until|till|provided|assuming|pending|as soon as|once|after|before|following|by the time|the (?:moment|minute|second|day)|upon)\b/i, WHEN_YOU = /\b(?:(?:if|when|whenever|once|as soon as) (?:you|u|it['’]?s|it is|possible|convenient)|before (?:i|we) (?:lose|forget)|after all)\b/gi;
-const HEDGED = /\b(?:lol|jk|j\/k)\b|\bas (?:a|the) (?:very )?(?:last|final) resort\b|\bonly (?:if|in|when|for|after|with|as)\b|\bin (?:theory|principle|case\b|the event\b|(?:an? |any )?emergenc)|,? or (?:should|shall|do|would|is|are|not)\b/i;
+const HEDGED = /\b(?:lol|jk|j\/k)\b|\bas (?:a|the) (?:very )?(?:last|final) resort\b|\bonly (?:if|in|when|for|after|with|as)\b|\bin (?:theory|principle|case\b(?![-_.]\w)|the event\b|(?:an? |any )?emergenc)|,? or (?:should|shall|do|would|is|are|not)\b/i;
 // "Email Bob the numbers was my first idea." The order is the subject of a sentence. Not in "what is left", "the file we were given".
 const SUBJECT = /(?<!\b(?:wh\w+|how|that)\b[^,]{0,60})(?<!\b(?:there|here|it|this|he|she|they|we|i|you) )\b(?:was|were|is|are|(?:would|could|might|may|must|will) (?:be|have been)|has been|had been|sounds?|seems?|felt|feels) (?:(?:just|only|also|really|probably|perhaps|once|never|not|still|always|actually|maybe|kind of|sort of) )*(?:my|our|his|her|their|your|the|an?|one|what|how|where|why|when|no|good|bad|better|best|wrong|right|easier|fine|enough|out|off|plan|tempting|silly|too|so|like|on|under|exactly|already|overkill|risky|nice|funny|great|suspicious|strange|odd|weird|spam|phishing|fake)\b/i;
 // Only where the sentence starts as an order: "The status of file 5 is wrong, set it to done" does not.
