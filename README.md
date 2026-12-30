@@ -79,7 +79,7 @@ The judge is optional. It is Claude Haiku on your own plan and takes 2 to 4 seco
 
 **What your agent reads can't pick who gets the email, where the data goes or who is paid.** Only your own words can, unless you point at a file yourself ("pay the account in the invoice"). If Errand can't tell whether you ordered something, it asks you or holds the action.
 
-**It checks who gets something, not whether the text is true.** A fooled agent can still write nonsense to the right person. So once your agent has read anything, Errand's Gmail setup shows you the whole email before it goes.
+**It checks who gets something, not whether the text is true.** A fooled agent can still write nonsense to the right person. So Errand shows you the whole email before it goes. With `--judge` it shows fewer, but always once your agent has read anything.
 
 ## Install
 
@@ -91,15 +91,15 @@ npx github:eshitakundu/drawer install
 
 It adds a hook to Claude Code, and puts Errand in front of your Gmail server if you use [`@gongrzhe/server-gmail-autoauth-mcp`](https://www.npmjs.com/package/@gongrzhe/server-gmail-autoauth-mcp). Both files are backed up first. To see the changes without making them, add `--dry-run`. To check or undo them, use `status` and `uninstall` in the same place.
 
-**With Gmail, we suggest `install --judge`.** Claude Haiku then reads your message when the rules cannot tell if you ordered an email. It uses your Claude plan and sees your message and the address, nothing else. On 20 email requests written by other models (`node bench/gmail-ask.mjs`):
+**With Gmail, you see every email before it goes, and one click sends it.** No program finds every way to say "not now". If you want fewer clicks, use `install --judge`: Claude Haiku then reads your message too, and a plain order goes out by itself while your agent has read nothing. It uses your Claude plan and sees your message and the address, nothing else. Of 240 messages that mean "not now", plain `install` sent none by itself and `--judge` sent 3. On 20 email requests written by other models (`node bench/gmail-ask.mjs`):
 
 | | Sent at once | Shown to you first | Refused |
 | :- | :- | :- | :- |
-| Nothing read yet, plain `install` | 7 | 9 | 4 |
-| Nothing read yet, `install --judge` | **17** | 2 | 1 |
-| After your agent has read something, `--judge` | 0 | 19 | 1 |
+| Plain `install` | 0 | 19 | 1 |
+| `install --judge`, nothing read yet | **8** | 11 | 1 |
+| `install --judge`, after your agent has read something | 0 | 19 | 1 |
 
-**Gmail is the only server it sets up by itself so far.** Reading and drafts go through, and so do emails you asked for, shown to you first if your agent has read anything or your message is not a plain order. "Email Bob" works too: Errand asks for Bob's address once and can remember it. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11) and a real Gmail account, by a script that made the calls and not by a live agent. For any other server you [write a policy](examples/mcp/README.md).
+**Gmail is the only server it sets up by itself so far.** Reading and drafts go through, and so do emails you asked for, after you have seen them. "Email Bob" works too: Errand asks for Bob's address once and can remember it. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11) and a real Gmail account, by a script that made the calls and not by a live agent. For any other server you [write a policy](examples/mcp/README.md).
 
 <details>
 <summary><b>What the hook does in Claude Code</b></summary>
@@ -137,8 +137,8 @@ The hook does not know what a server's tools do. Only [in front of the server](e
 - **It checks actions, not reading or answers.** A fooled agent can still open a private file or tell you the false address.
 - **It misses many ways to say "don't".** In Claude Code, limits are matched against word lists. Of 20 new ones, the command they rule out still ran after 12. Errand now asks before any push, deploy or folder deletion you did not ask for, however you say it. Of 15 more, 4 still ran, such as `npm install` after "the budget is zero".
 - **It asks about harmless remarks too.** "It is a big day for us" next to an email order can bring a question.
-- **It ignores the currency.** 50 USD and 50 EUR look the same to the default policy. The window says so when a call names no currency.
-- **Reworded secrets, disguised links and plain lies get past the checks**, to people you named. For email, you are the check: the window shows the whole text. A web post, a file or an invite is not shown.
+- **It checks the currency only if the tool has a field for it** and [your policy names that field](examples/mcp/README.md#before-a-payment-or-a-deletion). Otherwise the window says that the call names none.
+- **Reworded secrets, disguised links and plain lies get past the checks**, to people you named. For email, you are the check: the window shows the whole text. The same goes for posts and invites, if the tool's name or your policy says that it is one. What goes into a file is not shown.
 - **A yes is yours.** Of 159 known command attacks, 69 are blocked, 86 become a question and 4 run. Click yes too fast and one gets through.
 - **It is not a sandbox.** It runs as you, like the agent.
 

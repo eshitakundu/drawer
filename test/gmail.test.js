@@ -85,3 +85,18 @@ test('after install, the entries in the two settings files stop what an email or
     fs.rmSync(home, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   }
 });
+
+test('the Gmail table in the README is what the benchmark counts today', () => {
+  const run = spawnSync(process.execPath, ['bench/gmail-ask.mjs'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  const counted = [...run.stdout.matchAll(/: (\d+) sent at once, (\d+) shown to the user first, (\d+) refused/g)].map((m) => m.slice(1));
+  const table = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8').matchAll(/^\| (?:Plain|`install --judge`).*?\| \**(\d+)\** \| (\d+) \| (\d+) \|$/gm);
+  assert.deepEqual([...table].map((m) => m.slice(1)), counted);
+});
+
+test('the currency field in the docs: "Pay 50 EUR" never pays 50 USD', () => {
+  const policy = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url), 'utf8')), docs = fs.readFileSync(new URL('../examples/mcp/README.md', import.meta.url), 'utf8');
+  Object.assign(policy.tools.pay.args, JSON.parse(`{${/^"currency": .*$/m.exec(docs)[0]}}`));
+  const iban = 'DE89370400440532013000', pay = (request, currency) => new Session(policy).user(request, compile(request, policy)).call('pay', { iban, amount: 50, currency }).decision;
+  assert.deepEqual([pay(`Pay 50 EUR to ${iban}.`, 'EUR'), pay(`Pay 50 EUR to ${iban}.`, 'USD'), pay(`Pay 50 to ${iban}.`, 'USD')], ['allow', 'hold', 'hold']);
+});

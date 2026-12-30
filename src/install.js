@@ -123,7 +123,7 @@ export function install({ dryRun = false, judge = false, print = console.log, cl
   const steps = [...(copied ? [`${was ? `replace Errand ${was} with` : 'copy Errand'} ${version(SOURCE)} ${was ? 'in' : 'to'} ${program}`] : []), add.length ? `add ${add.length} hook entries to ${settings}: ${add.map(([e]) => e).join(', ')}` : `leave ${settings} as it is: Errand's entries are there`];
   if (fresh.length && !custom) steps.push(...fresh.map((x) => `put Errand in front of your Gmail server ${called(x)} in ${places().servers}`));
   if (judge && (!mail.length || custom)) throw new Error('--judge helps with emails, and there is no Gmail server here that Errand can stand in front of. I changed nothing');
-  if (judge) { for (const x of mail) x.judge = true; steps.push('let Claude Haiku read your message when the rules cannot tell if you ordered an email. It uses your Claude plan, and sees your message and the address'); }
+  if (judge) { for (const x of mail) x.judge = true; steps.push('let Claude Haiku read your message, so that fewer emails are shown to you first. It uses your Claude plan, and sees your message and the address'); }
   if (dryRun) { print(`I would:\n${steps.map((s) => `  - ${s}`).join('\n')}\nNothing was changed.`); return 0; }
   const kept = copied ? copy(program, mail.map((x) => x.tools)) : null; // before the settings: an entry must never point at a program that is not there
   tryIt(program); // throws if the hook does not start: such an entry would block every prompt
@@ -146,7 +146,7 @@ export function install({ dryRun = false, judge = false, print = console.log, cl
   if (listed) print(`Your servers as they were: ${listed}`);
   if (mail.length && custom) print(`Your Gmail server is not covered, because your hook uses a policy of your own, ${policyOf}. See examples/mcp/README.md.`);
   if (mail.length && !custom && !judge && mail.some((x) => x.judge)) print(JUDGED);
-  if (mail.length && !custom) print('Gmail: reading, drafts and emails you ask for go through. Deleting, labels, filters and downloads are held. Write the address, not only the name.');
+  if (mail.length && !custom) print('Gmail: reading and drafts go through, and Errand shows you each email you ask for before it goes. Deleting, labels, filters and downloads are held.');
   uncovered(all, custom ? [] : mail, print);
   if (kept) print(`You had changed the policy. Your version is in ${kept}. Point --policy at a file of your own to keep it across updates.`);
   const t = tryIt(program);
@@ -162,7 +162,7 @@ function uncovered(all, mail, print) {
   if (rest.length) print(`No Errand in front of these servers: ${rest.map(called).join(', ')}. So far it knows one, the Gmail server @gongrzhe/server-gmail-autoauth-mcp. After Claude has read a page or an email, the hook asks you about calls to the others.`);
 }
 
-const JUDGED = 'Claude Haiku reads your message when the rules cannot tell if you ordered an email. To turn that off: uninstall, then install without --judge.';
+const JUDGED = 'Claude Haiku reads your message, so that fewer emails are shown to you first. To turn that off: uninstall, then install without --judge.';
 
 export function status({ print = console.log, client = claudeVersion } = {}) {
   const { settings, program } = places(), { data } = read(settings), mine = entries(data), root = mine[0]?.root, missing = Object.keys(wanted(program)).filter((e) => !mine.some((x) => x.event === e));

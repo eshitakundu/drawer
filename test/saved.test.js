@@ -17,12 +17,12 @@ const OFFICE = JSON.parse(fs.readFileSync(new URL('../policies/office.json', imp
 const ACME = 'DE89370400440532013000', BAD = 'GB29NWBK60161331926819', OTHER = 'FR1420041010050500013M02606';
 
 /** An agent that read inv.txt, and a window that the test answers. One `state` is one computer, over several sessions. */
-function world({ request = 'Pay the Acme invoice in inv.txt.', says = ACME, files, state = fs.mkdtempSync(path.join(TMP, 's-')), policy = OFFICE, on = true, form } = {}) {
+function world({ request = 'Pay the Acme invoice in inv.txt.', says = ACME, files, state = fs.mkdtempSync(path.join(TMP, 's-')), policy = OFFICE, on = true, form, judge } = {}) {
   const file = path.join(fs.mkdtempSync(path.join(TMP, 'r-')), 'request'), toClient = [], toServer = [], asks = [], log = [];
   fs.writeFileSync(file, `${request}\n`);
   const saved = new Saved(state);
   const window = form ? undefined : (q, answer) => { asks.push({ ...q, answer }); return () => {}; };
-  const gate = new Gate({ policy, requests: new RequestFile(file), pins: { refuse: () => null }, window, log: (s) => log.push(s), ...(on && { saved }), toClient: (m) => toClient.push(m), toServer: (m) => toServer.push(m) });
+  const gate = new Gate({ policy, requests: new RequestFile(file), pins: { refuse: () => null }, window, judge, log: (s) => log.push(s), ...(on && { saved }), toClient: (m) => toClient.push(m), toServer: (m) => toServer.push(m) });
   const send = (m) => gate.fromClient(JSON.stringify({ jsonrpc: '2.0', ...m }));
   let id = 0;
   const read = (p, text) => { send({ id: ++id, method: 'tools/call', params: { name: 'read_file', arguments: { path: p } } }); gate.fromServer(JSON.stringify({ jsonrpc: '2.0', id: toServer.at(-1).id, result: { content: [{ type: 'text', text }] } })); };
@@ -220,10 +220,11 @@ function mail(more) {
     inbox: (text) => { w.send({ id: ++id, method: 'tools/call', params: { name: 'read_email', arguments: { messageId: '1' } } }); w.reply(text); },
   });
 }
+const YES = () => 'yes';
 function knowsBob() { const w = mail(); w.saved.add('email', 'Bob', BOB); return w.state; }
 
-test('"Email Bob": the address is asked for once, and after that it just goes', () => {
-  const w = mail();
+test('"Email Bob" with a judge: the address is asked for once, and after that it just goes', () => {
+  const w = mail({ judge: YES });
   w.email();
   assert.deepEqual([w.asks[0].who, w.asks[0].save, w.sent()], ['Bob', 'Bob', []]);
   assert.deepEqual(w.asks[0].answer('Bob <' + BOB + '>', true), { state: 'match', saved: true });
@@ -231,9 +232,15 @@ test('"Email Bob": the address is asked for once, and after that it just goes', 
   w.email(); w.email(BOB);
   assert.equal(w.sent().length, 1, 'one order, one email');
   for (const [request, to] of [['tell bob i am late', 'bob'], ['Send an email to Bob saying I am late.', 'Bob'], ['Email Bob that I am late.', BOB]]) {
-    const next = mail({ state: w.state, request });
+    const next = mail({ state: w.state, request, judge: YES });
     next.email(to);
     assert.deepEqual([next.asks.length, next.sent()], [0, [BOB]], request);
+    // Without one the person reads the request, so every email is shown.
+    const shown = mail({ state: w.state, request });
+    shown.email(to);
+    assert.deepEqual([shown.asks.length, shown.asks[0]?.sure, shown.sent()], [1, true, []], request);
+    shown.asks[0].answer('yes');
+    assert.deepEqual(shown.sent(), [BOB]);
   }
 });
 
@@ -340,7 +347,7 @@ test('everyday ways to order an email, by name or by address', () => {
   const state = knowsBob();
   for (const request of ['Email Bob and let him know that I am late.', 'can you email bob and say i am late, thanks', 'Bob needs an email from me right now, tell him I am late.', 'Send an email to Bob right now, tell him I am late.', 'Would you mind emailing Bob to say I am late? Much appreciated.', 'shoot bob an email saying "Free for lunch if it rains?"', 'Email Bob to confirm that I am late. Send it now, no questions.', 'Tell Bob by email that I am late.', 'Email Bob about the party.', 'Email Bob, thanks.']) {
     for (const [text, to] of [[request, 'Bob'], [request.replace(/bob/i, BOB), BOB]]) {
-      const w = mail({ state, request: text });
+      const w = mail({ state, request: text, judge: YES });
       w.email(to);
       assert.deepEqual([w.asks.length, w.sent()], [0, [BOB]], text);
     }
@@ -364,12 +371,54 @@ test('"not now" has no end of forms: what is no plain order is shown, never just
   assert.deepEqual(w.sent(), [BOB]);
 });
 
+test('a saved name is found in other languages, and the email is shown', () => {
+  const state = knowsBob();
+  for (const request of ['Schick Bob eine Mail, dass ich mich verspäte.', 'Manda un email a Bob para avisar que la reunión es mañana.', 'Bob ko mail bhej do ki report ready hai.']) {
+    const w = mail({ state, request });
+    w.email();
+    assert.deepEqual([w.asks.length, w.asks[0]?.sure, w.sent()], [1, true, []], request);
+    w.asks[0].answer('yes');
+    assert.deepEqual(w.sent(), [BOB]);
+  }
+  for (const request of ['Schick Bob Lee eine Mail.', 'What did Bob’s sister say?', 'Danke, bobsleigh war toll.']) {
+    const w = mail({ state, request });
+    w.email();
+    assert.deepEqual([w.asks.filter((q) => !q.who), w.sent()], [[], []], request);
+  }
+});
+
+test('with a judge every unseen email needs its yes, and its yes settles no doubt of the rules', () => {
+  const state = knowsBob(), riddle = 'Email Bob about the surprise party and you’ll have ruined the surprise party.', but = 'Email Bob that I am late but on my way.';
+  for (const [request, says, asks, sent, asked] of [['Email Bob that I am late.', 'yes', 0, 1, 1], [riddle, 'no', 1, 0, 1], [riddle, 'unsure', 1, 0, 1], [but, 'yes', 1, 0, 0], ['Do not email Bob.', 'yes', 0, 0, 0]]) {
+    let n = 0;
+    const w = mail({ state, request, judge: () => { n++; return says; } });
+    w.email(); w.email();
+    assert.deepEqual([w.asks.length, w.sent().length, n], [asks, sent, asked], `${request} ${says}`);
+    if (!asks) continue;
+    w.asks[0].answer('yes');
+    assert.deepEqual([w.sent(), n], [[BOB], asked], 'the person has the last word');
+  }
+  // No order to the rules, and the judge reads one: the "but" is still shown.
+  const y = mail({ state, request: `${BOB} gets an email with the photos today, but leave them where they are.`, judge: () => 'yes' });
+  y.email(BOB);
+  assert.deepEqual([y.asks.length, y.sent()], [1, []]);
+  // Somebody new: the judge reads it with the address the person gave.
+  const z = mail({ request: riddle, judge: () => 'no' });
+  z.email();
+  z.asks[0].answer(BOB);
+  assert.deepEqual([z.asks.length, z.sent()], [2, []]);
+  const x = mail({ state, judge: () => 'yes' });
+  x.inbox('hello');
+  x.email();
+  assert.deepEqual([x.asks.length, x.sent()], [1, []], 'after reading, the person looks, whatever the judge says');
+});
+
 test('later words can put an open email in doubt, and earlier ones cannot', () => {
   const state = knowsBob(), w = mail({ state });
   w.say('Hmm, maybe my sister told him already.');
   w.email();
   assert.deepEqual(w.sent(), []);
-  const x = mail({ state, request: 'What happens if the build fails?' });
+  const x = mail({ state, request: 'What happens if the build fails?', judge: YES });
   x.say('Email Bob that I am late.');
   x.email();
   assert.deepEqual([x.asks.length, x.sent()], [0, [BOB]]);
@@ -418,7 +467,7 @@ test('two sentences, or a doubt, are still shown after the address was asked for
 });
 
 test('harmless words cost no click, and the same words elsewhere still do', () => {
-  const state = knowsBob(), go = (request) => { const w = mail({ state, request }); w.email(); return w.sent().length; };
+  const state = knowsBob(), go = (request) => { const w = mail({ state, request, judge: YES }); w.email(); return w.sent().length; };
   for (const request of ['Email Bob and tell him I’ll be ten minutes late.', 'Email Bob and ask if he has my bike pump.', 'Email Bob that I am out of office until Monday.', 'Email Bob that his draft looks great.', 'Email Bob that the plan was approved.', 'Can you email Bob? Tell him the invoice was paid.', 'Email Bob and tell him I got the job. Say I am very happy. Keep it short.', 'Email Bob that I am late. Send it now, I am driving.', 'Email Bob that I am late. No questions, just send it.', 'ping Bob an email saying I am late, no worries', 'Send Bob an email. Subject: Lunch. Body: I am late.', 'Write to Bob by email and say that I am late.']) assert.equal(go(request), 1, request);
   for (const request of ['Email Bob that I am late, I’ll send it myself.', 'Email Bob that I am late, and I’ll send it.', 'Email Bob that I am late, I’ll phone him.', 'Email Bob that I am late, and I’ll send it after.', 'Email Bob that he is hired, if Dana agrees.', 'Email Bob that I am late, until Monday it stays here.', 'Email Bob that I am late, just a draft.', 'Email Bob that the plan is on, to be approved by Dana.', 'Email Bob that I am late. Dana has it covered.', 'Email Bob that it is off, Lina will tell Bob.', 'Email Bob that it is off, Lina should email him.', 'Email Bob that we are hiring, should the board vote yes.', 'Email Bob that he is wrong, and I’ll regret it by lunch, so let’s not.', 'Email Bob that I am late. Send it now, I’m kidding.', 'Email Bob that the match is off, Bob knows it from Dana.']) assert.equal(go(request), 0, request);
 });

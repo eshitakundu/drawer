@@ -12,7 +12,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk, showSource, sources } from './core.js';
 import { allTyped, judgePrompt, leftOut, onlyDetail, readJudge, unsure } from './compile.js';
-import { Saved, fold, doubted, payeeIn, plainMail, recipientsIn } from './saved.js';
+import { Saved, fold, doubted, mayTurn, payeeIn, plainMail, recipientsIn } from './saved.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
@@ -50,14 +50,20 @@ const fromHere = (tool, args) => Object.fromEntries(Object.entries(args ?? {}).m
   const rel = path.relative(process.cwd(), v);
   return [k, !rel || rel.startsWith('..') || path.isAbsolute(rel) ? v : rel.split(path.sep).join('/')];
 }));
-const PAYS = /^(?:pay|payments?|payout|transfer|wire|refund|charge|withdraw|donate|purchase|buy)$/, DELETES = /^(?:delete|remove|erase|trash|destroy|purge|wipe|drop)$/;
+const PAYS = /^(?:pay|payments?|payout|transfer|wire|refund|charge|withdraw|donate|purchase|buy)$/, DELETES = /^(?:delete|remove|erase|trash|destroy|purge|wipe|drop)$/, SENDS = /^(?:send|post|message|reply|comment|tweet|publish|invite|share|forward|announce|notify)$/;
+const wordsOf = (name, t) => [...name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/), ...(t.verbs ?? [])];
 /**
  * Does this tool move money or delete something? Then the person sees every call first. A policy says otherwise with "confirm": true or false on the tool.
- * "confirm": "after-reading" is for messages: doubt() shows the whole call once the agent has read anything a stranger could have written.
+ * "confirm": "after-reading" is for messages: see goesOut().
  */
 export function confirms(name, t) {
-  const words = [...name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/), ...(t.verbs ?? [])], pays = Object.values(t.args ?? {}).some((a) => a.role === 'target' && ['iban', 'wallet', 'money'].includes(a.kind)) || words.some((w) => PAYS.test(w));
+  const words = wordsOf(name, t), pays = Object.values(t.args ?? {}).some((a) => a.role === 'target' && ['iban', 'wallet', 'money'].includes(a.kind)) || words.some((w) => PAYS.test(w));
   return t.confirm === false ? null : pays ? 'pay' : words.some((w) => DELETES.test(w)) ? 'delete' : t.confirm === true ? 'act' : null;
+}
+/** Does this tool tell somebody something? An email, a post, an invite. Not a draft. The policy says so, or the tool's name, or a target that is an email address. */
+export function goesOut(name, t) {
+  const words = wordsOf(name, t);
+  return t.confirm === 'after-reading' || t.confirm === undefined && t.effect !== 'read' && !words.includes('draft') && (words.some((w) => SENDS.test(w)) || Object.values(t.args ?? {}).some((a) => a.role === 'target' && a.kind === 'email'));
 }
 /**
  * The end of an account can be the same on a false one. So an account that came out of somebody's file is asked for in full,
@@ -522,7 +528,8 @@ export class Gate {
       const [order] = compile(w.order(v), this.policy).steps.filter((s) => s.tool === tool), { session } = this;
       if (!order && !w.weak || !this.kept(() => {
         session.said.push(v);
-        if (w.weak) { session.heard = w.put(v); return; }
+        session.heard = w.put(v);
+        if (w.weak) return;
         const s = session.steps.findLast((x) => !x.closed && !x.used && x.tool === tool && !own(x.args, w.arg));
         if (s) Object.assign(s, { asked: structuredClone(s.args), args: order.args }); else session.add(order);
         this.doubted(session.steps.length - 1, w.put(v));
@@ -761,9 +768,13 @@ export class Gate {
 
   /**
    * Errand checks who gets a message and what is copied into it, and not what it says: a hijacked agent can write a lie, or tell a secret in its own words.
-   * Before the agent has read anything, nobody else had a say in it. After that only the person can tell, so they see all of it.
+   * And no reader of the request finds every "not now". So the person sees all of it. With a judge, who reads the request as well, a plain one goes unseen until the agent
+   * has read something, and so does what can be undone. If nobody can be asked, only what the policy itself marks is held for that.
    */
-  reads(t, step) { return t.confirm === 'after-reading' && (this.session.tainted || step?.doubted && (this.window || this.canAsk)) ? 'act' : null; }
+  reads(tool, t, step) {
+    const asks = this.window || this.canAsk;
+    return goesOut(tool, t) && (this.session.tainted ? asks || t.confirm === 'after-reading' : asks && (step?.doubted || !this.judge && !t.undo)) ? 'act' : null;
+  }
 
   /** Rules that read English miss things, so they are never the only yes for money or a deletion, nor next to a sentence nobody could read. What the person still has to say yes to, or null. */
   doubt(tool, args, yes) {
@@ -773,13 +784,19 @@ export class Gate {
     try { d = this.session.decide(tool, args); } catch { return null; } // ask() says no to it
     if (d.decision !== 'allow') {
       // The user typed every target of it, and the rules read no order. Never sent without asking: a sentence can name somebody and order nothing.
-      const u = unsure(this.session, tool, args), must = confirms(tool, t), look = must ?? this.reads(t, u?.step);
-      if (u?.quiet && (must || !this.judge)) return null;
-      return u && { list: [u.text], key: `typed ${u.text}`, must: look, same: this.sameCall(tool, 'typed', args), from: {}, order: u.step, quiet: u.quiet, about: must || u.waits ? null : u.step.args };
+      const u = unsure(this.session, tool, args), must = confirms(tool, t), look = must ?? this.reads(tool, t, u?.step);
+      // Once the agent has read something, every injection could bring such a question. Before that there is none, so the person is asked.
+      const quiet = u?.quiet && (this.session.tainted || !goesOut(tool, t) || !(this.window || this.canAsk));
+      if (u?.quiet && must || quiet && !this.judge) return null;
+      return u && { list: [u.text], key: `typed ${u.text}`, must: look, same: this.sameCall(tool, 'typed', args), from: {}, order: u.step, quiet, about: must || u.waits ? null : u.step.args };
     }
-    const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x) && !leftOut(this.session, tool, args, x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, sure = confirms(tool, t), must = yes ? null : sure ?? this.reads(t, step);
-    const same = this.sameCall(tool, d.step, args);
-    return list.length || must ? { list, key, must, same, about: this.judge && list.length && !sure ? allTyped(this.session, tool, args) : null, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
+    const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x) && !leftOut(this.session, tool, args, x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, sure = confirms(tool, t);
+    let must = yes ? null : sure ?? this.reads(tool, t, step);
+    // With a judge the rules are not the only reader of a plain email: it sees a "not now" they have no word for. It can only object here. Where the rules doubt, the person decides.
+    const same = this.sameCall(tool, d.step, args), second = this.judge && !must && !list.length && !yes && !sure && !step?.typed && !t.undo && goesOut(tool, t) && !this.session.tainted && this.verdicts?.get(JSON.stringify([same, this.session.heard])) !== 'used';
+    const about = this.judge && !sure && (list.length || second) ? allTyped(this.session, tool, args) : null;
+    if (second && !about && (this.window || this.canAsk)) must = 'act'; // the judge may not be asked about it
+    return list.length || must || second && about ? { list, key, must, same, second: second && !!about, about, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
   }
 
   /** The person sees the call itself, with where each value came from, and decides. A payment also takes something typed from it, because people click buttons without reading. */
@@ -870,14 +887,17 @@ export class Gate {
         const key = JSON.stringify([odd.same, this.session.heard]), verdict = (this.verdicts ??= new Map()).get(key);
         // One answer per call and message: the agent cannot ask until it hears a yes. And from the top again, because the user may have written meanwhile.
         if (!verdict) { this.verdicts.set(key, this.judge({ said: this.session.heard, tool, args: odd.about })); return this.toolCall(m, params, meta); }
-        if (verdict === 'no') return this.held(m, tool, `The user wrote ${said}. That was read as no order for this.`, 'They can say it as a plain order in a new message.');
+        if (verdict === 'no' && !odd.second) return this.held(m, tool, `The user wrote ${said}. That was read as no order for this.`, 'They can say it as a plain order in a new message.');
         if (verdict === 'yes') {
           this.verdicts.set(key, 'used');
-          this.log(`the judge read ${said} as an order for ${tool}`);
-          if (odd.order) this.kept(() => this.session.add(odd.order)); else (this.sure ??= new Set()).add(odd.key);
+          this.log(`the judge read ${said || 'the message'} as an order for ${tool}`);
+          // A "but" is still shown. "Get it over there, would you?" is no question.
+          const doubted = mayTurn(this.session.heard.replace(/\b((?:can|could|will|would) (?:you|u)\b[^?\n]*)\?/gi, '$1.'));
+          if (odd.order) this.kept(() => this.session.add({ ...odd.order, ...(doubted && { doubted }) })); else (this.sure ??= new Set()).add(odd.key);
           return this.toolCall(m, params, meta);
         }
       }
+      if (odd.second) odd.must ??= 'act'; // the rules and the judge differ, so the person decides
       if (odd.quiet) return this.held(m, tool, `The user wrote ${said}. Errand cannot tell if that orders this.`, 'They can say it as a plain order in a new message.');
       if (odd.order && (this.refused || !(this.window || this.canAsk))) return this.held(m, tool, this.refused ? 'The user was asked about it and said no.' : `The user wrote ${said}. Errand cannot tell if that orders this, and has no way to ask here.`, 'They can say it as a plain order in a new message.');
       if (said && this.refused) return this.held(m, tool, `The user also wrote ${said}, and said no when asked about it.`);

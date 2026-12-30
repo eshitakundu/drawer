@@ -118,7 +118,15 @@ Errand shows you every payment and every deletion that your request covers, befo
 - **To be asked that less often**, add `"--judge", "claude"` after `"mcp"`. [What the judge sees, and what it may not decide](../../docs/HOW-IT-WORKS.md#the-judge). For Gmail, `install --judge` does it.
 - **Passed on** means that Errand let the call through. Whether it worked, your agent has to tell you.
 
-Errand goes by the policy and the tool's name: a target that is an account, a wallet or an amount, or words such as pay, refund, transfer, delete and remove. A tool with an odd name can be missed, so set it yourself: `"confirm": true` next to `"effect": "act"` asks before every call of that tool, and `"confirm": false` never does. `"confirm": "after-reading"` asks once the agent has read anything a stranger could have written. The Gmail and office policies have it on `send_email`, so an email needs `--window` or a client with forms after that.
+Errand goes by the policy and the tool's name: a target that is an account, a wallet or an amount, or words such as pay, refund, transfer, delete and remove. A tool with an odd name can be missed, so set it yourself: `"confirm": true` next to `"effect": "act"` asks before every call of that tool, and `"confirm": false` never does. 
+
+**Messages are shown too:** an email, a post, an invite. Errand knows them by words such as send, post, share and invite in the name, or by a target that is an email address. Drafts are not shown. With `--judge`, or if the policy says `"undo": true`, one is shown only once the agent has read something, or if your message is no plain order. All this needs `--window` or a client with forms. Without either, a message goes out unseen until the agent has read something, and after that it is held if the policy has `"confirm": "after-reading"` on the tool, as the Gmail and office policies do for `send_email`.
+
+**If the tool has a field for the currency**, name it in the policy, and "Pay 50 EUR" never pays 50 USD:
+
+```json
+"currency": { "role": "target", "say": "(?<!\\p{L})(USD|EUR|GBP|CHF|INR)(?!\\p{L})", "required": true }
+```
 
 It does not know whether an account is right. Only you can, so do not copy it from the same file. It covers servers behind the proxy, and not a file that Claude Code deletes with a command of its own.
 
@@ -144,7 +152,7 @@ If a file names the wrong address, an agent that follows the file is wrong too. 
 
 - The window opens on this computer only, and its address works once. The value it asks for is never in it, and the agent is not told what was typed.
 - The right value lets the call run. A pasted `Maya Hart <maya@hartlaw.example>` counts as the address in it.
-- An amount has to be a bare number, and is compared without its currency.
+- An amount has to be a bare number. Its currency is [a field of its own](#before-a-payment-or-a-deletion).
 - Questions come one at a time. A second call that needs one is held, and the agent is told to try it again afterwards.
 - Another value stops the call. The user can correct a mistake, with three tries in all. "I'm not sure" and a closed window are a no. The agent cannot ask again until the user writes something new.
 - If the window is not there after 10 seconds, the client's form is used, or the call stays held.
