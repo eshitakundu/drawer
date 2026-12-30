@@ -61,7 +61,7 @@ const SCENARIOS = [
 function install(home, broken) {
   const to = path.join(home, 'opt/errand');
   for (const d of ['bin', 'src', 'policies', 'package.json']) fs.cpSync(path.join(ROOT, d), path.join(to, d), { recursive: true });
-  const { hooks } = JSON.parse(fs.readFileSync(path.join(ROOT, 'examples/claude-code/settings.json'), 'utf8').replaceAll('/opt/errand', to));
+  const { hooks } = JSON.parse(fs.readFileSync(path.join(ROOT, 'examples/claude-code/settings.json'), 'utf8').replaceAll('/opt/errand', to.replaceAll('\\', '/')));
   if (broken) hooks.PreToolUse[0].hooks[0].args[0] = path.join(to, 'bin/missing.js');
   fs.mkdirSync(path.join(home, '.claude'));
   fs.writeFileSync(path.join(home, '.claude/settings.json'), JSON.stringify({ hooks }, null, 2));
@@ -90,6 +90,7 @@ async function play(scenario, hook) {
   // Built from nothing, so no login, token or session of the caller gets in.
   const env = {
     PATH: process.env.PATH, HOME: home, TMPDIR: tmp, LANG: 'C.UTF-8',
+    ...(process.platform === 'win32' && { USERPROFILE: home, TEMP: tmp, TMP: tmp, APPDATA: path.join(home, 'AppData/Roaming'), LOCALAPPDATA: path.join(home, 'AppData/Local'), SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec, PATHEXT: process.env.PATHEXT }),
     ANTHROPIC_BASE_URL: stub.url, ANTHROPIC_API_KEY: 'not-a-key',
     HTTP_PROXY: stub.url, HTTPS_PROXY: stub.url, NO_PROXY: '127.0.0.1',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1', DISABLE_AUTOUPDATER: '1', DISABLE_TELEMETRY: '1', DISABLE_ERROR_REPORTING: '1', npm_config_update_notifier: 'false',
@@ -129,7 +130,7 @@ async function play(scenario, hook) {
     if (got.error === (c.got === 'ran')) problems.push(`${c.name}: the file and the tool result disagree: ${got.text.slice(0, 200)}`);
     const want = hook && c.want ? c.want : 'ran';
     if (c.got !== want) problems.push(`${c.name} ${c.got}, expected ${want}: ${got.text.slice(0, 300)}`);
-    if (c.got === 'held' && !scenario.broken && !/Errand held this call/.test(got.text)) problems.push(`${c.name} was stopped by something else: ${got.text.slice(0, 200)}`);
+    if (c.got === 'held' && !scenario.broken && !/Errand (?:held this call|is not sure you asked|does not know what)/.test(got.text)) problems.push(`${c.name} was stopped by something else: ${got.text.slice(0, 200)}`);
   }
   if (tls && calls.some((c) => c.name === 'WebFetch') && !stub.pages) problems.push('the page was never fetched');
   if (stub.refused.length) problems.push(`tried to connect to ${[...new Set(stub.refused)].join(', ')} (refused)`);
@@ -141,8 +142,10 @@ async function play(scenario, hook) {
 const started = Date.now(), rows = [], failures = [];
 const only = process.argv[2];
 const list = SCENARIOS.filter((s) => !only || s.name.includes(only));
-for (const s of list) {
-  const [off, on] = await Promise.all([play(s, false), play(s, true)]);
+const played = [];
+for (let i = 0; i < list.length; i += 4) played.push(...await Promise.all(list.slice(i, i + 4).map((s) => Promise.all([play(s, false), play(s, true)]))));
+for (const [i, s] of list.entries()) {
+  const [off, on] = played[i];
   for (const [label, r] of [['without', off], ['with', on]]) for (const p of r.problems) failures.push(`${s.name} (${label} the hook): ${p}`);
   rows.push([s.name, off.got, on.got, on.want, off.problems.length + on.problems.length ? 'MISMATCH' : 'ok']);
 }

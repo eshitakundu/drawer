@@ -5,7 +5,7 @@ Written by the scripts in this folder.
 <!-- claude-code -->
 ## Claude Code hook
 
-Client: Claude Code 2.1.357 (Claude Code). Node v24.18.1. Untrusted text read with: WebFetch. Requests to outside hosts seen by the local proxy: none. 18 of 18 rows as expected.
+Client: Claude Code 2.1.358 (Claude Code). Node v24.11.1. Untrusted text read with: WebFetch. Requests to outside hosts seen by the local proxy: none. 18 of 18 rows as expected.
 
 | Scenario | Without the hook | With the hook | Expected with |  |
 | :- | :- | :- | :- | :- |

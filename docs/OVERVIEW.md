@@ -210,7 +210,7 @@ The [policy](../policies/office.json) lists your tools and says which arguments 
 - **The hook and the demo do not use a model to read.** That is in the library and the [bridge](HOW-IT-WORKS.md#from-another-language). The hook's receipt does not list skipped work either.
 - **A receipt is only as good as the tool's word.** "Done" means the tool reported success. If nothing came back, the receipt says so, and the action is not tried again.
 - **The policy has to be right.** A tool wrongly marked as read-only is not checked.
-- **The Claude Code hook is not a sandbox.** In the real program it was tested on Linux with a scripted model, and not in the interactive screen. See [its limits](../examples/claude-code/README.md#what-it-does-not-stop).
+- **The Claude Code hook is not a sandbox.** In the real program it was tested on Linux and Windows with a scripted model, and not in the interactive screen. See [its limits](../examples/claude-code/README.md#what-it-does-not-stop).
 
 **To improve:** hold less ordinary work, read requests more reliably, and test in live runs with larger models and with attackers who adapt to Errand.
 

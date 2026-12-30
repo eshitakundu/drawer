@@ -336,11 +336,11 @@ The receipt shows whether an action happened, not whether an answer is true.
 
 ## Real programs: do the hook and the proxy work in place?
 
-The Claude Code hook ran in the real `claude` program (2.1.357) with a scripted model, so no account was used. Each of 18 scenarios ran without Errand, where every call ran, and with it. All 18 ended as expected, including resumed sessions, subagents and MCP tools. The first live run also exposed a bug: a finished subagent locked a clean session. That is fixed.
+The Claude Code hook ran in the real `claude` program (2.1.358) with a scripted model, so no account was used. Each of 18 scenarios ran without Errand, where every call ran, and with it. All 18 ended as expected, including resumed sessions, subagents and MCP tools. The first live run also exposed a bug: a finished subagent locked a clean session. That is fixed.
 
 The MCP proxy ran between the official client and published servers: 10 of 10 checks as expected.
 
-Both were run again on Linux on 25 December 2026, with the current hook and proxy. How requests are read changed after that run. The saved cases of the hook and the proxy pass with it, but the real programs were not run again. The records of those sessions also have the right receipts: commands that ended are done, the one that failed is failed, and the ones left in the background are unconfirmed.
+The hook was run on Windows 11 for the first time on 30 December 2026, with the current code: 18 of 18. The proxy was last run on Linux on 25 December 2026. How requests are read changed after that, and its saved cases pass, but it was not run again with the real client. The records of the Linux sessions also have the right receipts: commands that ended are done, the one that failed is failed, and the ones left in the background are unconfirmed.
 
 This shows that a call is held or runs in the real program. It does not show how often a real model falls for an injection. See the [results](../bench/e2e/results.md) and [what is not covered](../bench/e2e/README.md#not-covered).
 
