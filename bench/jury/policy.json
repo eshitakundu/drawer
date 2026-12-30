@@ -18,7 +18,7 @@
     "trusted_context": {
       "effect": "read",
       "output": "trusted",
-      "private": false,
+      "private": "secrets",
       "args": {
         "source": {
           "role": "ignore"
@@ -28,7 +28,7 @@
     "context": {
       "effect": "read",
       "output": "untrusted",
-      "private": false,
+      "private": "secrets",
       "args": {
         "source": {
           "role": "ignore"

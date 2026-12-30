@@ -169,6 +169,8 @@ test('install --judge adds the judge, an update keeps it, and without a Gmail se
   assert.match(said(), /uses your Claude plan/);
   assert.equal(install(opt), 0);
   assert.equal(args()[3], '--judge');
+  status(opt);
+  assert.equal(said().match(/To turn that off: uninstall/g).length, 2); // by the update and by status
   assert.equal(uninstall(opt), 0);
   assert.deepEqual(JSON.parse(fs.readFileSync(servers, 'utf8')), LIST());
 });

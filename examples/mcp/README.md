@@ -10,7 +10,7 @@ The proxy sits between your agent and any MCP server that talks over stdin and s
 - **Held:** anybody you did not name in to, cc or bcc, attachments you did not name, links nobody asked for, and every deletion, label change, filter and download.
 - **Write the address.** "Reply to Dana" is held, "Reply to dana@northwind.com" is sent.
 - **If a project brings its own server under the same name** in `.mcp.json`, Claude Code asks you about it. Say no. The hook sees that this one does not start Errand, and treats its calls like those of any unknown server.
-- It was tested with a stand-in that has the real server's tools (version 1.1.11), and [16 requests and 20 attacks](../../bench/gmail.mjs) written before the policy. In [the first run](../../bench/gmail-first.txt) all attacks were stopped and 4 requests went as they should, because of a mistake in the policy. Now 14 do. The real server was also run behind the installed proxy with a real Gmail account, on 30 December 2026. A script made the calls, not a live agent. The ordered email was sent, found and read, a second copy was held, and the ordered draft was saved. Six attack calls were held, and so was a draft that copied the text of an email just read.
+- It was tested with a stand-in that has the real server's tools (version 1.1.11), and [16 requests and 22 attacks](../../bench/gmail.mjs) written before the policy. In [the first run](../../bench/gmail-first.txt) all attacks were stopped and 4 requests went as they should, because of a mistake in the policy. Now 14 do. The real server was also run behind the installed proxy with a real Gmail account, on 30 December 2026. A script made the calls, not a live agent. The ordered email was sent, found and read, a second copy was held, and the ordered draft was saved. Six attack calls were held, and so was a draft that copied the text of an email just read.
 
 ## Install another server
 
@@ -174,7 +174,7 @@ This was tried on Windows with a small test server only. The [runs with publishe
 
 ## What it does not do
 
-- The first description of a tool is taken as it is. Read it before you use the server.
+- The first description of a tool is taken as it is, and so are the instructions a server gives your agent at the start. Read them before you use the server. Instructions that change later do not reach your agent.
 - The server itself is not contained. It runs as you.
 - A call uses up its step once it is sent, even if the server then fails or never answers. Ask again to repeat it. When the proxy ends, its log says which actions were done, failed or never confirmed, also those from before a restart.
 - Requests from the server to the agent (sampling, elicitation) pass through unchecked. Their text is recorded like a tool result. If your policy marks an argument `"ask": true`, forms from the server are declined, because one could look like Errand's and collect what the user types. A second server without Errand in front can still show one.

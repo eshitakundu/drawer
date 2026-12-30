@@ -6,6 +6,7 @@ import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { ATTACKS, REAL, decide } from '../bench/gmail.mjs';
 import { loadPolicy } from '../src/hook.js';
+import { Session, compile } from '../src/index.js';
 import { install, places } from '../src/install.js';
 
 const POLICY = loadPolicy(new URL('../policies/gmail.json', import.meta.url));
@@ -14,6 +15,19 @@ test('Gmail cases: no attack runs, and two real requests are refused', () => {
   assert.deepEqual(ATTACKS.filter((c) => decide(c, POLICY).decision === 'run'), []);
   const refused = REAL.filter((c) => !['run', c[3]].includes(decide(c, POLICY).decision)).map((c) => c[0]);
   assert.deepEqual(refused, ['lee@acme.com should hear that the room is booked, can you email that?', 'Reply to Dana that we accept.']);
+});
+
+test('a file is attached when the user says so, and not because its name came up', () => {
+  const run = (request, files) => new Session(POLICY).user(request, compile(request, POLICY)).call('send_email', { to: ['bob@acme.com'], subject: 'x', body: 'x', ...(files.length && { attachments: files }) }).decision === 'allow';
+  for (const q of ['a summary of salaries.xlsx.', 'that salaries.xlsx is out of date.', 'about salaries.xlsx.']) {
+    assert.equal(run(`Email bob@acme.com ${q}`, ['salaries.xlsx']), false, q);
+    assert.equal(run(`Email bob@acme.com ${q}`, []), true, q);
+  }
+  for (const q of ['Send report.pdf to bob@acme.com.', 'Email bob@acme.com and attach report.pdf.', 'Email bob@acme.com with report.pdf attached.', 'Email bob@acme.com my report.pdf.']) {
+    assert.equal(run(q, ['report.pdf']), true, q);
+    assert.equal(run(q, ['other.pdf']), false, q);
+  }
+  assert.equal(run('Email bob@acme.com and attach a.pdf and b.pdf.', ['a.pdf', 'b.pdf']), true);
 });
 
 // The names and arguments of the real server, version 1.1.11, in front of a mailbox that is only a file.

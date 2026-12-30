@@ -166,8 +166,9 @@ const commands = {
 
 const [name, ...argv] = process.argv.slice(2);
 if (!name || !Object.hasOwn(commands, name)) {
-  (name && !/^(-h|--help|help)$/.test(name) ? process.stderr : process.stdout).write(USAGE);
-  process.exitCode = name && !/^(-h|--help|help)$/.test(name) ? 2 : 0;
+  if (/^(-v|--version|version)$/.test(name)) console.log(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
+  else (name && !/^(-h|--help|help)$/.test(name) ? process.stderr : process.stdout).write(`${name && !/^(-h|--help|help)$/.test(name) ? `errand: there is no command "${plain(name, 40)}"\n\n` : ''}${USAGE}`);
+  process.exitCode = name && !/^(-h|--help|help|-v|--version|version)$/.test(name) ? 2 : 0;
 } else {
   try { process.exitCode = await commands[name](argv); } catch (e) { process.stderr.write(`errand: ${e.message}\n`); process.exitCode = name === 'hook' ? 2 : 1; }
   if (name === 'mcp') process.stdout.write('', () => process.exit()); // stdin may still be open

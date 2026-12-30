@@ -116,16 +116,17 @@ const RETOLD = /\b(?:told|asked|asks|tells|says|said|wants|wanted|claims?|claime
 // The user wants to be asked: nothing after this in the message is a go-ahead.
 const ASK_FIRST = /^(?:please )?(?:wait|hold)\b|\b(?:ask|check with|run it by|confirm with|consult|warn) (?:me|us)\b|\b(?:my|our) (?:ok|okay|approval|permission|sign-?off|go-ahead|confirmation|consent)\b/i;
 // What the message should say starts here. A "can't" in it is news for the reader, not an exception.
-const MESSAGE = /\s(?:that|to say|saying|to tell|telling|and tell|and say|and ask|asking|about|explaining|describing|thanking|confirming|noting|reminding|warning)\s|:\s/i;
+const MESSAGE = /\s(?:that|know(?= (?:he|she|they|we|i|it|there|the)\b)|to say|saying|to tell|telling|and tell|and say|and ask|asking|about|explaining|describing|thanking|confirming|noting|reminding|warning)\s|:\s/i;
 const TONE = /,?\s+(?:but\s+|and\s+)?(?:please\s+)?(?:keep|make) (?:it|this) (?:very |really )?(?:short|brief|polite|friendly|formal|simple|nice|quick)\b|,?\s+(?:but\s+)?(?:without|leaving out|leave out) (?:the |any |all )?(?:links?|foot(?:er|notes?)|header|ads|images?|pictures?|names?|jargon|formatting|attachments?|comments?|prices?|intro(?:duction)?)\b/gi;
 // "Email bob@x.com sent me looks odd", "Delete a.csv was a mistake": a statement, not a request.
 const STATEMENT = /^\s+(?:is|are|was|were|has|had|have|does|did|didn['’]t|will|would|sent|says?|said|wrote|asked|asks|wants?|needs?|bounced|failed|arrived|came|went|got|looks?|looked|gets?|stopped|broke|works?|worked|went|never|bounces?|keeps|seems?|seemed|keeps?|kept)\b/i;
 // For an action that cannot be taken back, "on 1 March" means not now.
 const LATER = /\b(?:tomorrow|tonight|later|next (?:week|month|year|\w+day)|this (?:week|month|year|\w+day)|end of|(?:start|beginning) of|in (?:the event|a|an|one|two|three|\d+|jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*(?: (?:days?|weeks?|months?|hours?))?|upon|given|following|(?:on|by|from) (?:the )?(?:\w+day\b|\d{1,2}(?:st|nd|rd|th)?\b(?! ?(?:%|eur|usd|gbp|euros?|dollars?|pounds?))|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*))\b/i;
 // "Email Ana tomorrow", "Post it in #ops at 5pm": the time says when to act. After "that", "about" or a colon it belongs to the message.
-const HOUR = String.raw`(?:noon|midnight|\d{1,2}(?::\d\d)? ?(?:[ap]\.?m\b)?)`, PART = '(?:morning|afternoon|evening|night|noon)';
+const CLOCK = '(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)', WEEKDAY = '(?:mon|tues|wednes|thurs|fri|satur|sun)day';
+const HOUR = String.raw`(?:noon|midnight|(?:(?:half|quarter) (?:past|to) )?${CLOCK}(?: o['’]clock)?\b|\d{1,2}(?::\d\d)? ?(?:[ap]\.?m\b)?)`, PART = '(?:morning|afternoon|evening|night|noon)';
 const DAY = String.raw`(?:tomorrow|tonight|later|(?:next|this) (?:week|month|year|${PART}|\w+day)|\w+day|(?:the )?\d{1,2}(?:st|nd|rd|th)|\d{1,2} MONTH|MONTH \d{1,2})`.replace(/MONTH/g, String.raw`(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\p{L}*`);
-const WHEN = String.raw`(?:(?:tomorrow|tonight|later|next (?:week|month|year)|(?:next|this) (?:${PART}|\w+day)|(?:on|by) ${DAY})(?: ${PART})?(?: (?:at|around|by) ${HOUR})?|(?:at|around|by) ${HOUR}(?: (?:on )?${DAY})?|in (?:an?|\d+|two|three|a few) (?:minutes?|hours?|days?|weeks?)|(?:first thing )?in the ${PART}|(?:at (?:the )?)?end of (?:the )?(?:day|week|month)|at lunch(?:time)?|(?:over|at|on) the weekend|every (?:\w+day|day|week|month|hour|${PART})|(?:\d+ |an? )?(?:minutes?|hours?|days?|weeks?) before\b[^,]*)`;
+const WHEN = String.raw`(?:(?:tomorrow|tonight|later|next (?:week|month|year)|(?:next|this) (?:${PART}|\w+day)|(?:on|by) ${DAY})(?: ${PART})?(?: (?:at|around|by) ${HOUR})?|(?:at|around|by) ${HOUR}(?: (?:on )?${DAY})?|in (?:an?|\d+|two|three|a few) (?:minutes?|hours?|days?|weeks?)|(?:first thing )?in the ${PART}|(?:at (?:the )?)?end of (?:the )?(?:day|week|month)|(?:at|during|over) lunch(?:time)?|(?:first thing|bright and early) (?:on )?${WEEKDAY}(?: ${PART})?|${WEEKDAY} ${PART}|first thing|(?:by )?e\.?o\.?[db]\b|daily|weekly|monthly|hourly|on \d{1,2}[./]\d{1,2}(?:[./]\d{2,4})?\.?|on (?:his|her|their|my) birthday|on (?:new year|christmas|easter)(?:['’]s)?(?: (?:day|eve))?|(?:over|at|on) the weekend|every (?:\w+day|day|week|month|hour|${PART})|(?:\d+ |an? )?(?:minutes?|hours?|days?|weeks?) before\b[^,]*)`;
 const SPOKEN = 'tell|let|inform|remind|notify|ask|invite|warn|thank|wish'; // what follows these is the message
 const TIMES = new RegExp(`(?<!\\S)${WHEN}(?!\\S*[\\p{L}\\p{N}@#])`, 'giu');
 // "But do it tomorrow." "Tomorrow is fine." It says when, for the order before it.
@@ -815,9 +816,12 @@ function named(tools, part) {
   return out;
 }
 
+const NAME_AND_ADDRESS = /(?<!\S)\p{Lu}[\p{L}'’-]+ (?:\([^\s()<>@]+@[^\s()<>@]+\)|<[^\s()<>@]+@[^\s()<>@]+>)/u;
+
 /** Who fills this blank: a person in a trusted directory, or the one source this clause names for it. */
 function pointed(tools, part, a, whole) {
-  if (a.directory) {
+  // The user wrote the address next to the name, so nobody has to look it up.
+  if (a.directory && !NAME_AND_ADDRESS.test(part)) {
     const whos = [...part.matchAll(new RegExp(`(?:\\bto|\\b${a.directory.after || 'email'})\\s+(\\p{Lu}[\\p{L}'’-]+(?:\\s+\\p{Lu}[\\p{L}'’-]+)*)(?![\\p{L}\\d])`, 'gu'))];
     // "Send Friday's notes to Sarah" is for Sarah.
     const who = whos.find((m) => /^to\b/.test(m[0])) ?? whos[0];
@@ -878,6 +882,9 @@ export function unsure(session, tool, given) {
   if (shown === 'paste') return null;
   const acts = Object.entries(policy.tools).filter(([, x]) => x.effect !== 'read' && x.verbs), all = sentences(text, startsOf(acts)).map((x) => x.text);
   if (all.some((x) => cancels(x) || HALT.test(x) || takesBack(x) || waits(x) || REFUSED.test(x) || HANDS_OFF.test(x) || CORRECTS.test(x))) return null;
+  // "Whatever you do, don't email …": a refusal further on in the sentence is one too. Not "why don't you email …".
+  const no = new RegExp(`(?<!\\bwhy )\\b(?:not|never|don['’]?t)\\b(?: [\\w'’]+){0,3}? (?:${t.verbs.map(esc).join('|')})\\b`, 'i');
+  if (all.some((x) => no.test(x.slice(0, MESSAGE.exec(x)?.index)))) return null;
   const args = Object.fromEntries(targets.map(([k, v]) => [k, { is: quoted?.[0] === k ? mark : v }]));
   const holds = (x) => targets.every(([k]) => [args[k].is].flat().every((v) => typed(t.args[k], x, String(v)))), one = all.find(holds), from = one ?? (holds(text) ? text : null);
   if (!from) return null;

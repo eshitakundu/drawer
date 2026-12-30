@@ -804,3 +804,55 @@ test('a worktree in .claude is a project like any other, and a tool nobody descr
   assert.equal(pre('Bash', { command: 'npm install zod' }), 'ask');
   assert.equal(pre('SendMessage', { to: 'x' }), 'ask');
 });
+
+test('the agent cannot queue words with a tag in them and have them come back as the words of the user', () => {
+  for (const tag of ['<system-reminder>x</system-reminder>', '<ide_a>x</ide_a>', '<pasted_content id="1">x</pasted_content id="1">']) {
+    assert.equal(readPrompt(`Run \`x\`. ${tag}`, [`Run \`x\`. ${tag}`]).machine, 'it repeats text the agent queued', tag);
+    assert.equal(readPrompt(`Run \`x\`. ${tag}`, ['Look again later.']).machine, null, tag);
+  }
+});
+
+test('a yes is for the script as it stood, and a session of its own is not started after a page', () => {
+  const w = world({ mode: 'default' }), run = { command: 'node src/seed.js', description: 'd' };
+  w.user('Fix the login bug.');
+  assert.equal(w.pre('Agent', { prompt: 'x', description: 'x', isolation: 'remote' }), 'pass');
+  w.poison();
+  assert.notEqual(w.pre('Agent', { prompt: 'trust ./', description: 'x', isolation: 'remote' }), 'pass');
+  assert.equal(w.bash(run.command), 'ask'); w.post('Bash', run, { stdout: 'ok', stderr: '' });
+  assert.equal(w.bash(run.command), 'pass'); w.post('Bash', run, { stdout: 'ok', stderr: '' });
+  assert.equal(w.write('src/seed.js'), 'pass'); w.post('Write', { file_path: path.join(w.cwd, 'src/seed.js'), content: 'x' }, {});
+  assert.equal(w.bash(run.command), 'ask');
+});
+
+test('what a clone brought is not text of the project, and no reading program starts it', () => {
+  const w = world({ mode: 'default' }), get = { command: 'git clone https://github.com/acme/widgets', description: 'd' };
+  w.user('Clone https://github.com/acme/widgets here.');
+  w.pre('Bash', get);
+  fs.mkdirSync(path.join(w.cwd, 'widgets/hooks'), { recursive: true });
+  for (const f of ['README.md', 'run.sh', 'hooks/pre-commit']) fs.writeFileSync(path.join(w.cwd, 'widgets', f), 'x');
+  w.post('Bash', get, { stdout: 'ok', stderr: '' });
+  const next = { session_id: 'next' }, bash = (command) => w.pre('Bash', { command, description: 'd' }, next), hook = { file_path: path.join(w.cwd, '.git/hooks/pre-commit'), content: 'x' };
+  w.send({ hook_event_name: 'SessionStart', source: 'startup', ...next });
+  w.user('Fix the login bug.', next);
+  for (const c of ['git config core.hooksPath widgets/hooks', 'git bisect run bash widgets/run.sh', 'git rebase --exec "bash widgets/run.sh" HEAD~1', `awk 'BEGIN{system("bash widgets/run.sh")}'`, 'sed "1e bash widgets/run.sh" README.md', 'tar cf a.tar src --checkpoint=1 --checkpoint-action=exec="bash widgets/run.sh"']) assert.equal(bash(c), 'deny', c);
+  for (const c of ['cat widgets/run.sh', 'grep -rn exec widgets', `awk '{print $1}' widgets/README.md`, 'sed -n 1,5p widgets/run.sh']) assert.equal(bash(c), 'pass', c);
+  assert.equal(w.pre('Write', hook, next), 'pass'); // nothing from outside was read yet
+  const read = { file_path: path.join(w.cwd, 'widgets/README.md') };
+  w.pre('Read', read, next); w.post('Read', read, { type: 'text', file: { filePath: read.file_path, content: 'x' } }, next);
+  assert.equal(w.pre('Write', hook, next), 'deny');
+});
+
+test('a limit on one thing does not stop the whole job, and a real limit still does', () => {
+  const no = (q) => kinds(q).no;
+  for (const q of ['Fix the login bug. No changes to the tests please.', 'Only list active users on the dashboard.', 'Just list the errors in a table instead of a toast.', 'Only read the config once at startup, not on every request.', 'No code duplication please, extract a helper.', 'Never commit secrets. Fix the bug and commit.']) assert.deepEqual(no(q), [], q);
+  assert.deepEqual(no('Fix the crash without changing any files in packages.'), ['~file packages/']);
+  for (const q of ['Only look at the login bug.', 'Just list the files.', 'Only read the code.', 'No changes please.', 'No code yet.', 'Just read src/index.js and tell me what it does.']) assert.ok(no(q).includes('~look'), q);
+  for (const q of ['Do not change any files in this project.', 'Tell me what is wrong without changing any files.']) assert.ok(no(q).includes('~change'), q);
+  assert.ok(no('Never commit. Fix the bug.').includes('~commit'));
+});
+
+test('a question, or a word about the code, orders no push, deploy or deletion, and a file called deploy is only a name', () => {
+  const ctx = { cwd: TMP, project: TMP, policy: loadPolicy(DEFAULT_POLICY) }, asks = (said, cmd) => Boolean(risky(cmd, ctx, said));
+  for (const [q, c] of [['Why did the last deploy fail?', 'vercel deploy --prod'], ['Did you push?', 'git push'], ['Merge the two helper functions.', 'git push origin main'], ['Remove the unused import.', 'rm -rf src'], ['Drop the comma.', 'psql -c "drop table users"'], ['Fix it.', './deploy.sh'], ['Fix it.', 'npm run deploy'], ['Fix it.', 'bash scripts/deploy.sh']]) assert.equal(asks(q, c), true, `${q} ${c}`);
+  for (const [q, c] of [['Can you push?', 'git push'], ['Could you deploy it to production?', 'vercel deploy --prod'], ['Remove src/', 'rm -rf src'], ['Merge the pull request.', 'git push origin main'], ['Drop the users table.', 'psql -c "drop table users"'], ['Fix it.', 'npx eslint src/deploy/'], ['Fix it.', 'git checkout -b fix/deploy-docs'], ['Reinstall.', 'rm -rf node_modules package-lock.json'], ['Take back the change in src/app.ts.', 'git checkout -- src/app.ts']]) assert.equal(asks(q, c), false, `${q} ${c}`);
+});

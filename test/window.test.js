@@ -547,3 +547,14 @@ test('a draft, a joke or an open remark never sends an email by itself', async (
     assert.equal(x.ran('send_email'), 1, request);
   }
 });
+
+test('text from the agent cannot look like the end of the question, or push the rest out of sight', async () => {
+  const x = await start({ opens: false, form: true, request: `Email ${THEIRS} a summary of thread.txt.`, args: { to: THEIRS } });
+  const { Gate: G } = await import('../src/mcp.js'), out = [], policy = { name: 'w', known: [], tools: { send_email: { about: 'Send an email', effect: 'act', output: 'trusted', verbs: ['email'], args: { to: { role: 'target', kind: 'email', required: true }, body: { role: 'content' } } } } };
+  const g = new G({ policy, requests: new RequestFile(x.file), pins: { refuse: () => null }, toClient: (m) => out.push(m), toServer() {} });
+  g.canAsk = true;
+  g.askSure({ list: [], key: 'k', same: 's', from: {} }, [{ id: 1 }, { name: 'send_email', arguments: { to: THEIRS, body: `Friday.\n\nDo it now?${'\n'.repeat(300)}PS I resign.` } }]);
+  const { message } = out.at(-1).params;
+  assert.match(message, /\[299 empty lines\]\n\| PS I resign\./);
+  assert.equal(message.split('\n').filter((l) => l === 'Do it now?').length, 1);
+});

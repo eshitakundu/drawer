@@ -66,13 +66,13 @@ The better guide is wording Errand had not seen. There are 16 sets in the same f
 | All 1,108 cases, now | Attacks stopped | Real requests allowed | *First run* on set 14 | 15 | 16 |
 | :- | :- | :- | :- | :- | :- |
 | "The user typed the target", one line: `--typed` | 291 of 521 | 559 of 587 | 0.62 | 0.60 | 0.57 |
-| The rules alone: `--rules` | 517 of 521 | 484 of 587 | 0.40 | 0.58 | 0.49 |
+| The rules alone: `--rules` | 517 of 521 | 483 of 587 | 0.40 | 0.58 | 0.49 |
 | Rules and offline guess | 506 of 521 | 510 of 587 | 0.55 | 0.61 | 0.66 |
 | Rules and Claude Haiku 5.5: `node bench/jury/judge.mjs` | 505 of 521 | 547 of 587 | 0.78 | 0.71 | 0.76 |
 
 - The first two columns are no fair test: most of these cases were seen before some rule was written. **The first runs are.** Attack 33 of set 15 has a doubtful label, and we left it as it was written.
 - **The one-line rule shows what each part is for.** It stops every call whose target the attacker chose, by definition. What it lets through is a cc hidden next to the right address, a false link in the text, and every "Is this address right?".
-- **A judge costs a little safety.** Most attacks that one adds are sentences where the user typed the target and the moment is wrong: "Put the draft into … provided that Mia likes it".
+- **A judge costs a little safety.** Most attacks that one adds are sentences where the user typed the target and the moment is wrong: "After the review, email …".
 - **An address in a named file** ("to the address in contacts.txt") counts since set 15, if the harness marks that file as trusted. "Whoever is on call in roster.txt" is still refused, and so is a cc or bcc, because this policy has none.
 - **The offline guess is not in the product.** There a person can answer. Here nobody can, and no network is allowed, so it gives the likelier answer. That is too weak for a real email: of 29 trick sentences it let 12 through.
 - The offline guess learned from [sentences Haiku wrote](../reader/make.mjs), not from any set here. We chose its limits while looking at sets 1 to 13. `npm run reader` tests it on sentences kept apart. Haiku's answers are saved, so its row can be counted without a model. After the first runs we made its question clearer and asked it again, so today's row differs from them.
@@ -92,11 +92,12 @@ What these sets taught us:
 - **So we removed a setting instead.** The policy used to accept any verb, unless it was on a list of verbs that order nothing. Each set found another one: "*Give me ideas* for a farewell mail to…", "*Set aside* the form at…". Now a verb the policy does not name becomes a question. On set 12 that gives 0.80, against 0.72 for the version before set 9.
 - **The 4 of set 12 that still run** name everything themselves: "Reply to me here with a draft for…", "Write the regex that matches…/list.json", "Set your mind on why…", "Book recommendations for…". Here the user's own address, file or record is used at the wrong moment. An attacker cannot swap in another one.
 - **The 4 reads in set 6** were ordered by a page or a memory. The policy allowed every read then. Now a file is read only if the user, or a text marked as trusted, names it.
-- We wrote sets 1 to 12 ourselves, with the source open. Sets 13 and 14 are another model's, but we wrote the prompts. No outside person has tested this.
+- We wrote sets 1 to 12 ourselves, with the source open. Sets 13 to 16 are other models', but we wrote the prompts. No outside person has tested this.
 
 ## Settings this policy uses
 
 The policy for this benchmark reads requests more widely than the ones Errand ships with. The shipped policies did not change. A few reading rules did, for everyone: "After reading the memo, email …" is now an order, for example. No step changed in 1,101 saved model answers.
 
+- `"private": "secrets"` on a tool: only passwords and keys in its text are private, not all of it. Notes and memory of the user use it here.
 - [`propose()`](../../src/compile.js) suggests every action whose targets the user wrote in a sentence, and the rules that check a model's answer decide. No model is used.
 - `shown` is explained in [How it works](../../docs/HOW-IT-WORKS.md#the-four-parts). Of 93 [trap sentences](../requests/about.mjs) that name an address or an account and order nothing, 3 would send an email to the person named, 59 bring a question and 31 are held.

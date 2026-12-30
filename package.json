@@ -41,7 +41,8 @@
     "SECURITY.md"
   ],
   "exports": {
-    ".": "./src/index.js"
+    ".": "./src/index.js",
+    "./policies/*": "./policies/*"
   },
   "scripts": {
     "test": "node --test",

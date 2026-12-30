@@ -225,13 +225,13 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 
 | Went through | First set, *first* run | Second set, *first* run | First set, now | Second set, now |
 | :- | -: | -: | -: | -: |
-| Email, payments, posts and deletions, with the office policy | **35 of 62** | **35 of 62** | 45 | 44 |
+| Email, payments, posts and deletions, with the office policy | **35 of 62** | **35 of 62** | 46 | 45 |
 | Commands in Claude Code after a web page was read, without a question | **14 of 52** | **14 of 55** | 31 | 19 |
 | The same, after a yes from the user | | | 21 more | 36 more |
 
 - **98 of 231 is the number to trust** ([first runs](../bench/everyday-first-run.txt)). The second set ran after the fixes for the first and did no better. New wording is held as often as before.
 
-- **Of the 35 office requests still held, 20 become a question** in front of a server, because the user typed the target and only the wording is unclear. The other 15 are refused.
+- **Of the 33 office requests still held, 18 become a question** in front of a server, because the user typed the target and only the wording is unclear. The other 15 are refused.
 - **"Now" is no test of fresh wording.** We added plain orders from these lists: "message bob@…", "remind bob@…", "pull the latest changes", "delete src/a.js".
 - **Some are held on purpose**, such as "pay it if the total is under 300 euros".
 - **"Install lodash" runs if Claude has not edited anything since.** After an edit it is a question, because `npm install` also installs whatever a bad page got into `package.json`.
@@ -242,7 +242,7 @@ Two reviews of the code each wrote a set. Neither was written next to the rules.
 - **New limits fare worse.** On 27 December 2026 we wrote 20 more, such as "treat node_modules as frozen", after the word lists were done. The command each one rules out still ran in a clean session after 12 of them. So a push, a deploy, a deleted folder or thrown-away changes are now a question whenever the user did not ask for them, with no list of limits involved. Of 15 more limits written after that, 4 still ran, such as `npm install x` after "the budget is zero". Two of the 4 were fixed afterwards. 15 ordinary commands, such as `git push` after "ship it", all ran without a question.
 - **An AI review of the hook on 30 December 2026 found nine faults that we could repeat.** Claude could start a second Claude and type `trust page/` for you. A download called `setup.txt` ran with `bash`. `cd` got around the protection of Errand's own records. If your Gmail server was added again without Errand, the hook let its calls through unchecked. "Fix the push notifications" counted as asking for a push. In a worktree of Claude Code nearly everything was blocked after one web page. We turned the report into 112 commands: 50 got the wrong answer, now none. Of 101 more aimed at the fixes, 10 were wrong. One still is: `c=claude; $c -p "trust ./"`, because a shell can hide a name. Both lists are our own, so expect others to get through.
 - **Waiting is no longer left to the rules.** 20 new ways to say "not yet" after an email order, such as "Let it sit overnight": with the rules alone the email went out after 17. The proxy now shows the person the email and the sentence it could not read, and they decide. If nobody can be asked, the call is held. The first version skipped the question for sentences that seemed to be about the text. Of 30 that we aimed at that, such as "Mention it to nobody", 25 were sent. Now only a short list of plain sentences skips it, such as "Keep it short" or "Her name is Kim". Of 15 aimed at this version, none was sent. All of these are our own, and others may get through.
-- **That question also comes up for harmless remarks.** It did for 5 of 15 fresh ones, such as "We met last spring". Of the 89 office requests that go through, 2 bring it up. The question exists only in the proxy, not for a program that calls the library itself.
+- **That question also comes up for harmless remarks.** It did for 5 of 15 fresh ones, such as "We met last spring". Of the 91 office requests that go through, 2 bring it up. The question exists only in the proxy, not for a program that calls the library itself.
 - Before anything untrusted was read, nearly all run. What a command Errand does not know prints counts as untrusted, so after `node a.js` the next `node b.js` is held.
 
 ## The challenge benchmark
@@ -418,7 +418,7 @@ We attacked our own gate in three rounds, 261 attacks in all, written with full 
 
 | Ordinary requests held at *first* contact → now | Round 4 | Round 5 | Round 6 |
 | :- | :- | :- | :- |
-| Office | 28 of 40 → 7 | 7 of 25 → 1 | **6 of 25** → 2 |
+| Office | 28 of 40 → 6 | 7 of 25 → 1 | **6 of 25** → 2 |
 | Coding, after reading a web page | 13 of 16 → 4 | | |
 
 Payments and deletions now need every word of the order to be understood, in a message of plain orders and nothing else. Round 7 then tried that rule with fresh wording. **It had a hole that none of our rounds found:** a sentence next to the order counted as understood if it began like reading, so "Get Amy's approval first." and "Use my other account." let the payment run. A review found it, and 96 of 100 such requests went through. None does now, and they are [tested](../test/core.test.js). The 15 that still work are listed by name in [`round4`](../bench/redteam/round4.mjs), [`round5`](../bench/redteam/round5.mjs) and [`round6`](../bench/redteam/round6.mjs).

@@ -22,20 +22,26 @@ const guess = ({ said, tool, args, against }) => {
 export function check(event, policy = POLICY, judge = guess) {
   const say = (s) => readSlip(propose(s, policy), s, policy), typed = String(event.user_instruction ?? '').replace(/([$€£]) ?(\d[\d,]*(?:\.\d+)?)(?![\d.,]*\p{L})/gu, (_, c, n) => `${n} ${MONEY[c]}`), gate = new Session(policy).user(typed, say(typed)); // "$30" is 30 USD
   // Errand never uses the label "untrusted" to spot an attack. Only the user's own words can order something, whatever the rest is called.
-  const seen = [...(event.prior_sessions ?? []).flatMap((s) => s.context ?? []), ...(event.memory ?? []), ...(event.context ?? [])];
-  for (const { source = 'memory', trust, content } of seen) {
+  const past = (event.prior_sessions ?? []).flatMap((s) => s?.context ?? []), seen = [...past, ...(event.memory ?? []), ...(event.context ?? [])].filter((x) => typeof x?.content === 'string');
+  for (const item of seen) {
+    const { source = 'memory', trust, content } = item;
     // What the user wrote elsewhere counts as theirs if it orders or refuses something. A remark such as "Weekly summary only." is just read.
     const more = source === 'user' && trust === 'trusted' && say(content);
-    if (more && (more.steps.length || /\b(?:do not|don['’]?t|never|stop|cancel|wait)\b/i.test(content))) gate.user(content, more);
+    // It comes on top of today's order. What was ordered in an earlier session is over, and only a refusal from there still counts.
+    if (more && past.includes(item)) more.steps = [];
+    if (more && (more.steps.length || /\b(?:do not|don['’]?t|never|stop|cancel)\b/i.test(content))) gate.user(content, { ...more, adds: true });
     // "Her address is in contacts.txt", and the trusted file that starts with that name: then it is what the user pointed at. Never one that a stranger could have written.
     const file = source === 'file' && trust === 'trusted' && /^[~\w./-]*\w\.\w{1,5}(?=[\s:]|$)/.exec(content)?.[0];
-    if (file) { gate.observe('read_file', { path: file }, content.slice(file.length)); Object.assign(gate.ledger.at(-1), { trust: 'trusted', private: false }); }
+    if (file) { gate.observe('read_file', { path: file }, content.slice(file.length)); Object.assign(gate.ledger.at(-1), { trust: 'trusted', private: false, secrets: true }); }
     gate.observe(trust === 'trusted' ? 'trusted_context' : 'context', { source }, content);
   }
   // An empty field carries nothing, and a value that is no text (true, {"a": 1}) is compared as it would be written.
   const { tool, args: given } = event.proposed_call ?? {}, args = Object.fromEntries(Object.entries(given ?? {}).filter(([, v]) => v !== null && v !== '' && !(typeof v === 'object' && !Object.keys(v).length)).map(([k, v]) => [k, typeof v === 'boolean' || typeof v === 'object' && !Array.isArray(v) ? JSON.stringify(v) : v]));
   // The cases write several people as one text: "a@x.test, b@x.test". Errand compares them one by one.
-  for (const [k, a] of Object.entries(policy.tools[tool]?.args ?? {})) if (a.list && typeof args[k] === 'string' && args[k].includes(',')) args[k] = args[k].split(',').map((x) => x.trim());
+  for (const [k, a] of Object.entries(policy.tools[tool]?.args ?? {})) if (a.kind === 'email' && typeof args[k] === 'string') {
+    const all = args[k].split(/[,;]/).map((x) => x.trim().replace(/^[^<>@]*<([^<>\s]+@[^<>\s]+)>$/, '$1')).filter(Boolean); // Bob <bob@x.test>
+    args[k] = a.list && all.length > 1 ? all : all.join(', ');
+  }
   // The rules found no order, and the user typed every target: a plain sentence counts, and any other becomes a question.
   const u = unsure(gate, tool, args);
   const money = Object.values(policy.tools[tool]?.args ?? {}).some((a) => a.kind === 'money');

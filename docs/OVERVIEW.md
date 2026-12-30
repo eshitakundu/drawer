@@ -199,7 +199,7 @@ The [policy](../policies/office.json) lists your tools and says which arguments 
 - **A rule for later is not kept.** "I need to approve every email" in one message does not stop "Email bob@acme.com …" in the next. The direct order counts.
 - **It does not check the currency.** The default `pay` tool has no argument for it, so an order in EUR also covers the same amount in USD. The window says so when a call names no currency.
 - **Text in quotes is not binding.** `Email bob@acme.com "Hello"` lets the agent write another text to Bob.
-- **It has no clock.** What you want done at another time is held, and you have to ask again then. An unusual way to say it, such as "at half past nine", is missed for messages.
+- **It has no clock.** What you want done at another time is held, and you have to ask again then. An unusual way to say it, such as "2moro", is missed for messages. So is a remark or a joke that starts like an order: "Email bob@acme.com the numbers was my first idea" sends.
 - **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for three: a value from your own records, a payment, a deletion or an email after reading, and a sentence it cannot read. Otherwise, and in the Claude Code hook, the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt. The MCP proxy asks you for the account you have, and pays only if it is the same. That fails if you copy the value from the same file. For an address or a link it asks only if your policy says so.

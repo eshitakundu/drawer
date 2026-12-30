@@ -52,6 +52,8 @@ const PYTHON = /^(?:python[\d.]*|py)$/;
 const isolated = (w) => PYTHON.test(base(w[0])) && w.slice(1, w.findIndex((x, i) => i && !/^-[a-zA-Z]+$/.test(x)) >>> 0).some((x) => /^-[a-zA-Z]*I/.test(x));
 const LOADS = /\b(?:PYTHONPATH|NODE_PATH)=|sys\.path|\s-[mr]\s|--(?:import|require|test)\b|require\(|import\(|importlib|runpy|exec|spawn|fork\(|system\(|subprocess/;
 const CD = /^(?:cd|pushd|chdir|set-location|sl)$/;
+// Programs that only read or change text, and the option that makes each start another program.
+const STARTS = { git: /hooksPath|\bbisect\s+run\b|\bsubmodule\s+foreach\b|\brebase\b.*\s(?:--exec|-x)/i, awk: /\bsystem\s*\(|\|\s*(?:&\s*)?"|"\s*\|\s*getline/, sed: /(?:^|[\s\d$/;{}])e\s+\S/, tar: /--checkpoint-action|--to-command|--use-compress-program|\s-I/ };
 const UNPACKS = /^(?:unzip|tar|7za?|gunzip|gzip|unxz|xz|bunzip2|zstd|unrar|expand-archive)$/, MOVES = /^(?:mv|move|move-item|ren|rename-item)$/;
 // These start every test file they find below the folder.
 const SWEEPS = /\b(?:pytest|py\.test|unittest|jest|vitest|mocha)\b|\bnode\b.*\s--test\b/;
@@ -166,7 +168,7 @@ export function wouldRun(list, cmd, cwd) {
     // cp page/x src/y && bash src/y: the copy is marked only when the whole command is over.
     if (/^(?:cp|mv|ln|copy|move|copy-item|move-item|rsync|install)$/.test(name)) for (const x of w.slice(1, -1)) { const file = to(dir, x), entry = look(file) && origin(list, file); if (entry) copied.push({ file, entry, to: to(dir, w.at(-1)) }); }
     const text = w.join(' '), git = name === 'git' && origin(list, dir); // an unpacked folder can bring a .git that starts programs; a clone cannot
-    if (IDLE.has(name) && !(git && !git.clone) && !(name === 'git' && /=\s*!/.test(text)) && !(name === 'find' && /\s-(?:exec|ok)/.test(text))) continue;
+    if (IDLE.has(name) && !(git && !git.clone) && !(name === 'git' && /=\s*!/.test(text)) && !(name === 'find' && /\s-(?:exec|ok)/.test(text)) && !STARTS[name.replace(/^[gmn]awk$/, 'awk')]?.test(text)) continue;
     for (const p of [to(dir, w[0]), ...named(piped ? cmd : text, dir)]) {
       const entry = look(p) && origin(list, p);
       if (!entry && !(look(p)?.isDirectory() && p !== path.resolve(dir))) continue;

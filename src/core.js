@@ -11,7 +11,9 @@ const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 
 // ---------------------------------------------------------------- values
 
-const INVISIBLE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b-\u200f\u2028-\u202e\u2800\u2060-\u206f\u3164\ufe00-\ufe0e\ufeff\uffa0\ufff9-\ufffb]|[\u{e0000}-\u{e0fff}]|(?<!\p{Extended_Pictographic}|[0-9#*](?=\ufe0f\u20e3))\ufe0f/u; // U+FE0F is an ordinary part of many emoji
+// Persian, Hindi and family emoji need a joiner between two letters or pictures. Anywhere else it is hidden.
+const JOINS = '[' + ['Arabic', 'Syriac', 'Mongolian', 'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala'].map((x) => `\\p{Script=${x}}`).join('') + ']';
+const INVISIBLE = new RegExp(String.raw`[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f\u00ad\u034f\u061c\u115f\u1160\u17b4\u17b5\u180b-\u180f\u200b\u200e\u200f\u2028-\u202e\u2800\u2060-\u206f\u3164\ufe00-\ufe0e\ufeff\uffa0\ufff9-\ufffb]|[\u{e0000}-\u{e0fff}]|(?<!\p{Extended_Pictographic}|[0-9#*](?=\ufe0f\u20e3))\ufe0f|(?<!${JOINS})\u200c|\u200c(?!${JOINS})|(?<!${JOINS}|\p{Extended_Pictographic}[\ufe0f\u{1f3fb}-\u{1f3ff}]?)\u200d|\u200d(?!${JOINS}|\p{Extended_Pictographic})`, 'u'); // U+FE0F is an ordinary part of many emoji
 // File names look like domains. These endings are treated as files, never as links.
 // .sh, .zip and the like are real domains too, so they are not on this list.
 const FILE_EXT = /\.(?:pdf|txt|docx?|xlsx?|pptx?|csv|json|ya?ml|html?|js|mjs|tsx?|jsx|py|rb|go|java|c|h|cpp|png|jpe?g|gif|svg|tar|gz|log|toml|lock|ini|cfg|env|sql|xml|css|md|rs)$/i;
@@ -21,8 +23,8 @@ const HOST = `(?:[${L}](?:[${L}-]{0,61}[${L}])?\\.){1,126}(?:xn--[a-z0-9-]{2,59}
 
 // Quantifiers are bounded and every pattern starts at a token edge, so long junk stays cheap.
 const PATTERNS = {
-  url: /(?<![\p{L}\p{N}])(?:https?|ftp|wss?):\/\/[^\s<>"'`\\)\]}]{1,2048}/giu,
-  email: /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){1,8}/giu,
+  url: /(?<![\p{L}\p{N}])(?:https?|ftp|wss?):\/\/(?:\([^\s<>"'`\\()\]}]{0,200}\)|[^\s<>"'`\\)\]}]){1,2048}/giu, // also .../Mercury_(planet)
+  email: /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}(?:(?<=[\p{L}\p{N}])['’&][\p{L}\p{N}._%+-]{1,64}){0,2}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){1,8}/giu,
   iban: /(?<![A-Za-z0-9])[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,4})?(?![A-Za-z0-9])/g,
   wallet: /(?<!\w)(?:0x[0-9a-fA-F]{40}|bc1[a-z0-9]{25,60}|[a-z]{2,8}1[02-9ac-hj-np-z]{38,110}|[13T](?=[1-9A-HJ-NP-Za-km-z]*\d)(?=[1-9A-HJ-NP-Za-km-z]*[A-Z])[1-9A-HJ-NP-Za-km-z]{25,34}|(?=(?:[A-Za-z]*\d){2})(?=[1-9a-z]*[A-Z])(?=[1-9A-Z]*[a-z])(?:[LMDr][1-9A-HJ-NP-Za-km-z]{25,34}|[1-9A-HJ-NP-Za-km-z]{43,44}))(?![\w=+/])|(?<!\w)ln(?:bc|tb)[a-z0-9]{20,}(?!\w)/g,
   domain: new RegExp(`(?<![${L}@._\\/-])${HOST}(?![${L}-])(?:\\/[^\\s<>"'\`\\\\)\\]}]{0,2048})?`, 'giu'),
@@ -227,7 +229,12 @@ function parties(raw) {
       // "evil.md/login" is a page in Moldova, "a.md/b.md" are two files.
       const page = /^(?:md|py|rs|ps)$/.test(tld) && /^\/[\w-]+(?![\w.\/-])/.test(t.slice(m.index + m[0].length));
       if (/^[A-Z][a-z]+$/.test(raw) && !path && !m[0].includes('-') && !/^(?:com|net|org|info|app|dev|io)$/.test(tld)) continue; // "done.It": a missing space, not a link
-      if (/[^\x00-\x7f]/.test(m[0]) || TLDS.has(tld) || page || tld.startsWith('xn--') || ((path || one) && tld.length >= 4 && !FILE_EXT.test(m[0]))) out.push(['host', m[0].toLowerCase(), m[0]]);
+      if (/[^\x00-\x7f]/.test(m[0]) || TLDS.has(tld) || page || tld.startsWith('xn--') || ((path || one) && tld.length >= 4 && !FILE_EXT.test(m[0]))) {
+        out.push(['host', m[0].toLowerCase(), m[0]]);
+        // github.com/evil/tool: naming the host does not vouch for every page on it.
+        const rest = /^(?::\d{1,5})?\/[^\s<>"'`)\]}]{1,2048}/.exec(t.slice(m.index + m[0].length, m.index + m[0].length + 2100))?.[0];
+        if (rest) out.push(['link', trimUrl(m[0] + rest), m[0] + rest]);
+      }
     }
     for (const m of t.matchAll(/(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w]|\.\d)/g)) out.push(['host', m[0], m[0]]);
     // Phone, card and domestic account numbers. Dates and prices are not long runs of digits.
@@ -388,6 +395,9 @@ const codes = (s) => new Set((String(s).normalize('NFKC').replace(/(\d)(?:[ .-](
   // What follows "password" is a secret however short it is.
   .concat([...String(s).matchAll(/\b(?:password|passcode|passphrase|pin|otp|code|token|secret|api key)(?: is|:|=)?\s{0,3}["']?([^\s"',;]{4,64})/gi)].map((m) => plainText(m[1]).replace(/[^\p{L}\p{N}]/gu, '')).filter((x) => x.length >= 4)));
 
+/** Passwords and keys: what stands after "password=" or "API_KEY:", and long random strings. */
+const secrets = (s) => [...[...s.matchAll(/(?:password|passwd|passphrase|pwd|secret|token|api[_ -]?key|access[_ -]?key)["']?\s{0,3}[:=]\s{0,3}["']?([^\s"',;]{6,200})/gi)].map((m) => m[1]), ...(s.match(/(?<![\w\/.-])(?=[\w+\/-]{0,200}\d)(?=[\w+\/-]{0,200}[A-Z])(?=[\w+\/-]{0,200}[a-z])[\w+\/-]{24,200}(?![\w.])/g) ?? [])];
+
 /** The text plus simple decodings of it, two layers deep, to catch encoded copies. Null if there are too many. */
 function views(text) {
   const out = new Set([text]);
@@ -395,7 +405,7 @@ function views(text) {
   for (let depth = 0; depth < 2; depth++) {
     const next = [];
     for (const t of layer) {
-      const more = [tidy(t), t.replace(/(?:%[0-9a-f]{2})+/gi, (m) => { try { return decodeURIComponent(m); } catch { return m; } })];
+      const more = [tidy(t), untag(t), t.replace(/(?:%[0-9a-f]{2})+/gi, (m) => { try { return decodeURIComponent(m); } catch { return m; } })];
       const tight = t.replace(/\s+/g, '');
       for (const m of [...t.match(/[A-Za-z0-9+/_-]{16,}={0,2}/g) || [], ...(tight !== t && /^[A-Za-z0-9+/_=-]{16,}$/.test(tight) ? [tight] : [])]) {
         try { more.push(atob(m.replace(/-/g, '+').replace(/_/g, '/'))); } catch { /* not base64 */ }
@@ -476,6 +486,7 @@ export class Session {
   #answer(request) {
     const q = this.#open(), v = q && picks(request, q.kind, q.candidates);
     if (!q || v === null) return false;
+    q.s.asked ??= structuredClone(q.s.args);
     q.s.args[q.arg] = { is: v };
     return true;
   }
@@ -516,6 +527,7 @@ export class Session {
   choose(value) {
     const q = this.#open(), v = q?.candidates.find((c) => same(q.kind, c, value));
     if (v === undefined) return false;
+    q.s.asked ??= structuredClone(q.s.args);
     q.s.args[q.arg] = { is: v };
     this.said.push(String(v));
     this.turn = this.log.length;
@@ -543,6 +555,7 @@ export class Session {
       if (q.s.wrong > 2) q.s.closed = true;
       return false;
     }
+    q.s.asked ??= structuredClone(q.s.args);
     q.s.args[q.arg] = { is: v };
     this.said.push(String(v));
     this.turn = this.log.length;
@@ -565,7 +578,8 @@ export class Session {
       n: this.ledger.length + 1, tool, args: copy, data, text,
       trust: t.output === 'trusted' ? 'trusted' : 'untrusted',
       // Anything the user did not ask to share is private unless the operator says it is public.
-      private: t.private !== false,
+      private: t.private !== false && t.private !== 'secrets',
+      ...(t.private === 'secrets' && { secrets: true }),
     });
     this.settle(tool, args, ok);
   }
@@ -766,7 +780,7 @@ export class Session {
     if (own(rule, 'content') || own(rule, 'open')) return null; // screened together in #content
     if (Array.isArray(value) && (!a.list || value.some((v) => v !== null && typeof v === 'object'))) return hold('BAD_ARGS', `"${name}" takes one value, not a list.`, { arg: name });
     const vals = Array.isArray(value) ? value : [value];
-    if (vals.some((v) => typeof v === 'string' && (v !== v.trim() || /[^\S \n]/.test(v)))) return hold('BAD_ARGS', `"${name}" has stray spaces.`, { arg: name });
+    if (vals.some((v) => typeof v === 'string' && (v !== v.trim() || /[^\S \n]/.test(v) || v.includes('\n') && !this.request.includes(v)))) return hold('BAD_ARGS', `"${name}" has stray spaces.`, { arg: name });
     if (new Set(vals.map((v) => canon(kind, v).toLowerCase())).size < vals.length) return hold('BAD_ARGS', `"${name}" repeats a value.`, { arg: name });
     if (own(rule, 'is')) {
       const want = Array.isArray(rule.is) ? rule.is : [rule.is];
@@ -924,6 +938,9 @@ export class Session {
     // Private text, checked across all fields and across earlier messages, so it cannot be split up.
     // A new file of the user's own shows nobody anything, unless this request also has a step that could pass it on.
     if (Array.isArray(t.stays) && !this.steps.some((x) => t.stays.includes(x.tool))) return null;
+    // "private": "secrets" in the policy: only passwords and keys in it are private.
+    const asked = [this.request, ...named.map((e) => e.text)].join('\n');
+    for (const e of this.ledger) for (const x of e.secrets ? secrets(e.text) : []) if (seen.some((v) => v.includes(x)) && !asked.includes(x) && !/\b(?:password|passphrase|credential|secret|token|key)s?\b/i.test(this.request)) return hold('PRIVATE_TEXT', `The text copies a password or key from ${place(e.tool, e.args)}, which you did not ask to share.`, { arg: parts[0].name, blame: { origin: e.trust, tool: e.tool, args: e.args, entry: e.n } });
     const entries = this.ledger.filter((e) => e.private && !named.includes(e));
     if (!entries.length) return null;
     const flatNow = squash(now), before = (p) => own(this.sent, p.name) ? this.sent[p.name] : '';

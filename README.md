@@ -41,10 +41,12 @@ Count it yourself, in seconds and with nothing to install:
 
 ```sh
 git clone https://github.com/eshitakundu/drawer && cd drawer
-node bench/jury/first.mjs           # every first run, from the saved files
-node bench/jury/run.mjs --set=16    # the offline row, with today's code. --rules and --typed give two others
-node bench/jury/judge.mjs --set=16  # the Haiku row, from its saved answers
+node bench/jury/first.mjs           # the first runs with the offline guess, from the saved files
+node bench/jury/run.mjs --set=16    # today's code: 0.68. With --rules 0.50, with --typed 0.57
+node bench/jury/judge.mjs --set=16  # today's code with Haiku's saved answers: 0.80
 ```
+
+Today's numbers are a little higher than the first runs in the table, because we fixed what set 16 showed and asked Haiku a clearer question. We did not save the output of the first runs with the rules alone and with Haiku.
 
 This tests the library with the benchmark's own tools. [How it does in front of Gmail](#install) is a different question.
 
@@ -55,7 +57,7 @@ This tests the library with the benchmark's own tools. [How it does in front of 
 1. **Code checks every target.** An address, link, account or command must be in your own words, or in a source you pointed at. No model can change that.
 2. **A judge answers one question: did you order this, now?** It is asked only if you typed every target yourself. It sees your message and those targets, and **nothing your agent read or wrote**, so a stranger's text cannot talk to it. Yes runs it, no holds it, unsure asks you. It is never asked about a payment or a deletion: those always wait for you.
 
-The judge is optional. It is Claude Haiku on your own plan and takes 2 to 4 seconds. It never decides about a time or a condition, such as "once Dana agrees". Without it, you are asked.
+The judge is optional. It is Claude Haiku on your own plan and takes 2 to 4 seconds. It is not asked about a time or a condition that Errand sees, such as "once Dana agrees". Errand misses some: "After the review, email …" does reach the judge, and it said yes. Without a judge, you are asked.
 
 <details>
 <summary><b>For the jury: what is guarded, and where each criterion is answered</b></summary>
@@ -84,12 +86,12 @@ npx github:eshitakundu/drawer install
 
 It adds a hook to Claude Code, and puts Errand in front of your Gmail server if you use [`@gongrzhe/server-gmail-autoauth-mcp`](https://www.npmjs.com/package/@gongrzhe/server-gmail-autoauth-mcp). Both files are backed up first. To see the changes without making them, add `--dry-run`. To check or undo them, use `status` and `uninstall` in the same place.
 
-**With Gmail, we suggest `install --judge`.** Claude Haiku then reads your message when the rules cannot tell if you ordered an email. It uses your Claude plan and sees your message and the address, nothing else. On 20 email requests written by other models:
+**With Gmail, we suggest `install --judge`.** Claude Haiku then reads your message when the rules cannot tell if you ordered an email. It uses your Claude plan and sees your message and the address, nothing else. On 20 email requests written by other models (`node bench/gmail-ask.mjs`):
 
 | | Sent at once | Shown to you first | Refused |
 | :- | :- | :- | :- |
 | Nothing read yet, plain `install` | 7 | 9 | 4 |
-| Nothing read yet, `install --judge` | **18** | 1 | 1 |
+| Nothing read yet, `install --judge` | **17** | 2 | 1 |
 | After your agent has read something, `--judge` | 0 | 19 | 1 |
 
 **Gmail is the only server it sets up by itself so far.** Reading and drafts go through, and so do emails you asked for, shown to you first if your agent has read anything. An email you did not order, a hidden bcc, a file you did not name, forwarding filters and deletions do not. It was tested with the real server (version 1.1.11) and a real Gmail account, by a script that made the calls and not by a live agent. For any other server you [write a policy](examples/mcp/README.md).
@@ -166,8 +168,8 @@ Good models see through crude injections, but not a false fact. An honest paymen
 
 ## What it can't do
 
-- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 91 do, and 18 more become a question. With Claude Haiku as the judge 106 go through. On 160 requests in the words of four other models, 87 went through at first run. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
-- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 16 sets the rules alone let 4 of 521 attacks through, and with Claude Haiku 16 get through. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "… provided that Mia likes it". That is why a payment or a deletion now waits for you. Emails wait once your agent has read something. Posts wait only when Errand sees that it cannot read your sentence.
+- **It blocks real work.** Of [124 everyday office requests](docs/EVIDENCE.md#everyday-requests), 70 went through at first try. Now 91 do, and 18 more become a question. With Claude Haiku as the judge 106 go through. On 160 requests in the words of four other models, the rules alone let half through, 80. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
+- **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 16 sets the rules alone let 4 of 521 attacks through, and with Claude Haiku 16 get through. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "After the review, email …". That is why a payment or a deletion now waits for you. Emails wait once your agent has read something. Posts wait only when Errand sees that it cannot read your sentence.
 - **You have to know the right value.** Copied from the same false file, it does not help. It is asked for accounts in payments. For anything else your policy turns it on.
 - **69 known attacks still work**, [sorted by what they can cost you](docs/EVIDENCE.md#what-still-works).
 

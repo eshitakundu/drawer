@@ -330,6 +330,7 @@ export class Pins {
     if (!isObj(this.saved) || !isObj(this.saved.tools)) throw new Error(`${file} is damaged`);
     this.tools = new Map(Object.entries(this.saved.tools));
     this.complete = this.saved.complete === true;
+    this.says = this.saved.instructions; // the hash of what the server tells the model at the start
     this.ok = new Set();   // listed in this run and unchanged
     this.bad = new Map();  // name -> why it is refused
   }
@@ -348,10 +349,19 @@ export class Pins {
       if (why) { this.bad.set(t.name, why); this.ok.delete(t.name); } else if (!this.bad.has(t.name)) { this.ok.add(t.name); out.push(t); }
     }
     if (last) this.complete = true;
-    const tmp = `${this.file}.${process.pid}`;
-    fs.writeFileSync(tmp, JSON.stringify({ complete: this.complete, tools: Object.fromEntries(this.tools) }, null, 1), { mode: 0o600 });
-    fs.renameSync(tmp, this.file);
+    this.save();
     return out.filter((t) => !this.bad.has(t.name));
+  }
+  /** The server's own instructions go to the model too. True if they are the ones it was first used with. */
+  instructions(text) {
+    const hash = sha(stable(text ?? ''));
+    if (this.says === undefined) { this.says = hash; this.save(); }
+    return this.says === hash;
+  }
+  save() {
+    const tmp = `${this.file}.${process.pid}`;
+    fs.writeFileSync(tmp, JSON.stringify({ complete: this.complete, instructions: this.says, tools: Object.fromEntries(this.tools) }, null, 1), { mode: 0o600 });
+    fs.renameSync(tmp, this.file);
   }
   refuse(name) {
     if (this.bad.has(name)) return `The tool "${name}" is blocked: ${this.bad.get(name)}. If the change is expected, the operator can delete ${this.file}.`;
@@ -359,6 +369,9 @@ export class Pins {
     return null;
   }
 }
+
+/** Text from the agent, for the question. A long gap would push the rest of it out of sight. */
+const inFull = (s) => s.replace(/\r\n?/g, '\n').replace(/\n(?:[^\S\n]*\n){3,}/g, (m) => `\n[${m.split('\n').length - 2} empty lines]\n`).replace(/[^\S\n]{20,}/g, (m) => ` [${m.length} spaces] `);
 
 /** The proxy without any I/O: feed it lines, it calls back with messages. */
 export class Gate {
@@ -416,8 +429,10 @@ export class Gate {
         session.user(text, old ? {} : slip);
         if (old) session.heard = '';
         for (const was of this.ran?.splice(0) ?? []) {
-          const again = session.steps.slice(from).find((s) => !s.used && s.tool === was.tool && stable(s.args) === stable(was.args));
-          if (again) Object.assign(again, { used: was.used, done: was.done });
+          const again = session.steps.slice(from).find((s) => !s.used && s.tool === was.tool && stable(s.args) === stable(was.asked ?? was.args));
+          // An account the person filled in stays filled in. An order that a judge or the person read out of a sentence is done as long as that sentence stands there.
+          if (again) Object.assign(again, { args: was.args, asked: was.asked, used: was.used, done: was.done });
+          else if (was.typed && text.includes(was.typed)) session.steps.push({ ...was, since: session.log.length });
         }
         this.refused = false;
         this.no = undefined;
@@ -653,7 +668,7 @@ export class Gate {
     const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400), proof = must === 'pay' ? proofOf(t, args, from) : null;
     const facts = Object.entries(args).filter(([, v]) => v !== null && v !== '').map(([k, v]) => {
       const { kind, role } = t.args?.[k] ?? {}, text = kind === 'money' && typeof v !== 'object' ? this.sum(v, args) : typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v);
-      return [kind === 'iban' ? 'account' : k, kind === 'iban' ? text.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : text, from[k] ?? null, role !== 'target']; // the last one: the agent's own words, which nothing was checked against
+      return [kind === 'iban' ? 'account' : k, kind === 'iban' ? text.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : inFull(text), from[k] ?? null, role !== 'target']; // the last one: the agent's own words, which nothing was checked against
     }).sort((a, b) => a[3] - b[3]);
     const does = t.about ?? name, asked = this.requests.seen.trim().slice(-300), source = proof && from[proof.arg];
     const q = this.question = { call };
@@ -677,7 +692,7 @@ export class Gate {
         done(proof ? typeof given === 'string' && proof.is(given) : given === true);
       };
       this.toClient({ jsonrpc: '2.0', id: q.id, method: 'elicitation/create', params: {
-        message: `${tries > 1 ? `That is not the ${proof.what}. ` : ''}${order ? `You wrote ${said}. Errand cannot tell if that orders this.\n\n` : list.length ? `You also wrote ${said}. Errand cannot tell if that means wait.\n\n` : ''}${does}\n${facts.map(([k, v, f, free]) => `${k}${free ? ' (written by your agent, not checked)' : ''}: ${v}${f ? ` (from ${f})` : ''}`).join('\n')}\n\nYou asked: "${asked}"\n\nDo it now?`,
+        message: `${tries > 1 ? `That is not the ${proof.what}. ` : ''}${order ? `You wrote ${said}. Errand cannot tell if that orders this.\n\n` : list.length ? `You also wrote ${said}. Errand cannot tell if that means wait.\n\n` : ''}${does}\n${facts.map(([k, v, f, free]) => `${k}${free ? ' (written by your agent, not checked)' : ''}: ${v.includes('\n') ? v.replace(/^/gm, '| ').replace(/^/, '\n') : v}${f ? ` (from ${f})` : ''}`).join('\n')}\n\nYou asked: "${asked}"\n\nDo it now?`,
         requestedSchema: proof ? { type: 'object', properties: { proof: { type: 'string', title: `To pay, type the ${proof.what}` } }, required: ['proof'] }
           : { type: 'object', properties: { now: { type: 'boolean', title: 'Yes, do it now', default: false } }, required: ['now'] },
       } });
@@ -785,6 +800,11 @@ export class Gate {
     if (!w) return this.log(`dropped an answer to nothing (id ${JSON.stringify(m.id ?? null)})`);
     this.waiting.delete(m.id);
     m = { ...m, id: w.id };
+    if (m.error) delete m.result; // both at once is no proper answer, and only the error is written down
+    if (w.method === 'initialize' && isObj(m.result) && this.pins.instructions?.(m.result.instructions) === false) {
+      this.log(`the server's instructions changed since it was first used, so your agent does not get them. If the change is expected, delete ${this.pins.file}`);
+      m.result = { ...m.result, instructions: undefined };
+    }
     if (typeof m.result?.nextCursor === 'string') this.cursors.add(m.result.nextCursor);
     if (w.method === 'prompts/list' && Array.isArray(m.result?.prompts)) for (const p of m.result.prompts) this.prompts.set(p?.name, new Set((Array.isArray(p?.arguments) ? p.arguments : []).map((a) => a?.name)));
     const noted = w.tool ? this.kept(() => this.record(w, m)) : !(LISTS.has(w.method) && m.result) || this.kept(() => this.session.observe(w.method, {}, m.result));
@@ -814,7 +834,7 @@ export class Gate {
     const complains = unsettled(r);
     if (entry) entry.ok = r.isError === true ? false : answered && !complains || undefined; // this very call, not another one with the same arguments
     if (r.structuredContent !== undefined) this.session.observe(tool, seen, r.structuredContent);
-    const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'text', text: c?.text ?? '' })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
+    const text = flatten(Array.isArray(r.contents) ? r.contents.map((c) => ({ type: 'resource', resource: c ?? {} })) : Array.isArray(r.messages) ? r.messages.map((x) => x?.content) : r);
     // A server may say one thing in the text and another in the structure. Keep both, so a
     // value that differs shows up as two answers.
     if (typeof text === 'string' && text) this.session.observe(tool, seen, text);
@@ -857,11 +877,14 @@ export function start([file, ...args], options = { stdio: ['pipe', 'pipe', 'inhe
   return spawn(file, args, options);
 }
 
+// Windows looks for a program in the current folder first, so a claude.cmd that someone left there would answer.
+const OWN_PATH = { ...process.env, NoDefaultCurrentDirectoryInExePath: '1' };
+
 /** Let the operator's own command, which runs a model, read what the rules could not. The prompt goes to its stdin. Without an answer the rules stand alone. */
 const withReader = (command, log) => (request, policy) => {
   const prompt = slipPrompt(request, policy);
   if (!prompt) return compile(request, policy);
-  try { return readSlip(execSync(command, { input: prompt, encoding: 'utf8', timeout: 60_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'] }), request, policy); } catch (e) { log(`the reader gave no answer (${e.code ?? `exit ${e.status}`}), so only the rules read the request`); return compile(request, policy); }
+  try { return readSlip(execSync(command, { input: prompt, encoding: 'utf8', timeout: 60_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: OWN_PATH }), request, policy); } catch (e) { log(`the reader gave no answer (${e.code ?? `exit ${e.status}`}), so only the rules read the request`); return compile(request, policy); }
 };
 
 // No tools, no settings, no project files and no saved session: it gets the prompt and nothing else.
@@ -869,7 +892,7 @@ export const CLAUDE = 'claude -p --model claude-haiku-5-5 --tools "" --strict-mc
 /** One question: did the user order this? By "claude", short for the command above, or by a command of your own. Without an answer the person is asked, as if there were no judge. */
 export const withJudge = (command, log) => (q) => {
   const prompt = judgePrompt(q);
-  try { return readJudge(execSync(command === 'claude' ? CLAUDE : command, { input: prompt, encoding: 'utf8', timeout: 30_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], ...(command === 'claude' && { cwd: os.tmpdir() }) })); } catch (e) { log(`the judge gave no answer (${e.code ?? `exit ${e.status}`})`); return 'unsure'; }
+  try { return readJudge(execSync(command === 'claude' ? CLAUDE : command, { input: prompt, encoding: 'utf8', timeout: 30_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], env: OWN_PATH, ...(command === 'claude' && { cwd: os.tmpdir() }) })); } catch (e) { log(`the judge gave no answer (${e.code ?? `exit ${e.status}`})`); return 'unsure'; }
 };
 
 /** For `errand left`: whose record this is, and the policy it was made with, because that file can change or go. */
@@ -883,12 +906,14 @@ export function introduce(journal, policy, { id, born, file }) {
 /** Run the proxy on this process's stdin and stdout. Resolves with the exit code. */
 export function runMcp({ policyFile, requestFile, claudeSession, state = stateDir(), pinsFile, reader, judge, window, command }) {
   const log = (s) => process.stderr.write(`errand: ${s}\n`), pinsDir = () => privateDir(path.join(privateDir(state), 'pins'));
-  pinsFile ??= path.join(pinsDir(), sha(JSON.stringify(command)).slice(0, 24) + '.json');
+  // "node server.mjs" is another server in another folder.
+  const pinned = (c) => path.join(pinsDir(), sha(JSON.stringify(c)).slice(0, 24) + '.json'), old = pinsFile ?? pinned(command);
+  pinsFile ??= pinned(command.map((c) => fs.existsSync(c) ? path.resolve(c) : c));
   const policy = loadPolicy(policyFile), requests = claudeSession ? new SessionRequests(claudeSession, state) : new RequestFile(requestFile), pins = new Pins(pinsFile);
   if (requestFile) fs.accessSync(requestFile, fs.constants.R_OK);
   // In the folder no agent may write to. By the real path, so that every proxy on this request finds the same one.
   const name = claudeSession ? path.basename(requests.store.file) : sha(fs.realpathSync.native(requestFile)).slice(0, 24);
-  const journal = new Journal(path.join(pinsDir(), `${name}.ran`), policyId(policy), requestFile && `${pinsFile}.${sha(path.resolve(requestFile)).slice(0, 12)}.ran`);
+  const journal = new Journal(path.join(pinsDir(), `${name}.ran`), policyId(policy), requestFile && `${old}.${sha(path.resolve(requestFile)).slice(0, 12)}.ran`);
   return new Promise((resolve) => {
     // Before the server starts, so a signal in between cannot end the proxy and leave the server running.
     for (const s of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(s, () => stop(s));
