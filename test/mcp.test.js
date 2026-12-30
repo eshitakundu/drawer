@@ -542,6 +542,7 @@ test('a restart keeps a no, and the text that was already sent', () => {
     const y = life('no', undefined, { policy, window });
     assert.match(y.call('pay', five), /held/);
     assert.equal(asked.length, 1, 'the agent brought the question back');
+    policy.tools.send_email.confirm = false; // that question has its own test in window.test.js
     const secret = 'Northwind merger closes ninth', half = secret.length / 2 | 0, a = life('halves', 'Email bob@acme.com a hello. Email bob@acme.com a goodbye.\n');
     a.call('read_private_file', { path: 'board.txt' }, text(secret));
     assert.equal(a.call('send_email', { ...bob, body: secret.slice(0, half) }), 'ran');

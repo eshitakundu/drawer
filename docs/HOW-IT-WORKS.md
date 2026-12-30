@@ -205,21 +205,22 @@ Every hold has a code and a sentence for the user. The codes in the core:
 | Code | Meaning | Source |
 | :- | :- | :- |
 | `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L611) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L767) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L776) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L794) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L743) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L771) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L780) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L798) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L747) |
 | `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L719) |
 | `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L689) |
+| `NOT_AN_ID` | The call answers a message by an id that is none, so it could carry a code or a link | [core.js](../src/core.js#L733) |
 | `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L726) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L908) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L939) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L912) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L943) |
 | `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L692) |
 | `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L705) |
 | `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L708) |
 | `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L598) |
 | `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L592) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L881) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L885) |
 
 The hook adds its own:
 

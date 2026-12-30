@@ -51,7 +51,10 @@ const fromHere = (tool, args) => Object.fromEntries(Object.entries(args ?? {}).m
   return [k, !rel || rel.startsWith('..') || path.isAbsolute(rel) ? v : rel.split(path.sep).join('/')];
 }));
 const PAYS = /^(?:pay|payments?|payout|transfer|wire|refund|charge|withdraw|donate|purchase|buy)$/, DELETES = /^(?:delete|remove|erase|trash|destroy|purge|wipe|drop)$/;
-/** Does this tool move money or delete something? Then the person sees every call first. A policy says otherwise with "confirm": true or false on the tool. */
+/**
+ * Does this tool move money or delete something? Then the person sees every call first. A policy says otherwise with "confirm": true or false on the tool.
+ * "confirm": "after-reading" is for messages: doubt() shows the whole call once the agent has read anything a stranger could have written.
+ */
 export function confirms(name, t) {
   const words = [...name.replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase().split(/[^a-z]+/), ...(t.verbs ?? [])], pays = Object.values(t.args ?? {}).some((a) => a.role === 'target' && ['iban', 'wallet', 'money'].includes(a.kind)) || words.some((w) => PAYS.test(w));
   return t.confirm === false ? null : pays ? 'pay' : words.some((w) => DELETES.test(w)) ? 'delete' : t.confirm === true ? 'act' : null;
@@ -63,10 +66,11 @@ export function confirms(name, t) {
 const asksAccount = (name, t) => confirms(name, t) !== 'pay' ? t : { ...t, args: Object.fromEntries(Object.entries(t.args ?? {}).map(([k, a]) => [k, a.role === 'target' && ['iban', 'wallet'].includes(a.kind) && a.ask === undefined ? { ...a, ask: true } : a])) };
 const CURRENCY = '[$€£¥₹]|\\b(?:USD|EUR|GBP|CHF|JPY|INR|CAD|AUD|CNY|SEK|NOK|DKK|PLN|BTC|ETH|SOL|USDC|USDT)\\b';
 /** What the person types to show that they read a payment: the end of the account, or else the amount. */
-function proofOf(t, args) {
+function proofOf(t, args, from = {}) {
   const of = (...kinds) => Object.entries(args).find(([k, v]) => t.args?.[k]?.role === 'target' && kinds.includes(t.args[k].kind) && ['string', 'number'].includes(typeof v)), bare = (v) => String(v).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
   const to = of('iban', 'wallet'), sum = of('money');
-  if (to && bare(to[1]).length >= 8) return { arg: to[0], what: 'last 4 characters of the account', is: (v) => [bare(to[1]).slice(-4), bare(to[1])].includes(bare(v)) };
+  // The value to look at is the one that somebody else wrote. The user typed the other one already.
+  if (to && !(sum && from[sum[0]] && !from[to[0]]) && bare(to[1]).length >= 8) return { arg: to[0], what: 'last 4 characters of the account', is: (v) => [bare(to[1]).slice(-4), bare(to[1])].includes(bare(v)) };
   return sum && { arg: sum[0], what: 'amount', is: (v) => /\d/.test(v) && canon('money', String(v).trim()) === canon('money', String(sum[1])) };
 }
 /** Did the person type a whole value, and not a slip of the finger? An IBAN has check digits that tell. */
@@ -622,6 +626,12 @@ export class Gate {
     return JSON.stringify([tool, step, Object.entries(args).filter(([k]) => t.args?.[k]?.role === 'target').sort().map(([k, v]) => [k, [v].flat().map((x) => canon(t.args[k].kind || 'text', x).toLowerCase())])]);
   }
 
+  /**
+   * Errand checks who gets a message and what is copied into it, and not what it says: a hijacked agent can write a lie, or tell a secret in its own words.
+   * Before the agent has read anything, nobody else had a say in it. After that only the person can tell, so they see all of it.
+   */
+  reads(t) { return t.confirm === 'after-reading' && this.session.tainted ? 'act' : null; }
+
   /** Rules that read English miss things, so they are never the only yes for money or a deletion, nor next to a sentence nobody could read. What the person still has to say yes to, or null. */
   doubt(tool, args, yes) {
     const t = this.policy.tools[tool];
@@ -630,21 +640,21 @@ export class Gate {
     try { d = this.session.decide(tool, args); } catch { return null; } // ask() says no to it
     if (d.decision !== 'allow') {
       // The user typed every target of it, and the rules read no order. Never sent without asking: a sentence can name somebody and order nothing.
-      const u = unsure(this.session, tool, args), must = confirms(tool, t);
+      const u = unsure(this.session, tool, args), must = confirms(tool, t), look = must ?? this.reads(t);
       if (u?.quiet && (must || !this.judge)) return null;
-      return u && { list: [u.text], key: `typed ${u.text}`, must, same: this.sameCall(tool, 'typed', args), from: {}, order: u.step, quiet: u.quiet, about: must ? null : u.step.args, against: u.against };
+      return u && { list: [u.text], key: `typed ${u.text}`, must: look, same: this.sameCall(tool, 'typed', args), from: {}, order: u.step, quiet: u.quiet, about: must ? null : u.step.args, against: u.against, aside: u.aside };
     }
-    const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, must = yes ? null : confirms(tool, t);
+    const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, sure = confirms(tool, t), must = yes ? null : sure ?? this.reads(t);
     const same = this.sameCall(tool, d.step, args);
-    return list.length || must ? { list, key, must, same, about: this.judge && !must && !confirms(tool, t) ? allTyped(this.session, tool, args) : null, against: true, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
+    return list.length || must ? { list, key, must, same, about: this.judge && list.length && !sure ? allTyped(this.session, tool, args) : null, against: true, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
   }
 
   /** The person sees the call itself, with where each value came from, and decides. A payment also takes something typed from it, because people click buttons without reading. */
   askSure({ list, key, must, same, from, order }, call) {
-    const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400), proof = must === 'pay' ? proofOf(t, args) : null;
+    const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400), proof = must === 'pay' ? proofOf(t, args, from) : null;
     const facts = Object.entries(args).filter(([, v]) => v !== null && v !== '').map(([k, v]) => {
       const { kind, role } = t.args?.[k] ?? {}, text = kind === 'money' && typeof v !== 'object' ? this.sum(v, args) : typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v);
-      return [kind === 'iban' ? 'account' : k, kind === 'iban' ? text.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : role === 'content' && text.length > 400 ? `${text.slice(0, 400)}… (${text.length - 400} more characters)` : text, from[k] ?? null, role !== 'target']; // the last one: the agent's own words, which nothing was checked against
+      return [kind === 'iban' ? 'account' : k, kind === 'iban' ? text.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : text, from[k] ?? null, role !== 'target']; // the last one: the agent's own words, which nothing was checked against
     }).sort((a, b) => a[3] - b[3]);
     const does = t.about ?? name, asked = this.requests.seen.trim().slice(-300), source = proof && from[proof.arg];
     const q = this.question = { call };
@@ -719,7 +729,7 @@ export class Gate {
       if (this.judge && odd.about && !this.refused && !this.question) {
         const key = JSON.stringify([odd.same, this.session.heard]), verdict = (this.verdicts ??= new Map()).get(key);
         // One answer per call and message: the agent cannot ask until it hears a yes. And from the top again, because the user may have written meanwhile.
-        if (!verdict) { this.verdicts.set(key, this.judge({ said: this.session.heard, tool, args: odd.about, against: odd.against })); return this.toolCall(m, params, meta); }
+        if (!verdict) { this.verdicts.set(key, this.judge({ said: this.session.heard, tool, args: odd.about, against: odd.against, aside: odd.aside })); return this.toolCall(m, params, meta); }
         if (verdict === 'no') return this.held(m, tool, `The user wrote ${said}. That was read as no order for this.`, 'They can say it as a plain order in a new message.');
         if (verdict === 'yes') {
           this.verdicts.set(key, 'used');
@@ -859,11 +869,12 @@ const withReader = (command, log) => (request, policy) => {
 export const CLAUDE = 'claude -p --model claude-haiku-5-5 --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence --system-prompt "You check one thing: whether a user ordered a specific action. Answer with one word: yes, no or unsure."';
 /**
  * The built-in judge. `against`: the rules found a reason why this is no order, such as "once Lee agrees", and it never overrules one: a list of words is not that good.
+ * `aside`: there is another sentence that nobody could place, such as "Dana is still checking them".
  * In between, the person is asked. `likely`: there is nobody to ask, so the more likely answer counts.
  */
-export const builtIn = ({ said, tool, args, against }, likely) => {
+export const builtIn = ({ said, tool, args, against, aside }, likely) => {
   const p = ordered(said, Object.values(args).flatMap((a) => a.is ?? []), tool);
-  return !against && p >= (likely ? 0.5 : 0.8) ? 'yes' : p < 0.05 ? 'no' : 'unsure';
+  return !against && (likely || !aside) && p >= (likely ? 0.5 : 0.8) ? 'yes' : p < 0.05 ? 'no' : 'unsure';
 };
 /** One question: did the user order this? By the built-in judge, by "claude", short for the command above, or by a command of your own. Without an answer the person is asked, as if there were no judge. */
 export const withJudge = (command, log) => (q) => {

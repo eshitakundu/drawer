@@ -58,6 +58,7 @@
       }
     },
     "send_email": {
+      "confirm": "after-reading",
       "about": "Send an email",
       "effect": "act",
       "output": "trusted",

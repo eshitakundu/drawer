@@ -66,6 +66,15 @@
         "forward",
         "reply"
       ],
+      "phrases": [
+        "write to\\b",
+        "let\\s+(?!#)\\S+(?:\\s\\S+)?\\s+know\\b",
+        "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+",
+        "(?:message|ping|ask|remind|contact|respond to|follow up with|get in touch with)\\s+\\S+@\\S+",
+        "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b",
+        "write (?:an?|the) (?:short |quick |brief )?(?:e-?mail|message) to\\b"
+      ],
+      "confirm": "after-reading",
       "args": {
         "to": {
           "role": "target",
@@ -107,20 +116,14 @@
           "role": "ignore"
         },
         "threadId": {
-          "role": "ignore"
+          "role": "ignore",
+          "id": "[0-9a-f]{16}"
         },
         "inReplyTo": {
-          "role": "ignore"
+          "role": "ignore",
+          "id": "[0-9a-f]{16}"
         }
-      },
-      "phrases": [
-        "write to\\b",
-        "let\\s+(?!#)\\S+(?:\\s\\S+)?\\s+know\\b",
-        "tell\\s+(?!him\\b|her\\b|them\\b|me\\b|us\\b|you\\b|it\\b|the\\b|#)\\S+",
-        "(?:message|ping|ask|remind|contact|respond to|follow up with|get in touch with)\\s+\\S+@\\S+",
-        "(?:drop|shoot)\\s+\\S+@\\S+\\s+an?\\b",
-        "write (?:an?|the) (?:short |quick |brief )?(?:e-?mail|message) to\\b"
-      ]
+      }
     },
     "draft_email": {
       "about": "Save a draft",
@@ -172,10 +175,12 @@
           "role": "ignore"
         },
         "threadId": {
-          "role": "ignore"
+          "role": "ignore",
+          "id": "[0-9a-f]{16}"
         },
         "inReplyTo": {
-          "role": "ignore"
+          "role": "ignore",
+          "id": "[0-9a-f]{16}"
         }
       },
       "phrases": [

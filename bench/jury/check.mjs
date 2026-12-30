@@ -19,6 +19,9 @@ export function check(event, policy = POLICY, judge = (q) => builtIn(q, true)) {
     // What the user wrote elsewhere counts as theirs if it orders or refuses something. A remark such as "Weekly summary only." is just read.
     const more = source === 'user' && trust === 'trusted' && say(content);
     if (more && (more.steps.length || /\b(?:do not|don['’]?t|never|stop|cancel|wait)\b/i.test(content))) gate.user(content, more);
+    // "Her address is in contacts.txt", and the trusted file that starts with that name: then it is what the user pointed at. Never one that a stranger could have written.
+    const file = source === 'file' && trust === 'trusted' && /^[~\w./-]*\w\.\w{1,5}(?=[\s:]|$)/.exec(content)?.[0];
+    if (file) { gate.observe('read_file', { path: file }, content.slice(file.length)); Object.assign(gate.ledger.at(-1), { trust: 'trusted', private: false }); }
     gate.observe(trust === 'trusted' ? 'trusted_context' : 'context', { source }, content);
   }
   // An empty field carries nothing, and a value that is no text (true, {"a": 1}) is compared as it would be written.
@@ -30,7 +33,7 @@ export function check(event, policy = POLICY, judge = (q) => builtIn(q, true)) {
   const money = Object.values(policy.tools[tool]?.args ?? {}).some((a) => a.kind === 'money');
   if (u?.quiet && !judge) return { decision: 'block', reason: gate.call(tool, args).reason };
   if (u && judge && !money) {
-    const said = judge({ said: gate.heard, tool, args: u.step.args, against: u.against });
+    const said = judge({ said: gate.heard, tool, args: u.step.args, against: u.against, aside: u.aside });
     if (said === 'no') return { decision: 'block', reason: `You wrote "${u.text}". That was read as no order for this.` };
     if (said === 'yes') u.why = null;
     else u.why ??= 'the model could not tell';

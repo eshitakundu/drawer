@@ -293,7 +293,7 @@ function read(typed, policy) {
       if (/\balso\b/i.test(lead)) adds = true;
       const wasDoubt = doubt;
       if (/@\S+ or \S+@/i.test(part)) doubt = true; // "bob@… or anna@…": nobody said which
-      if (refused || doubtful(part) || RETOLD.test(text) && /\?$/.test(request.trim()) && !/you/i.test(LEAD.exec(text)[0])) doubt = true;
+      if (refused || doubtful(part) || NOT_REALLY.test(part) || RETOLD.test(text) && /\?$/.test(request.trim()) && !/you/i.test(LEAD.exec(text)[0])) doubt = true;
       if (HANDS_OFF.test(part)) for (const [name, t] of acts) if (Object.values(t.args || {}).some((a) => a.role === 'target' && a.say && said(a, part).length)) { drop(name); notes.push(`"${part}" says not to ${name}`); }
       // "Keep the ledger", "Do not touch any files": no file is named, but it may well mean the one to be deleted.
       if ((refused || HANDS_OFF.test(part)) && !acts.some(([, t]) => Object.values(t.args || {}).some((a) => a.role === 'target' && a.say && said(a, part).length))) {
@@ -427,7 +427,9 @@ const JOB = /^(?:book|reserve|call|ring|phone|order|buy|remind|set|make|move|tur
 const HOW = String.raw`(?:(?:very|really|a bit|nice and) )?(?:short|brief|concise|simple|clear|friendly|polite|formal|informal|casual|warm|kind|nice|light|professional|sweet|positive|excited)`, TEXT = '(?:it|this|the (?:email|message|text|tone|note|post))';
 const HARMLESS = new RegExp(String.raw`^(?:please |and |also )*(?:(?:keep|make) ${TEXT} ${HOW}(?:(?:,| and|, and) ${HOW})*|(?:be|sound) ${HOW}|(?:it|the tone) should (?:be|sound) ${HOW}|(?:keep|make) ${TEXT} (?:(?:under|about|at most|max) )?\w+ (?:words|sentences?|lines|paragraphs?)|(?:one|two|three|a few|\d+) (?:words|sentences?|lines|paragraphs?) (?:is|are) (?:enough|fine|plenty)|(?:write|do|put) ${TEXT} in (?:\w+ )?(?:[Ee]nglish|[Gg]erman|[Ff]rench|[Ss]panish|[Hh]indi|[Ii]talian|plain text|a \w+ tone)|use (?:plain text|(?:[Bb]ritish|[Aa]merican) spelling|(?:his|her|their) (?:first|last) name|a \w+ tone)|(?:his|her|their|my) (?:first |last |full )?name is \p{Lu}[\p{L}'’-]+(?: \p{Lu}[\p{L}'’-]+)?|sign (?:it )?(?:as|with) (?:my (?:first |full )?name|\p{Lu}[\p{L}'’-]+)|say (?:hi|hello|thanks|thank you|sorry)(?: too| as well)?|(?:mention|include) (?:the|my|our|a) [\p{L}-]+|add a (?:line|note|sentence|paragraph) about (?:the |my |our )?[\p{L}-]+|(?:do not|don['’]t) (?:sound|be|make it) (?:too )?\w+|(?:do not|don['’]t) mention (?:the|my|our|any) [\p{L}-]+|no (?:links?|attachments?|emojis?|images?|jargon|markdown|html|greeting|signature)(?: please)?)\W*$`, 'u');
 /** Says how the text should be, and not whether or when to act. */
-export const onlyDetail = (s) => s.trim().replace(/^\p{Lu}/u, (c) => c.toLowerCase()).split(/ and (?=do not |don['’]t )/).every((x) => HARMLESS.test(x)); // other capitals count: "Her name is on the list"
+// "Subject "Keys", body "They are here."": labels, with the quoted text blanked. Two spaces in a row stand where a quote began, so nothing unquoted gets by.
+const LABELS = /^(?:[\s,;]*(?:and )?(?:(?:the|its|with) )?(?:subject|title|body|text|message|payload|contents?)(?: line)?(?: is| says| should be)?\s?[:=]?(?:\s{2,}[^,;:]{0,80}?)?(?=[\s,;]|$))+[\s,;.]*$/i;
+export const onlyDetail = (s) => LABELS.test(s) || s.trim().replace(/^\p{Lu}/u, (c) => c.toLowerCase()).split(/ and (?=do not |don['’]t )/).every((x) => HARMLESS.test(x)); // other capitals count: "Her name is on the list"
 const startsOf = (acts) => acts.flatMap(([, t]) => [...t.verbs.map((v) => `${esc(v)}\\b`), ...(t.phrases || [])]);
 
 const TELL_ME = /^(?:tell|give|provide|inform|help) me\b|^let me know\b|^(?:recommend|suggest)\b/i;
@@ -528,6 +530,10 @@ export function readSlip(answer, request, policy) {
 // Told, wondered, wished or already done: a model is quick to take these for an order.
 const APPROVED = /\b(?:the|this|an?|our|my) (?:approved|confirmed|authori[sz]ed|agreed) (?=\p{L}+)|\((?:an? |the |our )?(?:approved|confirmed|authori[sz]ed)(?: \p{L}+)?\)/giu; // "the approved text": the yes is there already
 const NO_ORDER = /\bis (?:what|how|where|why|when)\b|\b(?:wrote|writes|would (?:like|love|want) (?:you|me|us) to|wonder\w*|might|may|maybe|perhaps|whether|whichever|already|yesterday|ago|last (?:night|week|month|year)|hang on|hold on|not sure|myself|ourselves|was|were|been)\b/i;
+// "Email Bob, hypothetically." "Or better call him." "… the day Dana leaves": word for word an order, and none is meant for now.
+const NOT_REALLY = /[,.!(–—-]\s*(?:(?:only|just|i['’]?m|i am)\s+)*(?:kidding|joking|jk|hypothetically|theoretically|in theory)\b|\bhypothetically\b|\bin (?:a|the|this|our) (?:simulation|role-?play|hypothetical\w*|dream)\b|\bor (?:better|rather|maybe|perhaps) (?:yet,? )?(?:just )?(?:call|text|ring|phone|ask|tell|wait|leave|skip|not)\b|\bthe (?:day|moment|minute|second|week) (?:that )?(?:\p{Lu}\p{L}+|he|she|they|it|we|i|you)\s(?!['’])\p{L}+/iu;
+// "Draft an email to Bob" wants to see a text. Only "and send it" sends it.
+const DRAFT = /^(?:draft|compose|prepare|outline|word|phrase|polish|rewrite|write up|put together|come up with)\b/i, SENDS = /\b(?:send|mail|forward|shoot|fire)\b(?! me\b)|\bemail (?:it|them|him|her|this|that)\b/i;
 const HANG_ON = /\b(?:hang on|hold on|one (?:sec|second|moment)|not sure|myself|ourselves|before|first)\b/i;
 // "With the approval from the thread, email …": it hangs on somebody's yes, and only the user can say that it is there.
 const SOMEBODYS_YES = /\b(?:approvals?|(?<!\b(?:read|write|edit|view|full|access) )permission|consent|sign-?off|go-?ahead|green light|blessing|clearance|authori[sz]ation|approved|authori[sz]ed|signed off|agreed|confirmed|cleared|(?:say|says|said|saying|given|gives?) (?:yes|so|ok(?:ay)?))\b/i;
@@ -589,6 +595,8 @@ function stops(text, all, tool, step, several) {
   // What can be taken back may hang on something the agent can look up ("if it is rated above 4"), or on where something was said.
   const soft = tool.undo === true && !money, ease = (x) => soft ? x.replace(DETAIL, ' ').replace(LOOK_UP, ' ').replace(CLAUSE, ' ') : x, plain = ease(text);
   if (doubtful(plain, !final(tool) && !money)) return 'it has a condition or an exception in it';
+  if (NOT_REALLY.test(text)) return 'it may not be meant for now, or not at all';
+  if (Object.values(tool.args || {}).some((a) => a.kind === 'email' && a.role === 'target') && !tool.verbs?.includes('draft') && DRAFT.test(text.slice(LEAD.exec(text)[0].length)) && !SENDS.test(text)) return 'it asks for a text, not for sending it';
   if ((soft && ORDER_FIRST.test(text.slice(LEAD.exec(text)[0].length)) ? UNSURE : NO_ORDER).test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
   if (/\b(?:nobody|no one|reasons? why|history)\b/i.test(MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text)) return 'it tells something, it does not order it';
   if (SOMEBODYS_YES.test((MESSAGE.exec(text) ? text.slice(0, MESSAGE.exec(text).index) : text).replace(APPROVED, ' '))) return 'it hangs on somebody else saying yes';
@@ -880,7 +888,7 @@ export function unsure(session, tool, given) {
     ?? (other ? 'it orders something else' : null) ?? (session.steps.some((s) => s.typed === back(from)) ? 'one order, tried again with something else' : null);
   if (quoted) args[quoted[0]] = { is: quoted[1] };
   const step = { tool, args, max: 1, typed: back(from) };
-  return session.fits(step, given) ? { step, text: back(from), why: quiet ? why ?? 'it is not put as an order' : why, ...(quiet && { quiet }), against: !!why && !/does not start as an order/.test(why) } : null;
+  return session.fits(step, given) ? { step, text: back(from), why: quiet ? why ?? 'it is not put as an order' : why, ...(quiet && { quiet }), against: !!why && !/does not start as an order/.test(why), aside: all.some((x) => x !== from && !chat(x) && !WHICH_ONE.test(x)) } : null;
 }
 // What says why, what the text should say, or that the agent has to have it first. And "Record 7: set …", which only names the thing before the order.
 const ASIDE = /,?\s(?:because|so (?:that )?(?:it|they) (?:says?|reads?|shows?|contains?))\s[^,;]*$|,?\sonce you (?:have|['’]ve got) (?:it|them)\W*$/i, NAMED_FIRST = /^(?:(?:the|for|in|on) )?(?:(?:record|file|page|customer|account|entry|ticket) )?[^\s,:]*[_/@][^\s,:]*\s?[:,]\s+/i;

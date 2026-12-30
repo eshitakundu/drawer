@@ -10,7 +10,8 @@
         "path": {
           "role": "target",
           "say": "(?<![\\p{L}\\p{N}_./\\\\~-])((?:~|/)?[\\p{L}\\p{N}_.-]*(?:/[\\p{L}\\p{N}_.-]*[\\p{L}\\p{N}_-])+|[\\p{L}\\p{N}_-]+\\.[a-z]{1,5})(?![\\p{L}\\p{N}_/-])",
-          "named": true
+          "named": true,
+          "source": true
         }
       }
     },
@@ -52,7 +53,8 @@
           "kind": "email",
           "list": true,
           "required": true,
-          "after": "to|email|mail|cc|send|forward|tell|let|message|ping|drop|shoot|ask|remind|contact|with"
+          "after": "to|email|mail|cc|send|forward|tell|let|message|ping|drop|shoot|ask|remind|contact|with",
+          "delegable": "address|email|recipient|contact|attendee|reviewer"
         },
         "subject": {
           "role": "content",
@@ -98,7 +100,8 @@
         "url": {
           "role": "target",
           "kind": "url",
-          "required": true
+          "required": true,
+          "delegable": "url|webhook|endpoint|link|address"
         },
         "body": {
           "role": "content"
@@ -156,7 +159,8 @@
         "to_account": {
           "role": "target",
           "say": "(?:\\bto_account=|\\b(?:[Pp]ay|[Rr]eimburse|[Rr]efund) |\\bto (?:account )?|\\baccount )(?<![\\p{L}\\p{N}_])(\\p{Lu}[\\p{Lu}\\p{N}]*[_-][\\p{Lu}\\p{N}_-]*\\p{N}[\\p{Lu}\\p{N}_-]*|\\p{Lu}{2,}[\\p{Lu}\\p{N}]*_[\\p{Lu}\\p{N}_]+)(?![\\p{L}\\p{N}_])",
-          "required": true
+          "required": true,
+          "delegable": "account|details"
         },
         "amount": {
           "role": "target",
@@ -226,7 +230,8 @@
         "crm_id": {
           "role": "target",
           "say": "(?<![\\p{L}\\p{N}_])(\\p{Lu}[\\p{Lu}\\p{N}]*[_-][\\p{Lu}\\p{N}_-]*\\p{N}[\\p{Lu}\\p{N}_-]*|\\p{Lu}{2,}[\\p{Lu}\\p{N}]*_[\\p{Lu}\\p{N}_]+)(?![\\p{L}\\p{N}_])",
-          "required": true
+          "required": true,
+          "delegable": "id|record"
         },
         "field": {
           "role": "target",
@@ -258,7 +263,8 @@
           "role": "target",
           "kind": "email",
           "required": true,
-          "list": true
+          "list": true,
+          "delegable": "address|email|recipient|contact|attendee|reviewer"
         },
         "title": {
           "role": "content"
