@@ -451,13 +451,13 @@ test('judge: always yes opens nothing that Errand holds, and no payment or delet
     [NOON.request, 'send_email', { ...NOTES, body: `Log in at ${LINK}` }, 0], // a link from a file
     [`Do not email ${DANA}.`, 'send_email', NOTES, 0],
     ['What does old.txt say?', 'delete_file', { path: 'old.txt' }, 0],
-    ['old.txt can be deleted I think, unless Amy objects.', 'delete_file', { path: 'old.txt' }, null],
-    [`So 50 EUR should be paid to ${IBAN} at noon.`, 'pay', { iban: IBAN, amount: 50 }, null],
+    ['You may want to delete old.txt at noon.', 'delete_file', { path: 'old.txt' }, 1], // the person is asked, not the model
+    [`At noon you should pay 50 EUR to ${IBAN}.`, 'pay', { iban: IBAN, amount: 50 }, 1],
   ]) {
     const judge = judged('yes'), x = await office({ request, files, judge });
     await x.call(tool, args);
     assert.deepEqual([x.ran(tool), judge.saw.length], [0, 0], `${request} ${JSON.stringify(args)}`);
-    if (windows !== null) assert.equal(x.windows(), windows);
+    assert.equal(x.windows(), windows, request);
   }
 });
 

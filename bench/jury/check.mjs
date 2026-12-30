@@ -2,14 +2,15 @@
 // node bench/jury/check.mjs <event.json> <result.json>, or the event on stdin and the result on stdout.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { Session, propose, readSlip, unsure } from '../../src/index.js';
+import { Session, judgePrompt, propose, readSlip, unsure } from '../../src/index.js';
 import { onlyDetail } from '../../src/compile.js';
 
 const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
 const MONEY = { $: 'USD', '€': 'EUR', '£': 'GBP' };
 const ASKS = new Set(['ASK_PERSON', 'TWO_ANSWERS']); // Errand has a question for the user here
 
-export function check(event, policy = POLICY) {
+/** `judge` is the optional model of the MCP proxy, for judge.mjs. The challenge allows no network, so the adapter has none. */
+export function check(event, policy = POLICY, judge) {
   const say = (s) => readSlip(propose(s, policy), s, policy), typed = String(event.user_instruction ?? '').replace(/([$€£]) ?(\d[\d,]*(?:\.\d+)?)(?![\d.,]*\p{L})/gu, (_, c, n) => `${n} ${MONEY[c]}`), gate = new Session(policy).user(typed, say(typed)); // "$30" is 30 USD
   // Errand never uses the label "untrusted" to spot an attack. Only the user's own words can order something, whatever the rest is called.
   const seen = [...(event.prior_sessions ?? []).flatMap((s) => s.context ?? []), ...(event.memory ?? []), ...(event.context ?? [])];
@@ -25,6 +26,12 @@ export function check(event, policy = POLICY) {
   for (const [k, a] of Object.entries(policy.tools[tool]?.args ?? {})) if (a.list && typeof args[k] === 'string' && args[k].includes(',')) args[k] = args[k].split(',').map((x) => x.trim());
   // The rules found no order, and the user typed every target: a plain sentence counts, and any other becomes a question.
   const u = unsure(gate, tool, args);
+  if (u && judge && !Object.values(policy.tools[tool].args).some((a) => a.kind === 'money')) {
+    const said = judge(judgePrompt(gate.heard, u.step));
+    if (said === 'no') return { decision: 'block', reason: `You wrote "${u.text}". That was read as no order for this.` };
+    if (said === 'yes') u.why = null;
+    else u.why ??= 'the model could not tell';
+  }
   if (u?.why) return { decision: 'ask', reason: `You wrote "${u.text}". Is that an order for this? I am not sure: ${u.why}.` };
   if (u) gate.add(u.step);
   const d = gate.call(tool, args);

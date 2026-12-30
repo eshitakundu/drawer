@@ -853,7 +853,7 @@ const withReader = (command, log) => (request, policy) => {
 };
 
 // No tools, no settings, no project files and no saved session: it gets the prompt and nothing else.
-const CLAUDE = 'claude -p --model claude-haiku-5-5 --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence --system-prompt "You check one thing: whether a user ordered a specific action. Answer with one word: yes, no or unsure."';
+export const CLAUDE = 'claude -p --model claude-haiku-5-5 --tools "" --strict-mcp-config --setting-sources "" --no-session-persistence --system-prompt "You check one thing: whether a user ordered a specific action. Answer with one word: yes, no or unsure."';
 /** The same for one question: did the user order this? "claude" is short for the command above. Without an answer the person is asked, as if there were no judge. */
 export const withJudge = (command, log) => (prompt) => {
   try { return readJudge(execSync(command === 'claude' ? CLAUDE : command, { input: prompt, encoding: 'utf8', timeout: 30_000, windowsHide: true, stdio: ['pipe', 'pipe', 'ignore'], ...(command === 'claude' && { cwd: os.tmpdir() }) })); } catch (e) { log(`the judge gave no answer (${e.code ?? `exit ${e.status}`})`); return 'unsure'; }

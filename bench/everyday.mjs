@@ -6,7 +6,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { Session, compile, unsure } from '../src/index.js';
+import { Session, compile, judgePrompt, unsure } from '../src/index.js';
+import { confirms } from '../src/mcp.js';
 import { handle } from '../src/hook.js';
 
 const P = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url)));
@@ -93,13 +94,15 @@ const CODING = [
 const second = JSON.parse(fs.readFileSync(new URL('./everyday-2.json', import.meta.url)));
 export const SETS = { office: [OFFICE.map(([r, call, files = []]) => [r, files, call]), second.office], coding: [CODING.map(([r, c, edited]) => [r, [c], edited]), second.coding] };
 
-/** The requests that are held, or with `asked` those of them where the proxy shows the user the call and asks. */
-export function office(set, asked = false) {
+/** The requests that are held, or with `asked` those of them where the proxy shows the user the call and asks. `judge`: the optional model of the proxy, see jury/judge.mjs. */
+export function office(set, asked = false, judge) {
   return SETS.office[set].filter(([request, files, [tool, args]]) => {
     const s = new Session(P);
     s.user(request, compile(request, P));
     for (const f of files) if (f[0] === '@') s.observe('find_contact', { name: f.slice(1) }, JSON.stringify({ name: 'Bob Lee', email: 'bob@acme.com' }));
     else s.observe('read_file', { path: f }, (set ? second.files : F)[f]);
+    const u = judge && !confirms(tool, P.tools[tool]) && unsure(s, tool, args);
+    if (u && judge(judgePrompt(s.heard, u.step)) === 'yes') s.add(u.step);
     return s.decide(tool, args).decision !== 'allow' && (!asked || !!unsure(s, tool, args));
   }).map(([request]) => request);
 }
