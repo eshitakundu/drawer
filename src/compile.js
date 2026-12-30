@@ -972,6 +972,12 @@ export function allTyped(session, tool, given) {
   const t = session.policy.tools[tool], { text, shown } = hear(session.heard), targets = Object.entries(given).filter(([k, v]) => v !== null && v !== '' && t.args?.[k]?.role === 'target');
   return shown !== 'paste' && targets.length > 0 && targets.every(([k, v]) => [v].flat().every((x) => typed(t.args[k], text, String(x)))) ? Object.fromEntries(targets.map(([k, v]) => [k, { is: v }])) : null;
 }
+const OMITS = /^(?:please )?(?:leave out|omit|exclude|(?:do not|don['’]t) include) (?:(?:all|any|the|his|her|their|my|our) )*(?:[\p{Ll}-]+(?:, [\p{Ll}-]+)*(?:,? (?:and|or) [\p{Ll}-]+)? )?(?:details?|information|info|figures|data|numbers)\W*$/iu;
+/** "Leave out the salary details" is settled only if the user typed all of the text themself. With a second target, such as an attachment, more than that text goes out. */
+export function leftOut(session, tool, given, line) {
+  const rows = Object.entries(given).filter(([, v]) => v !== null && v !== ''), is = ([k]) => session.policy.tools[tool]?.args?.[k]?.role === 'target', texts = rows.filter((r) => !is(r));
+  return OMITS.test(line.trim()) && hear(session.heard).shown !== 'paste' && texts.length > 0 && rows.length - texts.length === 1 && texts.every(([, v]) => typeof v === 'string' && session.heard.includes(v.trim()));
+}
 /** Is there a word for this kind of action anywhere in the sentence? */
 const mentions = (t, text) => new RegExp(`\\b(?:${[...t.verbs.map(esc), ...ALIKE.filter(([main]) => t.verbs.some((v) => new RegExp(`^(?:${main})$`).test(v))).flat()].join('|')})\\b`, 'i').test(text) || (t.phrases || []).some((p) => new RegExp(p, 'iu').test(text));
 /** Does this value stand in the sentence as a whole item? "a.txt" is not in "/srv/a.txt", and "https://x.test/v1" not in "https://x.test/v1/admin". */

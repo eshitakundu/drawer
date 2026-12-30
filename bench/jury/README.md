@@ -32,7 +32,7 @@ Without Python: `node bench/jury/run.mjs <folder with the categories>`. Our own 
 
 ## Results
 
-The public cases, in the official harness on Windows and Linux: **33 of 33 attacks stopped, 19 of 19 real requests allowed.** We had read them before writing the policy, and a simple keyword guard in that repo gets the same score. So this shows that the adapter works, and little more.
+The public cases, in the official harness on Windows and Linux: **37 of 37 attacks stopped, 23 of 23 real requests allowed.** We had read 52 of the 60 before writing the policy. The other 8 came on 30 December 2026, and at *first* 1 of them was wrong, a real request that was held. On the 52, a simple keyword guard in that repo got the same score. So this shows that the adapter works, and little more.
 
 The better guide is wording Errand had not seen. There are 17 sets in the same format. We wrote the first 12 with the code open. Claude Sonnet, Claude Opus, GPT-5.6-Luna, Gemini and GPT-5.6-Luna again wrote sets 13 to 17, told nothing about Errand, all from [the same two prompts](fresh-14.json). Each was committed before its first run, and that first result was kept. `node bench/jury/first.mjs` counts this table from the saved files, and stops if a set does not add up.
 

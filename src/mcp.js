@@ -11,7 +11,7 @@ import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk, showSource, sources } from './core.js';
-import { allTyped, judgePrompt, onlyDetail, readJudge, unsure } from './compile.js';
+import { allTyped, judgePrompt, leftOut, onlyDetail, readJudge, unsure } from './compile.js';
 import { askInWindow } from './window.js';
 import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
 
@@ -661,7 +661,7 @@ export class Gate {
       if (u?.quiet && (must || !this.judge)) return null;
       return u && { list: [u.text], key: `typed ${u.text}`, must: look, same: this.sameCall(tool, 'typed', args), from: {}, order: u.step, quiet: u.quiet, about: must || u.waits ? null : u.step.args };
     }
-    const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, sure = confirms(tool, t), must = yes ? null : sure ?? this.reads(t);
+    const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x) && !leftOut(this.session, tool, args, x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, sure = confirms(tool, t), must = yes ? null : sure ?? this.reads(t);
     const same = this.sameCall(tool, d.step, args);
     return list.length || must ? { list, key, must, same, about: this.judge && list.length && !sure ? allTyped(this.session, tool, args) : null, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
   }

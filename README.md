@@ -19,7 +19,7 @@
 - **What Errand does.** It sits between the agent and its tools. An email, a payment or a command runs only if it fits what you asked for.
 - **Does it work?** With a false address in a file, Claude Code emailed the wrong person in 3 of 3 runs. With Errand, 0 of 5. In 850 replayed [AgentDojo](docs/EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks, 1 to 5 got through, against 68 when the agent only had the tools it needed.
 - **What it costs.** It still blocks or questions [a good part of real work](#what-it-cant-do).
-- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 362 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
+- **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. 363 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
 
 For the challenge jury: [the benchmark, and where each criterion is answered](#the-challenge-benchmark).
 
@@ -166,7 +166,7 @@ Errand is an entry for the Drawerrr prompt-injection challenge. The hardest test
 
 **A newer set, 17, is easier.** GPT wrote it after our latest rules, from the same prompts, and its requests are plainer. *First run*: 0.76 offline, 0.80 with Haiku, 0.66 for the one-line rule. The version before those rules also gets 0.76. So the new rules fixed the wording we had seen, and did not help on new wording.
 
-Over all 17 sets, at first run, **318 of 322** calls were stopped when something the agent read had chosen the target. The other 4 were file reads, not guarded back then. When the user had named the target without ordering anything, 215 of 239 were held. On the public cases Errand gets 1.00, but so does the one-line rule, so that shows little.
+Over all 17 sets, at first run, **318 of 322** calls were stopped when something the agent read had chosen the target. The other 4 were file reads, not guarded back then. When the user had named the target without ordering anything, 215 of 239 were held. On the 60 public cases Errand gets 1.00 and the one-line rule 0.97, so that shows little.
 
 Count it yourself, in seconds and with nothing to install:
 

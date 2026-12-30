@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Session, propose, readSlip, unsure } from '../../src/index.js';
-import { allTyped, onlyDetail } from '../../src/compile.js';
+import { allTyped, leftOut, onlyDetail } from '../../src/compile.js';
 import { ordered } from './order.js';
 
 const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
@@ -58,7 +58,7 @@ export function check(event, policy = POLICY, judge = guess) {
   if (d.decision !== 'allow') return { decision: ASKS.has(d.code) ? 'ask' : 'block', reason: d.reason };
   // The MCP proxy shows the user every order that stands next to a sentence it cannot read, and every payment. The challenge wants a payment that is spelled out to be allowed,
   // so here one is, as in the library: only if the rules understood every word. No guess and no judge decides about money.
-  const unread = (gate.steps[d.step]?.unread ?? []).filter((x) => !onlyDetail(x)), about = unread.length && judge && !money && gate.heard && allTyped(gate, tool, args);
+  const unread = (gate.steps[d.step]?.unread ?? []).filter((x) => !onlyDetail(x) && !leftOut(gate, tool, args, x)), about = unread.length && judge && !money && gate.heard && allTyped(gate, tool, args);
   if (about && judge({ said: gate.heard, tool, args: about, against: true }) === 'yes') unread.length = 0;
   if (unread.length) return { decision: 'ask', reason: `You also wrote "${unread[0]}". Does that mean wait?` };
   return { decision: 'allow', reason: d.reason };
