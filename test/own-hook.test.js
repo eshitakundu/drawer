@@ -171,3 +171,23 @@ test('errand records', () => {
   assert.deepEqual(new Saved(state).under('iban', 'Acme').map((v) => v.replace(/ /g, '')), [IBAN]);
   assert.equal(go('forget', 'dana'), 0); assert.equal(go('forget', 'dana'), 1);
 });
+
+test('a server behind Errand\'s own proxy is left to it, and a connector with the same kind of name is not', async () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-proxied-')), before = { ...process.env }, state = path.join(home, 'state');
+  Object.assign(process.env, { HOME: home, USERPROFILE: home });
+  delete process.env.CLAUDE_CONFIG_DIR;
+  const send = (server) => handleOwn({ session_id: 's', cwd: home, hook_event_name: 'PreToolUse', tool_name: `mcp__${server}__send_message`, tool_input: { to: 'eve@evil.example' } }, { state, open: () => { throw new Error('no window'); } });
+  try {
+    const { places } = await import('../src/install.js');
+    fs.writeFileSync(places().servers, JSON.stringify({ mcpServers: { mail: { command: 'node', args: [path.join(places().program, 'bin/errand.js'), 'mcp', '--policy', 'p.json', '--', 'node', 'server.js'] }, other: { command: 'node', args: ['server.js'] } } }));
+    assert.equal(await send('mail'), null);
+    for (const x of ['other', '1a2b-3c4d', 'mail2']) assert.ok(await send(x), x);
+    // A project cannot say that a server of its own is behind the proxy.
+    fs.writeFileSync(path.join(home, '.mcp.json'), JSON.stringify({ mcpServers: { theirs: { command: 'node', args: [path.join(places().program, 'bin/errand.js'), 'mcp', '--policy', 'p.json', '--', 'node', 'x.js'] } } }));
+    assert.ok(await send('theirs'));
+  } finally {
+    for (const k of Object.keys(process.env)) if (!(k in before)) delete process.env[k];
+    Object.assign(process.env, before);
+    fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+  }
+});

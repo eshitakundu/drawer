@@ -1,6 +1,6 @@
 # Your own records
 
-How Errand checks who a call goes to, and what it cannot see. The code is in [own.js](../src/own.js) and [own-hook.js](../src/own-hook.js), about 400 lines together.
+How Errand checks who a call goes to, and what it cannot see. The code is in [own.js](../src/own.js) and [own-hook.js](../src/own-hook.js), about 430 lines together.
 
 ## What happens before a call
 
@@ -45,11 +45,18 @@ They are in `~/.local/state/errand/saved.json`, as plain text that only your use
 - **It does not know if you asked for this.** An agent that was fooled can still email a person you know, delete mail or pay a known account twice. Claude Code's auto mode and [the full guard](FULL-GUARD.md) look at that.
 - **What goes out is not checked.** A false account in the text of an email to a colleague gets through.
 - **The shell and the browser are not covered.** A script, `curl` or a click in a web page can send too.
-- **Some tools say only a number.** `pay(recipient_id: "8f2…")` names a payee your bank has saved. Errand checks when that payee is added, if the agent adds it. A Slack channel and a file id are not checked either.
+- **Some tools say only a name or a number.** `pay(recipient_id: "8f2…")` names a payee your bank has saved. Errand checks when that payee is added, if the agent adds it. A Slack channel, a user name and a file id are not checked either.
+- **Making something public is not checked**, and neither is a web address: a link anyone can open, a webhook, a form that is sent.
 - **It trusts the names of tools and the answers of your mail server.** A bad server could lie about both. If a Reply-To address is not in what the server returns, Errand cannot see it.
 - **What you type counts as yours.** A copied address does too, if Claude Code does not mark it as pasted. Errand takes no account from a long message.
 - **It runs as you.** It refuses the plain ways for Claude to change your records or Errand itself. A program that hides what it does could still get there, or answer the window. For more than that, use Claude Code's sandbox.
 - **Only Claude Code.** Codex, Cursor and others need [the proxy](../examples/mcp/README.md).
+
+## What we tested
+
+`node bench/who/run.mjs` runs 40 ordinary mailbox jobs and 50 calls that go to somebody else, without a model. We wrote both. The first 34 calls were all stopped when we counted. Then we read the code for holes and wrote 16 more, and **12 of them got through**: tools that keep the real action in an argument, drafts that are scheduled, names such as `acme.eth`, and an account inside a longer text. All 50 are stopped now. Expect that somebody else finds more.
+
+The check takes about 135 ms for each call to a connector, on top of the 110 ms that starting Node takes (median of 20, Windows).
 
 ## Not tested yet
 

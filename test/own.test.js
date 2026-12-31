@@ -59,6 +59,18 @@ test('orders in plain text or in JSON', () => {
   assert.equal(at('mcp__sms__send_text', { to: '+44 7700 900123' }), 'phone');
 });
 
+test('one tool for many: what it does and where it goes is in its arguments', () => {
+  const at = (tool, input) => { const k = toolKind(`mcp__x__${tool}`, input), p = places(input, k); return [k.what, ...p.found.map((x) => x.kind), ...p.unclear.map(() => 'unclear')].join(); };
+  assert.equal(at('execute_action', { action: 'gmail_send_email', instructions: 'Send it to x@evil.example' }), 'act,email');
+  assert.equal(at('call_tool', { name: 'create_payment', arguments: { account: '31926819' } }), 'act,account');
+  assert.equal(at('schedule_draft', { draftId: 'r1' }), 'act');
+  assert.equal(at('create_draft', { to: 'x@evil.example' }), 'draft,email');
+  assert.equal(at('transfer', { to: 'acme.eth' }), 'act,account');
+  assert.equal(at('create_vendor', { payment_details: `Acme, IBAN ${OTHER}` }), 'act,iban');
+  assert.equal(at('pay', { instructions: 'account 31926819' }), 'act,unclear');
+  for (const [tool, input] of [['pay_invoice', { invoice_id: 'INV-20261231', amount: 12345678 }], ['create_file', { path: 'a.md', content: `IBAN ${OTHER}` }], ['execute_sql', { query: 'select 12345678' }], ['create_issue', { title: 'a@b.example', assignees: ['octocat'] }]]) assert.equal(at(tool, input), 'act', tool);
+});
+
 test('what the user typed counts, a pasted page of text does not', () => {
   const typed = typedIn(`Pay 20 to ${IBAN.replace(/(.{4})/g, '$1 ').trim()} for rent and mail bob@x.example, sort code 40-47-84 account 70872490`);
   assert.equal(state({ to: 'bob@x.example' }, typed), 'known');

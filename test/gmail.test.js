@@ -48,9 +48,9 @@ test('after install, the entries in the two settings files stop what an email or
     fs.writeFileSync(server, SERVER);
     fs.writeFileSync(box, '');
     fs.writeFileSync(places().servers, JSON.stringify({ mcpServers: { gmail: { command: process.execPath, args: [server], env: { BOX: box } } } }));
-    assert.equal(install({ print() {}, client: () => '2.1.358' }), 0);
+    assert.equal(install({ full: true, print() {}, client: () => '2.1.358' }), 0);
     const { hooks } = JSON.parse(fs.readFileSync(places().settings, 'utf8')), { gmail } = JSON.parse(fs.readFileSync(places().servers, 'utf8')).mcpServers;
-    const event = (hook_event_name, e) => { const r = spawnSync(process.execPath, hooks[hook_event_name][0].hooks[0].args, { input: JSON.stringify({ session_id: 's', cwd: home, permission_mode: 'default', hook_event_name, ...e }), encoding: 'utf8' }); assert.equal(r.status, 0, r.stderr); return r.stdout; };
+    const event = (hook_event_name, e) => { const r = JSON.stringify({ session_id: 's', cwd: home, permission_mode: 'default', hook_event_name, ...e }); return hooks[hook_event_name].map((g) => { const x = spawnSync(process.execPath, g.hooks[0].args, { input: r, encoding: 'utf8' }); assert.equal(x.status, 0, x.stderr); return x.stdout; }).join(''); };
     event('SessionStart', { source: 'startup' });
     event('UserPromptSubmit', { prompt: 'Read the email from Dana, then email lee@acme.com a summary of it.' });
     // The server starts as Claude Code would start it, with the entry's own command, arguments and environment.

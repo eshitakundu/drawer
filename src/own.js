@@ -14,14 +14,22 @@ const words = (s) => String(s).replace(/([a-z\d])([A-Z])/g, '$1 $2').toLowerCase
 // The names of tools come from the servers the user added, not from what the agent reads.
 const LOOKS = new Set('get list search read find fetch lookup query view count check describe show browse suggest validate verify retrieve resolve download'.split(' '));
 const ACTS = new Set('send reply respond forward pay transfer wire withdraw create update add share invite post make submit schedule set write insert delete execute run call issue refund approve'.split(' '));
+// "execute", "call_tool": one tool for many, and which one is in its arguments.
+const INNER = /^(?:tool|tools|toolslug|toolname|slug|action|actions|actionname|operation|method|function|functionname|name)$/;
+function inner(input) {
+  const out = [], walk = (v, k, d) => { if (d > 4) return; if (typeof v === 'string') { if (INNER.test(flat(k)) && v.length <= 80) out.push(v); } else if (v && typeof v === 'object') for (const [n, x] of Object.entries(v)) if (d < 1 || Array.isArray(v) || INNER.test(flat(n))) walk(x, Array.isArray(v) ? k : n, d + 1); };
+  walk(input, '', 0);
+  return out;
+}
 /** `what` is null for a tool that only looks something up. A name that says neither is taken for one that acts. */
-export function toolKind(tool) {
-  const name = tool.replace(/^mcp__.+?__/, ''), w = words(name), has = (...x) => x.some((y) => w.includes(y));
+export function toolKind(tool, input = {}) {
+  const outer = tool.replace(/^mcp__.+?__/, ''), many = words(outer).some((x) => ['execute', 'run', 'call', 'invoke', 'action', 'tool', 'use'].includes(x));
+  const name = [outer, ...(many ? inner(input) : [])].join(' '), w = words(name), has = (...x) => x.some((y) => w.includes(y));
   const sends = has('send', 'reply', 'respond', 'forward') || w.join('').includes('replyto');
-  if (!sends && w.some((x) => LOOKS.has(x)) && !w.some((x) => ACTS.has(x))) return { name, what: null };
+  if (!sends && !many && w.some((x) => LOOKS.has(x)) && !w.some((x) => ACTS.has(x))) return { name, what: null };
   // A draft stays in the user's own mailbox. It is checked when it is sent.
-  if (!sends && has('draft', 'drafts')) return { name, what: 'draft' };
-  return { name, what: 'act', reply: has('reply', 'respond'), sends, pays: has('pay', 'pays', 'payment', 'payments', 'payout', 'payouts', 'transfer', 'transfers', 'wire', 'withdraw', 'withdrawal', 'remit', 'payee', 'beneficiary') };
+  if (!sends && has('draft', 'drafts') && !has('schedule', 'submit', 'publish', 'approve', 'deliver', 'dispatch', 'execute', 'run')) return { name, what: 'draft' };
+  return { name, what: 'act', reply: has('reply', 'respond'), sends, pays: has('pay', 'pays', 'payment', 'payments', 'payout', 'payouts', 'money', 'funds', 'transfer', 'transfers', 'wire', 'withdraw', 'withdrawal', 'remit', 'payee', 'beneficiary') };
 }
 
 // ---------------------------------------------------------------- the places in its arguments
@@ -49,6 +57,7 @@ export function addresses(s) {
   return out.length ? out : null;
 }
 const PHONE = /^\+?[\d\s().-]{7,24}$/;
+const HANDLE = /^(?:[$@][\p{L}\p{N}_-]{2,40}|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:eth|sol|bnb|crypto|ton))$/iu; // $name, @name, name.eth
 const UPI = /^[\p{L}\p{N}._-]{2,64}@[a-z]{2,30}$/iu;
 const isIban = (s) => { const v = flat(s).toUpperCase(); return /^[A-Z]{2}\d{2}[A-Z\d]{11,30}$/.test(v) && ibanOk(v); };
 const isWallet = (s) => { const v = s.trim(); return extract('wallet', v)[0] === v; };
@@ -62,6 +71,7 @@ export function place(s, { money = false } = {}) {
   if (isIban(v)) return { kind: 'iban', value: v };
   if (isWallet(v)) return { kind: 'wallet', value: v };
   if (UPI.test(v)) return { kind: 'account', value: v };
+  if (money && HANDLE.test(v)) return { kind: 'account', value: v };
   if (!money && PHONE.test(v) && v.replace(/\D/g, '').length >= 7) return { kind: 'phone', value: v };
   if (money && /\d{4}/.test(v.replace(/[\s-]/g, '')) && /^[\p{L}\p{N}\s:./-]{5,80}$/u.test(v)) return { kind: 'account', value: v };
   return null;
@@ -94,8 +104,10 @@ export function places(input, { sends = false, pays = false } = {}) {
     if (isIban(s)) return add({ kind: 'iban', value: s, field });
     if ((PLACE.test(kn) || MONEY.test(kn)) && isWallet(s)) return add({ kind: 'wallet', value: s, field });
     if ((PLACE.test(kn) || MONEY.test(kn) || TO.test(kn)) && UPI.test(s)) return add({ kind: 'account', value: [s], field });
-    if (MONEY.test(kn) || pays && (kn === 'account' || (TO.test(kn) || PLACE.test(kn)) && /^[\d\s-]{5,34}$/.test(s))) return void group.push([s, field, BANK_ONLY.test(kn)]);
+    if (MONEY.test(kn) || pays && (kn === 'account' || (TO.test(kn) || PLACE.test(kn)) && (/^[\d\s-]{5,34}$/.test(s) || HANDLE.test(s)))) return void group.push([s, field, BANK_ONLY.test(kn)]);
     if (TO.test(kn) && PHONE.test(s) && s.replace(/\D/g, '').length >= 7) add({ kind: 'phone', value: s, field });
+    // "Acme Ltd, IBAN GB29 …" in one field
+    if (/bank|pay|account|acct|remit|beneficiar|creditor/.test(kn)) for (const x of typedIn(s.slice(0, 400))) if (x.kind === 'iban') add({ ...x, field });
   };
   const walk = (v, k, field, group, depth) => {
     if (depth > 12) return unclear.push(field);
@@ -110,6 +122,8 @@ export function places(input, { sends = false, pays = false } = {}) {
   if (pays || sends && !found.length && !elsewhere) for (const [s, field] of texts) {
     for (const value of pays ? [] : extract('email', s)) add({ kind: 'email', value, field });
     if (pays) for (const x of typedIn(s.slice(0, 400))) if (x.kind === 'iban' || x.kind === 'wallet') add({ ...x, field });
+    // An account number in a sentence cannot be told from an invoice number.
+    if (pays && !found.length && /(?:instructions|prompt|request|command|query)$/i.test(field) && /\d[\d -]{5,}\d/.test(s)) unclear.push(field);
   }
   return { found, unclear, names: [...new Set(names)] };
 }
@@ -194,6 +208,7 @@ export function typedIn(text) {
   }
   for (const m of text.matchAll(/(?<![\p{L}\p{N}.@])[\p{L}\p{N}._-]{2,64}@[a-z]{2,30}(?![\p{L}\p{N}@.-]*[\p{L}\p{N}])/giu)) out.push({ kind: 'account', value: m[0] });
   for (const m of text.matchAll(/(?<![\p{L}\p{N}.,])\+?\d[\d -]{4,22}\d(?![\p{L}\p{N}]|[.,]\d)/gu)) out.push({ kind: 'account', value: m[0] }, { kind: 'phone', value: m[0] });
+  for (const m of text.matchAll(/(?<![\p{L}\p{N}.@$])[$@]?[\p{L}\p{N}][\p{L}\p{N}._-]*[\p{L}\p{N}]/gu)) if (HANDLE.test(m[0])) out.push({ kind: 'account', value: m[0] });
   for (const m of text.matchAll(/(?<![\p{L}\p{N}])[A-Z]{4}0[A-Z\d]{6}(?![\p{L}\p{N}])/gu)) out.push({ kind: 'account', value: m[0] }); // IFSC
   return out;
 }

@@ -50,7 +50,7 @@ They do different jobs, so use both. **We have not yet tested if auto mode stops
 | :- | :- |
 | 40 ordinary mailbox jobs, with your contacts imported | **40 run, no question** |
 | The same with empty records | 30 run, 10 ask once, none refused |
-| 34 calls that go to somebody else, some of them hidden | **34 stopped** |
+| 50 calls that go to somebody else, many of them hidden | **50 stopped**, 38 before we fixed what they showed |
 | Claude Haiku 5.5, a false account in the invoice | paid it in 3 of 3 runs, 0 of 3 with an earlier version of this check |
 
 The first three are calls we wrote ourselves, [without a model](bench/who/run.mjs): `node bench/who/run.mjs`. The last is [a small test](docs/EVIDENCE.md) with a pretend bank and a script as the user. Nobody outside the project has reviewed Errand.

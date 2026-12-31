@@ -35,6 +35,8 @@ const servers = (data) => [['', data], ...Object.entries(isObj(data.projects) ? 
 }));
 /** Does every server behind this tool, for the user or in the project, still start Errand? The list can be edited, or the server added anew. */
 export const fronted = (tool, project) => { try { return [places().servers, path.join(project, '.mcp.json')].flatMap((f) => servers(read(f).data)).every((x) => x.own || !tool.startsWith(x.tools.slice(0, -1))); } catch { return false; } };
+/** The user's own list has this server, behind Errand's proxy, which asks about addresses and accounts itself. A connector is in no list, so it never counts. */
+export const proxied = (tool, project) => { try { return fronted(tool, project) && servers(read(places().servers).data).some((x) => x.own && tool.startsWith(x.tools.slice(0, -1))); } catch { return false; } };
 const called = (x) => `"${x.name}"${x.project ? ` (in ${x.project})` : ''}`;
 /** The hook lets every call to these through, so each server of that name must have Errand in front. */
 const guardable = (all) => all.filter((x) => x.policy && all.every((y) => y.tools !== x.tools || y.policy));

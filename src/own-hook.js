@@ -51,7 +51,15 @@ export function learn(output, notes) {
   const top = (v) => typeof v === 'string' ? json(v) : Array.isArray(v) ? v.map((x) => isObj(x) && typeof x.text === 'string' && x.type === 'text' ? json(x.text) : x) : isObj(v) && Array.isArray(v.content) ? [top(v.content), v.structuredContent] : v;
   walk(top(output), undefined, 0);
 }
-const field = (input, re) => Object.entries(input).find(([k, v]) => re.test(flat(k)) && typeof v === 'string' && v)?.[1];
+function field(input, re, depth = 0) {
+  for (const [k, v] of Object.entries(input)) if (re.test(flat(k)) && typeof v === 'string' && v) return v;
+  for (const v of Object.values(input)) { // some tools keep their arguments one level down, or as JSON
+    let x = v;
+    if (typeof v === 'string' && /^\s*[[{]/.test(v)) try { x = JSON.parse(v); } catch { /* text */ }
+    const got = x && typeof x === 'object' && depth < 6 ? field(x, re, depth + 1) : undefined;
+    if (got) return got;
+  }
+}
 
 /** The people an email goes to that the call does not name. A string is the reason why nobody can tell. */
 function implied(kind, input, found, notes) {
@@ -174,15 +182,17 @@ export async function handleOwn(event, { state = stateDir(), open } = {}) {
   }
   if (!tool.startsWith('mcp__')) return touchesOwn(tool, input, state) ? deny('This reaches into the user\'s own records or Errand itself. Only the user does that, in their own terminal.') : null;
 
-  const kind = toolKind(tool);
+  const kind = toolKind(tool, input);
   if (kind.what !== 'act') return null;
   const { found, unclear, names } = places(input, kind), seen = notes.read(), more = implied(kind, input, found, seen);
-  if (unclear.length) return deny(`It cannot read who this goes to in "${clip(unclear[0], 60)}". Give each address on its own, with no other text, and try again.`);
+  const proxied = async () => (await import('./install.js')).proxied(tool, event.cwd ?? process.cwd()); // loaded only for a call that would be held
+  if ((unclear.length || typeof more === 'string') && await proxied()) return null;
+  if (unclear.length) return deny(`It cannot read who this goes to in "${clip(unclear[0], 60)}". Put each address or account in a field of its own, with no other text, and try again. If the tool has no such field, ask the user to do this step.`);
   if (typeof more === 'string') return deny(more);
   const all = [...found, ...more.filter((v) => !found.some((x) => x.kind === 'email' && same('email', x.value, v))).map((value) => ({ kind: 'email', value, field: 'reply' }))];
   const saved = new Saved(state), look = () => { const records = saved.read(), n = notes.read(); return all.map((x) => ({ x, verdict: judge(x, names, records, n.typed), records })).filter((y) => y.verdict.state !== 'known'); };
   const open1 = look();
-  if (!open1.length) return null;
+  if (!open1.length || await proxied()) return null;
   if (open1.length > MANY) return deny(`${open1.length} of the people here are not in the user's records. Ask them to import their contacts first: errand records import <file>. Or send it to fewer people at a time.`);
   return turn(state, async () => {
     for (let next; (next = look()[0]);) { // again each time: an answer to one call may settle another
