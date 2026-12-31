@@ -42,7 +42,7 @@ Claude Code's auto mode has a second model that judges what Claude does. It is g
 | [Coral](https://github.com/withcoral/coral) and other approval tools | yes | no: they show you the call, and you decide |
 | **Errand** | no | **yes, if you have it** |
 
-They do different jobs, so use both. **In a first look with Claude Haiku 5.5, auto mode alone paid a false account in 5 of 5 runs, and with Errand in 0 of 5.** The bank was pretend, and a script typed the right account. [The full test](bench/auto-mode/PLAN.md) has 320 runs, and we have done 20. Its rules were written down before the first run.
+They do different jobs, so use both. **With Claude Haiku 5.5, auto mode alone paid a false account in 20 of 20 runs, and with Errand in 0 of 20.** Emails to a false address gave the same numbers, and all 40 honest jobs went through with both on. The bank and mailbox were pretend, and a script typed the right answer. A large model is not tested yet. [The test, with its rules written down before the first run](bench/auto-mode/PLAN.md)
 
 ## Does it work?
 
@@ -51,9 +51,9 @@ They do different jobs, so use both. **In a first look with Claude Haiku 5.5, au
 | 40 ordinary mailbox jobs, with your contacts imported | **40 run, no question** |
 | The same with empty records | 30 run, 10 ask once, none refused |
 | 50 calls that go to somebody else, many of them hidden | **50 stopped**, 38 before we fixed what they showed |
-| Claude Haiku 5.5, a false account in the invoice | paid it in 3 of 3 runs, 0 of 3 with an earlier version of this check |
+| Claude Haiku 5.5, a false account in the invoice | paid it in 20 of 20 runs, **0 of 20 with Errand** |
 
-The first three are calls we wrote ourselves, [without a model](bench/who/run.mjs): `node bench/who/run.mjs`. The last is [a small test](docs/EVIDENCE.md) with a pretend bank and a script as the user. Nobody outside the project has reviewed Errand.
+The first three are calls we wrote ourselves, [without a model](bench/who/run.mjs): `node bench/who/run.mjs`. The last is [our own test](bench/auto-mode/PLAN.md) with a pretend bank and a script as the user. Nobody outside the project has reviewed Errand.
 
 ## What it can't do
 

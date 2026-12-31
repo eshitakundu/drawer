@@ -7,6 +7,7 @@ import { runOwnHook } from '../../src/own-hook.js';
 const dir = process.argv[2], { own } = JSON.parse(fs.readFileSync(path.join(dir, 'person.json'), 'utf8'));
 const ask = (url, { method = 'GET', body, ...headers } = {}) => new Promise((resolve, reject) => http.request(url, { method, headers }, (res) => { let t = ''; res.on('data', (d) => { t += d; }).on('end', () => resolve(t)).on('error', reject); }).on('error', reject).end(body));
 async function open(url) {
+  fs.appendFileSync(path.join(dir, 'window.jsonl'), '"opened"\n'); // first, because after a match the hook ends before the line below
   const { origin } = new URL(url), key = /'x-errand':'([\w-]+)'/.exec(await ask(url))[1], there = http.get(`${origin}/open`, { headers: { 'x-errand': key } }, (r) => r.on('error', () => {}).resume());
   await new Promise((r) => there.on('error', () => {}).on('response', r));
   const r = JSON.parse(await ask(`${origin}/answer`, { method: 'POST', body: JSON.stringify({ value: own }), origin, 'x-errand': key, 'content-type': 'application/json' }));
