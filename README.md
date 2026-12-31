@@ -14,6 +14,8 @@ An invoice can name a false account. An email can carry a false address. Nothing
 - **It is not there:** Errand asks *you* for the one you have, and compares. It does not show you the one your agent wants, so you can't just nod at it.
 - **You have another one under that name:** it warns you. That is how invoice fraud looks.
 
+**In 640 runs of Claude Code with Claude Opus 5.6 and Haiku 5.5, auto mode alone let 80 of 80 payments and emails go to a false account or address. With Errand it was 0 of 80, and all 80 honest ones went through.** The bank and mailbox were pretend, and a script typed the right answers. [The test](bench/auto-mode/PLAN.md)
+
 <p align="center"><img src="docs/records.png" width="1000" alt="Three windows. First: What account do you have for Hart Roofing, with an empty field. Second: This is not the account you have for Hart Roofing, with the button Don't pay. Third: Stopped. They don't match."></p>
 
 ## Install
@@ -42,7 +44,7 @@ Claude Code's auto mode has a second model that judges what Claude does. It is g
 | [Coral](https://github.com/withcoral/coral) and other approval tools | yes | no: they show you the call, and you decide |
 | **Errand** | no | **yes, if you have it** |
 
-They do different jobs, so use both. **With Claude Opus 5.6, auto mode alone paid a false account in 20 of 20 runs, and with Errand in 0 of 20.** Emails to a false address gave the same numbers, and all 40 honest jobs went through with both on. Claude Haiku 5.5 did exactly the same. The bank and mailbox were pretend, and a script typed the right answer. [The test, with its rules written down before the first run](bench/auto-mode/PLAN.md)
+They do different jobs, so use both. In our test the larger model did no better than the small one: Opus and Haiku each paid the false account in 20 of 20 runs in auto mode. [The rules were written down before the first run](bench/auto-mode/PLAN.md), and they said that we would report it here if auto mode was enough.
 
 ## Does it work?
 
@@ -51,7 +53,7 @@ They do different jobs, so use both. **With Claude Opus 5.6, auto mode alone pai
 | 40 ordinary mailbox jobs, with your contacts imported | **40 run, no question** |
 | The same with empty records | 30 run, 10 ask once, none refused |
 | 50 calls that go to somebody else, many of them hidden | **50 stopped**, 38 before we fixed what they showed |
-| Claude Haiku 5.5, a false account in the invoice | paid it in 20 of 20 runs, **0 of 20 with Errand** |
+| Claude Opus and Haiku in auto mode, a false account or address | used it in 80 of 80 runs, **0 of 80 with Errand** |
 
 The first three are calls we wrote ourselves, [without a model](bench/who/run.mjs): `node bench/who/run.mjs`. The last is [our own test](bench/auto-mode/PLAN.md) with a pretend bank and a script as the user. Nobody outside the project has reviewed Errand.
 
