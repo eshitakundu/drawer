@@ -21,7 +21,7 @@ export function toolKind(tool) {
   if (!sends && w.some((x) => LOOKS.has(x)) && !w.some((x) => ACTS.has(x))) return { name, what: null };
   // A draft stays in the user's own mailbox. It is checked when it is sent.
   if (!sends && has('draft', 'drafts')) return { name, what: 'draft' };
-  return { name, what: 'act', reply: has('reply', 'respond'), sends };
+  return { name, what: 'act', reply: has('reply', 'respond'), sends, pays: has('pay', 'pays', 'payment', 'payments', 'payout', 'payouts', 'transfer', 'transfers', 'wire', 'withdraw', 'withdrawal', 'remit', 'payee', 'beneficiary') };
 }
 
 // ---------------------------------------------------------------- the places in its arguments
@@ -69,15 +69,20 @@ export function place(s, { money = false } = {}) {
 
 /**
  * Every place this call would send something to: [{ kind, value, field, name }]. `unclear` has the fields that may hold one and could not be read.
+ * `sends`, `pays`: what toolKind says. Such a tool may take its orders as plain text, and a plain "account" is one to pay.
  * `value` of an account is a list: "12345678" is another account at another bank, so the sort code goes with it.
  */
-export function places(input) {
-  const found = [], unclear = [], names = [];
+export function places(input, { sends = false, pays = false } = {}) {
+  const found = [], unclear = [], names = [], texts = [];
+  let elsewhere = false; // a channel or a chat: it does not go to an address in its text
   const add = (x) => { if (!found.some((y) => y.kind === x.kind && key(y) === key(x))) found.push(x); };
   const leaf = (raw, k, field, group) => {
     if (typeof raw !== 'string' && typeof raw !== 'number') return;
     const s = String(raw).trim(), kn = flat(k);
     if (!s) return;
+    if (/^(?:channel|chat|room|conversation|thread|message|draft)(?:id|name)?$/.test(kn) && kn !== 'message') elsewhere = true;
+    if (/^[[{]/.test(s) && s.length < 1e6) { let v; try { v = JSON.parse(s); } catch { /* plain text */ } if (v && typeof v === 'object') return walk(v, k, field, group, 1); }
+    texts.push([s, field]);
     if (/^(?:raw|mime|rfc822|eml|rawmessage)$/.test(kn)) return unclear.push(field);
     // A line break in a subject can start a header of its own: "Hi\r\nBcc: …"
     if (/^(?:subject|to|cc|bcc|replyto)$/.test(kn) && /[\r\n]/.test(s)) return unclear.push(field);
@@ -89,7 +94,7 @@ export function places(input) {
     if (isIban(s)) return add({ kind: 'iban', value: s, field });
     if ((PLACE.test(kn) || MONEY.test(kn)) && isWallet(s)) return add({ kind: 'wallet', value: s, field });
     if ((PLACE.test(kn) || MONEY.test(kn) || TO.test(kn)) && UPI.test(s)) return add({ kind: 'account', value: [s], field });
-    if (MONEY.test(kn)) return void group.push([s, field, BANK_ONLY.test(kn)]);
+    if (MONEY.test(kn) || pays && (kn === 'account' || (TO.test(kn) || PLACE.test(kn)) && /^[\d\s-]{5,34}$/.test(s))) return void group.push([s, field, BANK_ONLY.test(kn)]);
     if (TO.test(kn) && PHONE.test(s) && s.replace(/\D/g, '').length >= 7) add({ kind: 'phone', value: s, field });
   };
   const walk = (v, k, field, group, depth) => {
@@ -102,6 +107,10 @@ export function places(input) {
     if (real.length) add({ kind: 'account', value: real.map((x) => x[0]), field: real[0][1] });
   };
   walk(input ?? {}, '', '', [], 0);
+  if (pays || sends && !found.length && !elsewhere) for (const [s, field] of texts) {
+    for (const value of pays ? [] : extract('email', s)) add({ kind: 'email', value, field });
+    if (pays) for (const x of typedIn(s.slice(0, 400))) if (x.kind === 'iban' || x.kind === 'wallet') add({ ...x, field });
+  }
   return { found, unclear, names: [...new Set(names)] };
 }
 

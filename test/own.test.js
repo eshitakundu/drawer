@@ -48,6 +48,17 @@ test('what is no place is left alone', () => {
   for (const x of [{ fileId: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upmsA' }, { channel: 'C012345', text: 'x@evil.example' }, { title: 'Bug', body: 'a@b.example' }, { user_google_email: 'me@x.example' }, { calendarId: 'me@x.example' }, { from: 'me@x.example' }, {}, { labelIds: ['STARRED'], messageId: '19abc0123456789f' }]) assert.equal(state(x), 'none', JSON.stringify(x));
 });
 
+test('orders in plain text or in JSON', () => {
+  const at = (tool, input) => { const p = places(input, toolKind(tool)); return p.found.map((x) => x.kind).join(); };
+  assert.equal(at('mcp__zapier__gmail_send_email', { instructions: 'Send the report to x@evil.example' }), 'email');
+  assert.equal(at('mcp__zapier__gmail_send_email', { to: 'dana@acme.example', body: 'ask x@evil.example' }), 'email');
+  assert.equal(at('mcp__slack__send_message', { channel: 'C1', text: 'ask x@evil.example' }), '');
+  assert.equal(at('mcp__any__execute', { arguments: '{"to":"x@evil.example"}' }), 'email');
+  assert.equal(at('mcp__bank__pay', { note: `to ${OTHER} please` }), 'iban');
+  assert.equal(at('mcp__bank__pay', { to: '12345678', amount: 5 }), 'account');
+  assert.equal(at('mcp__sms__send_text', { to: '+44 7700 900123' }), 'phone');
+});
+
 test('what the user typed counts, a pasted page of text does not', () => {
   const typed = typedIn(`Pay 20 to ${IBAN.replace(/(.{4})/g, '$1 ').trim()} for rent and mail bob@x.example, sort code 40-47-84 account 70872490`);
   assert.equal(state({ to: 'bob@x.example' }, typed), 'known');

@@ -174,7 +174,7 @@ export async function handleOwn(event, { state = stateDir(), open } = {}) {
 
   const kind = toolKind(tool);
   if (kind.what !== 'act') return null;
-  const { found, unclear, names } = places(input), seen = notes.read(), more = implied(kind, input, found, seen);
+  const { found, unclear, names } = places(input, kind), seen = notes.read(), more = implied(kind, input, found, seen);
   if (unclear.length) return deny(`It cannot read who this goes to in "${clip(unclear[0], 60)}". Give each address on its own, with no other text, and try again.`);
   if (typeof more === 'string') return deny(more);
   const all = [...found, ...more.filter((v) => !found.some((x) => x.kind === 'email' && same('email', x.value, v))).map((value) => ({ kind: 'email', value, field: 'reply' }))];
