@@ -60,7 +60,7 @@ The check takes about 135 ms for each call to a connector, on top of the 110 ms 
 
 ## Not tested yet
 
-- With a large model. [With Claude Haiku](../bench/auto-mode/PLAN.md), 80 of 80 calls to a false place were held and 80 of 80 honest ones went through, on Windows. With a script in place of the model, the hook does its job inside Claude Code 2.1.358 on Windows.
+- With a large model, more than a first look: Claude Opus tried to pay a false account in 10 runs, and all were held. [With Claude Haiku](../bench/auto-mode/PLAN.md), 80 of 80 calls to a false place were held and 80 of 80 honest ones went through, on Windows. With a script in place of the model, the hook does its job inside Claude Code 2.1.358 on Windows.
 - With a real Gmail account or a real bank.
 - The window on Mac and Linux, where it opens as a tab.
 - How often people type the right thing.
