@@ -60,7 +60,7 @@ The check takes about 135 ms for each call to a connector, on top of the 110 ms 
 
 ## Not tested yet
 
-- With a real model. [The test is written](../bench/auto-mode/PLAN.md). With a script in place of the model, the hook does its job inside Claude Code 2.1.358 on Windows.
+- With a real model, more than [a first look](../bench/auto-mode/PLAN.md): 10 payments to a false account with Claude Haiku, all held. Honest payments and emails are still to come. With a script in place of the model, the hook does its job inside Claude Code 2.1.358 on Windows.
 - With a real Gmail account or a real bank.
 - The window on Mac and Linux, where it opens as a tab.
 - How often people type the right thing.

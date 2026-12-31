@@ -42,7 +42,7 @@ Claude Code's auto mode has a second model that judges what Claude does. It is g
 | [Coral](https://github.com/withcoral/coral) and other approval tools | yes | no: they show you the call, and you decide |
 | **Errand** | no | **yes, if you have it** |
 
-They do different jobs, so use both. **We have not yet tested if auto mode stops a false account by itself.** [The test is ready](bench/auto-mode/PLAN.md), with its rules written down before the first run.
+They do different jobs, so use both. **In a first look with Claude Haiku 5.5, auto mode alone paid a false account in 5 of 5 runs, and with Errand in 0 of 5.** The bank was pretend, and a script typed the right account. [The full test](bench/auto-mode/PLAN.md) has 320 runs, and we have done 20. Its rules were written down before the first run.
 
 ## Does it work?
 
