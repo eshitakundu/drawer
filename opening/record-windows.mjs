@@ -3,7 +3,8 @@ import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { judge, places, toolKind } from '../src/own.js';
-import { askPerson, questionFor } from '../src/own-hook.js';
+import { askPerson } from '../src/own-hook.js';
+import { questionFor } from '../src/own.js';
 
 const { chromium } = createRequire(import.meta.url)('playwright'), out = fileURLToPath(new URL('../.windows/', import.meta.url)), OURS = 'DE89 3704 0044 0532 0130 00';
 const input = { payee_name: 'Hart Roofing', iban: 'GB29NWBK60161331926819', amount: '1,240.50', currency: 'EUR', reference: 'Invoice 311' }, kind = toolKind('mcp__bank__create_payment');

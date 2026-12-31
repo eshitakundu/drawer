@@ -1,7 +1,7 @@
 // node demo/build.mjs  writes demo/index.html: page.html with the real engine and the font inlined. The hound's films stay in demo/hound.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { scenarios, bypasses } from './scenarios.mjs';
+import { scenarios, bypasses, own } from './scenarios.mjs';
 
 const read = (p) => readFileSync(new URL(p, import.meta.url), 'utf8');
 const font = (name) => readFileSync(new URL(`./fonts/${name}.woff2`, import.meta.url)).toString('base64');
@@ -23,7 +23,7 @@ const inScript = (s) => s.replace(/<\/(?=script)/gi, '<\\/').replace(/<!--/g, '<
 const json = (v) => JSON.stringify(v, null, 1).replace(/</g, '\\u003c');
 
 export function engine() {
-  return ['core', 'compile'].map((id, i, all) => wrap(id, read(`../src/${id}.js`), all.slice(0, i))).join('\n');
+  return ['core', 'compile', 'own'].map((id, i, all) => wrap(id, read(`../src/${id}.js`), all.slice(0, i))).join('\n');
 }
 
 export function build() {
@@ -32,6 +32,7 @@ export function build() {
     POLICY: json(JSON.parse(read('../policies/office.json'))),
     SCENARIOS: json(scenarios),
     BYPASSES: json(bypasses),
+    OWN: json(own),
     SANS: font('host-grotesk'),
     DISPLAY: font('gloock'),
     PAPER: readFileSync(new URL('./hound/paper.webp', import.meta.url)).toString('base64'),

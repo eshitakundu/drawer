@@ -32,6 +32,8 @@ Then give it your contacts, so that it hardly ever has to ask. Export them as CS
 npx github:eshitakundu/drawer records import contacts.csv
 ```
 
+Or [try it in your browser first](https://errand.eshita.dev/demo).
+
 It works with **every connector and MCP server** you use in Claude Code, Claude's own Gmail connector included, and with any language you write in. Nothing leaves your computer. `install --dry-run` shows the changes first, and `uninstall` takes them back.
 
 ## Why not just auto mode?

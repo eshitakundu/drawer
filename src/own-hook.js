@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { addresses, isMoney, judge, place, places, same, toolKind, typedIn, warnings } from './own.js';
+import { WHAT, addresses, clip, judge, places, questionFor, same, toolKind, typedIn } from './own.js';
 import { readPrompt } from './prompt.js';
 import { Saved } from './saved.js';
 import { privateDir, stateDir, withLock } from './state.js';
@@ -78,34 +78,6 @@ function implied(kind, input, found, notes) {
 }
 
 // ---------------------------------------------------------------- the question
-
-const WHAT = { email: 'email address', phone: 'number', iban: 'account', account: 'account', wallet: 'wallet address' };
-const clip = (v, n = 160) => { const t = String(v).replace(/[\p{C}\s]+/gu, ' ').trim(); return t.length > n ? `${t.slice(0, n)}…` : t; };
-const FACT = /^(?:amount|total|value|currency|subject|title|reference|memo|start|starttime|startdate)$/;
-function facts(input) {
-  const out = [], walk = (v, k, d) => { if (d < 6 && isObj(v)) for (const [n, x] of Object.entries(v)) walk(x, n, d + 1); else if (['string', 'number'].includes(typeof v) && FACT.test(flat(k)) && String(v).trim() && out.length < 5) out.push([k, clip(v)]); };
-  walk(input, '', 0);
-  const sum = out.find(([k]) => /amount|total|value/i.test(k)), unit = out.findIndex(([k]) => /currency/i.test(k));
-  if (sum && unit >= 0) sum[1] += ` ${out.splice(unit, 1)[0][1]}`; // one line for "120.5 EUR"
-  return out;
-}
-
-/**
- * What the window is told, and what it may answer. The value of the agent stays here. For an email address the person can ask to see it;
- * for an account they cannot, because reading it back is not the same as having it.
- */
-export function questionFor(x, verdict, kind, input, records) {
-  const money = isMoney(x.kind), name = verdict.name ?? x.name;
-  return {
-    q: { what: WHAT[x.kind], money, name: name && clip(name, 60), changed: verdict.state === 'changed', tool: clip(kind.name.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), 60), facts: facts(input), reply: kind.reply === true },
-    show: money ? null : { value: x.value, warnings: warnings(x, records) },
-    check(value) {
-      const p = place(value, { money }), alike = p && (p.kind === x.kind || money && isMoney(p.kind) && x.kind === 'account');
-      if (!alike) return 'slip';
-      return same(x.kind, value, x.value) ? 'match' : 'different';
-    },
-  };
-}
 
 /** Resolves with { ok, value, name, save } once the person has answered, or with { ok: false, why }. */
 export function askPerson({ q, show, check }, { open } = {}) {

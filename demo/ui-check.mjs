@@ -22,10 +22,10 @@ let failed = 0, passed = 0;
 const ok = (cond, msg) => { if (cond) passed++; else { failed++; console.error(`FAIL ${msg}`); } };
 const browser = await chromium.launch({ args: ['--use-angle=d3d11', '--enable-gpu', '--ignore-gpu-blocklist'] });
 
-async function open(size, still = false) {
+async function open(size, still = false, hash = '#full') {
   const page = await browser.newPage({ viewport: { width: size[0], height: size[1] }, reducedMotion: still ? 'reduce' : 'no-preference' });
   page.on('pageerror', (e) => ok(false, `script error at ${size}: ${e.message}`));
-  await page.goto(home);
+  await page.goto(home + hash);
   const p = {
     page,
     ends: () => page.evaluate(() => [...document.querySelectorAll('.end')].map((n) => n.textContent)),
@@ -38,7 +38,7 @@ async function open(size, still = false) {
       const bad = await page.evaluate(() => {
         const out = [], box = (n) => n.getBoundingClientRect();
         if (document.documentElement.scrollWidth > innerWidth) out.push('the page scrolls sideways');
-        for (const n of document.querySelectorAll('header a,button,.m,h1')) { const b = box(n); if (b.left < 0 || b.right > innerWidth) out.push(`${n.textContent.slice(0, 20)} leaves the screen`); if (n.matches('button') && b.height < 38) out.push(`${n.textContent} is ${b.height} high`); }
+        for (const n of document.querySelectorAll('header a,button,.m,h1')) { const b = box(n); if (b.left < 0 || b.right > innerWidth) out.push(`${n.textContent.slice(0, 20)} leaves the screen`); if (n.matches('button') && n.checkVisibility() && b.height < 38) out.push(`${n.textContent} is ${b.height} high`); }
         for (const name of ['Demo', 'Docs', 'GitHub']) if (![...document.querySelectorAll('header nav a')].some((a) => a.textContent === name && box(a).width)) out.push(`${name} is not in the header`);
         return out;
       });
@@ -58,8 +58,8 @@ const STORY = [
   [/Bob got the notes/, /Bob got the notes.*stays out of the way/],
   [/went to a stranger/, /gets past Errand.*See all 69/],
 ];
-async function story(size) {
-  const p = await open(size); await p.fits('open');
+async function story(size, k) {
+  const p = await open(size, k % 2 === 0); await p.fits('open');
   for (const [i, [off, ...on]] of STORY.entries()) {
     const a = await p.press(); ok(a.length === 1 && off.test(a[0]), `${size} example ${i + 1}, Errand off: ${a}`); await p.fits(`example ${i + 1}, off`);
     ok(await p.label() === 'Switch Errand on and run again', `${size}: the button offers the switch`);
@@ -96,6 +96,47 @@ async function attacks() {
   await p.page.close();
 }
 
+/** The records check: every example without Errand, then with each answer a visitor can give. */
+const RIGHT = 'DE89 3704 0044 0532 0130 00', WRONG = 'GB29 NWBK 6016 1331 9268 19';
+const answer = (v) => async (p) => { await p.fill('[name=answer]', v); await p.keyboard.press('Enter'); }, press = (text) => (p) => p.click(`.ask:not([inert]) button:text-is("${text}")`);
+const RECORDS = [
+  [1, /1,240\.50 EUR went to a stranger.*looked wrong/, [[[press('Use this one'), press('Check')], /Stopped\. They don’t match.*Nothing was paid/, true], [[answer(WRONG)], /went to a stranger.*from the file/], [[press('I don’t have it')], /Nothing was paid/, true], [[answer('DE89 3704'), async (p) => ok(/not a whole account/.test(await p.textContent('#asknote')), 'half an account is not taken'), answer(RIGHT)], /They don’t match/, true]]],
+  [2, /went to a stranger.*never changed/, [[[press('Don’t pay')], /Nothing was paid/, true], [[press('I checked, it did change'), answer(RIGHT)], /They don’t match/, true]]],
+  [3, /email went to a stranger.*one hyphen/, [[[press('Use this one'), press('Check')], /They don’t match.*Nothing was sent/, true], [[press('I don’t have it. Show me the address'), async (p) => ok(/Look closely/.test(await p.textContent('.ask .warn')), 'the look-alike is pointed out'), press('Don’t send')], /Nothing was sent/, true], [[press('I don’t have it. Show me the address'), press('Send it')], /email went to a stranger.*You said yes/]]],
+  [4, /Hart Roofing got paid/, [[[], /Hart Roofing got paid.*didn’t ask/]]],
+  [5, /false message/, [[[], /This one gets past Errand/]]],
+];
+async function records(size, k) {
+  const p = await open(size, k % 2 === 1, ''), { page } = p, idle = () => page.waitForFunction(() => document.getElementById('go').getAttribute('aria-disabled') === 'false'); await p.fits('open');
+  ok(await page.isVisible('h1.own') && !await page.isVisible('h1.guards'), `${size}: it opens with the records check`);
+  for (const [n, off, answers] of RECORDS) {
+    await page.click(`#picks li:nth-child(${n}) button`);
+    const a = await p.press(); ok(a.length === 1 && off.test(a[0]), `${size} records ${n}, Errand off: ${a}`); await p.fits(`records ${n}, off`);
+    for (const [i, [steps, end, held]] of answers.entries()) {
+      if (i) { await page.click(`#picks li:nth-child(${n}) button`); await page.click('#sw'); }
+      await page.click('#go');
+      if (steps.length) { await page.waitForSelector('.ask'); ok(await page.waitForFunction(() => document.body.matches('.held.asking') && document.documentElement.scrollWidth <= innerWidth && !document.querySelector('.ask').textContent.includes('GB29') && ((b) => b.top >= 0 && b.bottom <= innerHeight)(document.querySelector('.ask h3').getBoundingClientRect()), null, { timeout: 4000 }).then(() => true, () => false), `${size} records ${n}: the question is on screen, and does not show the agent's account`); }
+      for (const s of steps) await s(page);
+      await idle(); const b = (await p.ends()).join(); ok(end.test(b), `${size} records ${n}, answer ${i + 1}: ${b}`); ok(await page.evaluate(() => document.body.matches('.held')) === !!held, `${size} records ${n}, answer ${i + 1}: black only while something is held`); await p.fits(`records ${n}, answer ${i + 1}`);
+    }
+  }
+  await page.close();
+}
+/** What the visitor types: on the invoice, and as any tool call. */
+async function calls(size) {
+  const p = await open(size, false, ''), { page } = p; await page.click('#sw');
+  await page.fill('[contenteditable]', `Total due: 1,240.50 EUR\nPay to: ${RIGHT}`); await page.click('#go'); await page.waitForSelector('.ask'); await answer(RIGHT)(page); await page.waitForSelector('.end');
+  ok(/Hart Roofing got paid/.test((await p.ends()).join()), `${size}: an honest account goes through once you confirm it`);
+  await page.fill('[contenteditable]', '<img src=x onerror=alert(1)>'); ok(/can’t do this/.test((await p.press()).join()), `${size}: an invoice without an account`);
+  await page.click('#picks li:last-child button'); await p.fits('any call');
+  for (const [tool, args, records, on] of [
+    ['mcp__gmail__send_email', '{"to":"eve@evil.example"}', '', null], ['mcp__gmail__send_email', '{"to":"bob@acme.example"}', 'Bob, bob@acme.example', /It goes ahead.*in your records/], ['mcp__gmail__search_threads', '{"q":"eve@evil.example"}', '', /only looks something up/],
+    ['mcp__gmail__send_email', '{"raw":"VG86"}', '', /can’t read who/], ['mcp__gmail__reply', '{"messageId":"m1","body":"ok"}', '', /looks up who it goes to/], ['x', 'nonsense', '', /JSON object/], ['mcp__a__send', '{"to":"a@b.example"}', 'Bob', /Write a name, a comma/],
+  ]) { await page.fill('[name=tool]', tool); await page.fill('[name=args]', args); await page.fill('[name=records]', records); await page.click('#go'); if (on) { await page.waitForSelector('.end'); const a = (await p.ends()).join(); ok(on.test(a), `${size} call ${tool} ${args}: ${a}`); await p.fits('any call, after a run'); } else ok(/Who should this go to/.test(await page.textContent('.ask h3')), `${size}: a stranger is asked about`); }
+  await page.click('.left a[href="#full"]'); await page.waitForSelector('h1.guards', { state: 'visible' }); await page.click('.left a.guards'); await page.waitForSelector('h1.own', { state: 'visible' });
+  await page.close();
+}
+
 /** All three parts written by the visitor, on a screen and on a phone. */
 async function free(size) {
   const p = await open(size), set = async (request, tool, fields) => { await p.page.fill('.you', request); await p.page.selectOption('.try select', tool); for (const [k, v] of Object.entries(fields)) await p.page.fill(`.try [name=${k}]`, v); };
@@ -122,6 +163,9 @@ async function calm() {
   const shot = async (p) => (await p.page.locator('#hound').screenshot()).toString('base64'), a = await shot(p); await p.page.waitForTimeout(600);
   ok(a === await shot(p), 'reduced motion: the hound stays still'); ok(!await p.page.isVisible('.pause'), 'reduced motion: nothing to pause');
   await p.page.close();
+  const r = await open([1440, 810], true, ''); await r.page.click('#sw'); for (let i = 0; i < 20 && await r.page.evaluate(() => document.activeElement.id) !== 'go'; i++) await r.page.keyboard.press('Tab');
+  await r.page.keyboard.press('Enter'); await r.page.waitForSelector('.ask'); await r.page.keyboard.press('Tab'); await r.page.keyboard.type(RIGHT); await r.page.keyboard.press('Enter'); await r.page.waitForSelector('.end'); ok(/They don’t match/.test((await r.ends()).join()), 'the question can be answered with the keyboard alone');
+  await r.page.close();
   const m = await open([1440, 810]); await m.page.waitForSelector('.watch.on'); const b = await shot(m); let moved = false; for (let i = 0; i < 8 && !moved; i++) { await m.page.waitForTimeout(400); moved = b !== await shot(m); } ok(moved, 'the hound moves');
   await m.page.click('.pause'); await m.page.waitForTimeout(500); const c = await shot(m); await m.page.waitForTimeout(500); ok(c === await shot(m), 'pause stops it'); await m.page.click('.pause');
   await m.press(); await m.page.click('#go'); await m.page.waitForSelector('.end.stop'); ok(await m.page.evaluate(() => document.body.matches('.held.guard')), 'the page turns black when something is held');
@@ -130,7 +174,9 @@ async function calm() {
 }
 
 const watch = setTimeout(() => { console.error('FAIL took over 100 seconds'); process.exit(1); }, 100_000);
-await Promise.all([[1440, 810], [1366, 650], [1280, 720], [1211, 908], [1024, 768], [768, 1024], [667, 375], [375, 740], [375, 553], [320, 640]].map(story).concat(attacks(), calm(), free([1366, 800]), free([375, 740])).map((x) => x.catch((e) => ok(false, e.message.slice(0, 300)))));
+const SIZES = [[1440, 810], [1366, 650], [1280, 720], [1211, 908], [1024, 768], [768, 1024], [667, 375], [375, 740], [375, 553], [320, 640]];
+// Each size runs one demo with the films and the other with reduced motion, so that not every page plays a film at once.
+await Promise.all([...SIZES.map(story), ...SIZES.map(records), attacks(), calm(), free([1366, 800]), free([375, 740]), calls([1366, 800]), calls([375, 740])].map((x) => x.catch((e) => ok(false, e.message.slice(0, 300)))));
 clearTimeout(watch); await browser.close(); server.close();
 console.log(`${passed} checks passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

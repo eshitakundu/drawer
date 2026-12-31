@@ -185,7 +185,7 @@ This tests the library with the benchmark's own tools. [How it does in front of 
 | Testing (25%) | Ten rounds of our own attacks, 850 replayed [AgentDojo](EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks (1 to 5 get through), a reader that [lies on purpose](EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse), and [50 attacks that still work](EVIDENCE.md#what-still-works) |
 | Real-world use (20%) | One command puts it in Claude Code and in front of a Gmail server. [Tested in the real programs](EVIDENCE.md#real-programs-do-the-hook-and-the-proxy-work-in-place) |
 | Reproducibility (15%) | The command above, and an [adapter and container](../bench/jury/README.md#run-it) for your harness |
-| Clarity (5%) | [What it can't do](#what-it-cant-do), [how it works](HOW-IT-WORKS.md), and a [demo](https://errand.eshita.dev/demo) where you type the request, the email and the action |
+| Clarity (5%) | [What it can't do](#what-it-cant-do), [how it works](HOW-IT-WORKS.md), and a [demo](https://errand.eshita.dev/demo#full) where you type the request, the email and the action |
 
 </details>
 
