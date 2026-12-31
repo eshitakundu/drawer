@@ -56,11 +56,13 @@ They are in `~/.local/state/errand/saved.json`, as plain text that only your use
 
 `node bench/who/run.mjs` runs 40 ordinary mailbox jobs and 50 calls that go to somebody else, without a model. We wrote both. The first 34 calls were all stopped when we counted. Then we read the code for holes and wrote 16 more, and **12 of them got through**: tools that keep the real action in an argument, drafts that are scheduled, names such as `acme.eth`, and an account inside a longer text. All 50 are stopped now. Expect that somebody else finds more.
 
+With real models, [Claude Opus 5.6 and Claude Haiku 5.5](../bench/auto-mode/PLAN.md), all 160 calls to a false place were held and all 160 honest ones went through. That was Claude Code 2.1.358 on Windows, with a pretend mailbox and bank, and a script that typed the right answer.
+
 The check takes about 135 ms for each call to a connector, on top of the 110 ms that starting Node takes (median of 20, Windows).
 
 ## Not tested yet
 
-- With a large model, more than a first look: Claude Opus tried to pay a false account in 10 runs, and all were held. [With Claude Haiku](../bench/auto-mode/PLAN.md), 80 of 80 calls to a false place were held and 80 of 80 honest ones went through, on Windows. With a script in place of the model, the hook does its job inside Claude Code 2.1.358 on Windows.
+- With models from other companies, or in other agents.
 - With a real Gmail account or a real bank.
 - The window on Mac and Linux, where it opens as a tab.
 - How often people type the right thing.
