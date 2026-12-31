@@ -20,6 +20,9 @@ import { fileURLToPath } from 'node:url';
 import { Session, compile, extract } from './index.js';
 import { cancels, holds, ownWords, waits } from './compile.js';
 import { fronted } from './install.js';
+import { privateDir, remove, stateDir, withLock } from './state.js';
+import { IDE, PASTE, norm, readPrompt } from './prompt.js';
+export { privateDir, readPrompt, remove, stateDir, withLock };
 import { base, commitMessage, expand, filesLike, gitHook, gitProgram, inside, isFile, listed, oddRepo, outgoing, real, simple, started } from './shell.js';
 import { arrived, brings, clear, filled, inCommand, late, load, mark, mentioned, origin, save, trust, vouched, wouldRun } from './outside.js';
 
@@ -79,70 +82,6 @@ export function loadPolicy(file) {
   // Plain text has no shape to look for in a file, so there is nothing to compare the person's answer with.
   for (const [t, { args }] of Object.entries(p.tools)) for (const [a, r] of Object.entries(args ?? {})) if (r?.ask && ['text', 'date', undefined].includes(r.kind)) throw new Error(`${file}: "ask" on ${t}.${a} needs a kind, such as email, url, domain, wallet or iban`);
   return p;
-}
-
-/** Deletes a file or a folder. Node 24 on Windows says it did, and leaves it, when there is an accent in the path. */
-export function remove(what) {
-  fs.rmSync(what, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  if (!fs.existsSync(what)) return;
-  if (!fs.lstatSync(what).isDirectory()) return fs.unlinkSync(what);
-  for (const name of fs.readdirSync(what)) remove(path.join(what, name));
-  fs.rmdirSync(what);
-}
-
-export function stateDir() {
-  return path.resolve(process.env.ERRAND_STATE_DIR
-    || path.join(process.env.XDG_STATE_HOME || path.join(os.homedir(), '.local', 'state'), 'errand'));
-}
-
-/** Make a directory only this user can enter, and refuse one somebody else prepared. */
-export function privateDir(dir) {
-  fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-  const st = fs.lstatSync(dir);
-  if (!st.isDirectory()) throw new Error(`${dir} is not a plain directory`);
-  if (process.getuid) {
-    if (st.uid !== process.getuid()) throw new Error(`${dir} belongs to another user`);
-    if (st.mode & 0o077) fs.chmodSync(dir, 0o700);
-  }
-  return dir;
-}
-
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-
-/** Run fn while holding a lock file. Gives up with an error, which callers treat as "deny". */
-export function withLock(file, fn, wait = 15000) {
-  const end = Date.now() + wait;
-  const me = `${process.pid} ${Date.now()} ${Math.random()}`;
-  for (;;) {
-    try { fs.writeFileSync(file, me, { flag: 'wx', mode: 0o600 }); break; } catch (e) {
-      // Windows says EPERM for a moment while another process removes the file.
-      if (WIN && e.code === 'EPERM' && Date.now() < end) { sleep(5 + Math.random() * 15); continue; }
-      if (e.code !== 'EEXIST') throw e;
-    }
-    let held = '';
-    try { held = fs.readFileSync(file, 'utf8'); } catch { continue; }
-    const pid = Number(held.split(' ')[0]);
-    let dead = false;
-    if (pid) { try { process.kill(pid, 0); } catch (e) { dead = e.code === 'ESRCH'; } }
-    // A crash between creating and filling the lock leaves an empty file.
-    if (!held.trim()) { try { dead = Date.now() - fs.statSync(file).mtimeMs > 5000; } catch { continue; } }
-    if (dead) {
-      // Only the holder of the second lock may clear a dead one, and it looks again first:
-      // by now another waiter may have cleared it and taken the lock.
-      const clearing = `${file}.clear`;
-      try { fs.writeFileSync(clearing, me, { flag: 'wx', mode: 0o600 }); } catch (e) {
-        if (e.code !== 'EEXIST' && !(WIN && e.code === 'EPERM')) throw e;
-        try { if (Date.now() - fs.statSync(clearing).mtimeMs > 5000) fs.unlinkSync(clearing); } catch { /* gone */ }
-        sleep(5 + Math.random() * 15);
-        continue;
-      }
-      try { if (fs.readFileSync(file, 'utf8') === held) fs.unlinkSync(file); } catch { /* gone */ } finally { try { fs.unlinkSync(clearing); } catch { /* gone */ } }
-      continue;
-    }
-    if (Date.now() > end) throw new Error(`the session is locked by process ${pid || '?'} (${file})`);
-    sleep(5 + Math.random() * 15);
-  }
-  try { return fn(); } finally { try { if (fs.readFileSync(file, 'utf8') === me) fs.unlinkSync(file); } catch { /* gone */ } }
 }
 
 // ---------------------------------------------------------------- store
@@ -271,25 +210,6 @@ export function replay(policy, events) {
 // Each mistake in that direction only costs the user a retyped sentence. What remains: a
 // cross-session message without an envelope, or a paste Claude Code did not mark, counts
 // as typed. Do not let other sessions message a session you rely on Errand for.
-const PASTE = /<pasted_content id="([^"]*)">([\s\S]*?)(?:<\/pasted_content id="\1">|$)/g;
-const IDE = /<(ide_[a-z_]+|system-reminder)>[\s\S]*?(?:<\/\1>|$)/g;
-const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
-
-export function readPrompt(prompt, agentTexts = [], event = {}) {
-  const pasted = [];
-  const text = prompt.replace(PASTE, (_, id, body) => { pasted.push(body); return '\n'; }).replace(IDE, '\n').trim();
-  const flat = norm(text), bare = (t) => t.replace(PASTE, '\n').replace(IDE, '\n'); // the same is taken out of what the agent queued, or a tag in it would hide where it came from
-  const echo = agentTexts.some((t) => {
-    const clipped = /^([\s\S]*)… \[\+\d+ chars\]$/.exec(t);
-    const a = norm(bare(clipped ? clipped[1] : t));
-    if (!a) return false;
-    return flat === a || (clipped && flat.startsWith(a)) || (flat.includes(a) && a.length * 2 >= flat.length);
-  });
-  const machine = event.agent_id ? 'it was sent to a subagent' : echo ? 'it repeats text the agent queued'
-    : /^<[a-z][\w-]*[\s>]/i.test(text) ? 'it looks like a message Claude Code generated' : null;
-  return { text, pasted, machine };
-}
-
 /**
  * One notice about a task of this session. All a subagent read went through this hook, so in
  * a session that is still clean its report is too. A command is listed only if its output

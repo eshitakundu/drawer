@@ -16,7 +16,7 @@ const test = (name, fn) => nodeTest(name, { timeout: 60_000 }, () => {
   fs.mkdirSync(path.join(home, '.claude'), { recursive: true });
   Object.assign(process.env, { HOME: home, USERPROFILE: home });
   for (const k of ['CLAUDE_CONFIG_DIR', 'ERRAND_STATE_DIR', 'XDG_STATE_HOME']) delete process.env[k];
-  const said = [], opt = { print: (s) => said.push(s), client: () => '2.1.358' };
+  const said = [], opt = { print: (s) => said.push(s), client: () => '2.1.358', full: true };
   try {
     assert(places().settings.startsWith(home) && places().program.startsWith(home));
     fn({ ...places(), dir: path.join(home, '.claude'), said: () => said.join('\n'), opt, put: (v) => fs.writeFileSync(places().settings, typeof v === 'string' ? v : JSON.stringify(v, null, 2)), get: () => JSON.parse(fs.readFileSync(places().settings, 'utf8')) });
@@ -24,17 +24,17 @@ const test = (name, fn) => nodeTest(name, { timeout: 60_000 }, () => {
 });
 const OTHER = { type: 'command', command: 'echo mine' }, MINE = { model: 'opus', env: { TOKEN: 'sk-secret' }, hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [OTHER] }], Notification: [{ hooks: [OTHER] }] } };
 
-test('install adds eight entries, keeps everything else, and removing it gives the same settings back', ({ settings, program, dir, said, opt, put, get }) => {
+test('install --full adds eleven entries, keeps everything else, and removing it gives the same settings back', ({ settings, program, dir, said, opt, put, get }) => {
   put(MINE);
   const before = fs.readFileSync(settings, 'utf8');
   assert.equal(install(opt), 0, said());
   const s = get(), ours = Object.values(s.hooks).flat().flatMap((g) => g.hooks).filter((h) => h.args);
-  assert.equal(ours.length, 8);
-  assert(ours.every((h) => fs.existsSync(h.args[0]) && fs.existsSync(h.args[3]) && !h.args[0].includes('\\')));
+  assert.equal(ours.length, 11);
+  assert(ours.every((h) => fs.existsSync(h.args[0]) && (h.args[1] === 'check' || fs.existsSync(h.args[3])) && !h.args[0].includes('\\')));
   assert.deepEqual([s.model, s.env, s.hooks.Notification, s.hooks.PreToolUse[0]], [MINE.model, MINE.env, MINE.hooks.Notification, MINE.hooks.PreToolUse[0]]);
   const backup = fs.readdirSync(dir).filter((f) => f.includes('errand-backup'));
   assert.equal(fs.readFileSync(path.join(dir, backup[0]), 'utf8'), before);
-  assert.match(said(), /held that command, and let "ls" run/);
+  assert.match(said(), /held a "curl[^"]*" from a web page, and let "ls" run/);
   assert.doesNotMatch(said(), /sk-secret/);
   assert.equal(status(opt), 0, said());
 
@@ -211,4 +211,24 @@ test('the hook leaves Gmail to Errand only while that server really starts Erran
   assert.equal(mail(), 'deny', 'the server was added again without Errand');
   put(servers, good);
   assert.equal(mail(), 'pass');
+});
+
+test('without --full it is three entries, and no server is touched', ({ settings, servers, said, opt, put, get }) => {
+  put(MINE);
+  fs.writeFileSync(servers, JSON.stringify({ mcpServers: { gmail: { command: 'npx', args: ['@gongrzhe/server-gmail-autoauth-mcp'] } } }));
+  const before = fs.readFileSync(servers, 'utf8'), plain = { ...opt, full: false };
+  assert.equal(install(plain), 0, said());
+  const ours = () => Object.values(get().hooks).flat().flatMap((g) => g.hooks).filter((h) => h.args);
+  assert.deepEqual(ours().map((h) => h.args[1]), ['check', 'check', 'check']);
+  assert.equal(ours().find((h) => h.timeout > 1000).onFailure, 'block'); // longer than the window waits, and a crash is a no
+  assert.equal(fs.readFileSync(servers, 'utf8'), before);
+  assert.match(said(), /Errand held the first and let the second go[\s\S]*records import/);
+  assert.equal(status(opt), 0, said());
+  assert.throws(() => install({ ...plain, judge: true }), /goes with --full/);
+  assert.equal(install(opt), 0); // the older guard can be added later, and an update keeps it
+  assert.equal(ours().length, 11);
+  assert.equal(install(plain), 0);
+  assert.equal(ours().length, 11);
+  assert.equal(uninstall(opt), 0);
+  assert.deepEqual(get(), MINE);
 });

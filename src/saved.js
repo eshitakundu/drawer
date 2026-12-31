@@ -5,10 +5,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { canon } from './core.js';
-import { privateDir, withLock } from './hook.js';
+import { isMoney, same } from './own.js';
+import { privateDir, withLock } from './state.js';
 
 export const fold = (s) => s.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
-const good = (e) => ['iban', 'wallet', 'email'].includes(e?.kind) && typeof e.name === 'string' && fold(e.name) !== '' && typeof e.value === 'string' && e.value !== '';
+const good = (e) => ['iban', 'wallet', 'email', 'account', 'phone', 'domain'].includes(e?.kind) && typeof e.name === 'string' && fold(e.name) !== '' && typeof e.value === 'string' && e.value !== '';
 
 export class Saved {
   constructor(state) { this.file = path.join(state, 'saved.json'); }
@@ -36,6 +37,28 @@ export class Saved {
       if (!instead && this.under(kind, name).length) throw new Error(`"${name}" is saved already`);
       return [...list.filter((e) => e.kind !== kind || fold(e.name) !== fold(name)), { name, kind, value, at: new Date().toISOString() }];
     });
+  }
+
+  /** One more place for this name. `instead`: it takes the place of the old ones of that sort. */
+  keep(e, instead = false) {
+    this.#change((list) => [...list.filter((x) => fold(x.name) !== fold(e.name) || (instead && isMoney(e.kind) ? !isMoney(x.kind) : x.kind !== e.kind) || !instead && x.value !== e.value), { ...e, at: new Date().toISOString() }]);
+  }
+
+  /** A whole file of contacts. Returns [added, clashes]: an account that differs from the saved one is not taken over. */
+  merge(all) {
+    let added = 0;
+    const clash = [], money = (e) => isMoney(e.kind);
+    this.#change((list) => {
+      const out = [...list], at = new Date().toISOString(), id = (e) => `${e.kind}\0${fold(e.name)}\0${canon(e.kind, e.value)}`, have = new Set(list.map(id)), paid = new Map(list.filter(money).map((e) => [fold(e.name), e]));
+      for (const e of all) {
+        if (have.has(id(e))) continue;
+        const old = money(e) && paid.get(fold(e.name));
+        if (old) { if (old.kind !== e.kind || !same(e.kind, old.value, e.value)) clash.push(e); continue; }
+        have.add(id(e)); out.push({ ...e, at }); added++;
+      }
+      return out;
+    });
+    return [added, clash];
   }
 
   /** Returns how many entries went. */

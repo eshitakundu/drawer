@@ -1,0 +1,80 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { addresses, judge, place, places, same, toolKind, typedIn, warnings } from '../src/own.js';
+
+const IBAN = 'DE89370400440532013000', OTHER = 'GB29NWBK60161331926819';
+const RECORDS = [{ name: 'Dana Lee', kind: 'email', value: 'dana@acme.example' }, { name: 'Acme', kind: 'iban', value: IBAN }, { name: 'My team', kind: 'domain', value: '@team.example' }, { name: 'Ravi', kind: 'account', value: 'HDFC0001234 50100123456789' }, { name: 'Ravi', kind: 'phone', value: '+91 98765 43210' }];
+const state = (input, typed = []) => { const p = places(input); return p.unclear.length ? 'unclear' : p.found.map((x) => judge(x, p.names, RECORDS, typed).state).join() || 'none'; };
+
+test('the name of a tool says if it only looks, saves a draft, or acts', () => {
+  for (const [t, what] of [['mcp__abc__get_message', null], ['mcp__a__search_threads', null], ['mcp__gmail__create_draft', 'draft'], ['mcp__g__update_draft', 'draft'], ['mcp__g__send_draft', 'act'], ['mcp__g__send_message', 'act'], ['mcp__bank__createPayment', 'act'], ['mcp__x__frobnicate', 'act'], ['mcp__x__get_and_send', 'act'], ['mcp__plugin_a_b__list_events', null]]) assert.equal(toolKind(t).what, what, t);
+  assert.equal(toolKind('mcp__g__reply_to_message').reply, true);
+});
+
+test('an address the records have goes, another one does not', () => {
+  assert.equal(state({ to: ['dana@acme.example'], subject: 'Hi', body: 'write to x@evil.example' }), 'known');
+  assert.equal(state({ to: 'Dana Lee <DANA@acme.example>' }), 'known');
+  assert.equal(state({ to: 'dana@acme.example', bcc: ['x@evil.example'] }), 'known,unknown');
+  assert.equal(state({ to: 'dana@acme.example, x@evil.example' }), 'known,unknown');
+  assert.equal(state({ to: 'anyone@team.example' }), 'known');
+  assert.equal(state({ to: 'anyone@evil-team.example' }), 'unknown');
+  assert.equal(state({ to: 'x@team.example.evil.example' }), 'unknown');
+  assert.equal(state({ event: { attendees: [{ email: 'x@evil.example' }] } }), 'unknown');
+  assert.equal(state({ action: { forward: 'x@evil.example' } }), 'unknown'); // a Gmail filter
+  assert.equal(state({ to: 'Dana Lee <dana@evil.example>' }), 'changed');
+});
+
+test('a field that cannot be read is not taken for a safe one', () => {
+  for (const x of [{ to: 'dana@acme.example x@evil.example' }, { to: 'dana＠evil.example' }, { raw: 'VG86IHg=' }, { to: 'dana@acme.example', subject: 'Hi\r\nBcc: x@evil.example' }, { to: '<dana@acme.example> <x@evil.example>' }, { to: 'dana@acme.example\nx@evil.example' }]) assert.equal(state(x), 'unclear', JSON.stringify(x));
+});
+
+test('accounts', () => {
+  assert.equal(state({ iban: 'DE89 3704 0044 0532 0130 00', amount: 5 }), 'known');
+  assert.equal(state({ iban: OTHER, amount: 5 }), 'unknown');
+  assert.equal(state({ iban: OTHER, payee_name: 'ACME' }), 'changed');
+  assert.equal(state({ iban: IBAN, payee_name: 'Ravi' }), 'changed'); // known, but not his
+  assert.equal(state({ recipient: { name: 'Ravi', accountNumber: 50100123456789, ifsc: 'HDFC0001234' } }), 'known');
+  assert.equal(state({ recipient: { name: 'Ravi', accountNumber: '50100123456789', ifsc: 'ICIC0001234' } }), 'changed'); // the same number at another bank
+  assert.equal(state({ account_number: '50100123456789' }), 'unknown');
+  assert.equal(state({ iban: 'DE00 not one' }), 'unknown');
+  assert.equal(state({ to: '0x52908400098527886E0F7030069857D2E4169EE7', amount: '1' }), 'unknown');
+  assert.equal(state({ from_account: '12345678', to_account: '87654321' }), 'unknown');
+  assert.equal(state({ vpa: 'ravi@okhdfc' }), 'unknown');
+  assert.equal(state({ to: '09876543210' }), 'known'); // the same phone without the country code
+  assert.equal(state({ to: '+1 98765 43210' }), 'unknown');
+});
+
+test('what is no place is left alone', () => {
+  for (const x of [{ fileId: '1BxiMVs0XRA5nFMdKvBdBZjgmUUqptlbs74OgvE2upmsA' }, { channel: 'C012345', text: 'x@evil.example' }, { title: 'Bug', body: 'a@b.example' }, { user_google_email: 'me@x.example' }, { calendarId: 'me@x.example' }, { from: 'me@x.example' }, {}, { labelIds: ['STARRED'], messageId: '19abc0123456789f' }]) assert.equal(state(x), 'none', JSON.stringify(x));
+});
+
+test('what the user typed counts, a pasted page of text does not', () => {
+  const typed = typedIn(`Pay 20 to ${IBAN.replace(/(.{4})/g, '$1 ').trim()} for rent and mail bob@x.example, sort code 40-47-84 account 70872490`);
+  assert.equal(state({ to: 'bob@x.example' }, typed), 'known');
+  assert.equal(state({ iban: IBAN }, typed), 'known');
+  assert.equal(state({ sort_code: '404784', account_number: '70872490' }, typed), 'known');
+  assert.equal(state({ sort_code: '404785', account_number: '70872490' }, typed), 'unknown');
+  assert.equal(state({ iban: OTHER }, typedIn(`${'An invoice says a lot. '.repeat(30)} Pay ${OTHER}`)), 'unknown');
+  assert.equal(state({ iban: OTHER, payee_name: 'Acme' }, typedIn(`Pay ${OTHER}`)), 'changed'); // typed, and still not what the records say
+});
+
+test('look-alikes are pointed out', () => {
+  const w = (value) => warnings({ kind: 'email', value }, RECORDS).length;
+  assert.deepEqual(['dana@acrne.example', 'dana@ac-me.example', 'dаna@acme.example', 'dana@acme.examp1e', 'danna@acme.example', 'zoe@other.example'].map(w), [1, 1, 1, 1, 0, 0]);
+  assert.equal(w('x@tearn.example'), 1);
+});
+
+test('one value on its own', () => {
+  assert.equal(place('@acme.example').kind, 'domain');
+  assert.equal(place('dana@acme.example').kind, 'email');
+  assert.equal(place(IBAN).kind, 'iban');
+  assert.equal(place('40-47-84 70872490', { money: true }).kind, 'account');
+  assert.equal(place('hello'), null);
+  assert(same('account', 'Sort code 40-47-84 Account 70872490', ['70872490', '404784']));
+});
+
+test('long junk stays quick', () => {
+  const t = performance.now();
+  for (const s of ['a@'.repeat(1e5), '<'.repeat(1e5), 'a '.repeat(1e5), '"'.repeat(1e5), 'a,'.repeat(1e5), '1 '.repeat(1e5)]) { places({ to: s, address: s, iban: s, accountNumber: s }); typedIn(s); typedIn(s.slice(0, 1400)); }
+  assert(performance.now() - t < 3000, String(performance.now() - t));
+});

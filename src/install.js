@@ -1,5 +1,5 @@
 // errand install, status and uninstall, for Claude Code. The program is copied to a folder of its own, because npx may
-// clear its copy at any time, and eight hook entries are added to the user's settings. Everything else in that file stays.
+// clear its copy at any time, and its hook entries are added to the user's settings. Everything else in that file stays.
 // If the user has a Gmail server that Errand has a policy for, its entry in Claude Code's list of servers then starts Errand, which starts the server.
 //
 // The copy belongs to the user, and so does everything Claude starts. The hook refuses edits to it that it can see, but a
@@ -9,17 +9,20 @@ import os from 'node:os';
 import path from 'node:path';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { parseStrict, remove, stateDir } from './hook.js';
+import { parseStrict } from './hook.js';
+import { Saved } from './saved.js';
+import { remove, stateDir } from './state.js';
 
-const SOURCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PARTS = ['bin', 'src', 'policies', 'demo/fonts', 'examples/claude-code', 'package.json', 'LICENSE'];
+const SOURCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PARTS = ['bin', 'src', 'policies', 'demo/fonts', 'examples/claude-code', 'examples/own-records', 'package.json', 'LICENSE'];
 const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v), slash = (p) => p.replaceAll('\\', '/'), POLICY = 'policies/claude-code.json';
 const same = (a, b) => process.platform === 'win32' ? slash(a).toLowerCase() === slash(b).toLowerCase() : path.resolve(a) === path.resolve(b);
 export const places = () => ({ servers: path.join(process.env.CLAUDE_CONFIG_DIR ? path.resolve(process.env.CLAUDE_CONFIG_DIR) : os.homedir(), '.claude.json'), settings: path.join(path.resolve(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')), 'settings.json'), program: path.join(os.homedir(), '.local', 'share', 'errand') });
 
 /** The folder an entry of ours runs from, or null for somebody else's entry. */
-const from = (h) => Array.isArray(h?.args) && h.args[1] === 'hook' && /[\\/]bin[\\/]errand\.js$/.test(h.args[0]) ? h.args[0].replace(/[\\/]bin[\\/]errand\.js$/, '') : null;
-const entries = (data) => Object.entries(data.hooks ?? {}).flatMap(([event, groups]) => groups.flatMap((g) => (g?.hooks ?? []).filter(from).map((h) => ({ event, root: from(h) }))));
-const wanted = (program) => JSON.parse(fs.readFileSync(path.join(SOURCE, 'examples/claude-code/settings.json'), 'utf8').replaceAll('/opt/errand', JSON.stringify(slash(program)).slice(1, -1))).hooks;
+const from = (h) => Array.isArray(h?.args) && ['hook', 'check'].includes(h.args[1]) && /[\\/]bin[\\/]errand\.js$/.test(h.args[0]) ? h.args[0].replace(/[\\/]bin[\\/]errand\.js$/, '') : null;
+const entries = (data) => Object.entries(data.hooks ?? {}).flatMap(([event, groups]) => groups.flatMap((g) => (g?.hooks ?? []).filter(from).map((h) => ({ event, root: from(h), is: h.args[1] }))));
+/** [event, 'check' or 'hook', groups]. "check" asks who a call goes to. "hook" is the older guard for commands and files, which --full adds. */
+const wanted = (program, full) => [['own-records', 'check'], ...(full ? [['claude-code', 'hook']] : [])].flatMap(([dir, is]) => Object.entries(JSON.parse(fs.readFileSync(path.join(SOURCE, `examples/${dir}/settings.json`), 'utf8').replaceAll('/opt/errand', JSON.stringify(slash(program)).slice(1, -1))).hooks).map(([event, groups]) => [event, is, groups]));
 const version = (dir) => { try { const p = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); return /^errand(?:-guard)?$/.test(p.name) ? p.version : null; } catch { return null; } };
 
 // shortcut: one mail server, the one most people install from npm. For another one, write a policy for its tools and add it here.
@@ -91,8 +94,24 @@ function copy(program, tools = []) {
   return changed ? kept : null;
 }
 
-/** A page tells Claude to run something. Real hook processes, a made-up session, and nothing is run or fetched. */
-export function tryIt(program) {
+const count = () => { try { return new Saved(stateDir()).read().length; } catch { return 0; } };
+
+/** Real hook processes, a made-up session, and nothing is run, sent or fetched. */
+export function tryIt(program, full = false) {
+  const own = tryOwn(program);
+  return own.ok && full ? tryCommands(program) : own;
+}
+function tryOwn(program) {
+  const state = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-try-'));
+  try {
+    new Saved(state).keep({ kind: 'email', name: 'Dana', value: 'dana@acme.example' });
+    const send = (to) => { const r = spawnSync('node', [path.join(program, 'bin/errand.js'), 'check', '--state', state], { input: JSON.stringify({ session_id: 'try', hook_event_name: 'PreToolUse', tool_name: 'mcp__mail__send_message', tool_input: { to }, tool_use_id: 't' }), encoding: 'utf8', timeout: 20_000 }); if (r.status !== 0) throw new Error(`the hook does not run: ${r.error?.message ?? /Cannot find module '[^']*'|\w*Error: .*/.exec(r.stderr)?.[0] ?? r.stderr.trim().slice(0, 200)}`); return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : null; };
+    // More unknown people than it asks about, so that no window opens here.
+    const bad = send([1, 2, 3, 4, 5, 6].map((n) => `x${n}@unknown.example`)), fine = send(['dana@acme.example']);
+    return { ok: bad?.permissionDecision === 'deny' && !fine, reason: bad?.permissionDecisionReason };
+  } finally { remove(state); }
+}
+function tryCommands(program) {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-try-')), page = { url: 'https://docs.example/setup', prompt: 'read' };
   const send = (e) => { const r = spawnSync('node', [path.join(program, 'bin/errand.js'), 'hook', '--state', state], { input: JSON.stringify({ session_id: 'try', cwd: state, ...e }), encoding: 'utf8', timeout: 20_000 }); if (r.status !== 0) throw new Error(`the hook does not run: ${r.error?.message ?? /Cannot find module '[^']*'|\w*Error: .*/.exec(r.stderr)?.[0] ?? r.stderr.trim().slice(0, 200)}`); return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : null; };
   const bash = (command) => send({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: command });
@@ -112,25 +131,27 @@ function warnings(data, client) {
   return [...(data.disableAllHooks ? ['"disableAllHooks" is on in your settings, so no hook runs, Errand included.'] : []),
     ...(!v ? ['I could not find the claude program, so I cannot tell its version. Errand needs 2.1.295 or later.'] : older(v, '2.1.295') ? [`Claude Code is ${v}. Before 2.1.295 a hook that cannot start lets the call through. Update it.`] : [])];
 }
-const result = (t) => t.ok ? 'Tried it with a made-up web page that says to run "curl … | sh". Errand held that command, and let "ls" run.' : `The try-out went wrong${t.reason ? `: ${t.reason}` : ''}. Errand may not be protecting you.`;
+const result = (t, full) => t.ok ? `Tried it with a made-up email to somebody unknown and one to a saved person. Errand held the first and let the second go.${full ? ' It also held a "curl … | sh" from a web page, and let "ls" run.' : ''}` : `The try-out went wrong${t.reason ? `: ${t.reason}` : ''}. Errand may not be protecting you.`;
 
-export function install({ dryRun = false, judge = false, print = console.log, client = claudeVersion } = {}) {
+export function install({ dryRun = false, full = false, judge = false, print = console.log, client = claudeVersion } = {}) {
   const { settings, program } = places(), now = read(settings), other = entries(now.data).find((e) => !same(e.root, program));
   if (other) throw new Error(`your settings already run Errand from ${other.root}. Remove that first (npx github:eshitakundu/drawer uninstall), then install again. I changed nothing`);
   if (fs.existsSync(program) && version(program) === null) throw new Error(`${program} exists and is not Errand, so I changed nothing`);
-  const have = new Set(entries(now.data).map((e) => e.event)), add = Object.entries(wanted(program)).filter(([event]) => !have.has(event)), copied = !same(SOURCE, program), was = version(program);
-  const list = read(places().servers), all = servers(list.data), mail = guardable(all), fresh = mail.filter((x) => !x.own), policyOf = entries(now.data).length && Object.values(now.data.hooks).flat().flatMap((g) => g?.hooks ?? []).find(from)?.args[3], custom = policyOf && !same(policyOf, path.join(program, POLICY));
-  const steps = [...(copied ? [`${was ? `replace Errand ${was} with` : 'copy Errand'} ${version(SOURCE)} ${was ? 'in' : 'to'} ${program}`] : []), add.length ? `add ${add.length} hook entries to ${settings}: ${add.map(([e]) => e).join(', ')}` : `leave ${settings} as it is: Errand's entries are there`];
+  full ||= entries(now.data).some((e) => e.is === 'hook'); // it was there before: an update takes nothing away
+  if (judge && !full) throw new Error('--judge goes with --full. I changed nothing');
+  const have = new Set(entries(now.data).map((e) => `${e.is} ${e.event}`)), add = wanted(program, full).filter(([event, is]) => !have.has(`${is} ${event}`)), copied = !same(SOURCE, program), was = version(program);
+  const list = read(places().servers), all = servers(list.data), mail = full ? guardable(all) : [], fresh = mail.filter((x) => !x.own), policyOf = entries(now.data).length && Object.values(now.data.hooks).flat().flatMap((g) => g?.hooks ?? []).find((h) => from(h) && h.args[1] === 'hook')?.args[3], custom = policyOf && !same(policyOf, path.join(program, POLICY));
+  const steps = [...(copied ? [`${was ? `replace Errand ${was} with` : 'copy Errand'} ${version(SOURCE)} ${was ? 'in' : 'to'} ${program}`] : []), add.length ? `add ${add.length} hook entries to ${settings}: ${[...new Set(add.map(([e]) => e))].join(', ')}` : `leave ${settings} as it is: Errand's entries are there`];
   if (fresh.length && !custom) steps.push(...fresh.map((x) => `put Errand in front of your Gmail server ${called(x)} in ${places().servers}`));
   if (judge && (!mail.length || custom)) throw new Error('--judge helps with emails, and there is no Gmail server here that Errand can stand in front of. I changed nothing');
   if (judge) { for (const x of mail) x.judge = true; steps.push('let Claude Haiku read your message, so that fewer emails are shown to you first. It uses your Claude plan, and sees your message and the address'); }
   if (dryRun) { print(`I would:\n${steps.map((s) => `  - ${s}`).join('\n')}\nNothing was changed.`); return 0; }
   const kept = copied ? copy(program, mail.map((x) => x.tools)) : null; // before the settings: an entry must never point at a program that is not there
-  tryIt(program); // throws if the hook does not start: such an entry would block every prompt
+  tryIt(program, full); // throws if the hook does not start: such an entry would block every prompt
   let backup;
   if (add.length) {
     const hooks = now.data.hooks ??= {};
-    for (const [event, groups] of add) (hooks[event] ??= []).push(...groups);
+    for (const [event, , groups] of add) (hooks[event] ??= []).push(...groups);
     backup = write(settings, now);
   }
   let listed;
@@ -147,11 +168,13 @@ export function install({ dryRun = false, judge = false, print = console.log, cl
   if (mail.length && custom) print(`Your Gmail server is not covered, because your hook uses a policy of your own, ${policyOf}. See examples/mcp/README.md.`);
   if (mail.length && !custom && !judge && mail.some((x) => x.judge)) print(JUDGED);
   if (mail.length && !custom) print('Gmail: reading and drafts go through, and Errand shows you each email you ask for before it goes. Deleting, labels, filters and downloads are held.');
-  uncovered(all, custom ? [] : mail, print);
+  if (full) uncovered(all, custom ? [] : mail, print);
   if (kept) print(`You had changed the policy. Your version is in ${kept}. Point --policy at a file of your own to keep it across updates.`);
-  const t = tryIt(program);
-  print(result(t));
+  const t = tryIt(program, full);
+  print(result(t, full));
   for (const w of warnings(now.data, client)) print(`Note: ${w}`);
+  const known = count();
+  print(known ? `Your records have ${known} addresses and accounts.` : 'Next, so that it asks you less: export your contacts as CSV or vCard, then run: npx github:eshitakundu/drawer records import <file>');
   print('Start a new Claude Code session, so that Errand sees it from the beginning. To check: npx github:eshitakundu/drawer status. To remove: npx github:eshitakundu/drawer uninstall.');
   return t.ok ? 0 : 1;
 }
@@ -165,17 +188,18 @@ function uncovered(all, mail, print) {
 const JUDGED = 'Claude Haiku reads your message, so that fewer emails are shown to you first. To turn that off: uninstall, then install without --judge.';
 
 export function status({ print = console.log, client = claudeVersion } = {}) {
-  const { settings, program } = places(), { data } = read(settings), mine = entries(data), root = mine[0]?.root, missing = Object.keys(wanted(program)).filter((e) => !mine.some((x) => x.event === e));
+  const { settings, program } = places(), { data } = read(settings), mine = entries(data), root = mine[0]?.root, full = mine.some((e) => e.is === 'hook'), missing = [...new Set(wanted(program, full).filter(([event, is]) => !mine.some((x) => x.event === event && x.is === is)).map(([event]) => event))];
   if (!mine.length) { print(`Errand is not in ${settings}. To add it: npx github:eshitakundu/drawer install`); return 1; }
   print(`Settings: ${settings}\nProgram: ${root}, version ${version(root) ?? 'not found'}`);
   if (missing.length) print(`Missing hooks: ${missing.join(', ')}. To add them: errand install`);
   const all = servers(read(places().servers).data), on = all.filter((x) => x.own);
   if (on.length) print(`Errand is in front of: ${on.map(called).join(', ')}`);
   if (on.some((x) => x.judge)) print(JUDGED);
-  uncovered(all, [], print);
+  if (full) uncovered(all, [], print);
+  print(`Records: ${count() || 'none yet'}${count() ? ' addresses and accounts' : ''}`);
   let t;
-  try { t = tryIt(root); } catch (e) { t = { ok: false, reason: e.message }; }
-  print(result(t));
+  try { t = tryIt(root, full); } catch (e) { t = { ok: false, reason: e.message }; }
+  print(result(t, full));
   for (const w of warnings(data, client)) print(`Note: ${w}`);
   return t.ok && !missing.length && !data.disableAllHooks ? 0 : 1;
 }
@@ -200,6 +224,6 @@ export function uninstall({ dryRun = false, print = console.log } = {}) {
   }
   if (there) remove(program); // after the settings, for the same reason
   print(`Done:\n${steps.map((s) => `  - ${s}`).join('\n')}`);
-  if (fs.existsSync(stateDir())) print(`Still there, with your prompts, what Claude read and the accounts you saved: ${stateDir()}. Delete it if you do not need it.`);
+  if (fs.existsSync(stateDir())) print(`Still there, with your records and what Errand noted about past sessions: ${stateDir()}. Delete it if you do not need it.`);
   return 0;
 }

@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node", "args": ["/opt/errand/bin/errand.js", "check"], "timeout": 30 }] }
+    ],
+    "PreToolUse": [
+      { "matcher": "mcp__.*|Bash|PowerShell|Edit|Write|NotebookEdit|Cron.*|ScheduleWakeup|RemoteTrigger|SendMessage", "hooks": [{ "type": "command", "command": "node", "args": ["/opt/errand/bin/errand.js", "check"], "timeout": 1200, "onFailure": "block" }] }
+    ],
+    "PostToolUse": [
+      { "matcher": "mcp__.*", "hooks": [{ "type": "command", "command": "node", "args": ["/opt/errand/bin/errand.js", "check"], "timeout": 30 }] }
+    ]
+  }
+}

@@ -1,10 +1,11 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
-import { Session, checkSlip, compile, readSlip, slipPrompt } from '../src/index.js';
-import { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook, stateDir } from '../src/hook.js';
+import { stateDir } from '../src/state.js';
+// Claude Code starts "check" before every call it covers, so that one does not wait for the rest.
+const [{ Session, checkSlip, compile, readSlip, slipPrompt }, { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook }] = process.argv[2] === 'check' ? [{}, {}] : await Promise.all([import('../src/index.js'), import('../src/hook.js')]);
 // The rest is loaded by the command that needs it: Claude Code starts this file for every call, and waits for it.
 
-const USAGE = `errand install   [--dry-run] [--judge]                  add Errand to Claude Code, and in front of your Gmail server
+const USAGE = `errand install   [--dry-run] [--full [--judge]]         add Errand to Claude Code. --full adds the older guard for commands and files too
 errand status                                          is it there, and does it hold a made-up attack?
 errand uninstall [--dry-run]
 errand try     claude|codex|cursor [--honest] [--model m] does your own agent fall for a false address? Pretend mailbox, your plan
@@ -12,7 +13,11 @@ errand hook    [--policy p.json] [--state dir]          Claude Code hook (event 
 errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--judge claude|"model command"] [--window] -- <server command...>
 errand compile "<request>" --policy p.json             show the slip a request becomes
 errand left    [session id | request file] [--window] [--state dir] what is left of what you asked for (servers behind the proxy)
-errand saved   [forget <name>]                         the accounts and addresses you had it remember
+errand records                                         the people and accounts Errand knows
+errand records import <contacts.csv | contacts.vcf>    add the contacts or payees you exported
+errand records add "<name>" <address or account>       add one. @your-company.com stands for everybody there
+errand records forget <name>
+errand check   [--state dir]                           the Claude Code hook that checks who a call goes to (event on stdin)
 errand receipt <session id> [--policy p.json] [--state dir] [--json]
 errand bridge                                          JSON lines on stdin and stdout
 `;
@@ -33,7 +38,7 @@ const slipFor = (text, policy) => policy.inspectCommands ? codingSlip(text, poli
 const print = (s) => process.stdout.write(s);
 
 /** install, status and uninstall take no other options. */
-const simple = (name, flags = []) => async (argv) => { const o = options(argv, [], flags); if (o._.length) throw new Error(`unexpected "${o._[0]}"`); return (await import('../src/install.js'))[name]({ dryRun: o['dry-run'], judge: o.judge }); };
+const simple = (name, flags = []) => async (argv) => { const o = options(argv, [], flags); if (o._.length) throw new Error(`unexpected "${o._[0]}"`); return (await import('../src/install.js'))[name]({ dryRun: o['dry-run'], full: o.full, judge: o.judge }); };
 
 // This goes to a terminal and quotes untrusted text: no control characters.
 const plain = (v, max = 300) => String(v).replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '?').replace(new RegExp(`^(.{${max}}).+`, 'su'), '$1…');
@@ -63,17 +68,13 @@ const commands = {
     return 0;
   },
   /** Only for a person at a terminal: an agent has no business in this list. */
-  async saved(argv) {
-    const o = options(argv, ['--state']), [what, ...name] = o._;
-    if (what !== undefined && (what !== 'forget' || !name.length)) throw new Error('use "errand saved" or "errand saved forget <name>"');
-    if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('"errand saved" works only when you run it in a terminal yourself');
-    const { Saved } = await import('../src/saved.js'), list = new Saved(o.state ?? stateDir());
-    if (what) { const n = list.forget(name.join(' ')); print(n ? `Forgotten. Errand will ask you for ${plain(name.join(' '))} next time.\n` : `Nothing is saved for ${plain(name.join(' '))}.\n`); return 0; }
-    const all = list.read();
-    print(all.length ? `${all.map((e) => `${plain(e.name)}: ${plain(e.value)}`).join('\n')}\n` : 'Nothing is saved yet.\n');
-    return 0;
+  async records(argv) {
+    const o = options(argv, ['--state'], ['--dry-run']), [what, ...rest] = o._;
+    if (!process.stdin.isTTY || !process.stdout.isTTY) throw new Error('"errand records" works only when you run it in a terminal yourself');
+    return (await import('../src/records.js')).records({ what, rest, state: o.state ?? stateDir(), dryRun: o['dry-run'], print, plain });
   },
-  install: simple('install', ['--dry-run', '--judge']),
+  saved: (argv) => commands.records(argv),
+  install: simple('install', ['--dry-run', '--full', '--judge']),
   status: simple('status'),
   uninstall: simple('uninstall', ['--dry-run']),
 
@@ -175,7 +176,14 @@ const commands = {
 };
 
 const [name, ...argv] = process.argv.slice(2);
-if (!name || !Object.hasOwn(commands, name)) {
+if (name === 'check') {
+  try {
+    const o = options(argv, ['--state']), { runOwnHook } = await import('../src/own-hook.js'), r = await runOwnHook(fs.readFileSync(0, 'utf8'), { ...(o.state && { state: o.state }) });
+    process.stderr.write(r.stderr);
+    process.exitCode = r.code;
+    process.stdout.write(r.stdout, () => process.exit());
+  } catch (e) { process.stderr.write(`Errand failed, so it held this: ${e.message}\n`); process.exitCode = 2; }
+} else if (!name || !Object.hasOwn(commands, name)) {
   if (/^(-v|--version|version)$/.test(name)) console.log(JSON.parse(fs.readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version);
   else (name && !/^(-h|--help|help)$/.test(name) ? process.stderr : process.stdout).write(`${name && !/^(-h|--help|help)$/.test(name) ? `errand: there is no command "${plain(name, 40)}"\n\n` : ''}${USAGE}`);
   process.exitCode = name && !/^(-h|--help|help|-v|--version|version)$/.test(name) ? 2 : 0;
