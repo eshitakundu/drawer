@@ -374,7 +374,7 @@ On a laptop (i5-13500H, 16 threads, 16 GB, Windows 11, Node 24.11), on 27 Decemb
 | The hook, 8 calls at once, each | 966 ms | 1,114 ms | 80 |
 | The hook, one call after a 500 KB page | 299 ms | 313 ms | 30 |
 
-The hook starts a process for each event, and that is most of its time. Calls made at once share one record, so they wait for each other. The MCP proxy keeps running and does not pay for a start.
+The hook is the full guard. Plain `install` runs a smaller one, which has not been measured this way. The hook starts a process for each event, and that is most of its time. Calls made at once share one record, so they wait for each other. The MCP proxy keeps running and does not pay for a start.
 
 On a quieter day the same laptop gave 0.04 ms, 0.3, 6 and 61 ms for the first four rows, 40 ms for Node and 74 ms for the hook. The version before this one was measured again beside this one, and both took the same time.
 

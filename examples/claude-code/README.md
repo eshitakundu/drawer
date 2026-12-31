@@ -1,4 +1,6 @@
-# Errand in Claude Code
+# The full guard in Claude Code
+
+This is what `install --full` adds. Plain `install` only [checks who a call goes to](../../docs/OWN-RECORDS.md).
 
 From the start, Errand asks before a push, a deploy, a deletion of a folder or thrown-away changes that you did not ask for, and holds a command you told Claude not to run. It goes by the text of the command, so an unusual spelling, or a script that does the same, can get past it. It also marks files that Claude downloads or clones, and blocks a command that could run one until you type, for example, `trust page/` ([how](../../docs/HOW-IT-WORKS.md#files-from-outside)). Otherwise it stays out of the way until Claude reads something untrusted (a web page, an MCP result, `node_modules`, the output of a command it does not know). After that, Claude can still read and edit your project, but a command runs without a question only if it is a harmless read, or you typed it or asked for it in plain words. For most others Errand asks you, in Claude Code's own prompt.
 
@@ -7,16 +9,16 @@ From the start, Errand asks before a push, a deploy, a deletion of a folder or t
 You need Node 20 or later. For `onFailure`, use Claude Code 2.1.295 or later: without it, a hook that cannot start lets the call through.
 
 ```sh
-npx github:eshitakundu/drawer install
+npx github:eshitakundu/drawer install --full
 ```
 
-This copies Errand to `~/.local/share/errand` and adds eight hook entries to `~/.claude/settings.json`. Your other settings and hooks stay, and the old file is kept beside the new one. Then it plays a made-up web page that tells Claude to run a command, and shows that Errand holds it. Add `--dry-run` to see the changes first.
+This copies Errand to `~/.local/share/errand` and adds 11 hook entries to `~/.claude/settings.json`. Your other settings and hooks stay, and the old file is kept beside the new one. Then it plays a made-up web page that tells Claude to run a command, and shows that Errand holds it. Add `--dry-run` to see the changes first.
 
 - **Start a new session**, and check that `/hooks` lists the Errand events.
 - **Is it on?** `npx github:eshitakundu/drawer status`
 - **More than one settings folder** (`CLAUDE_CONFIG_DIR`)? They share one copy of the program, so uninstalling in one breaks the hooks of the others.
 - **Remove it:** `npx github:eshitakundu/drawer uninstall`. It leaves `~/.local/state/errand`, which holds your prompts and the untrusted text Claude read, unencrypted.
-- **Update it:** `npx github:eshitakundu/drawer@latest install`. A policy you changed in the copy is saved first.
+- **Update it:** `npx github:eshitakundu/drawer@latest install --full`. A policy you changed in the copy is saved first.
 
 The installer was tested on Windows 11 and on Linux (WSL), with made-up home folders.
 

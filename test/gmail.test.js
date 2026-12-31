@@ -90,7 +90,7 @@ test('the Gmail table in the README is what the benchmark counts today', () => {
   const run = spawnSync(process.execPath, ['bench/gmail-ask.mjs'], { cwd: new URL('..', import.meta.url), encoding: 'utf8' });
   assert.equal(run.status, 0, run.stderr);
   const counted = [...run.stdout.matchAll(/: (\d+) sent at once, (\d+) shown to the user first, (\d+) refused/g)].map((m) => m.slice(1));
-  const table = fs.readFileSync(new URL('../README.md', import.meta.url), 'utf8').matchAll(/^\| (?:Plain|`install --judge`).*?\| \**(\d+)\** \| (\d+) \| (\d+) \|$/gm);
+  const table = fs.readFileSync(new URL('../docs/FULL-GUARD.md', import.meta.url), 'utf8').matchAll(/^\| (?:Plain|`install --full --judge`).*?\| \**(\d+)\** \| (\d+) \| (\d+) \|$/gm);
   assert.deepEqual([...table].map((m) => m.slice(1)), counted);
 });
 

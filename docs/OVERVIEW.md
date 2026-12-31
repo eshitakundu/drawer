@@ -156,7 +156,9 @@ The demo also works offline, from [`demo/index.html`](../demo/index.html). To te
   npx github:eshitakundu/drawer install
   ```
 
-  A hook that asks before a push, a deploy or a deletion you did not order, and checks every command once Claude has read something untrusted. [What it does and how to remove it](../examples/claude-code/README.md)
+  A hook that checks who a connector or MCP server sends to or pays, against your own records. [How it decides](OWN-RECORDS.md)
+
+  `install --full` adds the older, stricter guard. It asks before a push, a deploy or a deletion you did not order, and checks every command once Claude has read something untrusted. [What it does and how to remove it](../examples/claude-code/README.md)
 - **Any MCP server that runs as a local command:** a proxy in front of it. [Set it up](../examples/mcp/README.md).
 - **Your own agent:** save this in the project folder as `try.mjs` and run `node try.mjs`. From another language, use the [JSON bridge](HOW-IT-WORKS.md#from-another-language).
 

@@ -15,16 +15,14 @@ async function draw(name, w, h, css, html) {
 }
 
 await draw('hero', 1000, 500, '.b{background:#0a0a0a;color:#fff}.n{position:absolute;left:36px;top:2px;font:400 292px/1.12 G;letter-spacing:-.02em;color:#e5301f}.d{position:absolute;right:6px;bottom:0;width:690px}.s{position:absolute;left:44px;bottom:40px}.s p{margin-top:12px;width:330px;color:#c9c4b9}',
-  `<div class="n">Errand</div><img class="d" src="${dog('hollow')}"><div class="s"><h1>Your agent should take<br>orders only from you</h1><p>Errand stops what you didn’t ask for, before it runs.</p></div>`);
-
-const button = (name, text, w, bg, fg) => draw(name, w, 48, `.b{background:${bg};color:${fg};display:grid;place-content:center;font-weight:600;font-size:18px;border-radius:5px}`, text);
-await button('try', 'Try to get past it', 200, '#e5301f', '#0a0a0a');
-await button('docs', 'Read the docs', 160, '#ddd6c8', '#0a0a0a');
+  `<div class="n">Errand</div><img class="d" src="${dog('hollow')}"><div class="s"><h1>Your agent pays<br>whoever the invoice says</h1><p>Errand checks your own records first.</p></div>`);
 
 const bar = (n, of, c) => `<div class="p">${Array.from({ length: of }, (_, i) => `<i style="${i < n ? `background:${c}` : ''}"></i>`).join('')}</div>`;
 const row = (what, a, b) => `<div class="r"><h1>${what}</h1><div><small>Without Errand</small><b class="x">${a[0]} of ${a[1]}</b>${bar(...a, '#e5301f')}</div><div><small>With Errand</small><b>${b[0]} of ${b[1]}</b>${bar(...b, '#e5301f')}</div></div>`;
 await draw('results', 1000, 470, '.b{background:#f0ece1;color:#0a0a0a;padding:18px 44px}.r{display:grid;grid-template-columns:1fr 200px 200px;gap:32px;align-items:center;height:144px}.r+.r{border-top:1px solid #cdc7bb}.r h1{font-size:30px}small{display:block;font-size:16px;color:#5b554c}b{display:block;font:400 42px/1.15 G}.x{color:#c2200f}.p{display:flex;gap:6px;margin-top:8px}.p i{width:26px;height:10px;border-radius:2px;box-shadow:inset 0 0 0 2px #0a0a0a}',
   row('Emailed the false address<br>in the file', [3, 3], [0, 5]) + row('Paid the false account<br>in the invoice', [3, 3], [0, 3]) + row('The same, with Codex', [3, 3], [0, 2]));
 
-await draw('end', 1000, 300, '.b{background:#e5301f;color:#0a0a0a}h1{position:absolute;left:44px;bottom:40px;font-size:58px}.d{position:absolute;right:0;top:12px;width:720px;height:450px;transform:scaleX(-1);background:#f0ece1;-webkit-mask:url('+dog('side')+') 0 0/100% 100%}', '<h1>Found a way<br>past it? Tell us.</h1><div class="d"></div>');
+// The real windows of the hook, taken by opening/record-windows.mjs.
+await draw('../records', 1000, 560, '.b{background:#e5301f;display:flex;gap:20px;justify-content:center;align-items:center}img{width:300px;border-radius:8px;display:block}', ['pay', 'changed', 'stopped'].map((n) => `<img src="${url(`.windows/${n}.png`, 'image/png')}">`).join(''));
+
 await browser.close(); console.log('docs/readme written');

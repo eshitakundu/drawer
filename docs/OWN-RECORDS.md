@@ -1,0 +1,63 @@
+# Your own records
+
+How Errand checks who a call goes to, and what it cannot see. The code is in [own.js](../src/own.js) and [own-hook.js](../src/own-hook.js), about 400 lines together.
+
+## What happens before a call
+
+1. **What does the tool do?** Errand goes by its name. `get_message` only looks, so it goes. `create_draft` stays in your mailbox, so it goes, and is checked when it is sent. Everything else is checked, also a tool with a name Errand does not know.
+2. **Where does it go?** Errand collects every email address, phone number, IBAN, bank account, UPI name and wallet in the arguments: To, Cc and Bcc, guests of an event, people a file is shared with, a filter that forwards, a new payee.
+3. **Is each one yours?** It looks in your records, and in what you typed in this session.
+4. **If not, it asks you**, in a window of its own.
+
+It never says "allow". If Claude Code would ask you or refuse, it still does.
+
+| The call | Errand |
+| :- | :- |
+| Goes only to people and accounts you have | lets it go |
+| Goes to an address you typed | lets it go, unless your records have another one under that name |
+| Goes to an address you don't have | asks for yours. If you have none, it can show you this one, and you decide |
+| Pays an account you don't have | asks for yours. It never shows you the other one |
+| Pays a name you know, at another account | warns you first |
+| Answers an email | checks who wrote that email |
+| Sends a draft | checks who the draft is to |
+| Has a recipient field it cannot read | sends it back to the agent |
+| No window can open | tells Claude to have you type it in the chat |
+
+## Your records
+
+```sh
+npx github:eshitakundu/drawer records                              # show them
+npx github:eshitakundu/drawer records import contacts.csv          # CSV or vCard
+npx github:eshitakundu/drawer records add "Hart Roofing" DE89370400440532013000
+npx github:eshitakundu/drawer records add "My company" @my-company.example
+npx github:eshitakundu/drawer records forget "Hart Roofing"
+```
+
+- **CSV:** the first line has to name the columns, such as `name`, `email`, `phone`, `iban`, `account number`, `sort code` or `ifsc`. Exports from Google Contacts and Outlook have that.
+- **Leave out Google's "Other contacts".** Everybody who ever wrote to you is in it.
+- **An import never replaces an account.** If the file has another one for somebody you know, Errand says so and keeps yours.
+- `@my-company.example` stands for everybody with an address there. It does not take `@gmail.com` and the like.
+
+They are in `~/.local/state/errand/saved.json`, as plain text that only your user can read. For each session Errand notes the addresses and accounts you typed, and who wrote the messages your agent opened. It does not keep your prompts or the text of emails. The notes go after 14 days.
+
+## What it cannot do
+
+- **It does not know if you asked for this.** An agent that was fooled can still email a person you know, delete mail or pay a known account twice. Claude Code's auto mode and [the full guard](FULL-GUARD.md) look at that.
+- **What goes out is not checked.** A false account in the text of an email to a colleague gets through.
+- **The shell and the browser are not covered.** A script, `curl` or a click in a web page can send too.
+- **Some tools say only a number.** `pay(recipient_id: "8f2…")` names a payee your bank has saved. Errand checks when that payee is added, if the agent adds it. A Slack channel and a file id are not checked either.
+- **It trusts the names of tools and the answers of your mail server.** A bad server could lie about both. If a Reply-To address is not in what the server returns, Errand cannot see it.
+- **What you type counts as yours.** A copied address does too, if Claude Code does not mark it as pasted. Errand takes no account from a long message.
+- **It runs as you.** It refuses the plain ways for Claude to change your records or Errand itself. A program that hides what it does could still get there, or answer the window. For more than that, use Claude Code's sandbox.
+- **Only Claude Code.** Codex, Cursor and others need [the proxy](../examples/mcp/README.md).
+
+## Not tested yet
+
+- With a real model. [The test is written](../bench/auto-mode/PLAN.md). With a script in place of the model, the hook does its job inside Claude Code 2.1.358 on Windows.
+- With a real Gmail account or a real bank.
+- The window on Mac and Linux, where it opens as a tab.
+- How often people type the right thing.
+
+## Where the idea comes from
+
+Banks compare a payee's name with the account before a transfer, and [link checks where people retype the site they mean](https://www.usenix.org/conference/usenixsecurity25/presentation/lain) have been studied against phishing. Asking the user about values nobody has vouched for is not new for agents either: see [Rebuke](https://arxiv.org/abs/2612.28020) and the other [related work](OVERVIEW.md#related-work). We have not found another tool that compares them with the user's own records and does not show the agent's value first. That is not proof that none exists.

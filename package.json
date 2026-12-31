@@ -33,6 +33,7 @@
     "src",
     "policies",
     "examples/claude-code",
+    "examples/own-records",
     "examples/mcp",
     "examples/mailbox.mjs",
     "examples/window.mjs",

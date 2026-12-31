@@ -19,10 +19,11 @@ function section(md, title) {
   for (; to < lines.length; to++) { if (lines[to].startsWith('```')) code = !code; if (!code && /^#+ /.test(lines[to]) && lines[to].indexOf(' ') <= level) break; }
   return [`## ${title}`, ...lines.slice(from + 1, to)].join('\n');
 }
-const start = () => ['# Get started', ...['Use it', 'Project overview', 'Run it yourself', 'Limitations'].map((t) => section(read('docs/OVERVIEW.md'), t))].join('\n\n');
+const start = () => ['# Get started', ...['Use it', 'Project overview', 'Run it yourself', 'Limitations', 'Related work'].map((t) => section(read('docs/OVERVIEW.md'), t))].join('\n\n');
 
 const PAGES = [
   ['docs/OVERVIEW.md', '/docs', 'Get started', 'What Errand does, how to try it and how to add it to your own agent.', start],
+  ['docs/OWN-RECORDS.md', '/docs/records', 'Your records', 'How Errand checks who a call goes to, and what it cannot see.'],
   ['examples/claude-code/README.md', '/docs/claude-code', 'Claude Code', 'Set Errand up as a hook in Claude Code.'],
   ['examples/mcp/README.md', '/docs/mcp', 'MCP servers', 'Put Errand in front of any MCP server that runs as a local command.'],
   ['docs/HOW-IT-WORKS.md', '/docs/how-it-works', 'How it works', 'The threat model, the slip, the ledger, the receipt and how each call is decided.'],

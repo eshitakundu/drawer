@@ -1,4 +1,4 @@
-<style nonce="NONCE">.addr{font-size:21px!important;font-weight:600!important}.warn{border-left:4px solid var(--red);padding:2px 0 2px 14px;margin-top:14px;color:var(--bone);font-size:16px}.held .warn{color:var(--ink)}</style>
+<style nonce="NONCE">.addr{font-size:21px!important;font-weight:600!important}.warn{border-left:4px solid var(--red);padding:2px 0 2px 14px;margin:14px 0;color:var(--bone);font-size:16px}.held .warn{color:var(--ink)}</style>
 <script nonce="NONCE">
 // Asks for the address or account the person has. The one the agent wants to use is not in this page: it comes only for an address, and only on request.
 const HEAD={'x-errand':'PAGEKEY'},Q=/*ASK*/null,$=s=>document.querySelector(s),esc=s=>String(s).replace(/[&<>"]/g,x=>`&#${x.charCodeAt()};`),what=esc(Q.what),who=Q.name&&esc(Q.name),verb=Q.money?'pay':'send';

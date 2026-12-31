@@ -77,6 +77,8 @@ const FACT = /^(?:amount|total|value|currency|subject|title|reference|memo|start
 function facts(input) {
   const out = [], walk = (v, k, d) => { if (d < 6 && isObj(v)) for (const [n, x] of Object.entries(v)) walk(x, n, d + 1); else if (['string', 'number'].includes(typeof v) && FACT.test(flat(k)) && String(v).trim() && out.length < 5) out.push([k, clip(v)]); };
   walk(input, '', 0);
+  const sum = out.find(([k]) => /amount|total|value/i.test(k)), unit = out.findIndex(([k]) => /currency/i.test(k));
+  if (sum && unit >= 0) sum[1] += ` ${out.splice(unit, 1)[0][1]}`; // one line for "120.5 EUR"
   return out;
 }
 
