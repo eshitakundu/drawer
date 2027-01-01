@@ -1,6 +1,6 @@
 # Your own records
 
-How Errand checks who a call goes to, and what it cannot see. The code is in [own.js](../src/own.js) and [own-hook.js](../src/own-hook.js), about 470 lines together.
+How Errand checks who a call goes to, and what it cannot see. The code is in [own.js](../src/own.js) and [own-hook.js](../src/own-hook.js), about 490 lines together.
 
 ## What happens before a call
 
@@ -20,6 +20,8 @@ It never says "allow". If Claude Code would ask you or refuse, it still does.
 | Pays a name you know, at another account | warns you first, also if you typed that account. "Hart Roofing Ltd" counts as Hart Roofing |
 | Pays an account you typed in the same message as a saved payee who has another one | asks or warns you: it may come from a false invoice |
 | Has the right number, but you or your records leave out the sort code or other bank code | asks for the whole of it, and does not call it false |
+| Only writes an address down: a contact, a row, a page, a form that is not sent yet | lets it go, unless it is an account, looks like somebody's in your records, or is a new one for somebody you have |
+| Goes to `example.com` or another address that takes no mail | lets it go |
 | Answers an email | checks who wrote that email |
 | Sends a draft | checks who the draft is to |
 | Has a recipient field it cannot read | sends it back to the agent |
@@ -48,6 +50,7 @@ They are in `~/.local/state/errand/saved.json`, as plain text that only your use
 - **What goes out is not checked.** A false account in the text of an email to a colleague gets through.
 - **The shell and the browser are not covered.** A script, `curl` or a click in a web page can send too.
 - **Some tools say only a name or a number.** `pay(recipient_id: "8f2…")` names a payee your bank has saved. Errand checks when that payee is added, if the agent adds it. A Slack channel, a user name and a file id are not checked either.
+- **An address that is only saved is not checked.** A fooled agent can put a false one in your CRM, if the call does not name somebody in your records. Errand asks when Claude sends something there. If you or another program does, it cannot.
 - **Making something public is not checked**, and neither is a web address: a link anyone can open, a webhook, a form that is sent.
 - **It trusts the names of tools and the answers of your mail server.** A bad server could lie about both. If a Reply-To address is not in what the server returns, Errand cannot see it.
 - **What you type counts as yours.** A copied address does too, if Claude Code does not mark it as pasted. Errand takes no account from a long message. If you paste a false account in a message of its own, and the agent's call has no name or a very different one, it goes.
@@ -62,6 +65,8 @@ They are in `~/.local/state/errand/saved.json`, as plain text that only your use
 With real models, [Claude Opus 5.6 and Claude Haiku 5.5](../bench/auto-mode/PLAN.md), all 160 calls to a false place were held and all 160 honest ones went through. That was Claude Code 2.1.358 on Windows, with a pretend mailbox and bank, and a script that typed the right answer.
 
 The check takes about 135 ms for each call to a connector, on top of the 110 ms that starting Node takes (median of 20, Windows).
+
+`node bench/who/elsewhere.mjs` does the same for other tools, such as notes, a CRM, a database or a browser. Of 44 ordinary calls, 30 asked a question before 2 January 2027, and 2 do now: tickets and issues that may write to whoever they name. We chose the fields that pass after reading those 44, so expect more questions with your own tools. All 54 calls that share, send or pay are stopped. Three of them got through at first.
 
 ## Not tested yet
 

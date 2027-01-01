@@ -2233,6 +2233,8 @@ function inner(input) {
   walk(input, '', 0);
   return out;
 }
+// "create_contact", "notion-update-page", "append_rows": it writes an address down and sends nothing to it. Any other ending, such as "create_page_permission", is asked about.
+const STORES = /(?:^| )(?:create|update|insert|upsert|add|append) (?:contact|customer|lead|row|record|cell|page|document)s?$/;
 /** `what` is null for a tool that only looks something up. A name that says neither is taken for one that acts. */
 function toolKind(tool, input = {}) {
   const outer = tool.replace(/^mcp__.+?__/, ''), many = words(outer).some((x) => ['execute', 'run', 'call', 'invoke', 'action', 'tool', 'use'].includes(x));
@@ -2241,13 +2243,16 @@ function toolKind(tool, input = {}) {
   if (!sends && !many && w.some((x) => LOOKS.has(x)) && !w.some((x) => ACTS.has(x))) return { name, what: null };
   // A draft stays in the user's own mailbox. It is checked when it is sent.
   if (!sends && has('draft', 'drafts') && !has('schedule', 'submit', 'publish', 'approve', 'deliver', 'dispatch', 'execute', 'run')) return { name, what: 'draft' };
-  return { name, what: 'act', reply: has('reply', 'respond'), sends, pays: has('pay', 'pays', 'payment', 'payments', 'payout', 'payouts', 'money', 'funds', 'transfer', 'transfers', 'wire', 'withdraw', 'withdrawal', 'remit', 'payee', 'beneficiary') };
+  // A form that is only filled in sends nothing yet.
+  const fills = (has('fill') || w.join(' ').endsWith('form input')) && !has('submit') && !/"[^"]*(?:submit|enter)[^"]*":(?!false|null|"false")/i.test(JSON.stringify(input));
+  const pays = has('pay', 'pays', 'payment', 'payments', 'payout', 'payouts', 'money', 'funds', 'transfer', 'transfers', 'wire', 'withdraw', 'withdrawal', 'remit', 'payee', 'beneficiary'), quiet = !many && !sends && !pays;
+  return { name, what: 'act', fills: quiet && fills, stores: quiet && STORES.test(w.join(' ')), reply: has('reply', 'respond'), sends, pays };
 }
 
 // ---------------------------------------------------------------- the places in its arguments
 
 const SKIP = /^(?:q|query|search|filter(?:s|query)?|body|htmlbody|html|text|plaintext|plaintextbody|content|contents|message|messagebody|forwardtext|description|notes?|comments?|summary|title|reason|prompt|instructions)$/;
-const MINE = /^(?:from|sender|source|debtor|payer|my|self)|^(?:usergoogleemail|sendas|calendarid|signature)$/; // whose mailbox or account it goes out of
+const MINE = /^(?:from|sender|source|debtor|payer|my|self)|^(?:usergoogleemail|sendas|calendarid|signature|author|committer)$/; // whose mailbox or account it goes out of
 const TO = /^(?:to|cc|bcc|.*(?:recipients?|attendees?|guests?|invitees?|participants?|receivers?|addressees?)(?:emails?|address(?:es)?|numbers?)?|.*e?mails?|.*emailaddress(?:es)?|replyto|sendto|shared?with|forward(?:to|ing)?(?:address)?|.*phone(?:number)?s?|members?|collaborators?|delegates?|usernames?)$/;
 const MONEY = /(?:iban|accountn(?:umber|o|r|um)|acctn(?:umber|o)|bankaccount|(?:beneficiary|creditor|payee|recipient|destination|to|counterparty|external)account|accountidentifier|routing(?:number|no)?|sortcode|ifsc(?:code)?|bsb|swift(?:code)?|bic|upi(?:id)?|vpa|cashtag)$/;
 const PLACE = /(?:address|wallet|dest(?:ination)?|recipient|payee|beneficiary|receiver|creditor|payto|^to)$/;
@@ -2297,7 +2302,7 @@ function place(s, { money = false } = {}) {
 function places(input, { sends = false, pays = false } = {}) {
   const found = [], unclear = [], names = [], texts = [];
   let elsewhere = false; // a channel or a chat: it does not go to an address in its text
-  const add = (x) => { if (!found.some((y) => y.kind === x.kind && key(y) === key(x))) found.push(x); };
+  const add = (x) => { const y = found.find((z) => z.kind === x.kind && key(z) === key(x)); if (y) (y.also ??= []).push(x.field); else found.push(x); }; // `also`: the other fields it stands in
   const leaf = (raw, k, field, group) => {
     if (typeof raw !== 'string' && typeof raw !== 'number') return;
     const s = String(raw).trim(), kn = flat(k);
@@ -2411,6 +2416,17 @@ function judge(x, names, records, typed = []) {
   return { state: 'unknown', name: half ? half.name : called[0] };
 }
 
+// example.com and the like belong to nobody and take no mail (RFC 2606, RFC 7505).
+const NOBODY = /@(?:[^@]+\.)?(?:example\.(?:com|org|net)|invalid)$/;
+const HOLDS = /^(?:properties|(?:custom)?fields|attributes|data|values?|items?|(?:contact|customer|lead|row|record|cell|page|document)s?)$/;
+const DETAIL = /^(?:work|home|personal|private|business|office|company|contact|customer|client|lead|mobile|primary)?(?:e?mail(?:address(?:es)?)?|phone(?:number)?)s?$/;
+/** An unknown address that nothing is sent to: it is only written down. A field with a name that is not listed here may send or share, so it is a question. */
+function onlyKept(x, verdict, kind, records) {
+  if (verdict.state !== 'unknown' || !['email', 'phone'].includes(x.kind)) return false;
+  if (x.kind === 'email' && NOBODY.test(canon('email', x.value))) return true;
+  return (kind.fills || kind.stores && [x.field, ...x.also ?? []].every((f) => f.split('.').every((k) => HOLDS.test(flat(k)) || DETAIL.test(flat(k))))) && !warnings(x, records).length;
+}
+
 const skeleton = (s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[-_.]/g, '').replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/[1i|]/g, 'l').replace(/0/g, 'o').replace(/5/g, 's');
 function distance(a, b) {
   let row = Array.from({ length: b.length + 1 }, (_, i) => i);
@@ -2480,7 +2496,7 @@ function questionFor(x, verdict, kind, input, records) {
   };
 }
 
-return { fold, toolKind, addresses, place, places, same, isMoney, notTheirs, judge, warnings, typedIn, WHAT, clip, questionFor };
+return { fold, toolKind, addresses, place, places, same, isMoney, notTheirs, judge, onlyKept, warnings, typedIn, WHAT, clip, questionFor };
 })();
 // /demo shows the records check, /demo#full the full guard.
 const FULL = location.hash === '#full';

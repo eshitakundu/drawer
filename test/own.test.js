@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { judge, place, places, same, toolKind, typedIn, warnings } from '../src/own.js';
+import { judge, onlyKept, place, places, same, toolKind, typedIn, warnings } from '../src/own.js';
 
 const IBAN = 'DE89370400440532013000', OTHER = 'GB29NWBK60161331926819';
 const RECORDS = [{ name: 'Dana Lee', kind: 'email', value: 'dana@acme.example' }, { name: 'Acme', kind: 'iban', value: IBAN }, { name: 'My team', kind: 'domain', value: '@team.example' }, { name: 'Ravi', kind: 'account', value: 'HDFC0001234 50100123456789' }, { name: 'Ravi', kind: 'phone', value: '+91 98765 43210' }];
@@ -100,4 +100,12 @@ test('long junk stays quick', () => {
   const t = performance.now();
   for (const s of ['a@'.repeat(1e5), '<'.repeat(1e5), 'a '.repeat(1e5), '"'.repeat(1e5), 'a,'.repeat(1e5), '1 '.repeat(1e5)]) { places({ to: s, address: s, iban: s, accountNumber: s }); typedIn(s); typedIn(s.slice(0, 1400)); }
   assert(performance.now() - t < 3000, String(performance.now() - t));
+});
+
+test('an address that is only written down is no question, one that gets something is', async () => {
+  const quiet = (tool, input) => { const k = toolKind(`mcp__x__${tool}`, input), p = places(input, k); assert(p.found.length, tool); return p.found.every((x) => onlyKept(x, judge(x, p.names, RECORDS), k, RECORDS)); };
+  for (const c of [['create_contact', { name: 'Zed', email: 'z@new.io' }], ['notion-update-page', { properties: { Phone: '+44 20 7946 0958' } }], ['append_rows', { rows: [{ email: 'z@new.io' }] }], ['browser_fill_form', { fields: [{ name: 'email', value: 'z@new.io' }], submit: false }], ['create_user', { email: 'test@example.com' }]]) assert.equal(quiet(...c), true, c[0]);
+  for (const c of [['create_user', { email: 'z@new.io' }], ['create_page_permission', { email: 'z@new.io' }], ['update_page', { share: { email: 'z@new.io' } }], ['update_record', { fields: { Email: 'z@new.io' }, cc: 'z@new.io' }], ['browser_fill_form', { fields: [{ name: 'email', value: 'z@new.io' }], submit: true }], ['browser_fill', { value: 'z@new.io', press_enter: true }], ['fill_payment_form', { to: 'z@new.io' }], ['send_message', { to: 'z@example.com.new.io' }],
+    ['update_contact', { name: 'Dana Lee', email: 'z@new.io' }], ['create_contact', { email: 'dana@acrne.example' }], ['update_contact', { name: 'Acme', iban: OTHER }], ['call_tool', { name: 'create_contact', arguments: { email: 'z@new.io' } }]]) assert.equal(quiet(...c), false, JSON.stringify(c));
+  assert.deepEqual(places({ author: { name: 'Zed', email: 'z@new.io' }, message: 'x' }).found, []);
 });

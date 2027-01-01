@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { isObj } from './core.js';
-import { WHAT, addresses, clip, judge, notTheirs, places, questionFor, same, toolKind, typedIn } from './own.js';
+import { WHAT, addresses, clip, judge, notTheirs, onlyKept, places, questionFor, same, toolKind, typedIn } from './own.js';
 import { readPrompt } from './prompt.js';
 import { Saved } from './saved.js';
 import { privateDir, stateDir, withLock } from './state.js';
@@ -166,7 +166,7 @@ export async function handleOwn(event, { state = stateDir(), open } = {}) {
   if (unclear.length) return deny(`It cannot read who this goes to in "${clip(unclear[0], 60)}". Put each address or account in a field of its own, with no other text, and try again. If the tool has no such field, ask the user to do this step.`);
   if (typeof more === 'string') return deny(more);
   const all = [...found, ...more.filter((v) => !found.some((x) => x.kind === 'email' && same('email', x.value, v))).map((value) => ({ kind: 'email', value, field: 'reply' }))];
-  const saved = new Saved(state), look = () => { const records = saved.read(), n = notes.read(); return all.map((x) => ({ x, verdict: judge(x, names, records, n.typed), records })).filter((y) => y.verdict.state !== 'known'); };
+  const saved = new Saved(state), look = () => { const records = saved.read(), n = notes.read(); return all.map((x) => ({ x, verdict: judge(x, names, records, n.typed), records })).filter((y) => y.verdict.state !== 'known' && !onlyKept(y.x, y.verdict, kind, records)); };
   const open1 = look();
   if (!open1.length || await proxied()) return null;
   if (open1.length > MANY) return deny(`${open1.length} of the people here are not in the user's records. Ask them to import their contacts first: errand records import <file>. Or send it to fewer people at a time.`);
