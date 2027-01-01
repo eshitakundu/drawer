@@ -534,7 +534,7 @@ test('more ways to wait hold an email, and friendly words cancel nothing', () =>
 });
 
 test('each reason in HOW-IT-WORKS.md links to the line that gives it', () => {
-  const file = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'), links = [...file('docs/HOW-IT-WORKS.md').matchAll(/^\| `([A-Z_]+)`.*\.\.\/(src\/\w+\.js)#L(\d+)/gm)];
+  const file = (p) => readFileSync(new URL(`../${p}`, import.meta.url), 'utf8'), links = [...file('docs/HOW-IT-WORKS.md').matchAll(/^\| `([A-Z_]+)`.*\.\.\/(src\/\w+\.js)#L(\d*)/gm)];
   assert.ok(links.length > 20);
   for (const [, reason, src, line] of links) assert.ok(file(src).split('\n')[line - 1].includes(`'${reason}'`), `${reason}: ${src} line ${line}`);
 });

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import { stateDir } from '../src/state.js';
 // Claude Code starts "check" before every call it covers, so that one does not wait for the rest.
-const [{ Session, checkSlip, compile, readSlip, slipPrompt }, { DEFAULT_POLICY, codingSlip, loadPolicy, receipt, runHook }] = process.argv[2] === 'check' ? [{}, {}] : await Promise.all([import('../src/index.js'), import('../src/hook.js')]);
+const [{ Session, checkSlip, compile, readSlip, slipPrompt }, { codingSlip, receipt, runHook }, { DEFAULT_POLICY, loadPolicy }] = process.argv[2] === 'check' ? [{}, {}, {}] : await Promise.all([import('../src/index.js'), import('../src/hook.js'), import('../src/policy.js')]);
 // The rest is loaded by the command that needs it: Claude Code starts this file for every call, and waits for it.
 
 const USAGE = `errand install   [--dry-run] [--full [--judge]]         add Errand to Claude Code. --full adds the older guard for commands and files too

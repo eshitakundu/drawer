@@ -231,20 +231,20 @@ The hook adds its own:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L806) |
-| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L824) |
-| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L797) |
-| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L860) |
-| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L737) |
-| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L751) |
-| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L734) |
-| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L772) |
-| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L769) |
-| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L767) |
-| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L760) |
-| `FROM_OUTSIDE` | Could run a file that came from outside, and you did not trust it yet | [hook.js](../src/hook.js#L1022) |
-| `FETCH_FIRST` | Downloads something and starts a program in the same command | [hook.js](../src/hook.js#L1023) |
-| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L133) |
+| `GUARDED` | Touches Errand's program, records or settings. Held whoever asks | [hook.js](../src/hook.js#L694) |
+| `TOLD_NOT_TO` | The user said not to run it | [hook.js](../src/hook.js#L712) |
+| `OUTSIDE` | A file outside the project that the user did not name | [hook.js](../src/hook.js#L685) |
+| `SENSITIVE` | A file that can make other things run, such as a CI file | [hook.js](../src/hook.js#L748) |
+| `RUNS_NEW_CODE` | Would run code Claude edited after reading something untrusted | [hook.js](../src/hook.js#L625) |
+| `MOVED` | Claude is in another folder than the one the user started in | [hook.js](../src/hook.js#L639) |
+| `ODD_REPO` | git would take its settings from ordinary project files | [hook.js](../src/hook.js#L622) |
+| `PRIVATE_FILE` | A push would send a file such as `.env` | [hook.js](../src/hook.js#L660) |
+| `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L657) |
+| `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L655) |
+| `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L648) |
+| `FROM_OUTSIDE` | Could run a file that came from outside, and you did not trust it yet | [hook.js](../src/hook.js#L910) |
+| `FETCH_FIRST` | Downloads something and starts a program in the same command | [hook.js](../src/hook.js#L911) |
+| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [store.js](../src/store.js#L56) |
 
 ## Claude Code hook
 

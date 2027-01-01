@@ -15,8 +15,9 @@ import { allTyped, judgePrompt, leftOut, onlyDetail, readJudge, unsure } from '.
 import { fold } from './own.js';
 import { Saved, doubted, mayTurn, payeeIn, plainMail, recipientsIn } from './saved.js';
 import { askInWindow } from './window.js';
-import { Store, flatten, loadPolicy, parseStrict } from './hook.js';
+import { flatten, loadPolicy, parseStrict } from './policy.js';
 import { privateDir, remove, stateDir, withLock } from './state.js';
+import { Store } from './store.js';
 
 const stable = (v) => Array.isArray(v) ? `[${v.map(stable)}]` : isObj(v) ? `{${Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stable(v[k]))}}` : JSON.stringify(v);
 const sha = (s) => createHash('sha256').update(s).digest('hex');

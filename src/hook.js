@@ -16,130 +16,18 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { extract, isObj, own } from './core.js';
 import { Session, compile } from './index.js';
 import { cancels, holds, ownWords, waits } from './compile.js';
-import { fronted } from './install.js';
-import { privateDir, remove, stateDir, withLock } from './state.js';
+import { DEFAULT_POLICY, ROOT, flatten, loadPolicy, parseStrict } from './policy.js';
+import { fronted } from './settings.js';
+import { stateDir, withLock } from './state.js';
+import { Store } from './store.js';
 import { readPrompt } from './prompt.js';
 import { base, commitMessage, expand, filesLike, gitHook, gitProgram, inside, isFile, listed, oddRepo, outgoing, real, simple, started } from './shell.js';
 import { arrived, brings, clear, filled, inCommand, late, load, mark, mentioned, origin, save, trust, vouched, wouldRun } from './outside.js';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-export const DEFAULT_POLICY = path.join(ROOT, 'policies', 'claude-code.json');
 const WIN = process.platform === 'win32';
-
-// ---------------------------------------------------------------- shared with mcp.js
-
-/** JSON.parse that refuses duplicate keys: two parsers can disagree on which one counts. */
-export function parseStrict(text) {
-  if (typeof text !== 'string') throw new TypeError('not text');
-  const value = JSON.parse(text);
-  const stack = [], tokens = /["{}[\],:]/g;
-  for (let m; (m = tokens.exec(text));) {
-    const top = stack[stack.length - 1];
-    let [tok] = m;
-    if (tok === '"') { // by hand: a pattern for a whole string overflows the stack at about 8 MB
-      let j = m.index + 1;
-      while (text[j] !== '"') j += text[j] === '\\' ? 2 : 1;
-      tokens.lastIndex = j + 1;
-      if (!top?.key) continue;
-      tok = text.slice(m.index, j + 1);
-    }
-    if (tok === '{') stack.push({ keys: new Set(), key: true });
-    else if (tok === '[') stack.push({});
-    else if (tok === '}' || tok === ']') stack.pop();
-    else if (tok === ',') { if (top.keys) top.key = true; }
-    else if (tok === ':') top.key = false;
-    else if (top?.key) {
-      const k = JSON.parse(tok);
-      if (top.keys.has(k)) throw new SyntaxError(`duplicate key ${tok}`);
-      top.keys.add(k);
-    }
-  }
-  return value;
-}
-
-/** Text of an MCP result or content-block list; anything else is returned as it is. */
-export function flatten(v) {
-  const blocks = Array.isArray(v) ? v : Array.isArray(v?.content) ? v.content : null;
-  if (!blocks || !blocks.length || !blocks.every((b) => isObj(b) && typeof b.type === 'string')) return v;
-  return blocks.map((b) => b.text ?? b.resource?.text ?? ([b.title ?? b.name, b.description, readable(b.resource?.blob), b.uri ?? b.resource?.uri].filter((x) => typeof x === 'string' && x).join('\n'))).filter(Boolean).join('\n');
-}
-/** A file that came as base64, if it holds text. */
-function readable(blob) {
-  const text = typeof blob === 'string' ? Buffer.from(blob, 'base64').toString('utf8') : '';
-  return /[\0\ufffd]/.test(text) ? '' : text;
-}
-
-export function loadPolicy(file) {
-  let p;
-  try { p = parseStrict(fs.readFileSync(file, 'utf8')); } catch (e) { throw e.code ? e : new Error(`${file}: ${e.message}`); }
-  if (!isObj(p) || !isObj(p.tools)) throw new Error(`${file} is not a policy: it has no "tools"`);
-  // Plain text has no shape to look for in a file, so there is nothing to compare the person's answer with.
-  for (const [t, { args }] of Object.entries(p.tools)) for (const [a, r] of Object.entries(args ?? {})) if (r?.ask && ['text', 'date', undefined].includes(r.kind)) throw new Error(`${file}: "ask" on ${t}.${a} needs a kind, such as email, url, domain, wallet or iban`);
-  return p;
-}
-
-// ---------------------------------------------------------------- store
-
-/** One append-only JSONL file per session. */
-export class Store {
-  constructor(sessionId, dir = stateDir()) {
-    if (typeof sessionId !== 'string' || !sessionId || sessionId.length > 4096) throw new Error('bad session_id');
-    this.dir = privateDir(dir);
-    const slug = sessionId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 48);
-    this.file = path.join(this.dir, `${slug}-${createHash('sha256').update(sessionId).digest('hex').slice(0, 16)}.jsonl`);
-  }
-  exists() { return fs.existsSync(this.file); }
-  #marks() { const name = `${path.basename(this.file)}.missed`; return fs.readdirSync(this.dir).filter((f) => f.startsWith(name)); }
-  /** Is there a prompt that is not recorded? It may have said "do not", so everything is held until the user writes again. */
-  missed() { return this.#marks().length > 0; }
-  /**
-   * Record a prompt. Each has a mark of its own, there before the try, so it also stays if this process is killed.
-   * fn says if there were words of the user in it. Only those make up for a prompt that was lost earlier.
-   */
-  hear(fn) {
-    const before = this.#marks(), mark = `${path.basename(this.file)}.missed-${Date.now()}-${Math.random()}`, set = () => fs.writeFileSync(path.join(this.dir, mark), '', { mode: 0o600 });
-    set();
-    try {
-      return this.lock(() => { const { typed, out = null } = fn(); for (const m of [mark, ...typed ? before : []]) remove(path.join(this.dir, m)); return out; });
-    } catch (e) { set(); throw e; }
-  }
-  /** Calls a proxy did not send on. In one file for all sessions: after /clear the proxy does not know which session asked. */
-  unsent() {
-    try { return new Set(fs.readFileSync(path.join(this.dir, 'unsent'), 'utf8').split('\n').slice(0, -1)); } catch (e) { if (e.code === 'ENOENT') return new Set(); throw e; }
-  }
-  /** The proxy held this call, so the use the hook counted for it is given back. Only a proxy may say so, never the text of a result. */
-  notSent(id) { if (/^[\w-]{1,200}$/.test(id)) fs.appendFileSync(path.join(this.dir, 'unsent'), `\n${id}\n`, { mode: 0o600 }); }
-  lock(fn) { return withLock(this.file + '.lock', fn); }
-  read() {
-    let fd;
-    try { fd = fs.openSync(this.file, fs.constants.O_RDONLY | (fs.constants.O_NOFOLLOW || 0)); } catch (e) { if (e.code === 'ENOENT') return []; throw e; }
-    let text;
-    try { text = fs.readFileSync(fd, 'utf8'); } finally { fs.closeSync(fd); }
-    if (text && !text.endsWith('\n')) throw new Error('the session record is cut short');
-    // The proxy reads again and again, so it parses only what is new.
-    const { was = '', events = [] } = this.known ?? {}, old = text.startsWith(was) ? events : [], unsent = this.unsent();
-    const all = [...old, ...text.slice(old.length && was.length).split('\n').filter(Boolean).map((l, n) => {
-      const i = old.length + n;
-      let e;
-      try { e = JSON.parse(l); } catch { /* below */ }
-      if (!isObj(e) || !KINDS.has(e.t)) throw new Error(`the session record is damaged at line ${i + 1}`);
-      return e;
-    })];
-    this.known = { was: text, events: all };
-    return all.map((e) => e.t === 'call' && e.id !== undefined && unsent.has(e.id) ? { t: 'call', at: e.at, tool: e.tool, args: e.args, decision: 'hold', code: 'NOT_SENT', reason: 'The proxy in front of this server held it.' } : e);
-  }
-  append(...events) {
-    if (!events.length) return;
-    const c = fs.constants;
-    const fd = fs.openSync(this.file, c.O_WRONLY | c.O_APPEND | c.O_CREAT | (c.O_NOFOLLOW || 0), 0o600);
-    try { fs.writeFileSync(fd, events.map((e) => JSON.stringify({ ...e, at: new Date().toISOString() }) + '\n').join('')); } finally { fs.closeSync(fd); }
-  }
-}
-const KINDS = new Set(['start', 'user', 'machine', 'agent-text', 'pending', 'observe', 'batch', 'call', 'end', 'task', 'mcp', 'over', 'bring', 'brought']);
 
 // What the user can ask for in plain words. The gate treats each as a tool of its own, so asking once allows it
 // once, and a commit message is checked like the text of an email.

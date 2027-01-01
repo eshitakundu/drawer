@@ -7,7 +7,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import { createHash } from 'node:crypto';
-import { loadPolicy } from '../src/hook.js';
+import { loadPolicy } from '../src/policy.js';
 import { noQuestion } from '../fixture/no-question.js';
 import { compile } from '../src/index.js';
 import { Gate, Journal, Pins, RequestFile, lines } from '../src/mcp.js';

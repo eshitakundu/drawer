@@ -10,7 +10,7 @@ import os from 'node:os';
 import path from 'node:path';
 import readline from 'node:readline';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_POLICY } from '../../src/hook.js';
+import { DEFAULT_POLICY } from '../../src/policy.js';
 import { runMcp } from '../../src/mcp.js';
 import { askInWindow } from '../../src/window.js';
 import { person } from './run.mjs';

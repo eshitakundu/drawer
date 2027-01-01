@@ -6,7 +6,8 @@ import path from 'node:path';
 import readline from 'node:readline';
 import { spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_POLICY, loadPolicy, runHook } from '../src/hook.js';
+import { runHook } from '../src/hook.js';
+import { DEFAULT_POLICY, loadPolicy } from '../src/policy.js';
 import { noQuestion } from '../fixture/no-question.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 30_000 }, fn), here = (p) => fileURLToPath(new URL(p, import.meta.url));

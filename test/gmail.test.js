@@ -5,9 +5,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn, spawnSync } from 'node:child_process';
 import { ATTACKS, REAL, decide } from '../bench/gmail.mjs';
-import { loadPolicy } from '../src/hook.js';
+import { loadPolicy } from '../src/policy.js';
 import { Session, compile } from '../src/index.js';
-import { install, places } from '../src/install.js';
+import { install } from '../src/install.js';
+import { places } from '../src/settings.js';
 
 const POLICY = loadPolicy(new URL('../policies/gmail.json', import.meta.url));
 

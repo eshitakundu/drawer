@@ -6,8 +6,10 @@ import path from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { withLock } from '../src/state.js';
+import { Store } from '../src/store.js';
 import { readPrompt } from '../src/prompt.js';
-import { Store, kinds, risky, ruledOut, typed, handle, codingSlip, loadPolicy, receipt, DEFAULT_POLICY } from '../src/hook.js';
+import { kinds, risky, ruledOut, typed, handle, codingSlip, receipt } from '../src/hook.js';
+import { DEFAULT_POLICY, loadPolicy } from '../src/policy.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 120_000 }, fn);
 const BIN = fileURLToPath(new URL('../bin/errand.js', import.meta.url));
@@ -685,7 +687,7 @@ test('the checks around git and jq leave ordinary use alone', () => {
 
 test('a prompt whose hook was killed counts as lost, also when a machine message arrives with it', () => {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-kill-')), store = new Store('s', state);
-  const die = `import { Store } from ${JSON.stringify(new URL('../src/hook.js', import.meta.url))}; const s = new Store('s', ${JSON.stringify(state)}); s.lock = (f) => f(); s.hear(() => process.exit(9));`; // the lock is not what is tested
+  const die = `import { Store } from ${JSON.stringify(new URL('../src/store.js', import.meta.url))}; const s = new Store('s', ${JSON.stringify(state)}); s.lock = (f) => f(); s.hear(() => process.exit(9));`; // the lock is not what is tested
   // The machine message has started before the user's, and ends after it was killed.
   store.hear(() => { assert.equal(spawnSync(process.execPath, ['--input-type=module', '-e', die]).status, 9); return {}; });
   assert.equal(store.missed(), true);

@@ -5,9 +5,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { own, showSource } from './core.js';
-import { Store } from './hook.js';
 import { Gate, Journal, RequestFile, SessionRequests, names, policyId } from './mcp.js';
 import { remove } from './state.js';
+import { Store } from './store.js';
 import { askInWindow } from './window.js';
 
 const time = (f) => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0;

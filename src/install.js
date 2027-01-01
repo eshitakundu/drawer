@@ -8,16 +8,14 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execSync, spawnSync } from 'node:child_process';
-import { fileURLToPath } from 'node:url';
-import { isObj } from './core.js';
-import { parseStrict } from './hook.js';
+import { ROOT as SOURCE } from './policy.js';
 import { Saved } from './saved.js';
+import { places, read, servers, words } from './settings.js';
 import { remove, stateDir } from './state.js';
 
-const SOURCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PARTS = ['bin', 'src', 'policies', 'demo/fonts', 'examples/claude-code', 'examples/own-records', 'package.json', 'LICENSE'];
+const PARTS = ['bin', 'src', 'policies', 'demo/fonts', 'examples/claude-code', 'examples/own-records', 'package.json', 'LICENSE'];
 const slash = (p) => p.replaceAll('\\', '/'), POLICY = 'policies/claude-code.json';
 const same = (a, b) => process.platform === 'win32' ? slash(a).toLowerCase() === slash(b).toLowerCase() : path.resolve(a) === path.resolve(b);
-export const places = () => ({ servers: path.join(process.env.CLAUDE_CONFIG_DIR ? path.resolve(process.env.CLAUDE_CONFIG_DIR) : os.homedir(), '.claude.json'), settings: path.join(path.resolve(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')), 'settings.json'), program: path.join(os.homedir(), '.local', 'share', 'errand') });
 
 /** The folder an entry of ours runs from, or null for somebody else's entry. */
 const from = (h) => Array.isArray(h?.args) && ['hook', 'check'].includes(h.args[1]) && /[\\/]bin[\\/]errand\.js$/.test(h.args[0]) ? h.args[0].replace(/[\\/]bin[\\/]errand\.js$/, '') : null;
@@ -26,18 +24,6 @@ const entries = (data) => Object.entries(data.hooks ?? {}).flatMap(([event, grou
 const wanted = (program, full) => [['own-records', 'check'], ...(full ? [['claude-code', 'hook']] : [])].flatMap(([dir, is]) => Object.entries(JSON.parse(fs.readFileSync(path.join(SOURCE, `examples/${dir}/settings.json`), 'utf8').replaceAll('/opt/errand', JSON.stringify(slash(program)).slice(1, -1))).hooks).map(([event, groups]) => [event, is, groups]));
 const version = (dir) => { try { const p = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); return /^errand(?:-guard)?$/.test(p.name) ? p.version : null; } catch { return null; } };
 
-// shortcut: one mail server, the one most people install from npm. For another one, write a policy for its tools and add it here.
-const KNOWN = [{ is: /(?:^|[\\/])server-gmail-autoauth-mcp(?:@|[\\/]|$)/, policy: 'policies/gmail.json' }];
-const words = (e) => [e?.command, ...(Array.isArray(e?.args) ? e.args : [])].filter((x) => typeof x === 'string');
-/** Every server in the file, for the user and for each project. `own`: the words that start the real server, if Errand is in front of it. */
-const servers = (data) => [['', data], ...Object.entries(isObj(data.projects) ? data.projects : {})].flatMap(([project, of]) => Object.entries(isObj(of?.mcpServers) ? of.mcpServers : {}).map(([name, e]) => {
-  const w = words(e), at = w.indexOf('--'), ours = /[\\/]bin[\\/]errand\.js$/.test(w[1] ?? '') && w[2] === 'mcp' && at > 0;
-  return { name, project, of, e, own: ours ? w.slice(at + 1) : null, judge: ours && w.slice(0, at).includes('--judge'), policy: KNOWN.find((k) => w.some((x) => k.is.test(x)))?.policy, tools: `mcp__${name.replace(/[^\w-]/g, '_')}__*` };
-}));
-/** Does every server behind this tool, for the user or in the project, still start Errand? The list can be edited, or the server added anew. */
-export const fronted = (tool, project) => { try { return [places().servers, path.join(project, '.mcp.json')].flatMap((f) => servers(read(f).data)).every((x) => x.own || !tool.startsWith(x.tools.slice(0, -1))); } catch { return false; } };
-/** The user's own list has this server, behind Errand's proxy, which asks about addresses and accounts itself. A connector is in no list, so it never counts. */
-export const proxied = (tool, project) => { try { return fronted(tool, project) && servers(read(places().servers).data).some((x) => x.own && tool.startsWith(x.tools.slice(0, -1))); } catch { return false; } };
 const called = (x) => `"${x.name}"${x.project ? ` (in ${x.project})` : ''}`;
 /** The hook lets every call to these through, so each server of that name must have Errand in front. */
 const guardable = (all) => all.filter((x) => x.policy && all.every((y) => y.tools !== x.tools || y.policy));
@@ -48,16 +34,6 @@ function handOver(file, tools) {
   const p = JSON.parse(fs.readFileSync(file, 'utf8'));
   p.readTools = [...new Set([...p.readTools ?? [], ...tools])];
   fs.writeFileSync(file, `${JSON.stringify(p, null, 2)}\n`);
-}
-
-function read(file) {
-  if (!fs.existsSync(file)) return { text: null, data: {} };
-  const text = fs.readFileSync(file, 'utf8');
-  let data;
-  try { data = parseStrict(text.replace(/^\uFEFF/, '') || '{}'); } catch { throw new Error(`${file} is not valid JSON, so I changed nothing. Claude Code ignores such a file too. Fix it and try again`); } // the parser's own message can quote a secret
-  const hooks = data?.hooks ?? {};
-  if (!isObj(data) || !isObj(hooks) || !Object.values(hooks).every((l) => Array.isArray(l) && l.every((g) => isObj(g) && Array.isArray(g.hooks ?? [])))) throw new Error(`"hooks" in ${file} does not have the shape Claude Code expects, so I changed nothing`);
-  return { text, data };
 }
 
 /** Backs the file up, writes the new one beside it, and swaps them in one step. Returns the backup's name. */

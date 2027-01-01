@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { install, places, status, uninstall } from '../src/install.js';
+import { install, status, uninstall } from '../src/install.js';
+import { places } from '../src/settings.js';
 
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand install ')); // with a space
 nodeTest.after(() => fs.rmSync(TMP, { recursive: true, force: true }));

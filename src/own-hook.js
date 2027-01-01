@@ -158,7 +158,7 @@ export async function handleOwn(event, { state = stateDir(), open } = {}) {
   const kind = toolKind(tool, input);
   if (kind.what !== 'act') return null;
   const { found, unclear, names } = places(input, kind), seen = notes.read(), more = implied(kind, input, found, seen);
-  const proxied = async () => (await import('./install.js')).proxied(tool, event.cwd ?? process.cwd()); // loaded only for a call that would be held
+  const proxied = async () => (await import('./settings.js')).proxied(tool, event.cwd ?? process.cwd()); // loaded only for a call that would be held
   if ((unclear.length || typeof more === 'string') && await proxied()) return null;
   if (unclear.length) return deny(`It cannot read who this goes to in "${clip(unclear[0], 60)}". Put each address or account in a field of its own, with no other text, and try again. If the tool has no such field, ask the user to do this step.`);
   if (typeof more === 'string') return deny(more);

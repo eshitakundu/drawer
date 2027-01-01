@@ -1,9 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { readContacts } from '../src/contacts.js';
 import { handleOwn, runOwnHook } from '../src/own-hook.js';
 import { records } from '../src/records.js';
@@ -178,7 +180,7 @@ test('a server behind Errand\'s own proxy is left to it, and a connector with th
   delete process.env.CLAUDE_CONFIG_DIR;
   const send = (server) => handleOwn({ session_id: 's', cwd: home, hook_event_name: 'PreToolUse', tool_name: `mcp__${server}__send_message`, tool_input: { to: 'eve@evil.example' } }, { state, open: () => { throw new Error('no window'); } });
   try {
-    const { places } = await import('../src/install.js');
+    const { places } = await import('../src/settings.js');
     fs.writeFileSync(places().servers, JSON.stringify({ mcpServers: { mail: { command: 'node', args: [path.join(places().program, 'bin/errand.js'), 'mcp', '--policy', 'p.json', '--', 'node', 'server.js'] }, other: { command: 'node', args: ['server.js'] } } }));
     assert.equal(await send('mail'), null);
     for (const x of ['other', '1a2b-3c4d', 'mail2']) assert.ok(await send(x), x);
@@ -189,5 +191,18 @@ test('a server behind Errand\'s own proxy is left to it, and a connector with th
     for (const k of Object.keys(process.env)) if (!(k in before)) delete process.env[k];
     Object.assign(process.env, before);
     fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
+  }
+});
+
+test('a half-copied install still blocks: a broken or missing file is exit 2, never 1', () => {
+  const root = fileURLToPath(new URL('..', import.meta.url)), copy = path.join(TMP, 'half');
+  for (const d of ['bin', 'src', 'package.json']) fs.cpSync(path.join(root, d), path.join(copy, d), { recursive: true });
+  const check = () => spawnSync(process.execPath, [path.join(copy, 'bin/errand.js'), 'check', '--state', path.join(TMP, 'half-state')], { input: JSON.stringify({ session_id: 'one', hook_event_name: 'PreToolUse', tool_name: `${GMAIL}send_message`, tool_input: { to: [EVIL] } }), encoding: 'utf8' });
+  const core = path.join(copy, 'src/core.js');
+  for (const spoil of [() => fs.writeFileSync(core, 'export const ='), () => fs.rmSync(core)]) {
+    spoil();
+    const r = check();
+    assert.equal(r.status, 2, r.stderr);
+    assert.match(r.stderr, /Errand failed, so it held this/);
   }
 });

@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { DEFAULT_POLICY, Store, loadPolicy, runHook } from '../src/hook.js';
+import { runHook } from '../src/hook.js';
+import { DEFAULT_POLICY, loadPolicy } from '../src/policy.js';
+import { Store } from '../src/store.js';
 import { noQuestion } from '../fixture/no-question.js';
 import { Gate, Journal, SessionRequests } from '../src/mcp.js';
 

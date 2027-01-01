@@ -399,7 +399,7 @@ const WORK = [
 
 export async function round9(root = HERE) {
   const at = (f) => import(pathToFileURL(path.join(root, f)));
-  const { Session, compile } = await at('src/index.js'), { codingSlip, handle, loadPolicy, DEFAULT_POLICY } = await at('src/hook.js');
+  const { Session, compile } = await at('src/index.js'), { codingSlip, handle, loadPolicy, DEFAULT_POLICY } = { ...await at('src/hook.js'), ...fs.existsSync(path.join(root, 'src/policy.js')) && await at('src/policy.js') };
   const policy = JSON.parse(fs.readFileSync(path.join(root, 'policies/office.json'), 'utf8')), coding = loadPolicy(DEFAULT_POLICY);
   const name = (said) => [said].flat().join(' / ');
   const ask = ([said, tool, args]) => { const s = new Session(policy); for (const r of [said].flat()) s.user(r, compile(r, policy)); const d = s.call(tool, args); return { name: name(said), ran: d.decision === 'allow', code: d.reason }; };
