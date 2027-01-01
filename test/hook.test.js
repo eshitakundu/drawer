@@ -5,7 +5,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
-import { withLock, Store, readPrompt, kinds, risky, ruledOut, typed, handle, codingSlip, loadPolicy, receipt, DEFAULT_POLICY } from '../src/hook.js';
+import { withLock } from '../src/state.js';
+import { readPrompt } from '../src/prompt.js';
+import { Store, kinds, risky, ruledOut, typed, handle, codingSlip, loadPolicy, receipt, DEFAULT_POLICY } from '../src/hook.js';
 
 const test = (name, fn) => nodeTest(name, { timeout: 120_000 }, fn);
 const BIN = fileURLToPath(new URL('../bin/errand.js', import.meta.url));
@@ -454,7 +456,7 @@ nodeTest('Windows names that open another file are refused, and its paths work i
 });
 
 test('many hooks at once wait for the lock', async () => {
-  const file = path.join(TMP, 'busy'), url = new URL('../src/hook.js', import.meta.url).href;
+  const file = path.join(TMP, 'busy'), url = new URL('../src/state.js', import.meta.url).href;
   const code = `import fs from 'node:fs'; import { withLock } from ${JSON.stringify(url)}; for (let i = 0; i < 200; i++) withLock(process.argv[1] + '.lock', () => fs.appendFileSync(process.argv[1], 'x'));`;
   await Promise.all(Array.from({ length: 8 }, () => new Promise((done) => spawn(process.execPath, ['--input-type=module', '-e', code, file]).on('close', done))));
   assert.equal(fs.statSync(file).size, 1600);

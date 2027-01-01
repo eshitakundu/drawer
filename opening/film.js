@@ -15,7 +15,6 @@ const smoke=(()=>{const n=soft?1:256,rnd=(a,b,k)=>{const x=sin(a*127.1+b*311.7+k
  const layer=(x,y,f,k)=>{const u=x/n*f,v=y/n*f,i=u|0,j=v|0,a=u-i,b=v-j,s=a*a*(3-2*a),t=b*b*(3-2*b),g=(p,q)=>rnd(p%f,q%f,k);return(g(i,j)*(1-s)+g(i+1,j)*s)*(1-t)+(g(i,j+1)*(1-s)+g(i+1,j+1)*s)*t};
  for(let y=0;y<n;y++)for(let x=0;x<n;x++)for(let c=0;c<4;c++){let v=0,a=.5,f=c<2?4:8;for(let o=0;o<5;o++){v+=a*layer(x,y,f,o*7+c*31);a*=.52;f*=2}d[(y*n+x)*4+c]=min(255,max(0,(v-.12)*1.25*255))}
  const t=new T.DataTexture(d,n,n);t.wrapS=t.wrapT=T.RepeatWrapping;t.magFilter=T.LinearFilter;t.minFilter=T.LinearMipmapLinearFilter;t.generateMipmaps=true;t.needsUpdate=true;return t})();
-const PX={value:900};
 
 const G={uT:{value:0},uSun:{value:1},uTex:{value:smoke}},EN=`uniform float uT,uSun;uniform sampler2D uTex;
 vec3 film(vec3 c){return 1.-exp(-c*1.25);}float hand(vec2 p,float R,float w){float a=atan(p.y,p.x)/6.2831853,r=length(p),o=0.;for(int i=0;i<8;i++){float j=float(i),n=textureLod(uTex,vec2(a*2.+j*.137+uT*.010*(mod(j,2.)*2.-1.),j*.31),1.).r,m=textureLod(uTex,vec2(a*5.+j*.37-uT*.05*(mod(j,2.)*2.-1.),j*.17+.4),0.).g;

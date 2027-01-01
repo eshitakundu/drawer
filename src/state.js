@@ -31,7 +31,7 @@ export function privateDir(dir) {
   return dir;
 }
 
-const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+export const sleep = (ms) => Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
 /** Run fn while holding a lock file. Gives up with an error, which callers treat as "deny". */
 export function withLock(file, fn, wait = 15000) {

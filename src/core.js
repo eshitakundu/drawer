@@ -7,7 +7,8 @@
 //
 // A call runs only if a step on the slip covers it, argument by argument.
 
-const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
+export const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
+export const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 
 // ---------------------------------------------------------------- values
 
@@ -413,6 +414,9 @@ const codes = (s) => new Set((String(s).normalize('NFKC').replace(/(\d)(?:[ .-](
 
 /** Passwords and keys: what stands after "password=" or "API_KEY:", and long random strings. */
 const secrets = (s) => [...[...s.matchAll(/(?:password|passwd|passphrase|pwd|secret|token|api[_ -]?key|access[_ -]?key)["']?\s{0,3}[:=]\s{0,3}["']?([^\s"',;]{6,200})/gi)].map((m) => m[1]), ...(s.match(/(?<![\w\/.-])(?=[\w+\/-]{0,200}\d)(?=[\w+\/-]{0,200}[A-Z])(?=[\w+\/-]{0,200}[a-z])[\w+\/-]{24,200}(?![\w.])/g) ?? [])];
+
+/** The records of one result, each as text. */
+const recordsOf = (e) => typeof e.data === 'string' ? e.text.split('\n') : [...new Set(leaves(e.data).map((l) => l.record))].map((r) => r === null ? '' : asText(r));
 
 /** The text plus simple decodings of it, four layers deep, to catch encoded copies. Null if there are too many. */
 function views(text) {
@@ -875,8 +879,7 @@ export class Session {
       }
       let texts = [e.text];
       if (src.near) {
-        const recs = typeof e.data === 'string' ? e.text.split('\n') : [...new Set(leaves(e.data).map((l) => l.record))].map((r) => r === null ? '' : asText(r));
-        texts = recs.filter((r) => contains('text', r, src.near, true));
+        texts = recordsOf(e).filter((r) => contains('text', r, src.near, true));
       }
       for (const x of texts) {
         if (kind === 'date') out.push(...dates(x).filter((d) => date(d).t || !date(v)?.t));
@@ -893,10 +896,9 @@ export class Session {
     const vals = parts.flatMap(([kind, v]) => leaves(v).map((l) => [kind, l.value]));
     return this.ledger.some((e) => {
       if (!parts.every(([, , r]) => sources(r.from).some((src) => this.#isFrom(e, src)))) return false;
-      const recs = typeof e.data === 'string' ? e.text.split('\n') : [...new Set(leaves(e.data).map((l) => l.record))].map((r) => r === null ? '' : asText(r));
       // One item per file is fine too, as long as the file names only one of each.
       const single = parts.every(([kind]) => !PATTERNS[kind] || extract(kind, e.text).length === 1);
-      return [...recs, ...(single ? [e.text] : [])].some((x) => vals.every(([kind, v]) => contains(kind, x, v)));
+      return [...recordsOf(e), ...(single ? [e.text] : [])].some((x) => vals.every(([kind, v]) => contains(kind, x, v)));
     });
   }
 

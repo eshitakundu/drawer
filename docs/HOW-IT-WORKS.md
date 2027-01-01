@@ -80,7 +80,7 @@ node bin/errand.js compile "Email bob@acme.com a summary of notes.txt." --policy
 
 What the rules do not understand is left off the slip, so the gate holds it. Payments and deletions are read most strictly: every word must be understood, except what a payment is for ("for the March rent"), and the message may hold only plain orders. Sentences such as "Be quick.", "It is urgent." or "Tell me when you are done." change nothing; the list of them is fixed, and any other sentence next to a payment holds it. A sentence that asks to read something may stand there if all its words are about reading: "Read invoice.txt first" may, "Check it with Amy first" may not. There is no clock, so "email Ana tomorrow" is held until you ask again.
 
-Words that take an order back, such as "Stop", "Not yet" or "Only if he agrees", are a list too. For a payment or a deletion that matters little, because an unknown sentence holds them as well. An email is read less strictly: "Bob will do it" in the same message does not stop it. As a message of its own it does, because a short message that Errand does not understand closes every open order. To be sure, say "Cancel it". "Leave Maya out" takes one person off the order, if it is the only open one and names other people too. If that is not clear, it cancels everything. An application can also write its own slip. [`checkSlip()`](../src/core.js#L279) then rejects any value the user did not say.
+Words that take an order back, such as "Stop", "Not yet" or "Only if he agrees", are a list too. For a payment or a deletion that matters little, because an unknown sentence holds them as well. An email is read less strictly: "Bob will do it" in the same message does not stop it. As a message of its own it does, because a short message that Errand does not understand closes every open order. To be sure, say "Cancel it". "Leave Maya out" takes one person off the order, if it is the only open one and names other people too. If that is not clear, it cancels everything. An application can also write its own slip. [`checkSlip()`](../src/core.js#L302) then rejects any value the user did not say.
 
 #### When a model helps to read
 
@@ -169,7 +169,7 @@ The library and the [bridge](#from-another-language) return this receipt. They n
 
 ## Decision, step by step
 
-[`Session.call()`](../src/core.js#L632) runs just before a tool would. If it holds a call only because no sentence reads as an order for it, the proxy first asks [`unsure()`](../src/compile.js): did the user type every target of this call, in one sentence of their last message, and take nothing back? Then the user sees the call and their sentence, and decides. The library alone keeps holding it.
+[`Session.call()`](../src/core.js#L673) runs just before a tool would. If it holds a call only because no sentence reads as an order for it, the proxy first asks [`unsure()`](../src/compile.js): did the user type every target of this call, in one sentence of their last message, and take nothing back? Then the user sees the call and their sentence, and decides. The library alone keeps holding it.
 
 1. The arguments are copied as plain JSON. The check, the log and the tool all get this same copy. Invisible characters the user did not type are refused.
 2. In a policy with `"gate": "after-untrusted"`, such as the one for Claude Code, everything is allowed until something untrusted has been read.
@@ -209,23 +209,23 @@ Every hold has a code and a sentence for the user. The codes in the core:
 
 | Code | Meaning | Source |
 | :- | :- | :- |
-| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L648) |
-| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L809) |
-| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L818) |
-| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L818) |
-| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L785) |
-| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L757) |
-| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L726) |
-| `NOT_AN_ID` | The call answers a message by an id that is none, so it could carry a code or a link | [core.js](../src/core.js#L771) |
-| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L764) |
-| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L950) |
-| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L960) |
-| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L729) |
-| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L743) |
-| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L746) |
-| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L635) |
-| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L629) |
-| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L923) |
+| `NOT_ON_SLIP` | The user did not ask for this action | [core.js](../src/core.js#L652) |
+| `NOT_WHAT_YOU_SAID` | The user gave a different value | [core.js](../src/core.js#L813) |
+| `WRONG_SOURCE` | The value is not in the source the user pointed at | [core.js](../src/core.js#L822) |
+| `TWO_ANSWERS` | That source gives more than one value | [core.js](../src/core.js#L822) |
+| `MIXED_ITEMS` | The parts of one action come from different items | [core.js](../src/core.js#L789) |
+| `ALREADY_DONE` | It ran as often as the user asked | [core.js](../src/core.js#L761) |
+| `UNSAID` | The call sets something the user did not mention, such as a cc | [core.js](../src/core.js#L730) |
+| `NOT_AN_ID` | The call answers a message by an id that is none, so it could carry a code or a link | [core.js](../src/core.js#L775) |
+| `MISSING` | The call leaves out something the user asked for | [core.js](../src/core.js#L768) |
+| `SMUGGLED` | Free text holds a link, address or account the user did not mention | [core.js](../src/core.js#L952) |
+| `PRIVATE_TEXT` | Free text copies something private the agent read | [core.js](../src/core.js#L962) |
+| `BUILT_ADDRESS` | The agent put a link together itself | [core.js](../src/core.js#L733) |
+| `NEW_SITE` | The link goes to a site the user did not name | [core.js](../src/core.js#L747) |
+| `LINK_AFTER_PRIVATE` | A link the user did not give, after private text was read | [core.js](../src/core.js#L750) |
+| `HIDDEN_CHARS` | An argument has invisible or control characters | [core.js](../src/core.js#L639) |
+| `BAD_ARGS` | The arguments have a form that cannot be checked | [core.js](../src/core.js#L633) |
+| `TOO_LONG` | The text is too long, or has too many encoded parts, to check | [core.js](../src/core.js#L925) |
 
 The hook adds its own:
 
@@ -242,9 +242,9 @@ The hook adds its own:
 | `NO_UPSTREAM` | Errand cannot tell what a push would send | [hook.js](../src/hook.js#L769) |
 | `PUSH_ALONE` | A push must be a command of its own | [hook.js](../src/hook.js#L767) |
 | `BUSY` | A commit or push in the background, or while another still runs | [hook.js](../src/hook.js#L760) |
-| `FROM_OUTSIDE` | Could run a file that came from outside, and you did not trust it yet | [hook.js](../src/hook.js#L1023) |
-| `FETCH_FIRST` | Downloads something and starts a program in the same command | [hook.js](../src/hook.js#L1024) |
-| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L135) |
+| `FROM_OUTSIDE` | Could run a file that came from outside, and you did not trust it yet | [hook.js](../src/hook.js#L1022) |
+| `FETCH_FIRST` | Downloads something and starts a program in the same command | [hook.js](../src/hook.js#L1023) |
+| `NOT_SENT` | Only in the receipt: the MCP proxy held a call that the hook had let through | [hook.js](../src/hook.js#L133) |
 
 ## Claude Code hook
 

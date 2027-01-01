@@ -6,13 +6,13 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { isObj } from './core.js';
 import { WHAT, addresses, clip, judge, places, questionFor, same, toolKind, typedIn } from './own.js';
 import { readPrompt } from './prompt.js';
 import { Saved } from './saved.js';
 import { privateDir, stateDir, withLock } from './state.js';
-import { askInWindow } from './window.js';
 
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v), DAYS = 14, MANY = 5;
+const DAYS = 14, MANY = 5;
 const deny = (reason) => ({ hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: `Errand held this. ${reason}` } });
 
 /** What one session needs to remember: places, message ids and nothing else that was typed or read. */
@@ -80,7 +80,8 @@ function implied(kind, input, found, notes) {
 // ---------------------------------------------------------------- the question
 
 /** Resolves with { ok, value, name, save } once the person has answered, or with { ok: false, why }. */
-export function askPerson({ q, show, check }, { open } = {}) {
+export async function askPerson({ q, show, check }, { open } = {}) {
+  const { askInWindow } = await import('./window.js'); // loads node:http, and most calls never open a window
   return new Promise((resolve) => {
     let tries = 0, last;
     const done = (r) => { resolve(r); return { state: r.ok ? 'match' : r.why }; };

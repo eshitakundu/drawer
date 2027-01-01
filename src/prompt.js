@@ -1,6 +1,6 @@
 // What the user typed, without what was pasted or written by a program.
-export const PASTE = /<pasted_content id="([^"]*)">([\s\S]*?)(?:<\/pasted_content id="\1">|$)/g;
-export const IDE = /<(ide_[a-z_]+|system-reminder)>[\s\S]*?(?:<\/\1>|$)/g;
+const PASTE = /<pasted_content id="([^"]*)">([\s\S]*?)(?:<\/pasted_content id="\1">|$)/g;
+const IDE = /<(ide_[a-z_]+|system-reminder)>[\s\S]*?(?:<\/\1>|$)/g;
 export const norm = (s) => String(s).replace(/\s+/g, ' ').trim();
 
 export function readPrompt(prompt, agentTexts = [], event = {}) {

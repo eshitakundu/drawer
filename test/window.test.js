@@ -7,7 +7,6 @@ import path from 'node:path';
 import { Gate, RequestFile, confirms, goesOut } from '../src/mcp.js';
 import { askInWindow } from '../src/window.js';
 import { judgePrompt, readJudge } from '../src/index.js';
-import { withJudge } from '../src/mcp.js';
 
 const READ = JSON.parse(fs.readFileSync(new URL('../policies/office.json', import.meta.url))).tools.read_file;
 const MINE = 'maya@hartlaw.example', THEIRS = 'maya@hart-law.example', TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-window-'));

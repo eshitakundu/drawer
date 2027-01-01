@@ -4,9 +4,10 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { showSource } from './core.js';
-import { Store, remove } from './hook.js';
+import { own, showSource } from './core.js';
+import { Store } from './hook.js';
 import { Gate, Journal, RequestFile, SessionRequests, names, policyId } from './mcp.js';
+import { remove } from './state.js';
 import { askInWindow } from './window.js';
 
 const time = (f) => fs.statSync(f, { throwIfNoEntry: false })?.mtimeMs ?? 0;
@@ -31,7 +32,6 @@ function find(state, want) {
 
 /** What the user said of it, never what a file said: a value that was held must not come back here. */
 const wanted = (policy, { tool, args = {} }) => describe(policy, tool, Object.entries(args).map(([k, r]) => [k, own(r, 'is') ? r.is : r.from ? `from ${[r.from].flat().map(showSource).join(r.every ? ' and ' : ' or ')}` : undefined]));
-const own = (o, k) => Object.prototype.hasOwnProperty.call(Object(o), k);
 const describe = (policy, tool, args) => {
   const t = policy.tools[tool] ?? {}, said = args.filter(([k, v]) => v !== undefined && !['content', 'ignore'].includes(t.args?.[k]?.role)).map(([k, v]) => [k, [v].flat().join(', ')]);
   return { title: t.about ?? tool, details: said };

@@ -469,7 +469,7 @@ test('two different servers on one request file share what ran, also with pins o
 
 test('a proxy waits while another one writes, and then sees what it wrote', async () => {
   const x = life('wait', ORDER), line = JSON.stringify({ steps: [[0, { ...x.gate.session.steps[0], used: 1 }]] }) + '\n';
-  const other = spawn(process.execPath, ['--input-type=module', '-e', `import fs from 'node:fs'; import { withLock } from ${JSON.stringify(new URL('../src/hook.js', import.meta.url))};
+  const other = spawn(process.execPath, ['--input-type=module', '-e', `import fs from 'node:fs'; import { withLock } from ${JSON.stringify(new URL('../src/state.js', import.meta.url))};
 withLock(${JSON.stringify(`${x.f('ran')}.lock`)}, () => { fs.writeSync(1, 'in'); Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500); fs.appendFileSync(${JSON.stringify(x.f('ran'))}, ${JSON.stringify(line)}); });`]);
   running.push(other);
   await new Promise((r) => other.stdout.once('data', r));

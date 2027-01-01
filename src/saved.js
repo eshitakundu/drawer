@@ -5,10 +5,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { canon } from './core.js';
-import { isMoney, same } from './own.js';
+import { fold, isMoney, same } from './own.js';
 import { privateDir, withLock } from './state.js';
 
-export const fold = (s) => s.normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
 const good = (e) => ['iban', 'wallet', 'email', 'account', 'phone', 'domain'].includes(e?.kind) && typeof e.name === 'string' && fold(e.name) !== '' && typeof e.value === 'string' && e.value !== '';
 
 export class Saved {

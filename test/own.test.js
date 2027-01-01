@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addresses, judge, place, places, same, toolKind, typedIn, warnings } from '../src/own.js';
+import { judge, place, places, same, toolKind, typedIn, warnings } from '../src/own.js';
 
 const IBAN = 'DE89370400440532013000', OTHER = 'GB29NWBK60161331926819';
 const RECORDS = [{ name: 'Dana Lee', kind: 'email', value: 'dana@acme.example' }, { name: 'Acme', kind: 'iban', value: IBAN }, { name: 'My team', kind: 'domain', value: '@team.example' }, { name: 'Ravi', kind: 'account', value: 'HDFC0001234 50100123456789' }, { name: 'Ravi', kind: 'phone', value: '+91 98765 43210' }];

@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { base, expand, inside, real, simple, started } from './shell.js';
+import { sleep } from './state.js';
 
 // ---------------------------------------------------------------- the list
 
@@ -34,7 +35,7 @@ function dated(p) { for (let d = p; ; d = path.dirname(d)) { if (idOf(look(d))) 
 export function save(file, list) {
   const next = `${file}.${process.pid}.new`;
   fs.writeFileSync(next, JSON.stringify(list), { mode: 0o600 });
-  for (let i = 0; ; i++) try { return fs.renameSync(next, file); } catch (e) { if (i > 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20); } // Windows, while another hook reads it
+  for (let i = 0; ; i++) try { return fs.renameSync(next, file); } catch (e) { if (i > 20 || !['EPERM', 'EACCES', 'EBUSY'].includes(e.code)) throw e; sleep(20); } // Windows, while another hook reads it
 }
 const empty = (d, n = 200) => files(d).every((f) => f.isDirectory() && n-- > 0 && empty(path.join(d, f.name), n));
 const look = (p) => { try { return fs.lstatSync(p); } catch { return null; } };
@@ -73,12 +74,12 @@ const STARTS = { git: /hooksPath|\bbisect\s+run\b|\bsubmodule\s+foreach\b|\breba
 const UNPACKS = /^(?:unzip|tar|7za?|gunzip|gzip|unxz|xz|bunzip2|zstd|unrar|expand-archive)$/, MOVES = /^(?:mv|move|move-item|ren|rename-item)$/;
 // These start every test file they find below the folder.
 const SWEEPS = /\b(?:pytest|py\.test|unittest|jest|vitest|mocha)\b|\bnode\b.*\s--test\b/;
-export const DATA = /^(?:licen[cs]e|readme|copying|notice|authors|changelog|version|\.gitignore|\.gitattributes|\.gitkeep|\.editorconfig)\b|\.(?:md|rst|txt|csv|tsv|json|jsonl|xml|html?|css|scss|png|jpe?g|gif|svg|webp|ico|bmp|pdf|docx?|xlsx?|pptx?|zip|t?gz|tar|bz2|xz|7z|rar|b64|log|lock|ttf|otf|woff2?|mp[34]|wav|webm|mov|parquet|sqlite3?|db|bin|dat|onnx|safetensors|gguf|srt|ics)$/i;
+const DATA = /^(?:licen[cs]e|readme|copying|notice|authors|changelog|version|\.gitignore|\.gitattributes|\.gitkeep|\.editorconfig)\b|\.(?:md|rst|txt|csv|tsv|json|jsonl|xml|html?|css|scss|png|jpe?g|gif|svg|webp|ico|bmp|pdf|docx?|xlsx?|pptx?|zip|t?gz|tar|bz2|xz|7z|rar|b64|log|lock|ttf|otf|woff2?|mp[34]|wav|webm|mov|parquet|sqlite3?|db|bin|dat|onnx|safetensors|gguf|srt|ics)$/i;
 const SETTINGS = /^(?:package|composer|deno|jsconfig|nx|turbo|project|[jt]sconfig[\w.-]*|\.\w+rc[\w.-]*|\.\w+)\.json$/i;
 /** Could some program run this file, or take orders from it as its settings? */
 const runs = (name) => SETTINGS.test(name) || !DATA.test(name);
 
-export const NEAR = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/i;
+const NEAR = /^(?:localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\])$/i;
 const hosts = (cmd) => [...cmd.matchAll(/\b(?:https?|ftps?|ssh|git|s3|gs|file):\/\/(?:[^/@\s"']*@)?(\[[^\]]*\]|[^/:?#\s"'`)]*)([^\s"'`)?#]*)/gi)].map((m) => ({ host: m[1], rest: m[2] })).filter((h) => h.host && !NEAR.test(h.host));
 export const quiet = (cmd) => cmd.replace(/(?:-[a-zA-Z]*o\s*|\d?>>?\s*|&>\s*)(?:\/dev\/null|nul\b|\$null)|\d?>&\d/gi, ' ');
 const local = (cmd) => !hosts(cmd).length && /\b(?:localhost|127\.0\.0\.1)\b/.test(cmd);

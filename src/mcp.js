@@ -10,14 +10,14 @@ import path from 'node:path';
 import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
-import { canon, extract, ibanOk, showSource, sources } from './core.js';
+import { canon, extract, ibanOk, isObj, own, showSource, sources } from './core.js';
 import { allTyped, judgePrompt, leftOut, onlyDetail, readJudge, unsure } from './compile.js';
-import { Saved, fold, doubted, mayTurn, payeeIn, plainMail, recipientsIn } from './saved.js';
+import { fold } from './own.js';
+import { Saved, doubted, mayTurn, payeeIn, plainMail, recipientsIn } from './saved.js';
 import { askInWindow } from './window.js';
-import { Store, flatten, loadPolicy, parseStrict, privateDir, remove, stateDir, withLock } from './hook.js';
+import { Store, flatten, loadPolicy, parseStrict } from './hook.js';
+import { privateDir, remove, stateDir, withLock } from './state.js';
 
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
-const own = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
 const stable = (v) => Array.isArray(v) ? `[${v.map(stable)}]` : isObj(v) ? `{${Object.keys(v).sort().map((k) => JSON.stringify(k) + ':' + stable(v[k]))}}` : JSON.stringify(v);
 const sha = (s) => createHash('sha256').update(s).digest('hex');
 
@@ -1055,7 +1055,7 @@ export const withJudge = (command, log) => (q) => {
 };
 
 /** For `errand left`: whose record this is, and the policy it was made with, because that file can change or go. */
-export function introduce(journal, policy, { id, born, file }) {
+function introduce(journal, policy, { id, born, file }) {
   const how = `${journal.file.slice(0, -4)}-${journal.policy.slice(0, 12)}.how`, half = `${how}.${process.pid}`;
   try { if (!fs.existsSync(journal.file)) ({ born } = JSON.parse(fs.readFileSync(how, 'utf8'))); } catch {} // the first start counts
   fs.writeFileSync(half, JSON.stringify({ policy, ...(id ? { session: id, born } : { request: path.resolve(file) }) }), { mode: 0o600 });

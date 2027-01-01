@@ -10,10 +10,11 @@ import { randomUUID } from 'node:crypto';
 const file = (p) => fs.readFileSync(new URL(p, import.meta.url));
 
 /** A small window without tabs if there is a browser that can, else a tab in the usual one. */
-export function openBrowser(url) {
+function openBrowser(url) {
   const app = [`--app=${url}`, '--window-size=440,720', '--no-first-run'], env = process.env;
-  const [cmd, args] = process.platform === 'win32'
-    ? [['ProgramFiles', 'ProgramFiles(x86)', 'LocalAppData'].flatMap((k) => env[k] ? [`${env[k]}\\Google\\Chrome\\Application\\chrome.exe`, `${env[k]}\\Microsoft\\Edge\\Application\\msedge.exe`] : []).find((p) => fs.existsSync(p))].map((p) => p ? [p, app] : ['rundll32', ['url.dll,FileProtocolHandler', url]])[0]
+  const win = process.platform === 'win32' && ['ProgramFiles', 'ProgramFiles(x86)', 'LocalAppData'].flatMap((k) => env[k] ? [`${env[k]}\\Google\\Chrome\\Application\\chrome.exe`, `${env[k]}\\Microsoft\\Edge\\Application\\msedge.exe`] : []).find((p) => fs.existsSync(p));
+  const [cmd, args] = win ? [win, app]
+    : process.platform === 'win32' ? ['rundll32', ['url.dll,FileProtocolHandler', url]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]]; // shortcut: a plain tab on Mac and Linux, until somebody can try a window there
   const p = spawn(cmd, args, { detached: true, stdio: 'ignore' });
   p.on('error', () => {}); // no page is fetched then, and `failed` is called

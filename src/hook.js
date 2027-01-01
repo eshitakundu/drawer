@@ -17,20 +17,18 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
-import { Session, compile, extract } from './index.js';
+import { extract, isObj, own } from './core.js';
+import { Session, compile } from './index.js';
 import { cancels, holds, ownWords, waits } from './compile.js';
 import { fronted } from './install.js';
 import { privateDir, remove, stateDir, withLock } from './state.js';
-import { IDE, PASTE, norm, readPrompt } from './prompt.js';
-export { privateDir, readPrompt, remove, stateDir, withLock };
+import { readPrompt } from './prompt.js';
 import { base, commitMessage, expand, filesLike, gitHook, gitProgram, inside, isFile, listed, oddRepo, outgoing, real, simple, started } from './shell.js';
 import { arrived, brings, clear, filled, inCommand, late, load, mark, mentioned, origin, save, trust, vouched, wouldRun } from './outside.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DEFAULT_POLICY = path.join(ROOT, 'policies', 'claude-code.json');
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 const WIN = process.platform === 'win32';
-const own = (o, k) => o != null && Object.prototype.hasOwnProperty.call(o, k);
 
 // ---------------------------------------------------------------- shared with mcp.js
 
@@ -215,7 +213,7 @@ export function replay(policy, events) {
  * a session that is still clean its report is too. A command is listed only if its output
  * counts as local. Anything after or around the notice, or a second one, does not qualify.
  */
-export function ownReport(text, tasks) {
+function ownReport(text, tasks) {
   const id = /^<task-notification>\s*<task-id>([^<\s]+)<\/task-id>/.exec(text)?.[1];
   return id !== undefined && tasks.has(id) && text.endsWith('</task-notification>') && text.split(/<\/?task-notification\b/i).length === 3;
 }
@@ -659,7 +657,7 @@ function trustOf(tool, input, output, ctx) {
   if (SHELLS.includes(tool)) {
     const cmd = String(input.command ?? '');
     if ((ctx.policy.untrustedCommands || []).some((r) => new RegExp(r, 'i').test(cmd)) || extract('url', cmd).length) return 'untrusted';
-    const parts = simple(cmd), dir = parts?.[0][0] === 'cd' && parts[0].length === 2 ? path.resolve(ctx.cwd, expand(parts[0][1])) : ctx.cwd;
+    const parts = simple(cmd), dir = startsIn(parts, ctx);
     const words = parts ? parts.flat().flatMap((w) => [w, ...w.split('=')]) : cmd.split(/[\s"'=<>;|&()]+/);
     if (['.', ...new Set(words)].some((w) => matches(ctx.policy.untrustedPaths, seenFrom(ctx, path.resolve(dir, expand(w))) + '/'))) return 'untrusted';
     const list = load(outside(ctx.state));
@@ -671,11 +669,13 @@ function trustOf(tool, input, output, ctx) {
   return 'trusted';
 }
 
+/** The folder a command works in, after a "cd x &&" at its start. */
+const startsIn = (parts, ctx) => parts?.[0][0] === 'cd' && parts[0].length === 2 ? path.resolve(ctx.cwd, expand(parts[0][1])) : ctx.cwd;
+
 /** Does this shell command name a file outside the project? Its text may be private, so it is remembered for later checks. */
 function reachesOut(tool, input, ctx) {
   if (!SHELLS.includes(tool)) return false;
-  const cmd = String(input.command ?? ''), parts = simple(cmd);
-  const dir = parts?.[0][0] === 'cd' && parts[0].length === 2 ? path.resolve(ctx.cwd, expand(parts[0][1])) : ctx.cwd;
+  const cmd = String(input.command ?? ''), parts = simple(cmd), dir = startsIn(parts, ctx);
   const words = parts ? parts.flat() : cmd.split(/[\s"'<>;|&()]+/);
   return [...new Set(words.flatMap((w) => [w, w.slice(w.indexOf('=') + 1)]))].some((w) => { const p = path.resolve(dir, expand(w)); return w && p !== '/dev/null' && fs.existsSync(p) && !inside(real(ctx.project), real(p)); });
 }
@@ -961,7 +961,6 @@ function withReadTools(policy, tool, project, installed) {
   return { ...policy, tools: { ...policy.tools, [tool]: { effect: 'read', output: 'untrusted', args: {} } } };
 }
 
-/** Handle one event. Returns the object to print, or null for "no opinion". */
 // ---------------------------------------------------------------- files from outside
 
 const outside = (state) => path.join(state, 'outside.json');
@@ -1024,6 +1023,7 @@ function strange(cmd, ctx, list) {
   return brings(list, cmd, ctx.cwd)?.mixed ? no('FETCH_FIRST', 'This brings in files and runs a program in one go, so nobody can see what arrived. Do the first part as a command of its own, then the rest.') : null;
 }
 
+/** Handle one event. Returns the object to print, or null for "no opinion". */
 export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() } = {}) {
   const kind = event.hook_event_name;
   const store = new Store(event.session_id, state);
@@ -1086,7 +1086,7 @@ export function handle(event, { policyFile = DEFAULT_POLICY, state = stateDir() 
       const shell = SHELLS.includes(tool), cmd = String(input.command ?? '').trim();
       if (shell && s.brings.size) settle(s, store, ctx, () => false); // one may still be running
       let d = decide(s, tool, input, ctx);
-      const again = SHELLS.includes(tool) && !ruledOut(EACH_TIME, cmd) ? sameCall(event.cwd, cmd) : undefined;
+      const again = shell && !ruledOut(EACH_TIME, cmd) ? sameCall(event.cwd, cmd) : undefined;
       let ask = d.decision !== 'allow' && kind === 'PreToolUse' ? question(s, d, tool, input, { ...ctx, mode: event.permission_mode }) : null;
       let list = shell ? load(outside(state)) : [];
       const more = shell ? late(list, cmd, event.cwd, s.past) : [];

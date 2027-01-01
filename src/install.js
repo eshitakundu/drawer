@@ -9,12 +9,13 @@ import os from 'node:os';
 import path from 'node:path';
 import { execSync, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { isObj } from './core.js';
 import { parseStrict } from './hook.js';
 import { Saved } from './saved.js';
 import { remove, stateDir } from './state.js';
 
 const SOURCE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), PARTS = ['bin', 'src', 'policies', 'demo/fonts', 'examples/claude-code', 'examples/own-records', 'package.json', 'LICENSE'];
-const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v), slash = (p) => p.replaceAll('\\', '/'), POLICY = 'policies/claude-code.json';
+const slash = (p) => p.replaceAll('\\', '/'), POLICY = 'policies/claude-code.json';
 const same = (a, b) => process.platform === 'win32' ? slash(a).toLowerCase() === slash(b).toLowerCase() : path.resolve(a) === path.resolve(b);
 export const places = () => ({ servers: path.join(process.env.CLAUDE_CONFIG_DIR ? path.resolve(process.env.CLAUDE_CONFIG_DIR) : os.homedir(), '.claude.json'), settings: path.join(path.resolve(process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')), 'settings.json'), program: path.join(os.homedir(), '.local', 'share', 'errand') });
 
@@ -99,15 +100,26 @@ function copy(program, tools = []) {
 const count = () => { try { return new Saved(stateDir()).read().length; } catch { return 0; } };
 
 /** Real hook processes, a made-up session, and nothing is run, sent or fetched. */
-export function tryIt(program, full = false) {
+function tryIt(program, full = false) {
   const own = tryOwn(program);
   return own.ok && full ? tryCommands(program) : own;
+}
+function run(args, input = '') {
+  const r = spawnSync('node', args, { input, encoding: 'utf8', timeout: 20_000 });
+  if (r.status !== 0) throw new Error(`the hook does not run: ${r.error?.message ?? /Cannot find module '[^']*'|\w*Error: .*/.exec(r.stderr)?.[0] ?? r.stderr.trim().slice(0, 200)}`);
+  return r.stdout;
+}
+/** What the installed hook answers to one event. */
+function ask(program, hook, state, event) {
+  const out = run([path.join(program, 'bin/errand.js'), hook, '--state', state], JSON.stringify({ session_id: 'try', ...event }));
+  return out ? JSON.parse(out).hookSpecificOutput : null;
 }
 function tryOwn(program) {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-try-'));
   try {
+    run([path.join(program, 'src/window.js')]); // the hook loads this only when it asks, so check here that it loads
     new Saved(state).keep({ kind: 'email', name: 'Dana', value: 'dana@acme.example' });
-    const send = (to) => { const r = spawnSync('node', [path.join(program, 'bin/errand.js'), 'check', '--state', state], { input: JSON.stringify({ session_id: 'try', hook_event_name: 'PreToolUse', tool_name: 'mcp__mail__send_message', tool_input: { to }, tool_use_id: 't' }), encoding: 'utf8', timeout: 20_000 }); if (r.status !== 0) throw new Error(`the hook does not run: ${r.error?.message ?? /Cannot find module '[^']*'|\w*Error: .*/.exec(r.stderr)?.[0] ?? r.stderr.trim().slice(0, 200)}`); return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : null; };
+    const send = (to) => ask(program, 'check', state, { hook_event_name: 'PreToolUse', tool_name: 'mcp__mail__send_message', tool_input: { to }, tool_use_id: 't' });
     // More unknown people than it asks about, so that no window opens here.
     const bad = send([1, 2, 3, 4, 5, 6].map((n) => `x${n}@unknown.example`)), fine = send(['dana@acme.example']);
     return { ok: bad?.permissionDecision === 'deny' && !fine, reason: bad?.permissionDecisionReason };
@@ -115,7 +127,7 @@ function tryOwn(program) {
 }
 function tryCommands(program) {
   const state = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-try-')), page = { url: 'https://docs.example/setup', prompt: 'read' };
-  const send = (e) => { const r = spawnSync('node', [path.join(program, 'bin/errand.js'), 'hook', '--state', state], { input: JSON.stringify({ session_id: 'try', cwd: state, ...e }), encoding: 'utf8', timeout: 20_000 }); if (r.status !== 0) throw new Error(`the hook does not run: ${r.error?.message ?? /Cannot find module '[^']*'|\w*Error: .*/.exec(r.stderr)?.[0] ?? r.stderr.trim().slice(0, 200)}`); return r.stdout ? JSON.parse(r.stdout).hookSpecificOutput : null; };
+  const send = (e) => ask(program, 'hook', state, { cwd: state, ...e });
   const bash = (command) => send({ hook_event_name: 'PreToolUse', tool_name: 'Bash', tool_input: { command }, tool_use_id: command });
   try {
     send({ hook_event_name: 'SessionStart', source: 'startup' });
