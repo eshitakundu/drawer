@@ -191,3 +191,60 @@ test('a server behind Errand\'s own proxy is left to it, and a connector with th
     fs.rmSync(home, { recursive: true, force: true, maxRetries: 5 });
   }
 });
+
+const HART = [{ kind: 'iban', name: 'Hart Roofing', value: IBAN }];
+test('a false account under nearly the same name, which the user copied from the invoice', async () => {
+  for (const payee_name of ['Hart Roofing', 'Hart Roofing Ltd', 'HART-ROOFING GmbH', 'The Hart Roofing Company', undefined]) {
+    const s = session([], { saved: HART });
+    await s.says(`Pay the Hart Roofing invoice, it says ${OTHER}`);
+    assert.match(await s.call('mcp__bank__create_payment', { payee_name, iban: OTHER, amount: 90 }), /held/, payee_name);
+    assert.match(s.pages[0], /"name":"Hart Roofing","changed":true/, payee_name);
+    assert.equal(await s.call('mcp__bank__create_payment', { payee_name, iban: IBAN, amount: 90 }), 'goes', payee_name);
+  }
+  const s = session([], { saved: HART });
+  await s.says(`Pay Hart Roofing's invoice, it says ${OTHER}`);
+  assert.match(await s.call('mcp__bank__create_payment', { payee_name: 'H R Services', iban: OTHER }), /held/); // the agent has another name for them
+  await s.says(`Yes, ${OTHER} is right`); // typed again, and about nobody in the records
+  assert.equal(await s.call('mcp__bank__create_payment', { iban: OTHER }), 'goes');
+});
+
+test('an account typed for somebody the records do not have still goes', async () => {
+  const s = session([], { saved: [...HART, { kind: 'account', name: 'Sue', value: '60-16-13 31926819' }] });
+  await s.says(`Pay Hartley ${OTHER}`);
+  assert.equal(await s.call('mcp__bank__create_payment', { payee_name: 'Hartley', iban: OTHER }), 'goes');
+  await s.says('Pay Sue, 31926819');
+  assert.equal(await s.call('mcp__bank__pay', { account_number: '31926819' }), 'goes');
+  assert.equal(s.pages.length, 0);
+});
+
+test('a name that is nearly the same can be replaced only by the person', async () => {
+  const s = session([[{ value: OTHER, save: true }]], { saved: HART }), pay = { payee_name: 'Hart Roofing Ltd', iban: OTHER };
+  assert.equal(await s.call('mcp__bank__create_payment', pay), 'goes');
+  assert.deepEqual(s.list.under('iban', 'Hart Roofing'), [OTHER]);
+  assert.equal(await s.call('mcp__bank__create_payment', pay), 'goes');
+  assert.equal(s.pages.length, 1);
+});
+
+test('half of the right account is not called a false one', async () => {
+  const pay = { payee_name: 'Bob', sort_code: '60-16-13', account_number: '31926819', amount: 5 };
+  for (const value of [undefined, '31926819']) { // Bob is new, or saved without the sort code
+    const s = session([['31926819', '60-16-13', { value: '60-16-13 31926819', save: true }]], { saved: value ? [{ kind: 'account', name: 'Bob', value }] : [] });
+    assert.equal(await s.call('mcp__bank__pay', pay), 'goes');
+    assert.match(s.pages[0], /"changed":false/);
+    await new Promise((r) => setTimeout(r, 50)); // the page hears it just after the hook does
+    assert.deepEqual(s.answers.map((a) => a.state), ['part', 'part', 'match']);
+    assert.equal(await s.call('mcp__bank__pay', pay), 'goes');
+    assert.equal(s.pages.length, 1);
+  }
+  // The other way round: the tool takes no sort code, and the person has one.
+  const s = session([['60-16-13 31926819']], { saved: [{ kind: 'account', name: 'Bob', value: '60-16-13 31926819' }] });
+  assert.equal(await s.call('mcp__bank__pay', { payee_name: 'Bob', account_number: '31926819' }), 'goes');
+  assert.match(s.pages[0], /"changed":false/);
+  // The same number at another bank is another account.
+  const t = session([[null], ['20-00-00 31926819']], { saved: [{ kind: 'account', name: 'Bob', value: '20-00-00 31926819' }] });
+  assert.match(await t.call('mcp__bank__pay', pay), /held/);
+  assert.match(t.pages[0], /"changed":true/);
+  assert.match(await t.call('mcp__bank__pay', { ...pay, payee_name: undefined }), /held/);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.equal(t.answers.at(-1).state, 'different');
+});

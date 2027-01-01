@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { isObj } from './core.js';
-import { WHAT, addresses, clip, judge, places, questionFor, same, toolKind, typedIn } from './own.js';
+import { WHAT, addresses, clip, judge, notTheirs, places, questionFor, same, toolKind, typedIn } from './own.js';
 import { readPrompt } from './prompt.js';
 import { Saved } from './saved.js';
 import { privateDir, stateDir, withLock } from './state.js';
@@ -90,7 +90,7 @@ export async function askPerson({ q, show, check }, { open } = {}) {
       if (step === 'show' && show) return { state: 'show', ...show, again: true };
       if (step === 'yes' && show) return done({ ok: true, save, shown: true });
       const r = check(value);
-      if (r === 'slip') return { state: 'slip', again: true };
+      if (r === 'slip' || r === 'part') return { state: r, again: true };
       if (r === 'match') return done({ ok: true, save });
       last = 'different';
       return ++tries < 3 ? { state: 'different', again: true } : done({ ok: false, why: 'different' });
@@ -133,7 +133,10 @@ export async function handleOwn(event, { state = stateDir(), open } = {}) {
   if (event.hook_event_name === 'UserPromptSubmit') {
     const { text, machine } = readPrompt(String(event.prompt ?? ''), [], event), got = machine ? [] : typedIn(text);
     // What the agent put in a timer comes back as if the user had typed it.
-    if (got.length) notes.change((n) => { const fresh = got.filter((x) => ![...n.typed, ...n.queued].some((y) => y.kind === x.kind && same(x.kind, x.value, y.value))); n.typed = [...n.typed, ...fresh].slice(-200); });
+    const records = got.some((x) => x.kind !== 'email') ? new Saved(state).read() : [];
+    for (const x of got) { const not = notTheirs(x, text, records); if (not) x.not = not; }
+    // Typed again without that name, it is no longer in doubt.
+    if (got.length) notes.change((n) => { const fresh = got.filter((x) => ![...n.typed, ...n.queued].some((y) => y.kind === x.kind && same(x.kind, x.value, y.value) && (!y.not || y.not === x.not))); n.typed = [...n.typed, ...fresh].slice(-200); });
     notes.sweep();
     return null;
   }

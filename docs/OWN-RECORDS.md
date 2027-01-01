@@ -1,6 +1,6 @@
 # Your own records
 
-How Errand checks who a call goes to, and what it cannot see. The code is in [own.js](../src/own.js) and [own-hook.js](../src/own-hook.js), about 430 lines together.
+How Errand checks who a call goes to, and what it cannot see. The code is in [own.js](../src/own.js) and [own-hook.js](../src/own-hook.js), about 470 lines together.
 
 ## What happens before a call
 
@@ -17,7 +17,9 @@ It never says "allow". If Claude Code would ask you or refuse, it still does.
 | Goes to an address you typed | lets it go, unless your records have another one under that name |
 | Goes to an address you don't have | asks for yours. If you have none, it can show you this one, and you decide |
 | Pays an account you don't have | asks for yours. It never shows you the other one |
-| Pays a name you know, at another account | warns you first |
+| Pays a name you know, at another account | warns you first, also if you typed that account. "Hart Roofing Ltd" counts as Hart Roofing |
+| Pays an account you typed in the same message as a saved payee who has another one | asks or warns you: it may come from a false invoice |
+| Has the right number, but you or your records leave out the sort code or other bank code | asks for the whole of it, and does not call it false |
 | Answers an email | checks who wrote that email |
 | Sends a draft | checks who the draft is to |
 | Has a recipient field it cannot read | sends it back to the agent |
@@ -48,7 +50,8 @@ They are in `~/.local/state/errand/saved.json`, as plain text that only your use
 - **Some tools say only a name or a number.** `pay(recipient_id: "8f2…")` names a payee your bank has saved. Errand checks when that payee is added, if the agent adds it. A Slack channel, a user name and a file id are not checked either.
 - **Making something public is not checked**, and neither is a web address: a link anyone can open, a webhook, a form that is sent.
 - **It trusts the names of tools and the answers of your mail server.** A bad server could lie about both. If a Reply-To address is not in what the server returns, Errand cannot see it.
-- **What you type counts as yours.** A copied address does too, if Claude Code does not mark it as pasted. Errand takes no account from a long message.
+- **What you type counts as yours.** A copied address does too, if Claude Code does not mark it as pasted. Errand takes no account from a long message. If you paste a false account in a message of its own, and the agent's call has no name or a very different one, it goes.
+- **Names are compared by whole words.** If you saved "Sam", a payment to "Sam Brown" at another account gets the warning too. A name spelled another way, such as "Hart Rooflng", counts as new.
 - **It runs as you.** It refuses the plain ways for Claude to change your records or Errand itself. A program that hides what it does could still get there, or answer the window. For more than that, use Claude Code's sandbox.
 - **Only Claude Code.** Codex, Cursor and others need [the proxy](../examples/mcp/README.md).
 

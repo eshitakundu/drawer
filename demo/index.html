@@ -2369,22 +2369,46 @@ function same(kind, a, b) {
 }
 const MONEY_KINDS = ['iban', 'wallet', 'account'];
 const isMoney = (kind) => MONEY_KINDS.includes(kind);
+const BANK_CODE = /^(?:\d{6}|\d{8,9}|[A-Z]{4}0[A-Z\d]{6})$/; // sort code, BSB, routing number, IFSC
+/** The same account, but one of the two leaves out the bank: 'part' if `b` has less than `a`, 'more' if it has more. */
+function overlap(a, b) {
+  const parts = [a].flat().map(bare), said = String(b).replace(LABEL, ' ').split(/[\s,/:]+/).map(bare).filter(Boolean), i = said.indexOf(parts[0]);
+  if (parts.length > 1) return parts.includes(bare(b)) ? 'part' : null;
+  return i >= 0 && BANK_CODE.test(said.toSpliced(i, 1).join('')) ? 'more' : null;
+}
+// "Hart Roofing Ltd", "HART-ROOFING" and "Hart Roofing's invoice" all have "Hart Roofing" in them, as whole words.
+const spaced = (s) => ` ${s.normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().split(/[^\p{L}\p{N}\p{M}]+/u).filter(Boolean).join(' ')} `;
+const within = (a, b) => spaced(a).includes(spaced(b));
+/** The saved payee this text names, if the account in it is not theirs. Then the account may come from a false invoice, although the user typed it. */
+function notTheirs(x, text, records) {
+  const kind = x.kind === 'phone' ? 'account' : x.kind, of = isMoney(kind) ? records.filter((e) => isMoney(e.kind) && within(text, e.name)) : [];
+  return of.some((e) => e.kind === kind && (same(kind, e.value, x.value) || kind === 'account' && (overlap(e.value, x.value) || overlap(x.value, e.value)))) ? undefined : of[0]?.name;
+}
 const knows = (e, x) => e.kind === 'domain' ? x.kind === 'email' && canon('email', x.value).endsWith(e.value) : e.kind === x.kind && same(x.kind, e.value, x.value);
 
 /**
  * { state: 'known' | 'changed' | 'unknown', name, saved }. `changed`: the records have this name with something else, which is how invoice fraud looks.
- * `typed`: places the user typed in this session.
+ * `typed`: places the user typed in this session. `not` is the saved payee they named with it, who has another account.
  */
 function judge(x, names, records, typed = []) {
-  const known = records.filter((e) => knows(e, x)), called = [x.name, ...isMoney(x.kind) ? names : names.length === 1 ? names : []].filter(Boolean);
-  const under = called.flatMap((n) => records.filter((e) => fold(e.name) === fold(n) && (e.kind === x.kind || isMoney(e.kind) && isMoney(x.kind))));
+  const money = isMoney(x.kind), known = records.filter((e) => knows(e, x)), part = (t, v) => ['account', 'phone'].includes(t.kind) && bare(t.value) === bare(v);
+  const mine = typed.filter((t) => t.kind === x.kind && same(x.kind, t.value, x.value) || x.kind === 'account' && x.value.some((v) => part(t, v)));
+  const doubt = money && mine.every((t) => t.not) && mine[0];
+  const called = [x.name, ...money || names.length === 1 ? names : []].filter(Boolean);
+  if (!called.length && doubt) called.push(doubt.not);
+  const find = (is) => called.flatMap((n) => records.filter((e) => (e.kind === x.kind || isMoney(e.kind) && money) && is(n, e.name)));
+  let under = find((a, b) => fold(a) === fold(b));
+  if (money && !under.length) under = find((a, b) => within(a, b) || within(b, a));
+  // The same number with no bank to compare is a question, and no sign of fraud.
+  const half = x.kind === 'account' && under.find((e) => e.kind === 'account' && (overlap(x.value, e.value) || overlap(e.value, x.value.join(' '))));
+  if (money) typed = typed.filter((t) => !t.not);
   // For money the name has to fit too. A known address under another name is still an address the user knows.
-  if (under.length && !under.some((e) => knows(e, x)) && (isMoney(x.kind) || !known.length)) return { state: 'changed', name: under[0].name, saved: under };
+  if (under.length && !half && !under.some((e) => knows(e, x)) && (money || !known.length)) return { state: 'changed', name: under[0].name, saved: under };
   if (known.length) return { state: 'known', name: known[0].name };
   if (typed.some((t) => t.kind === x.kind && same(x.kind, t.value, x.value))) return { state: 'known', typed: true };
   // Sort code and account may stand apart in what they typed.
-  if (x.kind === 'account' && x.value.every((v) => typed.some((t) => ['account', 'phone'].includes(t.kind) && bare(t.value) === bare(v)))) return { state: 'known', typed: true };
-  return { state: 'unknown', name: called[0] };
+  if (x.kind === 'account' && x.value.every((v) => typed.some((t) => part(t, v)))) return { state: 'known', typed: true };
+  return { state: 'unknown', name: half ? half.name : called[0] };
 }
 
 const skeleton = (s) => s.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[-_.]/g, '').replace(/rn/g, 'm').replace(/vv/g, 'w').replace(/[1i|]/g, 'l').replace(/0/g, 'o').replace(/5/g, 's');
@@ -2450,12 +2474,13 @@ function questionFor(x, verdict, kind, input, records) {
     check(value) {
       const p = place(value, { money }), alike = p && (p.kind === x.kind || money && isMoney(p.kind) && x.kind === 'account');
       if (!alike) return 'slip';
-      return same(x.kind, value, x.value) ? 'match' : 'different';
+      const less = x.kind === 'account' && !same(x.kind, value, x.value) && overlap(x.value, value);
+      return less === 'part' ? 'part' : less || same(x.kind, value, x.value) ? 'match' : 'different';
     },
   };
 }
 
-return { fold, toolKind, addresses, place, places, same, isMoney, judge, warnings, typedIn, WHAT, clip, questionFor };
+return { fold, toolKind, addresses, place, places, same, isMoney, notTheirs, judge, warnings, typedIn, WHAT, clip, questionFor };
 })();
 // /demo shows the records check, /demo#full the full guard.
 const FULL = location.hash === '#full';
