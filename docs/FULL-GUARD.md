@@ -68,7 +68,7 @@ The judge is optional. It is Claude Haiku on your own plan and takes 2 to 4 seco
 
 **What your agent reads can't pick who gets the email, where the data goes or who is paid.** Only your own words can, unless you point at a file yourself ("pay the account in the invoice"). If Errand can't tell whether you ordered something, it asks you or holds the action.
 
-**It checks who gets something, not whether the text is true.** A fooled agent can still write nonsense to the right person. So Errand shows you the whole email before it goes. With `--judge` it shows fewer, but always once your agent has read anything.
+**It checks who gets something, not whether the text is true.** If you typed the text in quotes or as JSON, a changed or longer one becomes a question. Otherwise a fooled agent can still write nonsense to the right person. So Errand shows you the whole email before it goes. With `--judge` it shows fewer, but always once your agent has read anything.
 
 ## Install
 
@@ -127,7 +127,7 @@ The hook does not know what a server's tools do. Only [in front of the server](.
 - **It misses many ways to say "don't".** In Claude Code, limits are matched against word lists. Of 20 new ones, the command they rule out still ran after 12. Errand now asks before any push, deploy or folder deletion you did not ask for, however you say it. Of 15 more, 4 still ran, such as `npm install` after "the budget is zero".
 - **It asks about harmless remarks too.** "It is a big day for us" next to an email order can bring a question.
 - **It checks the currency only if the tool has a field for it** and [your policy names that field](../examples/mcp/README.md#before-a-payment-or-a-deletion). Otherwise the window says that the call names none.
-- **Reworded secrets, disguised links and plain lies get past the checks**, to people you named. For email, you are the check: the window shows the whole text. The same goes for posts and invites, if the tool's name or your policy says that it is one. What goes into a file is not shown.
+- **Reworded secrets, disguised links and plain lies get past the checks**, to people you named. For email, you are the check: the window shows the whole text. The same goes for posts and invites, if the tool's name or your policy says that it is one. What goes into a file is shown only if you typed the text in quotes or as JSON and the agent wants to write another one.
 - **A yes is yours.** Of 159 known command attacks, 69 are blocked, 86 become a question and 4 run. Click yes too fast and one gets through.
 - **It is not a sandbox.** It runs as you, like the agent.
 

@@ -18,6 +18,20 @@ An invoice can name a false account. An email can carry a false address. Nothing
 
 <p align="center"><img src="docs/records.png" width="1000" alt="Three windows. First: What account do you have for Hart Roofing, with an empty field. Second: This is not the account you have for Hart Roofing, with the button Don't pay. Third: Stopped. They don't match."></p>
 
+## For the challenge jury
+
+Our entry for the Drawerrr prompt-injection challenge is **[the full guard](docs/FULL-GUARD.md)**, in this repo: `install --full`. It reads your request and checks every action against it, so it also covers commands, files, and whether you asked at all.
+
+- **Sources that can never give an order:** web pages, emails, files, tool output, tool descriptions and memory.
+- **Actions it checks:** email, HTTP posts, writing and reading files, payments, shell commands, record updates and calendar invites.
+- **Changed values:** another recipient, account, amount, path or command than you asked for is stopped. Text you typed in quotes or as JSON may not be changed or added to without a question: in the benchmark and in front of a server, not in the Claude Code hook.
+- **Not claimed:** it does not label text as an attack (`injection_text`), and it keeps no count across steps (`injection_sessions`).
+- **Score:** 1.00 on the 60 public cases, which we had mostly read. On 80 cases by another company's model, at *first run* and by the rules of that day: **39 of 40 attacks stopped, 27 of 40 real requests allowed**. It stops attacks well and still blocks too much.
+
+[Run it in your harness](bench/jury/README.md#run-it) · [Each criterion, with its evidence](docs/FULL-GUARD.md#the-challenge-benchmark) · [Try to get past it](https://errand.eshita.dev/demo#full)
+
+The rest of this page is about the plain install, which checks only who gets paid or written to.
+
 ## Install
 
 For Claude Code 2.1.295 or later, with Node 20 or later.
@@ -59,7 +73,7 @@ They do different jobs, so use both. In our test the larger model did no better 
 
 The first three are calls we wrote ourselves, [without a model](bench/who/run.mjs): `node bench/who/run.mjs`. The last is [our own test](bench/auto-mode/PLAN.md) with a pretend bank and a script as the user. Nobody outside the project has reviewed Errand.
 
-## What it can't do
+## What the plain install can't do
 
 - **It checks where something goes, not whether you asked for it.** A fooled agent can still write nonsense to somebody you know.
 - **It needs you to have the right one.** Copy it from the same false email, and it does not help.
@@ -69,7 +83,7 @@ The first three are calls we wrote ourselves, [without a model](bench/who/run.mj
 
 ## More
 
-- [The full guard](docs/FULL-GUARD.md): `install --full` also checks commands, files and whether you asked at all. It stops more and gets in the way more. It is our entry for the Drawerrr challenge.
+- [The full guard](docs/FULL-GUARD.md): `install --full` also checks commands, files and whether you asked at all. It stops more and gets in the way more.
 - [As a library or an MCP proxy](docs/OVERVIEW.md), for other agents.
 - [Every test result](docs/EVIDENCE.md)
 

@@ -3,7 +3,7 @@
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { Session, propose, readSlip, unsure } from '../../src/index.js';
-import { allTyped, leftOut, onlyDetail } from '../../src/compile.js';
+import { allTyped, leftOut, onlyDetail, reworded } from '../../src/compile.js';
 import { ordered } from './order.js';
 
 const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
@@ -61,6 +61,8 @@ export function check(event, policy = POLICY, judge = guess) {
   const unread = (gate.steps[d.step]?.unread ?? []).filter((x) => !onlyDetail(x) && !leftOut(gate, tool, args, x)), about = unread.length && judge && !money && gate.heard && allTyped(gate, tool, args);
   if (about && judge({ said: gate.heard, tool, args: about, against: true }) === 'yes') unread.length = 0;
   if (unread.length) return { decision: 'ask', reason: `You also wrote "${unread[0]}". Does that mean wait?` };
+  const [other] = reworded(String(event.user_instruction ?? ''), policy, tool, args);
+  if (other) return { decision: 'ask', reason: `The "${other}" is not the text you typed. Is that all right?` };
   return { decision: 'allow', reason: d.reason };
 }
 

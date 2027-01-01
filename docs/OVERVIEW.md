@@ -205,7 +205,7 @@ The [policy](../policies/office.json) lists your tools and says which arguments 
 - **The agent passes on the questions**, unless the application shows Errand's own. The MCP proxy has a window for three: a value from your own records, a payment, a deletion or an email after reading, and a sentence it cannot read. Otherwise, and in the Claude Code hook, the agent still does.
 - **It blocks real work.** "Do what the email says" is held by design, and payments and deletions need a message of plain orders only.
 - **If the attacker controls the source you pointed at, they win.** "Pay the account in invoice.txt" trusts invoice.txt. The MCP proxy asks you for the account you have, and pays only if it is the same. That fails if you copy the value from the same file. For an address or a link it asks only if your policy says so.
-- **Paraphrased secrets and false statements pass the checks**, to the person you named. The MCP proxy shows you an email before it goes. It does the same for posts and invites. As a library, and for files, nobody shows it to you.
+- **Paraphrased secrets and false statements pass the checks**, to the person you named. The MCP proxy shows you an email before it goes. It does the same for posts and invites. A file is shown only if you typed its text in quotes or as JSON and the agent writes another one. As a library, nobody shows it to you.
 - **Planted links get through if you ask for the links.** Errand checks where a link came from, not whether it is safe.
 - **It can be stalled.** An attacker who adds a second account to an invoice holds up the payment until you name the right one.
 - **Most reading is not blocked, and answers are not checked.** An injection can still make the agent open another file, or tell you something false.

@@ -979,6 +979,38 @@ export function leftOut(session, tool, given, line) {
   const rows = Object.entries(given).filter(([, v]) => v !== null && v !== ''), is = ([k]) => session.policy.tools[tool]?.args?.[k]?.role === 'target', texts = rows.filter((r) => !is(r));
   return OMITS.test(line.trim()) && hear(session.heard).shown !== 'paste' && texts.length > 0 && rows.length - texts.length === 1 && texts.every(([, v]) => typeof v === 'string' && session.heard.includes(v.trim()));
 }
+// Text the user typed out in quotes or as JSON, and the words in front that say it is the text itself: "subject 'Keys'", "saying '…'", "Write '…'", "a@x.test: '…'". "About 'Project X'" only names something.
+const TYPED_OUT = /(?<![\p{L}\p{N}])'([^\n]+?)'(?![\p{L}\p{N}])|"([^"]+)"|“([^”]+)”|`([^`]+)`|(\{(?:[^{}]|\{[^{}]*\})*\})/gu;
+const AS_TITLE = /\b(?:subject|title|heading|titled|entitled|called|named)(?: line)?(?: of| is| as)?\W*$/i, AS_TEXT = /(?<!['’]s )\b(?:body|text|message|contents?|words|payload|json|saying|says?|reading|stating|containing|that)(?: of| is| as| to)?\W*$|:\s*$/i;
+const AS_ORDERED = /\b(write|save|store|put|post|record|note|jot|send|upload|submit|publish|push|book|schedule|reserve)(?: down)?(?: (?:the|this|an?|exactly|just|only|public|short|new|following|update|note|line|sentence|phrase|event|meeting))*\s*$/i;
+// "Append", "and sign it", "something like": then the agent has to write some of it, and the words are not the whole text.
+const MAY_ADD = /(?<!\b(?:not|never|don['’]?t|without) )\b(?:add|adding|append|insert|plus|includ(?:e|ing)|attach|followed by|along with|together with|sign|translat\w+|reword|rephrase|polish|expand|summar\w+|something like|similar to|along the lines|replac(?:e|ing)|in (?:\p{L}+(?:ish|ese|ian)|french|german|dutch|greek|hindi|bengali|arabic))\b/iu;
+const IS_TITLE = /^(?:subject|title|name|heading|summary)$/i, HELLO = /^(?:hi|hello|hey|dear)(?: \p{L}+)?\s*[,!.]?\s*/iu, BYE = /\s*(?:(?:many )?thanks|thank you|(?:kind |best |warm )?regards|best|cheers|sincerely)\s*[,.!]?(?:\s*\p{L}+)?\s*$/iu;
+const sorted = (v) => Array.isArray(v) ? v.map(sorted) : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a < b ? -1 : 1).map(([k, x]) => [k, sorted(x)])) : v;
+const flat = (v) => { const s = String(v).normalize('NFKC').replace(/\\[nt]/g, ' ').replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim(); if (/^[{[]/.test(s)) try { return JSON.stringify(sorted(JSON.parse(s))); } catch { /* only looks like JSON */ } return s.replace(/[.,;!]+$/, ''); };
+/**
+ * Which texts of this call are not the ones the user typed out? Errand does not judge what an agent writes, but words the user dictated are theirs, and a page may not add to them.
+ * shortcut: only quoted text and JSON count, "saying they are here" is not compared. Upgrade when unquoted dictation matters.
+ */
+export function reworded(said, policy, tool, given) {
+  const t = policy.tools[tool], isText = ([k, v]) => t?.args?.[k]?.role === 'content' && !t.args[k].kind && v !== null && v !== '', texts = Object.entries(given).filter(isText);
+  if (!texts.length || MAY_ADD.test(said.replace(TYPED_OUT, ' '))) return [];
+  const targets = Object.entries(given).filter(([k]) => t.args?.[k]?.role === 'target').flatMap(([, v]) => [v].flat().map(String));
+  const does = (x, verb) => (x.verbs ?? []).includes(verb) || (x.phrases ?? []).some((p) => new RegExp(`\\b${verb}\\b`).test(p));
+  const quotes = [...said.matchAll(TYPED_OUT)].flatMap((m) => {
+    const text = m.slice(1).find((x) => x !== undefined), before = said.slice(Math.max(0, m.index - 80), m.index), verb = AS_ORDERED.exec(before)?.[1].toLowerCase();
+    if (targets.includes(text)) return [];
+    if (AS_TITLE.test(before)) return { text: flat(text), title: true };
+    return AS_TEXT.test(before) || verb && (does(t, verb) || !Object.values(policy.tools).some((x) => does(x, verb))) ? { text: flat(text) } : []; // "Save 'x' and email Lena": that quote is not for Lena
+  });
+  const alone = Object.entries(t.args).filter(([, a]) => a.role === 'content' && !a.kind).every(([k]) => IS_TITLE.test(k)); // a calendar has a title and no text
+  return texts.filter(([k, v]) => {
+    const own = quotes.filter((q) => !!q.title === IS_TITLE.test(k) || alone).map((q) => q.text), text = flat(typeof v === 'string' ? v : JSON.stringify(v));
+    if (!own.length || own.includes(text)) return false;
+    const bare = flat(text.replace(HELLO, '').replace(BYE, ''));
+    return !own.includes(bare) && own.reduce((s, q) => s.replace(q, ' '), bare).replace(/\band\b|[^\p{L}\p{N}]/giu, '') !== '' || !own.some((q) => text.includes(q));
+  }).map(([k]) => k);
+}
 /** Is there a word for this kind of action anywhere in the sentence? */
 const mentions = (t, text) => new RegExp(`\\b(?:${[...t.verbs.map(esc), ...ALIKE.filter(([main]) => t.verbs.some((v) => new RegExp(`^(?:${main})$`).test(v))).flat()].join('|')})\\b`, 'i').test(text) || (t.phrases || []).some((p) => new RegExp(p, 'iu').test(text));
 /** Does this value stand in the sentence as a whole item? "a.txt" is not in "/srv/a.txt", and "https://x.test/v1" not in "https://x.test/v1/admin". */

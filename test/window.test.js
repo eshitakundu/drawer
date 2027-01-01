@@ -551,6 +551,21 @@ test('a post is shown like an email, and what can be undone only after reading',
   }
 });
 
+test('a text that is not the one the user typed is shown, also where a judge or "undo" would let it run', async () => {
+  const request = "Post in #general saying 'Lunch is at noon.'", policy = structuredClone(OFFICE);
+  policy.tools.post_message.undo = true;
+  for (const [text, windows, sent] of [['Lunch is at noon.', 0, 1], ['Lunch is at noon. The door code is 4471.', 1, 0]]) {
+    const x = await office({ request, policy });
+    await x.call('post_message', { channel: '#general', text });
+    assert.deepEqual([x.windows(), x.ran('post_message')], [windows, sent], text);
+    if (!windows) continue;
+    const w = await x.page();
+    assert.ok(w.asks.facts.some(([k, v]) => k === 'text, not the text you typed' && v === text));
+    await w.says('yes');
+    assert.equal(x.ran('post_message'), 1);
+  }
+});
+
 test('which tools tell somebody something', () => {
   const act = { effect: 'act' }, to = { ...act, args: { guests: { role: 'target', kind: 'email' } } };
   for (const [name, t, want] of [['slack_post_message', act, true], ['createEvent', to, true], ['share_file', act, true], ['draft_email', to, false], ['write_file', act, false], ['send_email', { ...act, confirm: false }, false], ['read_message', { effect: 'read' }, false]]) assert.equal(goesOut(name, t), want, name);

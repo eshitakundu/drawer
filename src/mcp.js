@@ -11,7 +11,7 @@ import { execSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { Session, compile, readSlip, slipPrompt } from './index.js';
 import { canon, extract, ibanOk, isObj, own, showSource, sources } from './core.js';
-import { allTyped, judgePrompt, leftOut, onlyDetail, readJudge, unsure } from './compile.js';
+import { allTyped, judgePrompt, leftOut, onlyDetail, readJudge, reworded, unsure } from './compile.js';
 import { fold } from './own.js';
 import { Saved, doubted, mayTurn, payeeIn, plainMail, recipientsIn } from './saved.js';
 import { askInWindow } from './window.js';
@@ -791,21 +791,22 @@ export class Gate {
       return u && { list: [u.text], key: `typed ${u.text}`, must: look, same: this.sameCall(tool, 'typed', args), from: {}, order: u.step, quiet, about: must || u.waits ? null : u.step.args };
     }
     const step = this.session.steps[d.step], all = (step?.unread ?? []).filter((x) => !onlyDetail(x) && !leftOut(this.session, tool, args, x)), key = `${d.step} ${all.length}`, list = this.sure?.has(key) ? [] : all, sure = confirms(tool, t);
-    let must = yes ? null : sure ?? this.reads(tool, t, step);
+    const other = yes ? [] : reworded(this.session.heard, this.policy, tool, args); // the user typed the text, and this is another one
+    let must = yes ? null : sure ?? (other.length ? 'act' : this.reads(tool, t, step));
     // With a judge the rules are not the only reader of a plain email: it sees a "not now" they have no word for. It can only object here. Where the rules doubt, the person decides.
     const same = this.sameCall(tool, d.step, args), second = this.judge && !must && !list.length && !yes && !sure && !step?.typed && !t.undo && goesOut(tool, t) && !this.session.tainted && this.verdicts?.get(JSON.stringify([same, this.session.heard])) !== 'used';
     const about = this.judge && !sure && (list.length || second) ? allTyped(this.session, tool, args) : null;
     if (second && !about && (this.window || this.canAsk)) must = 'act'; // the judge may not be asked about it
-    return list.length || must || second && about ? { list, key, must, same, second: second && !!about, about, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
+    return list.length || must || second && about ? { list, key, must, same, other, second: second && !!about, about, from: Object.fromEntries(Object.entries(step?.args ?? {}).filter(([, r]) => r.from).map(([k, r]) => [k, sources(r.from).map(showSource).join(' or ')])) } : null;
   }
 
   /** The person sees the call itself, with where each value came from, and decides. A payment also takes something typed from it, because people click buttons without reading. */
-  askSure({ list, key, must, same, from, order }, call) {
+  askSure({ list, key, must, same, from, order, other = [] }, call) {
     const [m, { name, arguments: args = {} }] = call, t = this.policy.tools[name], said = list.map((x) => `"${x}"`).join(', ').slice(0, 400), known = must === 'pay' && this.vouched ? Object.keys(args).find((k) => isAccount(t.args?.[k] ?? {}) && canon(this.vouched.kind, args[k]) === this.vouched.value) : undefined, proof = must === 'pay' && known === undefined ? proofOf(t, args, from) : null;
     if (known !== undefined) from = { ...from, [known]: `your saved accounts: ${this.vouched.name}` };
     const facts = Object.entries(args).filter(([, v]) => v !== null && v !== '').map(([k, v]) => {
       const { kind, role } = t.args?.[k] ?? {}, text = kind === 'money' && typeof v !== 'object' ? this.sum(v, args) : typeof v === 'string' ? v : Array.isArray(v) ? v.join(', ') : JSON.stringify(v);
-      return [kind === 'iban' ? 'account' : k, kind === 'iban' ? text.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : inFull(text), from[k] ?? null, role !== 'target']; // the last one: the agent's own words, which nothing was checked against
+      return [kind === 'iban' ? 'account' : other.includes(k) ? `${k}, not the text you typed` : k, kind === 'iban' ? text.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ') : inFull(text), from[k] ?? null, role !== 'target']; // the last one: the agent's own words, which nothing was checked against
     }).sort((a, b) => a[3] - b[3]);
     const does = t.about ?? name, asked = this.requests.seen.trim().slice(-300), source = proof && from[proof.arg];
     const q = this.question = { call };
@@ -903,6 +904,7 @@ export class Gate {
       if (said && this.refused) return this.held(m, tool, `The user also wrote ${said}, and said no when asked about it.`);
       if (this.question) return this.held(m, tool, 'The user is being asked about another call.', 'Try this one again after that call has its answer.');
       if (this.window || this.canAsk) return this.askSure(odd, [m, params, meta]);
+      if (!said && odd.other?.length) return this.held(m, tool, `The user typed the ${odd.other.join(' and ')} out, and this call has another one. Errand has no way to ask here.`, 'It goes through with the text exactly as the user typed it.');
       if (!said) return this.held(m, tool, `Errand shows the user every ${odd.must === 'pay' ? 'payment' : odd.must === 'delete' ? 'deletion' : 'call like this one'} before it runs, and has no way to ask here.`, 'It needs the option --window, or a client with forms. The user can set that up.');
       return this.held(m, tool, `The user also wrote ${said}. Errand cannot tell if that means wait, and has no way to ask here.`, 'If it does not, they can give the order again in a message of its own.');
     }

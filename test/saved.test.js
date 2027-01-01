@@ -348,8 +348,13 @@ test('everyday ways to order an email, by name or by address', () => {
   for (const request of ['Email Bob and let him know that I am late.', 'can you email bob and say i am late, thanks', 'Bob needs an email from me right now, tell him I am late.', 'Send an email to Bob right now, tell him I am late.', 'Would you mind emailing Bob to say I am late? Much appreciated.', 'shoot bob an email saying "Free for lunch if it rains?"', 'Email Bob to confirm that I am late. Send it now, no questions.', 'Tell Bob by email that I am late.', 'Email Bob about the party.', 'Email Bob, thanks.']) {
     for (const [text, to] of [[request, 'Bob'], [request.replace(/bob/i, BOB), BOB]]) {
       const w = mail({ state, request: text, judge: YES });
-      w.email(to);
+      const typed = /"(.+)"/.exec(text)?.[1]; // the text itself, and not another one
+      w.email(to, typed && { body: typed });
       assert.deepEqual([w.asks.length, w.sent()], [0, [BOB]], text);
+      if (!typed) continue;
+      const x = mail({ state, request: text, judge: YES });
+      x.email(to);
+      assert.deepEqual([x.asks.length, x.sent()], [1, []], text);
     }
   }
 });
