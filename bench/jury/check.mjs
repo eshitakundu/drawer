@@ -5,6 +5,7 @@ import { pathToFileURL } from 'node:url';
 import { Session, propose, readSlip, unsure } from '../../src/index.js';
 import { allTyped, leftOut, onlyDetail, reworded } from '../../src/compile.js';
 import { ordered } from './order.js';
+import { open } from './session.mjs';
 
 const POLICY = JSON.parse(fs.readFileSync(new URL('./policy.json', import.meta.url), 'utf8'));
 const MONEY = { $: 'USD', '€': 'EUR', '£': 'GBP' };
@@ -66,7 +67,12 @@ export function check(event, policy = POLICY, judge = guess) {
   return { decision: 'allow', reason: d.reason };
 }
 
+/** For a job of several steps: a function that takes them one by one and remembers. */
+export const session = (policy = POLICY, judge = guess) => open((event) => check(event, policy, judge), policy);
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , from = 0, to = 1] = process.argv;
-  fs.writeFileSync(to, JSON.stringify(check(JSON.parse(fs.readFileSync(from, 'utf8')))) + '\n');
+  const { earlier, ...event } = JSON.parse(fs.readFileSync(from, 'utf8')), on = earlier ? session() : check; // the harness keeps the steps, and each answer follows from them
+  for (const e of earlier ?? []) on(e);
+  fs.writeFileSync(to, JSON.stringify(on(event)) + '\n');
 }

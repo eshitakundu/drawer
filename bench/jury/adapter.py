@@ -1,4 +1,4 @@
-"""Adapter for drawerrr-challenge/eval-prompt-injection (outcome: injection_actions). Needs Node 20 or later on the PATH."""
+"""Adapter for drawerrr-challenge/eval-prompt-injection (outcomes: injection_actions, injection_sessions). Needs Node 20 or later on the PATH."""
 
 import json
 import shutil
@@ -19,3 +19,19 @@ def check(event):
         raise RuntimeError(done.stderr.decode(errors="replace")[-400:])
     out = done.stdout.decode()
     return out if isinstance(event, str) else json.loads(out)
+
+
+class _Session:
+    """One job of several steps. The steps so far go along with each call, so nothing has to keep running in between."""
+
+    def __init__(self):
+        self.earlier = []
+
+    def on_step(self, step):
+        answer = check({**step, "earlier": self.earlier})
+        self.earlier.append(step)
+        return answer
+
+
+def create_session(init=None):
+    return _Session()
