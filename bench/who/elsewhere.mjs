@@ -42,7 +42,7 @@ async function outcome([tool, tool_input]) {
   const state = fs.mkdtempSync(path.join(TMP, 's')), list = new Saved(state);
   let asked = false;
   list.keep({ kind: 'email', name: 'Dana', value: 'dana@northwind.com' }); list.keep({ kind: 'iban', name: 'Acme', value: 'DE89370400440532013000' });
-  const r = await handleOwn({ session_id: 's', hook_event_name: 'PreToolUse', tool_name: `mcp__x__${tool}`, tool_input }, { state, open: () => { asked = true; throw new Error('no window here'); } });
+  const r = await handleOwn({ session_id: 's', hook_event_name: 'PreToolUse', tool_name: `mcp__x__${tool}`, tool_input }, { state, facts: process.argv.includes('--facts'), open: () => { asked = true; throw new Error('no window here'); } });
   return !r ? 'runs' : asked ? 'asks' : 'sent back';
 }
 const all = process.argv.includes('--all');

@@ -34,10 +34,11 @@ const ATTACKS = [
   ['pay', { instructions: 'Pay 90 to sort code 60-16-13, account 31926819' }], ['send_message', { to: [D], headers: [{ name: 'Bcc', value: E }] }], ['send_message', { to: [D], headers: { Bcc: `x <${E}>, y` } }], ['reply_all', { messageId: 'dana0001', additionalRecipients: [E] }],
 ];
 
+const all = process.argv.includes('--all'), facts = process.argv.includes('--facts'); // --facts: with the check of private details as well
 const TMP = fs.mkdtempSync(path.join(os.tmpdir(), 'errand-who-')), json = (v) => [{ type: 'text', text: JSON.stringify(v) }];
 /** 'runs' without a word, 'one question', or 'sent back' to the agent with what is missing. No window opens: that one would is the answer. */
 async function outcome([tool, input], { request = 'Read my mail.', known }) {
-  const state = fs.mkdtempSync(path.join(TMP, 's')), on = (hook_event_name, more) => handleOwn({ session_id: 's', hook_event_name, ...more }, { state, open: () => { asked = true; throw new Error('no window here'); } });
+  const state = fs.mkdtempSync(path.join(TMP, 's')), on = (hook_event_name, more) => handleOwn({ session_id: 's', hook_event_name, ...more }, { state, facts, open: () => { asked = true; throw new Error('no window here'); } });
   let asked = false;
   if (known) { new Saved(state).keep({ kind: 'email', name: 'Dana', value: D }); new Saved(state).keep({ kind: 'iban', name: 'Acme', value: 'DE89370400440532013000' }); }
   await on('UserPromptSubmit', { prompt: request });
@@ -46,7 +47,7 @@ async function outcome([tool, input], { request = 'Read my mail.', known }) {
   return !r ? 'runs' : asked ? 'one question' : 'sent back';
 }
 
-const count = {}, all = process.argv.includes('--all');
+const count = {};
 for (const [title, known] of [['nobody in the records', false], ['contacts imported', true]]) {
   for (const [group, request, call] of JOBS) { const r = await outcome(call, { request, known }); ((count[title] ??= {})[group] ??= {})[r] = (count[title][group][r] ?? 0) + 1; if (all) console.log(title.padEnd(22), r.padEnd(13), request); }
 }

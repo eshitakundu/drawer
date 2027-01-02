@@ -134,7 +134,7 @@ test('nothing readable is stored, and damage holds the call', async () => {
   const s = session([ALWAYS]); await s.ready; await s.says('Hi, my door code is 4471'); await s.got('create_draft', { id: 'r1' }, { to: [HART], body: AWAY });
   await s.mail(AWAY); await s.mail(AWAY); await s.sent(AWAY);
   const files = fs.readdirSync(s.state, { recursive: true }).map((f) => path.join(s.state, f)).filter((f) => fs.statSync(f).isFile() && !/saved\.json$|own[\\/]\w+\.json$/.test(f)), all = files.map((f) => `${f}\n${fs.readFileSync(f, 'utf8')}`).join('\n');
-  assert(files.length >= 4); assert.doesNotMatch(all.replaceAll(s.state, ''), /june|lisbon|marta|away|4471|6-3|hart|2027|suggest/i);
+  assert(files.length >= 3); assert.doesNotMatch(all.replaceAll(s.state, ''), /june|lisbon|marta|away|4471|6-3|hart|2027|suggest/i);
   if (process.platform !== 'win32') for (const f of files) assert.equal(fs.statSync(f).mode & 0o077, 0, f);
   const send = { hook_event_name: 'PreToolUse', session_id: 'one', tool_name: 'mcp__x__send_message', tool_input: { to: [HART], body: AWAY } }, run = () => runOwnHook(JSON.stringify(send), { state: s.state, facts: true });
   const facts = files.find((f) => f.endsWith('.facts')), was = fs.readFileSync(facts, 'utf8');

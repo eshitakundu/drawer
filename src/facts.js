@@ -189,15 +189,15 @@ export function outgoing(text, { today } = {}) {
   if (!all) return null;
   const found = [], words = [], have = new Set();
   for (const v of new Set(all)) {
-    const { t, from, out } = details(v, { today }), cut = (x) => v.slice(from(x.i), from(x.end));
-    for (const d of [...out.filter((x) => x.look.length), ...pairs(t).map((p) => ({ kind: 'title', i: p.i, shown: cut(p), look: [[[p.key]]], emit: [p.key], names: p.words }))]) {
+    const { t, from, out } = details(v, { today }), cut = (x) => v.slice(from(x.i), from(x.end)), span = (x) => ({ i: x.i, end: x.end, v, to: (y) => cut({ i: x.i, end: y.end }) });
+    for (const d of [...out.filter((x) => x.look.length), ...pairs(t).map((p) => ({ kind: 'title', shown: cut(p), look: [[[p.key]]], emit: [p.key], names: p.words, ...span(p) }))]) {
       const id = JSON.stringify(d.look);
       if (have.has(id)) continue;
       have.add(id); found.push(d);
     }
-    words.push(...triples(t).map((x) => ({ ...x, shown: cut(x) })), null); // null: the next reading starts
+    words.push(...triples(t).map((x) => ({ key: x.key, stock: x.stock, long: x.long, last: x.last, ...span(x) })), null); // null: the next reading starts
   }
-  return { details: found.map(({ i, ...d }) => d), words: words.map((x) => x && { key: x.key, stock: x.stock, long: x.long, last: x.last, shown: x.shown }) };
+  return { details: found, words };
 }
 /** What somebody knows who has read this text. */
 export function indexed(text, { whole = true } = {}) {
@@ -295,7 +295,11 @@ export function fresh(say, sources, people) {
     const has = (s, k) => (d.kind === 'title' ? s.n : s.x).has(k), hits = d.look.map((g) => g.map((r) => r.filter((k) => sources.some((s) => has(s, k))))), from = sources.find((s) => hits.flat(2).some((k) => has(s, k)));
     if (!from) continue;
     const who = people.flatMap((p, i) => hits.some((g) => g.some((r) => r.length) && !g.some((r) => r.length && r.every((k) => told(p, k)))) ? [i] : []);
-    if (who.length) out.push({ kind: d.kind, shown: d.shown, source: from.s, who, keys: [...new Set([...d.look.flat(2), ...d.emit])] });
+    if (!who.length) continue;
+    const keys = [...new Set([...d.look.flat(2), ...d.emit])], a = out.at(-1);
+    // "Brannock's Hospital" and "Hospital Ward" are one title, "Brannock's Hospital Ward".
+    if (d.kind === 'title' && d.to && a?.to && a.v === d.v && d.i < a.end && a.source === from.s && String(a.who) === String(who)) Object.assign(a, { shown: a.to(d), end: d.end, keys: [...a.keys, ...keys] });
+    else out.push({ kind: d.kind, shown: d.shown, source: from.s, who, keys, ...(d.to && { i: d.i, end: d.end, v: d.v, to: d.to }) });
   }
   // A passage: six words in a row from one source, with three that say something.
   const runs = [];
@@ -308,6 +312,6 @@ export function fresh(say, sources, people) {
   runs.sort((a, b) => a.a - b.a);
   const merged = [];
   for (const r of runs) { const m = merged.at(-1); if (m && r.a <= m.b) { m.b = Math.max(m.b, r.b); m.who.add(r.i); } else merged.push({ a: r.a, b: r.b, source: r.s, who: new Set([r.i]) }); }
-  for (const m of merged) { const l = say.words.slice(m.a, m.b + 1); out.push({ kind: 'text', shown: l[0].shown === undefined ? null : `${l.filter((_, n) => n % 3 === 0).map((x) => x.shown).join(' ')}${l.length % 3 === 1 ? '' : ` ${l.at(-1).shown.split(/\s+/).slice(-((l.length - 1) % 3)).join(' ')}`}`, source: m.source, who: [...m.who].sort(), keys: l.map((x) => x.key) }); }
-  return out;
+  for (const m of merged) { const l = say.words.slice(m.a, m.b + 1); out.push({ kind: 'text', shown: l[0].to ? l[0].to(l.at(-1)) : null, source: m.source, who: [...m.who].sort(), keys: l.map((x) => x.key) }); }
+  return out.map(({ kind, shown, source, who, keys }) => ({ kind, shown, source, who, keys }));
 }
