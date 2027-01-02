@@ -181,14 +181,14 @@ export async function checkFacts(event, state, { to, draft, me, tool, behind, wi
   all.twin = new Map(all.details.flatMap((d) => d.twin));
   const want = new Set([...all.details.flatMap((d) => [...d.look.flat(2), ...d.emit]), ...all.words.filter(Boolean).map((t) => t.key), ...all.twin.values()]), pick = (e, ...f) => join(...f.map((n) => hits(e[n], want)));
   const open = new Set([...to.filter((x) => x.kind === 'email' && !/bcc/i.test(x.field ?? '')).map((x) => x.value.toLowerCase()), ...me].map((v) => told.hash(`e:${v}`))); // everybody on the message sees these
-  const look = () => {
-    const lines = told.lines(), own = draft && told.hash(draft), sources = lines.filter((e) => FROM[e.s] && !(own && e.d?.includes(own))).map((e) => ({ s: e.s, x: pick(e, 'x'), w: pick(e, 'w'), n: pick(e, 'n') })).filter((e) => e.x.size || e.w.size || e.n.size);
+  const look = (lines = told.lines()) => {
+    const own = draft && told.hash(draft), sources = lines.filter((e) => FROM[e.s] && !(own && e.d?.includes(own))).map((e) => ({ s: e.s, x: pick(e, 'x'), w: pick(e, 'w'), n: pick(e, 'n') })).filter((e) => e.x.size || e.w.size || e.n.size);
     sources.sort((a, b) => Object.keys(FROM).indexOf(a.s) - Object.keys(FROM).indexOf(b.s));
     if (!sources.length) return { lines, found: [] };
     const knows = list.map((p) => { const own = [...lines.filter((e) => e.s === 'user' || e.p?.includes(p.h) && (FROM[e.s] || e.s === 'allowed')), ...told.knows(p.key)]; return { x: join(open, ...own.map((e) => pick(e, 'x'))), w: join(...own.map((e) => pick(e, 'w'))), k: join(...own.map((e) => pick(e, 'k'))) }; });
     return { lines, found: fresh(all, sources, knows) };
   };
-  const { lines, found } = look();
+  const { lines, found } = look(first);
   if (!found.length || await behind()) return null; // a server behind Errand's proxy is left to it
   const who = (i) => `${list[i].name ? `${clip(list[i].name, 60)} (${clip(list[i].x.value, 100)})` : clip(list[i].x.value, 100)}`, before = (l, s, f = found) => f.some((d) => d.who.some((i) => l.some((e) => e.s === s && e.p.includes(list[i].h) && hits(e.x, new Set(d.keys)).size)));
   const said = (f) => `${f.slice(0, 8).map((d) => `${d.shown ? `"${clip(d.shown, 120)}"` : 'something in the draft'} (${KIND[d.kind]} from ${FROM[d.source]}${list.length > 1 ? `, new for ${d.who.map(who).join(' and ')}` : ''})`).join('; ')}${f.length > 8 ? `; and ${f.length - 8} more` : ''}`, one = [...new Set(found.flatMap((d) => d.who))].map(who).join(' and ');

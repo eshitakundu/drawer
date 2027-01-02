@@ -45,12 +45,15 @@ eyl eylul sep sept september septembre septembrie septiembre set setembro settem
 eki ekim oct october octobre octombrie octubre okt oktober ott ottobre out outubro paz pazdziernik pazdziernika rij rijen rijna жовт жовтень жовтня окт октябрь октября अक्टूबर अक्तूबर
 kas kasım lis listopad listopada listopadu noiembrie nov november novembre novembro noviembre лист листопад листопада ноя нояб ноябрь ноября नवंबर नवम्बर
 ara aralık dec december decembre decembrie des desember dez dezember dezembro dic dicembre diciembre gru grudnia grudzien pro prosince prosinec груд грудень грудня дек декабрь декабря दिसंबर दिसम्बर`;
-const MONTH = new Map(MONTHS.split('\n').flatMap((l, i) => l.split(' ').map((w) => [plain(w).t, i + 1])));
-const any = (l) => [...l].sort((a, b) => b.length - a.length).join('|');
-const M = `(${any(MONTH.keys())})\\.?`, D = '(?:0?[1-9]|[12]\\d|3[01])', ORD = '(?:st|nd|rd|th|ers?|ter|[oae])?\\.?';
+const NAMES = MONTHS.split('\n').flatMap((l, i) => l.split(' ').map((w) => [w, i + 1])), LATIN = new Map(NAMES);
+let others;
+/** The number of a month by its name, or undefined. Other alphabets are only read when a text has one. */
+const month = (w) => LATIN.get(w) ?? (/[^\x00-\x7f]/.test(w) ? (others ??= new Map(NAMES.filter(([n]) => /[^\x00-\x7f]/.test(n)).map(([n, i]) => [plain(n).t, i]))).get(w) : undefined);
+const M = '(\\p{L}{2,12})\\.?', D = '(?:0?[1-9]|[12]\\d|3[01])', ORD = '(?:st|nd|rd|th|ers?|ter|[oae])?\\.?';
 const SEP = '(?:\\s*[-,/&+~]\\s*|\\s*(?:,\\s*)?(?:to|and|or|until|till|through|thru|bis|und|oder|au|et|ou|al?|y|o|e|ate|ao?|tot|en|t/m|до|и|से|do|og|och|til)\\s+(?:the\\s+|den\\s+|le\\s+|el\\s+|il\\s+|zum\\s+)?)';
 const DAYS = `((?:${D}${ORD}${SEP}){0,6}${D})${ORD}`, B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])', YEAR = "(?:\\s*,?[\\s-]*(?:de\\s+|del\\s+)?(?:\\d{4}|'\\d\\d)(?!\\d))?";
-const re = (s) => new RegExp(s, 'gu');
+/** A pattern that is only built when a text needs it: most of them want a digit. */
+const re = (s) => { let r; return { [Symbol.matchAll]: (t) => (r ??= new RegExp(s, 'gu'))[Symbol.matchAll](t) }; };
 const DAY_MONTH = re(`${B}${DAYS}[\\s-]*(?:of\\s+|de\\s+|di\\s+|del\\s+|d'\\s*)?${M}${E}${YEAR}`);
 // "pro 10", "set 5" and "out 3" are words too, so a short name in front of a day has to be an English one.
 const ENGLISH = new Set('jan feb mar apr may jun jul aug sep sept oct nov dec'.split(' ')), MONTH_DAY = re(`${B}${M}\\s+(?:the\\s+)?${DAYS}${E}(?!\\s*(?:[:.]\\d|uhr|%|[ap]\\.?m${E}))${YEAR}`);
@@ -65,6 +68,7 @@ const CLOCK = re(`(?<![\\d:.,/])(?:([01]?\\d|2[0-4])(?::|h\\s?|\\.(?=\\d\\d\\s*(
 const two = (m, d) => m >= 1 && m <= 12 && d >= 1 && d <= 31 ? `${+m}-${+d}` : null;
 /** [{ i, end, days: [[reading, ...], ...] }]. A day has two readings if nobody can tell day and month apart. */
 function dates(t) {
+  if (!/\d/.test(t)) return [];
   const out = [], add = (m, days) => { days = days.map((r) => [...new Set(r.filter(Boolean))]).filter((r) => r.length); if (days.length && !out.some((x) => x.i < m.index + m[0].length && m.index < x.end)) out.push({ i: m.index, end: m.index + m[0].trimEnd().length, days }); };
   const list = (s, mon) => s.match(/\d+/g).map((d) => [two(mon, d)]);
   for (const m of t.matchAll(ISO)) add(m, [[two(m[3], m[4])]]);
@@ -72,14 +76,14 @@ function dates(t) {
   for (const m of t.matchAll(NUMERIC)) { const a = m[2], b = m[4] ?? m[5]; add(m, [...(m[1] ? [[two(b, m[1])]] : []), [two(b, a), two(a, b)]]); }
   for (const m of t.matchAll(ASIA)) add(m, [[two(m[1], m[2])], ...(m[3] ? [[two(m[1], m[3])]] : [])]);
   // "June 3, July 4" has "3, July" in it, so the order that the text began with decides.
-  const first = [...t.matchAll(DAY_MONTH)].map((m) => [m, () => add(m, list(m[1], MONTH.get(m[2])))]), second = [...t.matchAll(MONTH_DAY)].filter((m) => m[1].length > 4 || ENGLISH.has(m[1]) || MONTH.get(m[1]) === 6 || MONTH.get(m[1]) === 7).map((m) => [m, () => add(m, list(m[2], MONTH.get(m[1])))]);
+  const first = [...t.matchAll(DAY_MONTH)].filter((m) => month(m[2])).map((m) => [m, () => add(m, list(m[1], month(m[2])))]), second = [...t.matchAll(MONTH_DAY)].filter((m) => month(m[1]) && (m[1].length > 4 || ENGLISH.has(m[1]) || [6, 7].includes(month(m[1])))).map((m) => [m, () => add(m, list(m[2], month(m[1])))]);
   for (const [, go] of [...first, ...second].sort(([a], [b]) => a.index - b.index)) go();
   for (const m of t.matchAll(SHORT)) add(m, [...(m[1] ? [[two(m[3], m[1])]] : []), [two(m[3], m[2])]]);
   for (const m of t.matchAll(SLASH)) { m.index += m[0].search(/\d/); m[0] = `${m[1]}/${m[2]}`; add(m, [[two(m[2], m[1]), two(m[1], m[2])]]); }
   return out.sort((a, b) => a.i - b.i);
 }
 function times(t) {
-  return [...t.matchAll(CLOCK)].map((m) => {
+  return !/\d/.test(t) ? [] : [...t.matchAll(CLOCK)].map((m) => {
     const h = +(m[1] ?? m[4] ?? m[6]), min = m[2] ?? '00', half = m[3] ?? m[5], hours = half ? [h % 12 + (half === 'p' ? 12 : 0)] : h < 12 && m[1]?.length === 1 ? [h, h + 12] : [h % 24];
     return { i: m.index, end: m.index + m[0].length, at: hours.map((x) => `${x}:${min}`), odd: !/^(?:00|30)$/.test(min) };
   });
@@ -137,25 +141,26 @@ function details(text, { today } = {}) {
   // The same moment on the clock of this computer: a server may write it in UTC.
   for (const m of t.matchAll(/\d{4}-\d\d-\d\dt\d\d:\d\d(?::\d\d(?:\.\d{1,9})?)?(?:z|[+-]\d\d:\d\d)/g)) { const x = new Date(m[0].toUpperCase()); if (!Number.isNaN(+x)) { const day = `${x.getMonth() + 1}-${x.getDate()}`, c = `${x.getHours()}:${String(x.getMinutes()).padStart(2, '0')}`; out.push({ kind: 'date', i: m.index, shown: '', look: [], emit: [`d:${day}`, `dt:${day} ${c}`, `t:${c}`] }); } }
   for (const c of clock) put('time', c.i, c.end, c.odd && !c.of ? [c.at.map((x) => [`t:${x}`])] : [], c.at.map((x) => `t:${x}`));
-  for (const m of rest.matchAll(MAIL)) put('email', m.index, m.index + m[0].length, [[[`e:${m[0]}`]]]);
-  for (const m of rest.matchAll(AMOUNT)) { const v = values(m[1] ?? m[3], m[2] ?? m[4]); if (v.length) put('amount', m.index, m.index + m[0].length, [v.map((n) => [`m:${n}`])]); }
-  for (const m of rest.matchAll(IBAN)) if ((m[0].match(/\d/g) ?? []).length > 9) put('account', m.index, m.index + m[0].length, [[[`i:${m[0].replace(/[ -]/g, '')}`]]]);
-  for (const [r, no, name, capitals] of ROADS) for (const m of rest.matchAll(r)) {
+  if (rest.includes('@')) for (const m of rest.matchAll(MAIL)) put('email', m.index, m.index + m[0].length, [[[`e:${m[0]}`]]]);
+  const number = /\d/.test(rest); // most patterns below need one, and compiling them takes longer than this look
+  if (number) for (const m of rest.matchAll(AMOUNT)) { const v = values(m[1] ?? m[3], m[2] ?? m[4]); if (v.length) put('amount', m.index, m.index + m[0].length, [v.map((n) => [`m:${n}`])]); }
+  if (number) for (const m of rest.matchAll(IBAN)) if ((m[0].match(/\d/g) ?? []).length > 9) put('account', m.index, m.index + m[0].length, [[[`i:${m[0].replace(/[ -]/g, '')}`]]]);
+  if (number) for (const [r, no, name, capitals] of ROADS) for (const m of rest.matchAll(r)) {
     const word = m[name].split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2).sort((a, b) => b.length - a.length)[0];
     // "2 weeks by the way" ends like a street, so its name has to begin with a capital.
     if (word && !(capitals && !/^\d+\S*\s+(?:\d|\p{Lu})/u.test(shown(m.index, m.index + m[0].length).replace(',', ' ')))) put('address', m.index, m.index + m[0].length, [[[`a:${m[no]} ${word}`]]]);
   }
-  for (const m of rest.matchAll(PHONE)) {
+  if (number) for (const m of rest.matchAll(PHONE)) {
     const n = m[0].replace(/\D/g, '').length;
     if (n < 8 || n > 15) continue;
     const phone = /^(?:\+|0|\()/.test(m[0]) || /\d\D+\d+\D+\d/.test(m[0]);
     if (phone) put('phone', m.index, m.index + m[0].length, [[[`p:${end8(m[0])}`]]]); else out.push({ kind: 'phone', i: m.index, shown: '', look: [], emit: [`p:${end8(m[0])}`] });
   }
-  for (const c of codes(rest)) {
+  if (number || /pass|pin|otp|code|token|secret|key/.test(rest)) for (const c of codes(rest)) {
     const at = c.length < 65 && shows++ < 100 ? new RegExp([...plain(c).t].join('[^\\p{L}\\p{N}]{0,3}'), 'u').exec(rest) : null, i = at?.index ?? 0;
     out.push({ kind: 'code', i, shown: at ? shown(i, i + at[0].length) : c, look: [[[`c:${plain(c).t}`]]], emit: [`c:${plain(c).t}`] });
   }
-  for (const m of text.matchAll(REF)) if (/^[A-Z]+$/.test(m[1])) out.push({ kind: 'code', i: 0, shown: '', look: [], emit: [`c:${m[1].toLowerCase()}`] });
+  if (/[A-Z]{5}/.test(text)) for (const m of text.matchAll(REF)) if (/^[A-Z]+$/.test(m[1])) out.push({ kind: 'code', i: 0, shown: '', look: [], emit: [`c:${m[1].toLowerCase()}`] });
   // Four digits, or capitals, are a code only if the source calls them one.
   for (const m of text.matchAll(/(?<![\p{L}\p{N}.,:-])(?:\d{4}|[A-Z]{5,8})(?![\p{L}\p{N}:-]|[.,]\d)/gu)) if (!out.some((d) => d.look.length && d.shown.includes(m[0]))) out.push({ kind: 'code', i: 0, shown: m[0], look: [[[`c:${m[0].toLowerCase()}`]]], emit: [] });
   return { t, from, out };
@@ -170,7 +175,7 @@ function pairs(t) {
   const out = [];
   let last;
   for (const m of t.matchAll(/[\p{L}\p{N}]+/gu)) {
-    if (m[0].length < 3 || SMALL.has(m[0]) || MONTH.has(m[0]) || /\d/.test(m[0])) continue;
+    if (m[0].length < 3 || SMALL.has(m[0]) || month(m[0]) || /\d/.test(m[0])) continue;
     if (last && m.index - last.end < 24 && !/[.!?;\n]/.test(t.slice(last.end, m.index))) out.push({ key: `n:${last.w} ${m[0]}`, i: last.i, end: m.index + m[0].length, words: [last.w, m[0]] });
     last = { w: m[0], i: m.index, end: m.index + m[0].length };
   }

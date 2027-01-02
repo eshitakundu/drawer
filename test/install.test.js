@@ -232,3 +232,23 @@ test('without --full it is three entries, and no server is touched', ({ settings
   assert.equal(uninstall(opt), 0);
   assert.deepEqual(get(), MINE);
 });
+
+test('--facts and --no-facts turn the check of private details on and off, and an update leaves it as it is', ({ said, opt, put, get }) => {
+  put(MINE);
+  const plain = { ...opt, full: false }, flags = () => Object.values(get().hooks).flat().flatMap((g) => g.hooks).filter((h) => h.args).map((h) => h.args.slice(1).join(' '));
+  assert.equal(install({ ...plain, facts: true, dryRun: true }), 0);
+  assert.match(said(), /hold a message with private details/);
+  assert.deepEqual(get(), MINE);
+  assert.equal(install({ ...plain, facts: true }), 0, said());
+  assert.deepEqual(flags(), Array(3).fill('check --facts'));
+  assert.equal(install(plain), 0);
+  assert.deepEqual(flags(), Array(3).fill('check --facts'));
+  assert.equal(install({ ...plain, facts: false }), 0);
+  assert.deepEqual(flags(), Array(3).fill('check'));
+  assert.equal(install(plain), 0);
+  assert.deepEqual(flags(), Array(3).fill('check'));
+  assert.equal(status(plain), 0);
+  assert.match(said(), /not checked\. To add that: errand install --facts/);
+  assert.equal(uninstall(plain), 0);
+  assert.deepEqual(get(), MINE);
+});
