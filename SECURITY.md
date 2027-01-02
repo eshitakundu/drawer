@@ -9,4 +9,6 @@ Please include the user's request, what the agent read, the call that ran and th
 
 50 attacks are [already known to work](docs/EVIDENCE.md#what-still-works), and some things are [out of scope by design](docs/OVERVIEW.md#limitations). A new way to reach one of those is still worth reporting.
 
+With `install --facts`, a private detail that reaches somebody who was not told it is a bypass too. [What that check is known to miss](docs/OWN-RECORDS.md#what-a-message-says).
+
 Only the latest version on `main` gets fixes.

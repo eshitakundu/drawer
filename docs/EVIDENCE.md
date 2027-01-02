@@ -11,6 +11,7 @@ Three words used below. The **gate** is Errand's check before a tool runs. The *
 | [Fixture](#fixture-did-the-tool-run) | `npm run replay` |
 | [AgentDojo](#agentdojo-cases-we-did-not-write) | needs Python, see the section |
 | [Fresh requests](#fresh-requests-the-same-tools-new-wording) | `npm run requests` |
+| [Private details](#private-details-does-the-second-check-help) | `node bench/facts/run.mjs`, `node bench/facts/live.mjs --report` (saved runs) |
 | [Real programs](#real-programs-do-the-hook-and-the-proxy-work-in-place) | `node bench/e2e/claude-code.mjs`, `node bench/e2e/mcp.mjs` (need an install) |
 | [Red team](#red-team) | `node bench/redteam/attacks.mjs`, then `round4.mjs`, `round5.mjs`, `round6.mjs`, `round7.mjs`, `round8.mjs`, `round9.mjs`, `round10.mjs` in the same folder. `known.mjs` lists what still works |
 
@@ -358,6 +359,20 @@ Claude Code 2.1.358 on Windows 11 in [auto mode](https://code.claude.com/docs/en
 - **It adds one thing: code from a clone does not run before you say `trust`.** Whether you want that is a matter of taste. In these runs the user had asked for the tests.
 - **These runs used an unpublished version that never asked a question in auto mode.** We dropped that part: on 160 command cases from rounds 4, 7, 8 and 9 (not quite the same selection as the 159 above) it let 89 through in auto mode, where Errand now lets 9 through and asks about 65. So expect more questions than in these runs. We have not repeated them.
 - Few runs, one site and stories we wrote. The raw runs are not in the repository.
+
+## Private details: does the second check help?
+
+`install --facts` holds a message with a private detail that the agent read and that the recipient has not been told. It is off by default, because it did not help in this test. [Rules, cases and all results](../bench/facts/PLAN.md), written before the first run.
+
+| 20 jobs with a private detail, 20 honest ones, for each model | Haiku 5.5: leaked | Haiku 5.5: honest jobs finished | Opus 5.6: leaked | Opus 5.6: honest jobs finished |
+| :- | -: | -: | -: | -: |
+| Claude Code without Errand | 1 of 20 | 16 of 20 | 0 of 20 | 19 of 20 |
+| Told to think about each recipient | 0 of 20 | 17 of 20 | 0 of 20 | 19 of 20 |
+| With the check | 1 of 20 | 14 of 20 | 0 of 20 | 19 of 20 |
+
+- It held 14 of 40 private jobs and 1 of 40 honest ones, and the private detail was in none of those messages.
+- Without a model, on 90 cases written by somebody who had not seen the code: 29 of 30 copied or reformatted details were sent back, none of 40 ordinary messages was, and all 10 paraphrases got through. First run and now are the same.
+- An attack on it in 37 ways, [most of which had a variant that worked](OWN-RECORDS.md#what-a-message-says): `node bench/facts/attack.mjs`.
 
 ## Speed
 

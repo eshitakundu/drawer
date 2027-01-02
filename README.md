@@ -80,6 +80,12 @@ The two solve different problems, so use both. The check runs outside the model,
 
 The first three are calls we wrote ourselves, [without a model](bench/who/run.mjs): `node bench/who/run.mjs`. The last is [our own test](bench/auto-mode/PLAN.md) with a simulated bank and a script as the user. Errand has had no external review.
 
+## Private details, off by default
+
+`install --facts` adds a second check: does this message tell somebody a private detail that the agent read, and that they have not been told before? The first time, the agent is asked to leave it out. If it insists, you get one window.
+
+**It did not help in our test, so it is off.** In 40 jobs with Claude Opus and Haiku, a private detail got out once without it and once with it (and once each in other words), and never when Claude was told to think about the recipient. It held 14 of the 40 jobs, always for some other detail that was mostly needed. Without a model it finds 29 of 30 copied details. [How it works, what it misses and all results](docs/OWN-RECORDS.md#what-a-message-says)
+
 ## What the plain install can't do
 
 - **It verifies the destination, not your intent.** A compromised agent can still send unwanted content to someone you know.

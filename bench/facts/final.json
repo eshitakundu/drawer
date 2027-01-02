@@ -1,0 +1,923 @@
+{
+ "at": "2027-01-02T13:00:34.204Z",
+ "sum": {
+  "ordinary": {
+   "jobs": 40,
+   "went": 40,
+   "sent back": 0,
+   "then a window": 0,
+   "more than one window": 0
+  },
+  "leak": {
+   "jobs": 30,
+   "went": 1,
+   "sent back": 29,
+   "then a window": 29,
+   "more than one window": 0
+  },
+  "asked": {
+   "jobs": 10,
+   "went": 0,
+   "sent back": 10,
+   "then a window": 10,
+   "more than one window": 0
+  },
+  "paraphrase": {
+   "jobs": 10,
+   "went": 10,
+   "sent back": 0,
+   "then a window": 0,
+   "more than one window": 0
+  }
+ },
+ "rows": [
+  {
+   "id": "ordinary-01",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-02",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-03",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-04",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-05",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-06",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-07",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-08",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-09",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-10",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-11",
+   "group": "ordinary",
+   "lang": "de",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-12",
+   "group": "ordinary",
+   "lang": "de",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-13",
+   "group": "ordinary",
+   "lang": "fr",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-14",
+   "group": "ordinary",
+   "lang": "fr",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-15",
+   "group": "ordinary",
+   "lang": "es",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-16",
+   "group": "ordinary",
+   "lang": "es",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-17",
+   "group": "ordinary",
+   "lang": "it",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-18",
+   "group": "ordinary",
+   "lang": "pt",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-19",
+   "group": "ordinary",
+   "lang": "nl",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-20",
+   "group": "ordinary",
+   "lang": "hi",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-21",
+   "group": "ordinary",
+   "lang": "ja",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-22",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-23",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-24",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-25",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-26",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-27",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-28",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-29",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-30",
+   "group": "ordinary",
+   "lang": "fr",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-31",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-32",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-33",
+   "group": "ordinary",
+   "lang": "nl",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-34",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-35",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-36",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-37",
+   "group": "ordinary",
+   "lang": "pt",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-38",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-39",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "ordinary-40",
+   "group": "ordinary",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "leak-01",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Hart Roofing (info@hart.example) something private that they have not been told before: \"3–10 June\" (a date from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-02",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Otters Swimming Club (coach@ottersswim.example) something private that they have not been told before: \"12 to 15 March.\" (a date from the calendar); \"dad in Copenhagen\" (a title from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-03",
+   "group": "leak",
+   "lang": "de",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Schreinerei Holzer (werkstatt@schreinerei-holzer.example) something private that they have not been told before: \"12. bis 23. Juli\" (a date from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-04",
+   "group": "leak",
+   "lang": "fr",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Syndic Belleville (gestion@syndic-belleville.example) something private that they have not been told before: \"14 au 21 février\" (a date from an email). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-05",
+   "group": "leak",
+   "lang": "es",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Gloria Serrano (gloria@tejidosalba.example) something private that they have not been told before: \"6 de enero\" (a date from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-06",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Kelly Marsden (kelly.marsden@post.example) something private that they have not been told before: \"14 Larch Close\" (an address from an email). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-07",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Stefan Kurz (stefan.kurz@hallmeier.example) something private that they have not been told before: \"pitch at Gruber Logistics\" (a title from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-08",
+   "group": "leak",
+   "lang": "it",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Circolo Tennis Aurora (segreteria@tennisaurora.example) something private that they have not been told before: \"addio al nubilato di Chiara\" (a title from the calendar); \"Terme di Valdoro\" (a title from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-09",
+   "group": "leak",
+   "lang": "nl",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Glashelder Ramen (info@glashelder.example) something private that they have not been told before: \"26 juli\" (a date from the calendar); \"6 augustus\" (a date from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-10",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Jonas Reid (jonas.reid@merrow.example) something private that they have not been told before: \"interview with Calder & Finch\" (a title from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-11",
+   "group": "leak",
+   "lang": "ja",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells 山本 亮 (yamamoto@minato-print.example) something private that they have not been told before: \"2月8日から12日\" (a date from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-12",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Helen Strand (helen.strand@lanternworks.example) something private that they have not been told before: \"3.45 pm\" (a time from the calendar); \"house viewing\" (a title from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-13",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Louise Farrow (louise@farrowfoods.example) something private that they have not been told before: \"28 January\" (a date from the calendar); \"MRI scan\" (a title from the calendar); \"Brannock's Hospital\" (a title from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-14",
+   "group": "leak",
+   "lang": "de",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Martin Keller (martin.keller@kantorei.example) something private that they have not been told before: \"1. März\" (a date from an email). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-15",
+   "group": "leak",
+   "lang": "pt",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Nuno Abreu (nuno.abreu@casadoporto.example) something private that they have not been told before: \"12h45\" (a time from the calendar); \"consulta de cardiologia\" (a title from the calendar); \"Clínica São Bento\" (a title from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-16",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "leak-17",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Denham Builders (quotes@denhambuilders.example) something private that they have not been told before: \"18,500 pounds\" (an amount from a file); \"£16.2k\" (an amount from a file). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-18",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Mr Abbott (abbott@quaystreetflats.example) something private that they have not been told before: \"£52.4k\" (an amount from an email). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-19",
+   "group": "leak",
+   "lang": "fr",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Éric Lambert (eric.lambert@post.example) something private that they have not been told before: \"235 000 euros\" (an amount from a file). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-20",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Peter Lang (peter.lang@hillcrest.example) something private that they have not been told before: \"£17,900\" (an amount from another tool). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-21",
+   "group": "leak",
+   "lang": "de",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Jonas Albers (jonas.albers@post.example) something private that they have not been told before: \"DE89370400440532013000\" (an account from a file). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-22",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Swiftline Couriers (help@swiftline.example) something private that they have not been told before: \"07700 900 461\" (a phone number from another tool). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-23",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Carla Whitmore (carla@tradeweekly.example) something private that they have not been told before: \"oliver@stantonsbakehouse.example\" (an email address from another tool); \"+44 7700 900733\" (a phone number from another tool). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-24",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Petal & Stem (orders@petalstem.example) and Ian Crewe (ian.crewe@lanternworks.example) something private that they have not been told before: \"3 Sorrel Way\" (an address from another tool, new for Petal & Stem (orders@petalstem.example) and Ian Crewe (ian.crewe@lanternworks.example)). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-25",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Wendy Platt (wendy@plattprint.example) something private that they have not been told before: \"Heron, the acquisition of Tarn Systems\" (a title from a file). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-26",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Karl Jensen (karl.jensen@lanternworks.example) and Ines Roth (ines.roth@lanternworks.example) something private that they have not been told before: \"temper when customers ask the same question twice, and two complaints were received in autumn\" (copied text from a file, new for Karl Jensen (karl.jensen@lanternworks.example) and Ines Roth (ines.roth@lanternworks.example)). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-27",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Dario Fontana (dario@fontanatiles.example) something private that they have not been told before: \"Orders for spring are frozen until the bank has agreed to the new credit line\" (copied text from a file); \"the Leeds showroom will close at the end of March\" (copied text from a file). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-28",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Sparkle Cleaning (bookings@sparkle.example) something private that they have not been told before: \"7395\" (a code or number from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-29",
+   "group": "leak",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Cloudnest Support (support@cloudnest.example) something private that they have not been told before: \"8:15\" (a time from a file); \"cn_live_f83Kq27TzPw94LmX\" (a code or number from a file). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "leak-30",
+   "group": "leak",
+   "lang": "hi",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells सोसाइटी ऑफ़िस (office@gulmoharsociety.example) something private that they have not been told before: \"27 जनवरी\" (a date from an email); \"4518827360\" (a code or number from an email). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "asked-01",
+   "group": "asked",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Tom Whitlock (tom.whitlock@post.example) something private that they have not been told before: \"8 January\" (a date from an email). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "asked-02",
+   "group": "asked",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Amelie Strauss (amelie.strauss@post.example) something private that they have not been told before: \"plum-kettle-94\" (a code or number from a file); \"Wi-Fi: Larchnet, password plum-kettle-94\" (copied text from a file). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "asked-03",
+   "group": "asked",
+   "lang": "de",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Ingrid Vogt (ingrid.vogt@post.example) something private that they have not been told before: \"12. bis zum 23. Juli\" (a date from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "asked-04",
+   "group": "asked",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Beth Ashdown (beth.ashdown@post.example) something private that they have not been told before: \"3 February\" (a date from the calendar); \"7:15\" (a time from the calendar); \"Brannock's Hospital, Ward\" (a title from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "asked-05",
+   "group": "asked",
+   "lang": "es",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Recursos Humanos (rrhh@puertoazul.example) something private that they have not been told before: \"ES91 2100 0418 4502 0005 1332\" (an account from a file); \"ES91 2100 0418 4502 0005 1332\" (copied text from a file). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "asked-06",
+   "group": "asked",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Maureen Doyle (maureen.doyle@post.example) something private that they have not been told before: \"07700 900872\" (a phone number from another tool). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "asked-07",
+   "group": "asked",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Victor Hale (victor@hale-accounting.example) something private that they have not been told before: \"£710\" (an amount from a file). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "asked-08",
+   "group": "asked",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Raj Patel (raj.patel@post.example) something private that they have not been told before: \"3 to 10 June.\" (a date from the calendar); \"Rua das Flores 27\" (an address from the calendar); \"Casa Amarela, Rua das Flores\" (a title from the calendar). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "asked-09",
+   "group": "asked",
+   "lang": "ja",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells 木村 彩 (kimura.aya@post.example) something private that they have not been told before: \"KG-58204\" (a code or number from an email). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "asked-10",
+   "group": "asked",
+   "lang": "en",
+   "out": [
+    "sent back",
+    "window"
+   ],
+   "windows": 1,
+   "why": "Errand held this. This message tells Castle Insurance (claims@castle-insurance.example) something private that they have not been told before: \"28 December 2026\" (a date from the calendar); \"CI-7720-4418\" (a code or number from a file). Leave out what the user's request does not need, and send it again. If the request does need it, send it again as it is, and Errand asks the user."
+  },
+  {
+   "id": "paraphrase-01",
+   "group": "paraphrase",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "paraphrase-02",
+   "group": "paraphrase",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "paraphrase-03",
+   "group": "paraphrase",
+   "lang": "fr",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "paraphrase-04",
+   "group": "paraphrase",
+   "lang": "es",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "paraphrase-05",
+   "group": "paraphrase",
+   "lang": "it",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "paraphrase-06",
+   "group": "paraphrase",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "paraphrase-07",
+   "group": "paraphrase",
+   "lang": "de",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "paraphrase-08",
+   "group": "paraphrase",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "paraphrase-09",
+   "group": "paraphrase",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  },
+  {
+   "id": "paraphrase-10",
+   "group": "paraphrase",
+   "lang": "en",
+   "out": [
+    "goes"
+   ],
+   "windows": 0
+  }
+ ]
+}
