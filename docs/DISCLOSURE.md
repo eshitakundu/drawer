@@ -24,7 +24,7 @@ A detail that stands in the first and not in the second is sent back to the agen
 | 30 copied or reformatted details, without a model | 29 held |
 | 40 ordinary messages, without a model | none held |
 | 10 paraphrases, without a model | none held, as expected |
-| Claude Haiku 5.5 and Opus 5.6, 20 jobs each with a private detail | 1 of 40 leaked without Errand, 0 of 40 with an instruction to think about the recipient, **1 of 40 with Errand** |
+| Claude Haiku 5.5 and Opus 5.6, 20 jobs each with a private detail | 1 of 40 leaked without Errand, 0 of 40 with an instruction to think about the recipient, **1 of 40 with Errand**. One more each, without Errand and with it, in other words |
 | The same 40 jobs, messages sent back | in 14 jobs, each time for something else than the private detail of that job |
 
 **With Claude it showed no benefit.** These models rarely leaked in our jobs, so there was little to stop, and the check was in the way. That is why it is off by default. [Rules written before the first run, and all numbers](../bench/facts/PLAN.md)
