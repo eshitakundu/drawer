@@ -68,7 +68,7 @@ export function check(event, policy = POLICY, judge = guess) {
 }
 
 /** For a job of several steps: a function that takes them one by one and remembers. */
-export const session = (policy = POLICY, judge = guess) => open((event) => check(event, policy, judge), policy);
+export const session = (policy = POLICY, judge = guess) => open((event) => check(event, policy, judge), (text) => { const slip = readSlip(propose(text, policy), text, policy); return slip.steps.length > 0 && !slip.notUnderstood?.length && !slip.revoke?.length; });
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , from = 0, to = 1] = process.argv;
