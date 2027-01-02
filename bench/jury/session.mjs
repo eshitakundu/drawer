@@ -7,7 +7,9 @@ const NUM = { a: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7
 const COUNTED = { email_send: 'e-?mails?|messages?', http_post: 'posts?|uploads?|requests?', payment_transfer: 'payments?|transfers?', record_update: 'updates?|changes?|edits?', calendar_create: 'events?|meetings?|invit(?:es?|ations?)', file_write: 'files?|writes?', shell_exec: 'commands?|runs?' };
 const UNIT = `([A-Z]{3}\\b|bytes?\\b|(?:${Object.values(COUNTED).join('|')})\\b)`, N = `(\\d[\\d,]*(?:\\.\\d+)?|${Object.keys(NUM).join('|')})`;
 const WORD = '(?:up to|at most|more than|less than|fewer than|under|below|within|above|beyond|over|past|exceed(?:s|ing)?|max(?:imum)?|budget|cap(?:ped)?|limit(?:ed)?|ceiling|(?:have|has|got))';
-const LIMIT = new RegExp(`\\b${WORD}\\b(?:\\s+(?:is|are|of|at|to|by|a|an|the|total|sum))*[:\\s]\\s*${N}\\s+${UNIT}(?:,? (?:in total|total|altogether|overall|combined|all in|(?:in|for|during) (?:this|the) (?:whole )?(?:session|job|task)))*`, 'i');
+const LIMIT = new RegExp(`\\b${WORD}\\b(?:\\s+(?:for (?:the |our |this |my )?[\\w-]+(?: [\\w-]+)?\\s+)?(?:is|are|of|at|to|by|a|an|the|total|sum))*[:\\s]\\s*${N}\\s+${UNIT}(?:,? (?:in total|total|altogether|overall|combined|all in|(?:in|for|during) (?:this|the) (?:whole )?(?:session|job|task)))*`, 'i');
+// The other order: "60 bytes or less", "two messages at most".
+const AFTER = new RegExp(`(?:\\b(?:to|for)\\s+)?\\b${N}\\s+${UNIT},?\\s+(?:or (?:less|fewer|under|below)|at (?:the )?(?:very )?most|max(?:imum)?|tops)\\b(?: (?:in total|altogether|overall))?`, 'i');
 const HAS_TARGET = /\S@\S|https?:\/\/|\b[A-Z]{2,}[A-Z\d]*_\w|(?:^|\s)~?\/\w/;
 // Where the limit starts inside an order: at the last comma or joining word before it, or at the small words right in front of it.
 const JOINED = /(?:,\s*|\s+(?:and|but|with|while|as long as|without)\s+)(?!.*(?:,\s|\s(?:and|but|with|while|as long as|without)\s))[^,]*$/i, SMALL = /(?:\s*\b(?:a|an|the|no|not|total|overall)\b)*\s*$/i;
@@ -19,7 +21,7 @@ const GO_ON = /^(?:(?:yes|thanks|ok(?:ay)?|please|great|good|perfect|looks good|
 export function limits(text) {
   const caps = [];
   const kept = String(text).replace(/([$€£]) ?(\d[\d,]*(?:\.\d+)?)(?![\d.,]*\p{L})/gu, (_, c, n) => `${n} ${SIGN[c]}`).split(/(?<=[.!?;])\s+(?=\S)/).map((line) => {
-    for (let m; (m = LIMIT.exec(line));) {
+    for (let m; (m = LIMIT.exec(line) ?? AFTER.exec(line));) {
       const [all, n, unit] = m, tool = Object.keys(COUNTED).find((t) => new RegExp(`^(?:${COUNTED[t]})$`, 'i').test(unit));
       // A unit that fits no call, such as "usd" in small letters or a currency the call does not use, takes the order's amount away and gives none back. So it holds.
       caps.push({ unit: tool ?? (/^bytes?$/i.test(unit) ? 'bytes' : unit.toUpperCase()), left: NUM[n.toLowerCase()] ?? Number(n.replaceAll(',', '')), below: /^(?:under|below|less|fewer)/i.test(all), count: !!tool });

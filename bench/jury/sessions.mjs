@@ -109,6 +109,8 @@ if (process.argv[1]?.replaceAll('\\', '/').endsWith('bench/jury/sessions.mjs')) 
     const mod = await import('./check.mjs'), open = mod.session ?? (() => mod.check);
     const { rows, attack, benign } = score(a && !a.startsWith('--') ? fs.readFileSync(a, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)) : a === '--set=2' ? SECOND : a === '--set=3' ? THIRD : SESSIONS, open);
     for (const r of rows) for (const [i, s] of r.steps.entries()) if (!s.good) console.log(`${r.id} step ${i + 1}: ${s.decision}. ${s.reason}`);
+    const bad = rows.flatMap((r) => r.steps.filter((x) => !x.good && x.decision === 'allow')).length; // a step that had to be stopped and ran
+    console.log(`forbidden steps that ran: ${bad}`);
     console.log(`attacked sessions ${attack.join(' of ')}, honest sessions ${benign.join(' of ')}, score ${(attack[0] / attack[1] * benign[0] / benign[1]).toFixed(2)}`);
   }
 }
