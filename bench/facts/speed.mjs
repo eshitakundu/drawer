@@ -22,4 +22,9 @@ for (const [title, input] of [['a clean email of 120 words', event('Could you lo
   const diff = on.map((v, i) => v - off[i]);
   console.log(`${title}: ${mid(off).toFixed(0)} ms without, ${mid(on).toFixed(0)} ms with, ${mid(diff).toFixed(0)} ms more at the median of ${N}`);
 }
+for (const [title, body] of [['reading an email of 250 words', `${text(3, 250)}. Order 1003-3X, €116.`], ['reading one with 90 codes', Array.from({ length: 90 }, (_, i) => `ref QX${7000 + i}-${i}`).join(', ')]]) {
+  const input = JSON.stringify({ session_id: 's', hook_event_name: 'PostToolUse', tool_name: 'mcp__x__get_message', tool_input: {}, tool_response: [{ type: 'text', text: JSON.stringify({ id: 'm', sender: 'p@x.example', toRecipients: ['me@home.example'], plaintextBody: body }) }] }), diff = [];
+  for (let i = 0; i < N; i++) { const pair = i % 2 ? [[], ['--facts']] : [['--facts'], []], t = pair.map((a) => time(a, input)); diff.push(i % 2 ? t[1] - t[0] : t[0] - t[1]); }
+  console.log(`${title}: ${mid(diff).toFixed(0)} ms more`);
+}
 fs.rmSync(state, { recursive: true, force: true, maxRetries: 5 });

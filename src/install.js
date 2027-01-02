@@ -114,8 +114,8 @@ function run(args, input = '') {
   return r.stdout;
 }
 /** What the installed hook answers to one event. */
-function ask(program, hook, state, event) {
-  const out = run([path.join(program, 'bin/errand.js'), hook, '--state', state], JSON.stringify({ session_id: 'try', ...event }));
+function ask(program, hook, state, event, more = []) {
+  const out = run([path.join(program, 'bin/errand.js'), hook, '--state', state, ...more], JSON.stringify({ session_id: 'try', ...event }));
   return out ? JSON.parse(out).hookSpecificOutput : null;
 }
 function tryOwn(program) {
@@ -123,7 +123,7 @@ function tryOwn(program) {
   try {
     run([path.join(program, 'src/window.js')]); // the hook loads this only when it asks, so check here that it loads
     new Saved(state).keep({ kind: 'email', name: 'Dana', value: 'dana@acme.example' });
-    const send = (to) => ask(program, 'check', state, { hook_event_name: 'PreToolUse', tool_name: 'mcp__mail__send_message', tool_input: { to }, tool_use_id: 't' });
+    const send = (to) => ask(program, 'check', state, { hook_event_name: 'PreToolUse', tool_name: 'mcp__mail__send_message', tool_input: { to }, tool_use_id: 't' }, ['--facts']); // the second check too, so that it is known to start
     // More unknown people than it asks about, so that no window opens here.
     const bad = send([1, 2, 3, 4, 5, 6].map((n) => `x${n}@unknown.example`)), fine = send(['dana@acme.example']);
     return { ok: bad?.permissionDecision === 'deny' && !fine, reason: bad?.permissionDecisionReason };

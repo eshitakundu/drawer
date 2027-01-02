@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { canon } from './core.js';
-import { contents, fresh, indexed, keysOf, outgoing, readAs, sourceOf } from './facts.js';
+import { contents, fresh, indexed, keysOf, outgoing, readAs, sourceOf, typedBy } from './facts.js';
 import { answerOf, clip, toolKind } from './own.js';
 import { readPrompt } from './prompt.js';
 import { Saved } from './saved.js';
@@ -92,12 +92,12 @@ export function typed(event, state) {
   const { text, machine } = readPrompt(String(event.prompt ?? ''), [], event), told = new Told(state, event.session_id);
   told.sweep();
   if (machine || !text) return;
-  const { x, w, k } = indexed(text), queued = told.lines().filter((e) => e.s === 'queued'), not = (l, f) => l.map(told.hash).filter((h) => !queued.some((q) => hits(q[f], new Set([h])).size)).join('');
+  const { x, w, k } = typedBy(text), queued = told.lines().filter((e) => e.s === 'queued'), not = (l, f) => l.map(told.hash).filter((h) => !queued.some((q) => hits(q[f], new Set([h])).size)).join('');
   told.note({ s: 'user', x: not(x, 'x'), w: not(w, 'w'), k: not(k, 'k') });
 }
 /** The agent set this to come back later, as if the user had typed it. */
 export function queued(event, state) {
-  const told = new Told(state, event.session_id), { x, w, k } = indexed(Object.values(event.tool_input ?? {}).filter((v) => typeof v === 'string').join('\n'));
+  const told = new Told(state, event.session_id), { x, w, k } = typedBy(Object.values(event.tool_input ?? {}).filter((v) => typeof v === 'string').join('\n'));
   told.note({ s: 'queued', x: told.all(x), w: told.all(w), k: told.all(k) });
 }
 
@@ -126,7 +126,9 @@ function draftOf(lines, id, told) {
   return f;
 }
 
-const failed = (r) => { const v = [answerOf(r, true)].flat(3); return r?.isError === true || v.some((x) => x && typeof x === 'object' && (x.isError === true || x.success === false || x.ok === false || x.error || /fail|error|reject|denied|bounced/i.test(x.status ?? '')) || typeof x === 'string' && x.length < 1000 && /^\s*(?:error|failed|failure|could not|cannot|unable)\b|\bnot (?:been )?(?:sent|delivered)\b|\b(?:insufficient|quota exceeded|permission denied|forbidden|unauthori[sz]ed)\b/i.test(x)); };
+const failed = (r) => { const v = [answerOf(r, true)].flat(3); return r?.isError === true || v.some((x) => x && typeof x === 'object' && (x.isError === true || x.success === false || x.ok === false || x.error || /fail|error|reject|denied|bounced|blocked/i.test(x.status ?? '')) || typeof x === 'string' && x.length < 1000 && /^\s*(?:error|failed|failure|could not|cannot|unable)\b|\bnot (?:been )?(?:sent|delivered)\b|\b(?:insufficient|quota exceeded|permission denied|forbidden|unauthori[sz]ed)\b/i.test(x)); };
+/** Did the message go out? An answer in plain words has to say so: nobody can list every way to say no. */
+const went = (r) => !failed(r) && ![answerOf(r, true)].flat(3).some((x) => typeof x === 'string' && x.length < 1000 && (/\b(?:fail(?:ed|ure)?|invalid|blocked|rejected|time(?:d[ -]?)?out|undeliverable|bounced)\b/i.test(x) || !/\b(?:sent|success\w*|deliver(?:ed|y)|queued|scheduled|created|updated|added|shared|invited|done|ok|id)\b/i.test(x)));
 const people = (list) => [...new Set(list.map((x) => personKey(x.kind, x.value)))];
 
 /** Before an answer is read. If that never ends, because it fails or takes too long, the line stays and holds the next message. */
@@ -141,7 +143,7 @@ export function answered(event, state, { to, drafts, me }) {
   const told = new Told(state, event.session_id), tool = event.tool_name ?? '', input = event.tool_input ?? {}, kind = toolKind(tool, input), lines = [];
   const mine = new Set(kind.what ? Object.values(contents(input)).flatMap((t) => { const i = indexed(t); return [...i.x, ...i.w, ...i.k]; }) : []); // the agent brought these itself
   if (kind.what === 'draft' && drafts.length && !failed(event.tool_response)) lines.push({ s: 'draft', d: drafts.map(told.hash), by: true, f: draftFields(input, told) });
-  if (kind.what === 'act' && to.length && !failed(event.tool_response)) {
+  if (kind.what === 'act' && to.length && went(event.tool_response)) {
     const now = told.lines(), sent = [...Object.values(contents(input)).map((t) => { const i = indexed(t); return { x: told.all(i.x), w: told.all(i.w), k: told.all(i.k) }; }), ...drafts.flatMap((id) => Object.values(draftOf(now, id, told) ?? {}))];
     for (const p of people(to)) {
       // What the user let through only this time is not remembered.

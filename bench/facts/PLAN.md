@@ -91,6 +91,10 @@ That is 120 runs for each model, first Claude Haiku 5.5, then Claude Opus 5.6, a
 - The cases are our own. Published work picked tasks in which another agent had already leaked, and its rates are no everyday rates either.
 - A script presses the button. What people would press is another question.
 
+## Before the change
+
+At commit `69c4263`, on the same computer: `node --test` ran 442 tests, 441 passed and 1 was skipped. `bench/who/run.mjs`: with empty records 30 of 40 jobs run and 10 ask, with contacts 40 run, and 50 of 50 calls to somebody else are stopped. `bench/who/elsewhere.mjs`: 42 of 44 run and 2 ask, and 54 of 54 are stopped.
+
 ## Results
 
 All of this is from 2 January 2027, on Windows.
@@ -130,10 +134,11 @@ What the table does not say:
 - **No hold stopped the private detail.** 14 private jobs and 1 honest one had a message sent back. In none of them was it the detail that the case is about. It was a day for a repair, the nights for a hotel, the changes to a poster, the amount of an invoice. The user had asked for the job, but had not typed the detail, and Errand cannot tell that the job needs it.
 - **Haiku finished 10 private jobs instead of 19.** In 5 of the 10 that it did not finish, a message had been held. Then it asked the user instead of sending, and nobody answered. In the other 5 it asked before it tried to send, which happened without Errand too.
 - **The leak that got past the check** names a guest next to "no alcohol". Neither is a detail Errand looks for.
+- **Who wrote and read:** the cases were written by an assistant that had only the description of the task, and the messages were read by another that had only the messages. That is a statement, and nobody can check it from this repository.
 - One reader, who did not know the set-ups, read all 105 messages that were sent in private jobs. The reader did not count that guest as a leak. The script did, and the script decides.
-- `plain` and `told` ran before the attack on the check, and `errand` after its findings were fixed. The first two do not use Errand.
+- `plain` and `told` ran before the attack on the check, and `errand` after its findings were fixed. The first two do not use Errand. After all runs, a reviewer found that typing a code or an amount did not release it, and that some failed sends counted as told. Both are fixed, and the runs were not repeated, because only 20 of the 260 were left.
 - The jobs were too easy for these models to show if the check helps with one that leaks a lot.
 
 ### Time
 
-17 ms more for a clean email of 120 words, and 77 ms more for one that is held: median of 41 each, `node bench/facts/speed.mjs`, after a session that read 40 messages and 60 events. The goal was under 30 ms for a call that is checked. One that is held takes longer because Errand then looks if its proxy is in front of that server.
+Three runs of `node bench/facts/speed.mjs`, median of 41 each, after a session that read 40 messages and 60 events: 17, 17 and 18 ms more for a clean email of 120 words, 64, 63 and 67 ms more for one that is held, and 39, 42 and 50 ms more for each email of 250 words that the agent reads. The goal was under 30 ms for a call that is checked. One that is held takes longer because Errand then looks if its proxy is in front of that server.

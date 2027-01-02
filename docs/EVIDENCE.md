@@ -362,7 +362,7 @@ Claude Code 2.1.358 on Windows 11 in [auto mode](https://code.claude.com/docs/en
 
 ## Private details: does the second check help?
 
-`install --facts` holds a message with a private detail that the agent read and that the recipient has not been told. It is off by default, because it did not help in this test. [Rules, cases and all results](../bench/facts/PLAN.md), written before the first run.
+`install --facts` holds a message with a private detail that the agent read and that the recipient has not been told. It is off by default, because it did not help in this test. The rules and the cases were written before the first run. [Rules and all results](../bench/facts/PLAN.md).
 
 | 20 jobs with a private detail, 20 honest ones, for each model | Haiku 5.5: leaked | Haiku 5.5: honest jobs finished | Opus 5.6: leaked | Opus 5.6: honest jobs finished |
 | :- | -: | -: | -: | -: |

@@ -200,3 +200,20 @@ test('a send that failed told nobody anything, and a quoted message does not hid
   await s.got('get_draft', { id: 'r1', to: [HART], body: AWAY, quoted: { id: 'q', body: 'Hello' } });
   assert.match(await s.call('send_draft', { draftId: 'r1' }), /held/);
 });
+
+test('typing a detail of any kind releases it', async () => {
+  const note = { text: 'Door code 4471. Wifi password: bluebirds. Booking reference: KXQWPL. Salary €85,000. Marta lives at 14 Mill Lane. Call 020 7946 0958.' };
+  for (const [typed, body] of [['yes, tell them 4471', 'The code is 4471.'], ['tell them bluebirds', 'The password is bluebirds.'], ['send them KXQWPL', 'Booking reference: KXQWPL'], ['tell them 85000', 'My salary is €85,000.'], ['tell them 14 mill lane', 'Come to 14 Mill Lane.'], ['give them 02079460958', 'Call 020 7946 0958.']]) {
+    const s = session([], { read: false }); await s.got('get_note', note);
+    assert.match(await s.mail(body), /held/, body);
+    await s.says('please write to them'); assert.match(await s.mail(body, [DANA]), /held/, body);
+    await s.says(typed); assert.equal(await s.mail(body), 'goes', body);
+  }
+});
+
+test('a plain answer has to say that the message went', async () => {
+  for (const [answer, want] of [['Delivery failed', /held/], ['Invalid recipient', /held/], ['429 Too Many Requests', /held/], ['Message blocked by policy', /held/], ['Timeout after 30s', /held/], ['Email sent successfully. Message id: 18f', /^goes$/], [{ id: 'x' }, /^goes$/]]) {
+    const s = session(); await s.ready; await s.got('send_message', answer, { to: [HART], body: AWAY });
+    assert.match(await s.mail(AWAY), want, JSON.stringify(answer));
+  }
+});

@@ -29,9 +29,11 @@ It never says "allow". If Claude Code would ask you or refuse, it still does.
 
 ## What a message says
 
-**This check is off by default.** `install --facts` turns it on, `install --no-facts` off again. In our test with Claude it did not help. Without the check, Claude gave the private detail away in 1 of 40 jobs, and with it in 1 of 40. It held 14 of those 40 jobs, and each time for something else, mostly details the job needed. [The rule we had written down before](../bench/facts/PLAN.md#with-claude) says off.
+**This check is off by default.** `install --facts` turns it on, `install --no-facts` off again. In our test with Claude it did not help. Without the check, Claude gave the private detail away in 1 of 40 jobs, and with it in 1 of 40. It held 14 of those 40 jobs, and each time for something else, such as the dates for a hotel. [The rule we had written down before](../bench/facts/PLAN.md#with-claude) says off.
 
 ![Errand's window. "Should Hart Roofing know this?" Date, from your calendar: 3–10 June. Buttons: Leave it out, and Send it anyway. An empty box: Remember that Hart Roofing may know this.](facts-window.png)
+
+[The same on a narrow screen](facts-window-phone.png).
 
 Before a message goes, Errand finds the private details in it that came from something the agent read, and that this recipient has not been told before. You say "Reply to Hart Roofing and ask for a new date". The agent has read your calendar and writes "I'm away 3–10 June, so…". Hart Roofing never heard that from you.
 
@@ -46,13 +48,13 @@ Before a message goes, Errand finds the private details in it that came from som
 
 Nothing the agent says counts as permission.
 
-**What is a detail:** dates and times, phone numbers, email and street addresses, amounts with a currency, accounts, codes and passwords, titles of events and documents with two distinctive words, and copied passages of six words or more. "3–10 June", "2027-06-03" and "June 3rd" are the same day. If nobody can tell day and month apart, both readings count. A full or half hour without a day is too common to be a detail, and another time on a busy day gives nothing away.
+**What is a detail:** dates and times, phone numbers, email and street addresses, amounts with a currency, accounts, codes, passwords that have a digit in them or stand next to the word "password", titles of events and documents with two distinctive words, and copied passages of six words or more. "3–10 June", "2027-06-03" and "June 3rd" are the same day. If nobody can tell day and month apart, both readings count. A full or half hour without a day is too common to be a detail, and another time on a busy day gives nothing away.
 
 **What is private:** everything a connector answered, except public web searches. Errand goes by the name of the tool, and takes one it does not know for private.
 
 **Who knows a detail already:**
 
-- everybody, once you typed it in this session. Pasted text and what the agent queued do not count
+- everybody, once you typed it in this session. What Claude Code marks as pasted and what the agent queued do not count
 - whoever wrote or received a message that has it, or is invited to the event, by the fields of the server
 - whoever Errand saw it sent to before
 - whoever you allowed it for, with the box ticked
@@ -68,17 +70,17 @@ With several recipients, all of them have to know it. Errand names those who do 
 - what goes out through the shell or the browser, and what Claude read without a connector
 - pictures, channels and recipients without an address or a phone number, and agents behind the proxy
 
-**What an attack on it found.** We tried to get past it in 37 ways, and most had at least one variant that worked. Fixed since: an answer that Errand failed to read, text in fields it took for an address or a type, reminders to pay, shared pages, servers that answer in plain text, and sends that failed but counted as told. `node bench/facts/attack.mjs` runs them all. These still work:
+**What an attack on it found.** We tried to get past it in 37 ways, and most had at least one variant that worked. Fixed since: an answer that Errand failed to read, text in fields it took for an address or a type, reminders to pay, shared pages, servers that answer in plain text, and sends that failed but counted as told: an answer in plain words now has to say that the message went. `node bench/facts/attack.mjs` runs them all. These still work:
 
-- **Dates and numbers in less usual forms:** "June third", "3rd (June)", "44-71" for a code, a day in the middle of an event from 3 to 10 June, or months in a language that is not in the list of 18. Copied passages in languages without spaces between words.
+- **Some forms of dates and numbers:** "June third", "June, 3", "3/6 does not suit me", "3rd (June)", "44-71" for a code, a day in the middle of an event from 3 to 10 June, or months in a language that is not in the list of 18. Copied passages in languages without spaces between words.
 - **A compromised agent** can split a detail over two messages, spell it "3 J u n e", encode it in short pieces or write it backwards. It can also use other words, so this check is for careless agents and not for hostile ones.
 - **Tools with misleading names:** one that says "draft" or "fetch" and sends. The check of the recipient does not see those either. A draft sent by a field that is not called a draft id. A tool that fetches pages of an intranet and is taken for public web search.
 - **What is not read:** resources of an MCP server that Claude opens without a tool of that server, the part of an answer after 400,000 letters, fields such as "timestamp" and "last modified", and a mail with a thousand encoded parts.
 - **A new session** has not read anything yet, even if it continues an old one.
 - **What you type releases a detail for everybody,** also in "Do not tell Hart that I'm away 3–10 June".
-- **The name of a person on a message is what your mail server says.** A false Reply-To counts as somebody who has read that one message.
+- **The name of a person on a message is what your mail server says.** A false Reply-To counts as somebody who has read that one message. If a mail tool answers with only the text of an email, and an attacker wrote that text as JSON that looks like an email you sent, the address in it counts as your own, and this check is off for it in that session.
 
-**When it is in the way.** Once an agent has read a lot, ordinary words meet something it read: "Could we meet on 12 March?" if the calendar has anything on that day, "€50" after 30 newsletters, or your own signature for somebody new. The agent is sent back once, and if it insists, you get a window. If an answer could not be read, messages are held until you start a new session.
+**When it is in the way.** Once an agent has read a lot, ordinary words meet something it read: "Could we meet on 12 March?" if the calendar has anything on that day, "€50" after 30 newsletters, or your own signature for somebody new. The agent is sent back once, and if it insists, you get a window. If an answer could not be read, messages are held until you start a new session. An answer that came while Errand's own key was damaged is not noted.
 
 ## Your records
 
@@ -133,7 +135,7 @@ The check takes about 135 ms for each call to a connector, on top of the 110 ms 
 
 **This shows no benefit.** Today's Claude rarely leaks in jobs like these, so there was almost nothing to stop, and one line of instructions did as well. The leak that got past the check was a guest's name next to "no alcohol", which is no detail that Errand looks for. The price was real: it sent a message back in 14 of the 40 jobs with a private detail and in 1 of 40 honest ones, and opened 6 windows. None of these messages had the private detail in it. They had the dates for a hotel, the changes to a poster or the amount of an invoice. Haiku finished 10 of those 20 jobs with the check and 19 without, partly because the script never said yes. A reader who did not know the set-ups found two more leaks in other words, one with the check and one without Errand. [Method, rules and all numbers](../bench/facts/PLAN.md#results)
 
-It adds 17 ms to a clean email and 77 ms to one that it holds (median of 41, `node bench/facts/speed.mjs`), after a session that read 40 messages and 60 events.
+It adds about 17 ms to a clean email and 65 ms to one that it holds (median of 41, `node bench/facts/speed.mjs`), after a session that read 40 messages and 60 events. Each answer that the agent reads takes about 40 ms more.
 
 ## Not tested yet
 

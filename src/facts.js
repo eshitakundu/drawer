@@ -129,7 +129,7 @@ const REF = /\b(?:ref(?:erence|erenz)?|booking|reservation|confirmation|record l
  * Every detail in one reading of a text. `look` has a group for each part of it (each day of a range), a group has its readings, and a reading its keys.
  * `emit`: what somebody knows after reading it. d: a day. b: a day without a time. dt: a day and a time. `twin`: who knows d knows b.
  */
-function details(text, { today } = {}) {
+function details(text, { today, show } = {}) {
   const { t, from } = plain(text), out = [], shown = (i, end) => text.slice(from(i), from(end)).trim(), zoned = t.replace(ZONE, (m, a, z) => a + ' '.repeat(z.length));
   let rest = zoned, shows = 0, gaps = [];
   // What one pattern found is taken out before the next one looks, all at once: a copy of the text for each date in a long log takes minutes.
@@ -161,7 +161,7 @@ function details(text, { today } = {}) {
     if (phone) put('phone', m.index, m.index + m[0].length, [[[`p:${end8(m[0])}`]]]); else out.push({ kind: 'phone', i: m.index, shown: '', look: [], emit: [`p:${end8(m[0])}`] });
   }
   if (number || /pass|pin|otp|code|token|secret|key/.test(rest)) for (const c of codes(left())) {
-    const at = c.length < 65 && shows++ < 100 ? new RegExp([...plain(c).t].join('[^\\p{L}\\p{N}]{0,3}'), 'u').exec(rest) : null, i = at?.index ?? 0;
+    const at = show && c.length < 65 && shows++ < 100 ? new RegExp([...plain(c).t].join('[^\\p{L}\\p{N}]{0,3}'), 'u').exec(rest) : null, i = at?.index ?? 0;
     out.push({ kind: 'code', i, shown: at ? shown(i, i + at[0].length) : c, look: [[[`c:${plain(c).t}`]]], emit: [`c:${plain(c).t}`] });
   }
   if (/[A-Z]{5}/.test(text)) for (const m of text.matchAll(REF)) if (/^[A-Z]+$/.test(m[1])) out.push({ kind: 'code', i: 0, shown: '', look: [], emit: [`c:${m[1].toLowerCase()}`] });
@@ -200,7 +200,7 @@ export function outgoing(text, { today } = {}) {
   if (!all) return null;
   const found = [], words = [], have = new Set();
   for (const v of new Set(all)) {
-    const { t, from, out } = details(v, { today }), cut = (x) => v.slice(from(x.i), from(x.end)), span = (x) => ({ i: x.i, end: x.end, v, to: (y) => cut({ i: x.i, end: y.end }) });
+    const { t, from, out } = details(v, { today, show: true }), cut = (x) => v.slice(from(x.i), from(x.end)), span = (x) => ({ i: x.i, end: x.end, v, to: (y) => cut({ i: x.i, end: y.end }) });
     for (const d of [...out.filter((x) => x.look.length), ...pairs(t).map((p) => ({ kind: 'title', shown: cut(p), look: [[[p.key]]], emit: [p.key], names: p.words, ...span(p) }))]) {
       const id = JSON.stringify(d.look);
       if (have.has(id)) continue;
@@ -209,6 +209,12 @@ export function outgoing(text, { today } = {}) {
     words.push(...triples(t).map((x) => ({ key: x.key, stock: x.stock, long: x.long, last: x.last, ...span(x) })), null); // null: the next reading starts
   }
   return { details: found, words };
+}
+/** What the user typed: here every word and number may be the code, the amount or the street that they mean. */
+export function typedBy(text) {
+  const all = indexed(text), more = indexed(text.replace(/(?<![\p{L}\p{N}])\p{Ll}/gu, (c) => c.toUpperCase())), parts = text.slice(0, MAX).match(/[^\s"']+/g) ?? [];
+  const codes = parts.map((w) => plain(w).t.replace(/[^\p{L}\p{N}]/gu, '')).filter((w) => w.length > 3).map((w) => `c:${w}`), sums = parts.map((w) => w.replace(/[.,;:!?)]+$/, '')).filter((w) => /^\d[\d.,]*$/.test(w)).flatMap((w) => values(w)).map((n) => `m:${n}`);
+  return { ...all, x: [...new Set([...all.x, ...more.x, ...codes, ...sums])] };
 }
 /** What somebody knows who has read this text. */
 export function indexed(text, { whole = true } = {}) {
