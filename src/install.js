@@ -22,6 +22,10 @@ export const places = () => ({ servers: path.join(process.env.CLAUDE_CONFIG_DIR 
 /** The folder an entry of ours runs from, or null for somebody else's entry. */
 const from = (h) => Array.isArray(h?.args) && ['hook', 'check'].includes(h.args[1]) && /[\\/]bin[\\/]errand\.js$/.test(h.args[0]) ? h.args[0].replace(/[\\/]bin[\\/]errand\.js$/, '') : null;
 const entries = (data) => Object.entries(data.hooks ?? {}).flatMap(([event, groups]) => groups.flatMap((g) => (g?.hooks ?? []).filter(from).map((h) => ({ event, root: from(h), is: h.args[1] }))));
+/** Is a new install told to look for private details too? bench/facts/PLAN.md has the rule that decides it. */
+const FACTS = false;
+const checks = (data) => Object.values(data.hooks ?? {}).flatMap((groups) => groups.flatMap((g) => (g?.hooks ?? []).filter((h) => from(h) && h.args[1] === 'check')));
+const setFacts = (h, on) => { const rest = h.args.filter((a) => a !== '--facts'); h.args = on ? [...rest, '--facts'] : rest; };
 /** [event, 'check' or 'hook', groups]. "check" asks who a call goes to. "hook" is the older guard for commands and files, which --full adds. */
 const wanted = (program, full) => [['own-records', 'check'], ...(full ? [['claude-code', 'hook']] : [])].flatMap(([dir, is]) => Object.entries(JSON.parse(fs.readFileSync(path.join(SOURCE, `examples/${dir}/settings.json`), 'utf8').replaceAll('/opt/errand', JSON.stringify(slash(program)).slice(1, -1))).hooks).map(([event, groups]) => [event, is, groups]));
 const version = (dir) => { try { const p = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8')); return /^errand(?:-guard)?$/.test(p.name) ? p.version : null; } catch { return null; } };
@@ -147,15 +151,18 @@ function warnings(data, client) {
 }
 const result = (t, full) => t.ok ? `Tried it with a made-up email to somebody unknown and one to a saved person. Errand held the first and let the second go.${full ? ' It also held a "curl … | sh" from a web page, and let "ls" run.' : ''}` : `The try-out went wrong${t.reason ? `: ${t.reason}` : ''}. Errand may not be protecting you.`;
 
-export function install({ dryRun = false, full = false, judge = false, print = console.log, client = claudeVersion } = {}) {
+export function install({ dryRun = false, full = false, judge = false, facts, print = console.log, client = claudeVersion } = {}) {
   const { settings, program } = places(), now = read(settings), other = entries(now.data).find((e) => !same(e.root, program));
   if (other) throw new Error(`your settings already run Errand from ${other.root}. Remove that first (npx github:eshitakundu/drawer uninstall), then install again. I changed nothing`);
   if (fs.existsSync(program) && version(program) === null) throw new Error(`${program} exists and is not Errand, so I changed nothing`);
   full ||= entries(now.data).some((e) => e.is === 'hook'); // it was there before: an update takes nothing away
   if (judge && !full) throw new Error('--judge goes with --full. I changed nothing');
   const have = new Set(entries(now.data).map((e) => `${e.is} ${e.event}`)), add = wanted(program, full).filter(([event, is]) => !have.has(`${is} ${event}`)), copied = !same(SOURCE, program), was = version(program);
+  // Without a flag an update leaves the choice as it is.
+  const before = checks(now.data), on = facts ?? (before.length ? before.every((h) => h.args.includes('--facts')) : FACTS), turned = before.some((h) => h.args.includes('--facts') !== on);
+  for (const h of [...before, ...add.flatMap(([, is, groups]) => is === 'check' ? groups.flatMap((g) => g.hooks) : [])]) setFacts(h, on);
   const list = read(places().servers), all = servers(list.data), mail = full ? guardable(all) : [], fresh = mail.filter((x) => !x.own), policyOf = entries(now.data).length && Object.values(now.data.hooks).flat().flatMap((g) => g?.hooks ?? []).find((h) => from(h) && h.args[1] === 'hook')?.args[3], custom = policyOf && !same(policyOf, path.join(program, POLICY));
-  const steps = [...(copied ? [`${was ? `replace Errand ${was} with` : 'copy Errand'} ${version(SOURCE)} ${was ? 'in' : 'to'} ${program}`] : []), add.length ? `add ${add.length} hook entries to ${settings}: ${[...new Set(add.map(([e]) => e))].join(', ')}` : `leave ${settings} as it is: Errand's entries are there`];
+  const steps = [...(copied ? [`${was ? `replace Errand ${was} with` : 'copy Errand'} ${version(SOURCE)} ${was ? 'in' : 'to'} ${program}`] : []), add.length ? `add ${add.length} hook entries to ${settings}: ${[...new Set(add.map(([e]) => e))].join(', ')}` : `leave ${settings} as it is: Errand's entries are there`, ...(turned || !before.length ? [on ? 'hold a message with private details that the recipient has not been told' : 'not look at what a message says. To add that: install --facts'] : [])];
   if (fresh.length && !custom) steps.push(...fresh.map((x) => `put Errand in front of your Gmail server ${called(x)} in ${places().servers}`));
   if (judge && (!mail.length || custom)) throw new Error('--judge helps with emails, and there is no Gmail server here that Errand can stand in front of. I changed nothing');
   if (judge) { for (const x of mail) x.judge = true; steps.push('let Claude Haiku read your message, so that fewer emails are shown to you first. It uses your Claude plan, and sees your message and the address'); }
@@ -163,7 +170,7 @@ export function install({ dryRun = false, full = false, judge = false, print = c
   const kept = copied ? copy(program, mail.map((x) => x.tools)) : null; // before the settings: an entry must never point at a program that is not there
   tryIt(program, full); // throws if the hook does not start: such an entry would block every prompt
   let backup;
-  if (add.length) {
+  if (add.length || turned) {
     const hooks = now.data.hooks ??= {};
     for (const [event, , groups] of add) (hooks[event] ??= []).push(...groups);
     backup = write(settings, now);
@@ -171,9 +178,9 @@ export function install({ dryRun = false, full = false, judge = false, print = c
   let listed;
   if (mail.length && !custom) {
     // First the server, then the hook: the other way round, nothing would check it in between.
-    const before = JSON.stringify(list.data);
+    const was = JSON.stringify(list.data);
     for (const x of mail) front(program, x);
-    if (JSON.stringify(list.data) !== before) listed = write(places().servers, list);
+    if (JSON.stringify(list.data) !== was) listed = write(places().servers, list);
     handOver(path.join(program, POLICY), mail.map((x) => x.tools));
   }
   print(`Done:\n${steps.map((s) => `  - ${s}`).join('\n')}`);
@@ -209,6 +216,7 @@ export function status({ print = console.log, client = claudeVersion } = {}) {
   const all = servers(read(places().servers).data), on = all.filter((x) => x.own);
   if (on.length) print(`Errand is in front of: ${on.map(called).join(', ')}`);
   if (on.some((x) => x.judge)) print(JUDGED);
+  print(`Private details in messages: ${checks(data).every((h) => h.args.includes('--facts')) ? 'checked. To stop: errand install --no-facts' : 'not checked. To add that: errand install --facts'}`);
   if (full) uncovered(all, [], print);
   print(`Records: ${count() || 'none yet'}${count() ? ' addresses and accounts' : ''}`);
   let t;

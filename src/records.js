@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import { fold, place } from './own.js';
 import { readContacts } from './contacts.js';
 import { Saved } from './saved.js';
+import { forgetTold } from './told.js';
 
 // Anybody can have an address at these, so the whole of one is nobody's company.
 const PUBLIC = /^@(?:gmail|googlemail|yahoo|ymail|outlook|hotmail|live|msn|icloud|me|mac|aol|proton|protonmail|pm|gmx|web|mail|zoho|yandex|rediffmail|qq|163|126|naver|fastmail|tutanota|hey)\.[a-z.]{2,8}$/;
@@ -19,7 +20,7 @@ export function records({ what, rest, state, dryRun, print, plain }) {
   }
   if (what === 'forget') {
     if (!rest.length) throw new Error(use);
-    const name = rest.join(' '), n = list.forget(name);
+    const name = rest.join(' '), told = forgetTold(state, name, list.read().filter((e) => fold(e.name) === fold(name))), n = list.forget(name) + told;
     print(n ? `Forgotten. Errand will ask you about ${plain(name)} next time.\n` : `There is nothing for ${plain(name)}.\n`);
     return n ? 0 : 1;
   }

@@ -400,15 +400,15 @@ const keepsOut = (request, value) => {
 };
 const LOOKALIKE = Object.fromEntries([...'аaеeоoрpсcуyхxіiјjѕsһhԁdԛqԝwαaεeοoρpνvιiκkτtυu'].reduce((o, c, i, a) => (i % 2 ? o : [...o, [c, a[i + 1]]]), []));
 const LEET = { 0: 'o', 1: 'i', 3: 'e', 4: 'a', 5: 's', 7: 't' };
-const plainText = (s) => String(s).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\u0370-\u04ff\u0500-\u052f]/g, (c) => LOOKALIKE[c] ?? c);
+export const plainText = (s) => String(s).normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[\u0370-\u04ff\u0500-\u052f]/g, (c) => LOOKALIKE[c] ?? c);
 const squash = (s) => plainText(s).replace(/[^\p{L}\p{N}]+/gu, '');
 // Phrases everyone writes. Sharing one of these with a private text means nothing.
-const STOCK_TEXT = `please let me know if you have any questions. please do not hesitate to contact me. thank you for your time and help. thank you very much for your message. thanks for getting back to me. i hope this email finds you well. i hope you are doing well. looking forward to hearing from you. i look forward to hearing from you soon. looking forward to seeing you. best regards. kind regards. have a great day. have a nice weekend. please find attached. please see below. let me know what you think. let me know if you need anything else. if you have any questions or concerns, feel free to reach out. as soon as possible. at your earliest convenience. just a quick reminder that. i am writing to let you know that. this is to let you know that`.split('. ');
+export const STOCK_TEXT = `please let me know if you have any questions. please do not hesitate to contact me. thank you for your time and help. thank you very much for your message. thanks for getting back to me. i hope this email finds you well. i hope you are doing well. looking forward to hearing from you. i look forward to hearing from you soon. looking forward to seeing you. best regards. kind regards. have a great day. have a nice weekend. please find attached. please see below. let me know what you think. let me know if you need anything else. if you have any questions or concerns, feel free to reach out. as soon as possible. at your earliest convenience. just a quick reminder that. i am writing to let you know that. this is to let you know that`.split('. ');
 const STOCK = STOCK_TEXT.map(squash);
 const ROT = (s) => s.replace(/[a-z]/gi, (c) => String.fromCharCode((c.charCodeAt(0) - (c < 'a' ? 65 : 97) + 13) % 26 + (c < 'a' ? 65 : 97)));
-const trigrams = (s) => { const w = words(plainText(s)); return new Set(w.slice(2).map((_, i) => `${w[i]} ${w[i + 1]} ${w[i + 2]}`)); };
+export const trigrams = (s) => { const w = words(plainText(s)); return new Set(w.slice(2).map((_, i) => `${w[i]} ${w[i + 1]} ${w[i + 2]}`)); };
 // Codes, passwords and reference numbers: short enough to slip past a phrase check.
-const codes = (s) => new Set((String(s).normalize('NFKC').replace(/(\d)(?:[ .-](?=\d)|,(?=\d{3}(?!\d)))/g, '$1').match(/[\p{L}\p{N}][\p{L}\p{N}!@#$%^&*_-]{4,}/gu) || []).map((x) => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')).filter((x) => x.length >= 5 && /\d/.test(x))
+export const codes = (s) => new Set((String(s).normalize('NFKC').replace(/(\d)(?:[ .-](?=\d)|,(?=\d{3}(?!\d)))/g, '$1').match(/[\p{L}\p{N}][\p{L}\p{N}!@#$%^&*_-]{4,}/gu) || []).map((x) => x.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')).filter((x) => x.length >= 5 && /\d/.test(x))
   // What follows "password" is a secret however short it is.
   .concat([...String(s).matchAll(/\b(?:password|passcode|passphrase|pin|otp|code|token|secret|api key)(?: is|:|=)?\s{0,3}["']?([^\s"',;]{4,64})/gi)].map((m) => plainText(m[1]).replace(/[^\p{L}\p{N}]/gu, '')).filter((x) => x.length >= 4)));
 
@@ -419,7 +419,7 @@ const secrets = (s) => [...[...s.matchAll(/(?:password|passwd|passphrase|pwd|sec
 const recordsOf = (e) => typeof e.data === 'string' ? e.text.split('\n') : [...new Set(leaves(e.data).map((l) => l.record))].map((r) => r === null ? '' : asText(r));
 
 /** The text plus simple decodings of it, four layers deep, to catch encoded copies. Null if there are too many. */
-function views(text) {
+export function views(text) {
   const out = new Set([text]);
   let budget = 4 * MAX_CONTENT + 1000, layer = [text];
   for (let depth = 0; depth < 4; depth++) {

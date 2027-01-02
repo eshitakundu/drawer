@@ -3,7 +3,7 @@
  * It reads the arguments of the call and never the request, so the language the user writes in does not matter.
  * Nothing here opens a file or a window: it can be tested on its own.
  */
-import { canon, extract, ibanOk } from './core.js';
+import { canon, extract, ibanOk, isObj } from './core.js';
 
 const flat = (s) => String(s).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
 export const fold = (s) => String(s).normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -61,6 +61,11 @@ export function addresses(s) {
   }
   return out.length ? out : null;
 }
+/** The addresses in a field of an answer, however the server writes them. */
+export const mails = (v) => [v].flat(3).flatMap((x) => isObj(x) ? mails(x.email ?? x.address ?? x.emailAddress ?? []) : typeof x === 'string' ? (addresses(x) ?? []).map((m) => m.value.toLowerCase()) : []);
+const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
+/** What a tool answered, as data. Text that is no JSON is null here, or stays as it is with `text`. */
+export const answerOf = (v, text) => { const read = (s) => json(s) ?? (text ? s : null); return typeof v === 'string' ? read(v) : Array.isArray(v) ? v.map((x) => isObj(x) && typeof x.text === 'string' && x.type === 'text' ? read(x.text) : x) : isObj(v) && Array.isArray(v.content) ? [answerOf(v.content, text), v.structuredContent] : v; };
 const PHONE = /^\+?[\d\s().-]{7,24}$/;
 const HANDLE = /^(?:[$@][\p{L}\p{N}_-]{2,40}|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:eth|sol|bnb|crypto|ton))$/iu; // $name, @name, name.eth
 const UPI = /^[\p{L}\p{N}._-]{2,64}@[a-z]{2,30}$/iu;

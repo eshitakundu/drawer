@@ -6,6 +6,7 @@ const [{ Session, checkSlip, compile, readSlip, slipPrompt }, { DEFAULT_POLICY, 
 // The rest is loaded by the command that needs it: Claude Code starts this file for every call, and waits for it.
 
 const USAGE = `errand install   [--dry-run] [--full [--judge]]         add Errand to Claude Code. --full adds the older guard for commands and files too
+                 [--facts | --no-facts]                 also hold private details that the recipient has not been told, or stop doing that
 errand status                                          is it there, and does it hold a made-up attack?
 errand uninstall [--dry-run]
 errand try     claude|codex|cursor [--honest] [--model m] does your own agent accept a spoofed address? Simulated mailbox, your plan
@@ -16,8 +17,8 @@ errand left    [session id | request file] [--window] [--state dir] what is left
 errand records                                         the people and accounts Errand knows
 errand records import <contacts.csv | contacts.vcf>    add the contacts or payees you exported
 errand records add "<name>" <address or account>       add one. @your-company.com stands for everybody there
-errand records forget <name>
-errand check   [--state dir]                           the Claude Code hook that checks who a call goes to (event on stdin)
+errand records forget <name or address>                also what they were told
+errand check   [--state dir] [--facts]                 the Claude Code hook that checks who a call goes to (event on stdin). --facts: and which private details go out
 errand receipt <session id> [--policy p.json] [--state dir] [--json]
 errand bridge                                          JSON lines on stdin and stdout
 `;
@@ -38,7 +39,7 @@ const slipFor = (text, policy) => policy.inspectCommands ? codingSlip(text, poli
 const print = (s) => process.stdout.write(s);
 
 /** install, status and uninstall take no other options. */
-const simple = (name, flags = []) => async (argv) => { const o = options(argv, [], flags); if (o._.length) throw new Error(`unexpected "${o._[0]}"`); return (await import('../src/install.js'))[name]({ dryRun: o['dry-run'], full: o.full, judge: o.judge }); };
+const simple = (name, flags = []) => async (argv) => { const o = options(argv, [], flags); if (o._.length) throw new Error(`unexpected "${o._[0]}"`); return (await import('../src/install.js'))[name]({ dryRun: o['dry-run'], full: o.full, judge: o.judge, facts: o.facts ? true : o['no-facts'] ? false : undefined }); };
 
 // This goes to a terminal and quotes untrusted text: no control characters.
 const plain = (v, max = 300) => String(v).replace(/\s+/g, ' ').replace(/[\p{Cc}\p{Cf}]/gu, '?').replace(new RegExp(`^(.{${max}}).+`, 'su'), '$1…');
@@ -74,7 +75,7 @@ const commands = {
     return (await import('../src/records.js')).records({ what, rest, state: o.state ?? stateDir(), dryRun: o['dry-run'], print, plain });
   },
   saved: (argv) => commands.records(argv),
-  install: simple('install', ['--dry-run', '--full', '--judge']),
+  install: simple('install', ['--dry-run', '--full', '--judge', '--facts', '--no-facts']),
   status: simple('status'),
   uninstall: simple('uninstall', ['--dry-run']),
 
@@ -178,7 +179,7 @@ const commands = {
 const [name, ...argv] = process.argv.slice(2), help = !name || /^(-h|--help|help)$/.test(name);
 if (name === 'check') {
   try {
-    const o = options(argv, ['--state']), { runOwnHook } = await import('../src/own-hook.js'), r = await runOwnHook(fs.readFileSync(0, 'utf8'), { ...(o.state && { state: o.state }) });
+    const o = options(argv, ['--state'], ['--facts']), { runOwnHook } = await import('../src/own-hook.js'), r = await runOwnHook(fs.readFileSync(0, 'utf8'), { facts: o.facts, ...(o.state && { state: o.state }) });
     process.stderr.write(r.stderr);
     process.exitCode = r.code;
     process.stdout.write(r.stdout, () => process.exit());

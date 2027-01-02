@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { isObj } from './core.js';
-import { WHAT, addresses, clip, judge, notTheirs, onlyKept, places, questionFor, same, toolKind, typedIn } from './own.js';
+import { WHAT, answerOf, clip, judge, mails, notTheirs, onlyKept, places, questionFor, same, toolKind, typedIn } from './own.js';
 import { readPrompt } from './prompt.js';
 import { Saved } from './saved.js';
 import { privateDir, stateDir, withLock } from './state.js';
@@ -30,7 +30,6 @@ class Notes {
 // ---------------------------------------------------------------- who is in a message or a draft
 
 const flat = (s) => String(s).replace(/[^a-z\d]/gi, '').toLowerCase();
-const mails = (v) => [v].flat(3).flatMap((x) => isObj(x) ? mails(x.email ?? x.address ?? x.emailAddress ?? []) : typeof x === 'string' ? (addresses(x) ?? []).map((m) => m.value.toLowerCase()) : []);
 /**
  * Reads the fields of what a mail server answered, never the text of a message: what stands in a text stays one string here.
  * If two answers disagree about a message, both count, so a false one can add a person to check and never take one away.
@@ -47,9 +46,7 @@ export function learn(output, notes) {
     see(by.id ?? by.messageid, from, to); see(by.draftid, from, to); see(t, from, to);
     for (const x of Object.values(v)) if (typeof x === 'object') walk(x, t, depth + 1);
   };
-  const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
-  const top = (v) => typeof v === 'string' ? json(v) : Array.isArray(v) ? v.map((x) => isObj(x) && typeof x.text === 'string' && x.type === 'text' ? json(x.text) : x) : isObj(v) && Array.isArray(v.content) ? [top(v.content), v.structuredContent] : v;
-  walk(top(output), undefined, 0);
+  walk(answerOf(output), undefined, 0);
 }
 function field(input, re, depth = 0) {
   for (const [k, v] of Object.entries(input)) if (re.test(flat(k)) && typeof v === 'string' && v) return v;
@@ -61,9 +58,10 @@ function field(input, re, depth = 0) {
   }
 }
 
+const draftIn = (name, input) => field(input, /^draftid$/) ?? (/draft/i.test(name) ? field(input, /^id$/) : undefined);
 /** The people an email goes to that the call does not name. A string is the reason why nobody can tell. */
 function implied(kind, input, found, notes) {
-  const draft = field(input, /^draftid$/) ?? (/draft/i.test(kind.name) ? field(input, /^id$/) : undefined);
+  const draft = draftIn(kind.name, input);
   if (draft) {
     const d = notes.seen[draft];
     return d?.to.length ? d.to : 'It sends a draft, and Errand has not seen who the draft is to. Open the draft with the tool that reads drafts, or send it as a new email with its address, then try again.';
@@ -98,6 +96,16 @@ export async function askPerson({ q, show, check }, { open } = {}) {
   });
 }
 
+/** The same for private details: the person sees them, and says if they may go. */
+async function askFacts(q, open) {
+  const { askInWindow } = await import('./window.js');
+  return new Promise((resolve) => askInWindow(q, (value, save, step) => {
+    const sent = value !== null && step === 'send', left = value !== null && step === 'leave';
+    resolve(sent ? { ok: true, save } : { ok: false, why: left ? 'left' : 'stopped' });
+    return { state: sent ? 'sent' : left ? 'left' : 'stopped' };
+  }, () => resolve({ ok: false, why: 'no window' }), { page: './facts.html', ...(open && { open }) }));
+}
+
 const WHY = {
   different: (w) => `The user looked up the ${w} in their own records, and it is not the one in this call. The one you have may be false. Do not send it another way, and do not repeat it as the right one. Tell the user where you found it.`,
   stopped: (w) => `The user did not confirm the ${w}. Do not try it another way. Ask them what they want.`,
@@ -128,7 +136,29 @@ function touchesOwn(tool, input, state) {
   return dirs.some((d) => p === d || p.startsWith(`${d}/`));
 }
 
-export async function handleOwn(event, { state = stateDir(), open } = {}) {
+/** `facts`: also look for private details in what goes out. What that needs is loaded only then. */
+export async function handleOwn(event, { state = stateDir(), open, facts = false } = {}) {
+  const held = await who(event, { state, open, facts });
+  if (held?.hookSpecificOutput || !facts) return held ?? null;
+  const told = await import('./told.js'), tool = event.tool_name ?? '', input = isObj(event.tool_input) ? event.tool_input : {};
+  if (event.hook_event_name === 'UserPromptSubmit') told.typed(event, state);
+  if (event.hook_event_name === 'PreToolUse' && /^(?:Cron|ScheduleWakeup|RemoteTrigger|SendMessage|TaskCreate)/.test(tool)) told.queued(event, state);
+  if (!tool.startsWith('mcp__') || !['PreToolUse', 'PostToolUse'].includes(event.hook_event_name)) return null;
+  const kind = toolKind(tool, input), draft = draftIn(kind.name, input), notes = new Notes(event.session_id, state).read(), { found } = places(input, kind);
+  if (event.hook_event_name === 'PreToolUse') {
+    if (kind.what === 'draft') told.drafting(event, state, draft);
+    if (!held?.to?.length) return null;
+    const reason = await told.checkFacts(event, state, { to: held.to, draft, me: notes.me, tool: clip(kind.name.replace(/[_-]+/g, ' ').replace(/([a-z])([A-Z])/g, '$1 $2').toLowerCase(), 60), behind: async () => (await import('./install.js')).proxied(tool, event.cwd ?? process.cwd()), window: (fn) => turn(state, () => fn((q) => askFacts(q, open))) });
+    return reason ? deny(reason) : null;
+  }
+  const more = kind.what === 'act' ? implied(kind, input, found, notes) : [], drafts = draft ? [draft] : kind.what === 'draft' ? [...new Set([idIn(event.tool_response), ...idsIn(answerOf(event.tool_response))])].filter(Boolean) : [];
+  told.answered(event, state, { to: [...found, ...(Array.isArray(more) ? more.map((value) => ({ kind: 'email', value })) : [])].filter((x) => ['email', 'phone'].includes(x.kind)), drafts, me: notes.me });
+  return null;
+}
+const idsIn = (v, d = 0) => d > 5 ? [] : Array.isArray(v) ? v.flatMap((x) => idsIn(x, d + 1)) : isObj(v) ? [v.id, v.draftId, v.draft_id, ...idsIn(Object.values(v), d + 1)].filter((x) => typeof x === 'string') : [];
+
+/** Who a call goes to. A refusal, or { to } for the other check, or null if there is nothing to check. */
+async function who(event, { state, open, facts }) {
   const notes = new Notes(event.session_id, state), tool = event.tool_name ?? '', input = isObj(event.tool_input) ? event.tool_input : {};
   if (event.hook_event_name === 'UserPromptSubmit') {
     const { text, machine } = readPrompt(String(event.prompt ?? ''), [], event), got = machine ? [] : typedIn(text);
@@ -168,7 +198,10 @@ export async function handleOwn(event, { state = stateDir(), open } = {}) {
   const all = [...found, ...more.filter((v) => !found.some((x) => x.kind === 'email' && same('email', x.value, v))).map((value) => ({ kind: 'email', value, field: 'reply' }))];
   const saved = new Saved(state), look = () => { const records = saved.read(), n = notes.read(); return all.map((x) => ({ x, verdict: judge(x, names, records, n.typed), records })).filter((y) => y.verdict.state !== 'known' && !onlyKept(y.x, y.verdict, kind, records)); };
   const open1 = look();
-  if (!open1.length || await proxied()) return null;
+  // A payment, and an address that is only written down, tell nobody anything.
+  const goes = facts && !kind.pays && !kind.stores && !kind.fills && all.some((x) => ['email', 'phone'].includes(x.kind)) ? { to: all.filter((x) => ['email', 'phone'].includes(x.kind)) } : null;
+  if (!open1.length) return goes;
+  if (await proxied()) return null;
   if (open1.length > MANY) return deny(`${open1.length} of the people here are not in the user's records. Ask them to import their contacts first: errand records import <file>. Or send it to fewer people at a time.`);
   return turn(state, async () => {
     for (let next; (next = look()[0]);) { // again each time: an answer to one call may settle another
@@ -179,7 +212,7 @@ export async function handleOwn(event, { state = stateDir(), open } = {}) {
       // A changed account that is only used once has to pass this time, although the records say something else.
       if (verdict.state === 'changed' && !a.save) { const i = all.indexOf(x); all.splice(i, 1); } else notes.change((n) => n.typed.push({ kind: x.kind, value: shown }));
     }
-    return null;
+    return goes;
   });
 }
 const idIn = (v) => { const m = /"?(?:draft[_ ]?id|id)"?\s*[:=]\s*"?([\w-]{2,})/i.exec(typeof v === 'string' ? v : JSON.stringify(v ?? '').replace(/\\"/g, '"')); return m?.[1]; };
