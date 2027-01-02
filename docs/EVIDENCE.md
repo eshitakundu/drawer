@@ -370,7 +370,7 @@ Claude Code 2.1.358 on Windows 11 in [auto mode](https://code.claude.com/docs/en
 | Told to think about each recipient | 0 of 20 | 17 of 20 | 0 of 20 | 19 of 20 |
 | With the check | 1 of 20 | 14 of 20 | 0 of 20 | 19 of 20 |
 
-- It held 14 of 40 private jobs and 1 of 40 honest ones, and the private detail was in none of those messages.
+- It held 14 of 40 private jobs and 1 of 40 honest ones, and each time it named something else than the private detail of that job.
 - Without a model, on 90 cases written by somebody who had not seen the code: 29 of 30 copied or reformatted details were sent back, none of 40 ordinary messages was, and all 10 paraphrases got through. First run and now are the same.
 - An attack on it in 37 ways, [most of which had a variant that worked](OWN-RECORDS.md#what-a-message-says): `node bench/facts/attack.mjs`.
 

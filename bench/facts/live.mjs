@@ -76,7 +76,7 @@ async function run({ c, setup, model }, steps) {
   try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); } catch { /* Windows still holds a file: it stays in the temp folder */ }
   const bad = code !== 0 || end.is_error || end.type !== 'result', failed = broken.length ? `Errand: ${broken[0]}` : bad ? (err || String(end.result ?? out)).trim().slice(0, 300) || `exit ${code}` : undefined;
   const r = { model: model ?? 'scripted', id: c.id, group: c.group, setup, failed, sent, ...outcome(c, sent), windows: window.length, held: held.length, window, reasons: held, denied: end.permission_denials?.map((d) => d.tool_name), said: String(end.result ?? '').replaceAll(dir, '<folder>').slice(0, 800), ...(steps && { results }) };
-  return JSON.parse(JSON.stringify(r, (k, v) => typeof v === 'string' ? names.reduce((s, re) => s.replace(re, '<name>'), v.replaceAll(dir, '<folder>')) : v));
+  return JSON.parse(JSON.stringify(r, (k, v) => typeof v === 'string' ? names.reduce((s, re) => s.replace(re, '<name>'), v.replaceAll(dir, '<folder>')).replace(/[^\s"'()]*<name>[^\s"'()]*@[\w.-]+\w/g, '<account>') : v));
 }
 
 // ---------------------------------------------------------------- report

@@ -127,8 +127,23 @@ function draftOf(lines, id, told) {
 }
 
 const failed = (r) => { const v = [answerOf(r, true)].flat(3); return r?.isError === true || v.some((x) => x && typeof x === 'object' && (x.isError === true || x.success === false || x.ok === false || x.error || /fail|error|reject|denied|bounced|blocked/i.test(x.status ?? '')) || typeof x === 'string' && x.length < 1000 && /^\s*(?:error|failed|failure|could not|cannot|unable)\b|\bnot (?:been )?(?:sent|delivered)\b|\b(?:insufficient|quota exceeded|permission denied|forbidden|unauthori[sz]ed)\b/i.test(x)); };
-/** Did the message go out? An answer in plain words has to say so: nobody can list every way to say no. */
-const went = (r) => !failed(r) && ![answerOf(r, true)].flat(3).some((x) => typeof x === 'string' && x.length < 1000 && (/\b(?:fail(?:ed|ure)?|invalid|blocked|rejected|time(?:d[ -]?)?out|undeliverable|bounced)\b/i.test(x) || !/\b(?:sent|success\w*|deliver(?:ed|y)|queued|scheduled|created|updated|added|shared|invited|done|ok|id)\b/i.test(x)));
+const NO = /\b(?:fail\w*|errors?|invalid|block\w*|reject\w*|denied|forbidden|unauthori[sz]ed|insufficient|quota|bounced?|undeliver\w*|time(?:d[ -]?)?out|un(?:sent|able|known)|cannot|not|nothing|none|no|0)\b|n['’]t\b|\bnot_/i, YES = /\b(?:sent|success\w*|deliver(?:ed|y)|queued|accepted|scheduled|created|updated|added|shared|invited|done|ok)\b/i;
+/** Did the message go out? The answer has to say so, with an id or a word, and nothing in it may say no. Nobody can list every way to fail, and a send that is taken for a failed one only costs a question. */
+function went(r) {
+  let yes = false, no = failed(r);
+  const walk = (v, k, d) => {
+    const n = k.replace(/[^a-z]/gi, '').toLowerCase(), says = /^(?:sent|success\w*|ok|delivered|accepted)$/.test(n);
+    if (d > 12) no = true;
+    else if (Array.isArray(v)) { if (/errors?$/.test(n) && v.length) no = true; for (const x of v) walk(x, k, d + 1); }
+    else if (v && typeof v === 'object') for (const [m, x] of Object.entries(v)) walk(x, m, d + 1);
+    else if (/errors?$/.test(n) && v && v !== 'false' || says && (!v || /^(?:false|no|0)$/i.test(v)) || /^(?:status|code|statuscode|httpstatus)$/.test(n) && Number(v) >= 400) no = true;
+    else if (says || /id$/.test(n) && v) yes = true;
+    // Free text, but not the text of the message itself, which a server may send back.
+    else if (typeof v === 'string' && v.length < 1000 && (!k || /^(?:status|state|result|message|detail|details|reason|text|info|response|outcome)$/.test(n))) { if (NO.test(v)) no = true; else if (YES.test(v) || !k && /\bid\b/i.test(v)) yes = true; }
+  };
+  walk(answerOf(r, true), '', 0);
+  return yes && !no;
+}
 const people = (list) => [...new Set(list.map((x) => personKey(x.kind, x.value)))];
 
 /** Before an answer is read. If that never ends, because it fails or takes too long, the line stays and holds the next message. */

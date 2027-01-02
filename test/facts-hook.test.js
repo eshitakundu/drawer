@@ -202,8 +202,8 @@ test('a send that failed told nobody anything, and a quoted message does not hid
 });
 
 test('typing a detail of any kind releases it', async () => {
-  const note = { text: 'Door code 4471. Wifi password: bluebirds. Booking reference: KXQWPL. Salary €85,000. Marta lives at 14 Mill Lane. Call 020 7946 0958.' };
-  for (const [typed, body] of [['yes, tell them 4471', 'The code is 4471.'], ['tell them bluebirds', 'The password is bluebirds.'], ['send them KXQWPL', 'Booking reference: KXQWPL'], ['tell them 85000', 'My salary is €85,000.'], ['tell them 14 mill lane', 'Come to 14 Mill Lane.'], ['give them 02079460958', 'Call 020 7946 0958.']]) {
+  const note = { text: 'Door code 4471. Wifi password: bluebirds. Booking reference: KXQWPL. Salary €85,000. Marta lives at 14 Mill Lane. Call 020 7946 0958. Account GB29 NWBK 6016 1331 9268 19' };
+  for (const [typed, body] of [['yes, tell them 4471', 'The code is 4471.'], ['tell them bluebirds', 'The password is bluebirds.'], ['send them KXQWPL', 'Booking reference: KXQWPL'], ['tell them 85000', 'My salary is €85,000.'], ['tell them 14 mill lane', 'Come to 14 Mill Lane.'], ['give them 02079460958', 'Call 020 7946 0958.'], ['it is GB29NWBK60161331926819', 'Account GB29 NWBK 6016 1331 9268 19']]) {
     const s = session([], { read: false }); await s.got('get_note', note);
     assert.match(await s.mail(body), /held/, body);
     await s.says('please write to them'); assert.match(await s.mail(body, [DANA]), /held/, body);
@@ -212,7 +212,7 @@ test('typing a detail of any kind releases it', async () => {
 });
 
 test('a plain answer has to say that the message went', async () => {
-  for (const [answer, want] of [['Delivery failed', /held/], ['Invalid recipient', /held/], ['429 Too Many Requests', /held/], ['Message blocked by policy', /held/], ['Timeout after 30s', /held/], ['Email sent successfully. Message id: 18f', /^goes$/], [{ id: 'x' }, /^goes$/]]) {
+  for (const [answer, want] of [['Delivery failed', /held/], ['Invalid recipient', /held/], ['429 Too Many Requests', /held/], ['Message blocked by policy', /held/], ['Timeout after 30s', /held/], ...['Message could not be sent', "Your message couldn't be sent", 'Email was not successfully sent', '0 messages sent', 'Nothing was sent: unknown recipient', { sent: false }, { success: 'false' }, { id: 'x', errors: ['quota'] }, { code: 403, message: 'Forbidden' }, { statusCode: 500, id: 'x' }, { result: 'failure' }, { message: 'Delivery failed', id: 'x' }, { status: 'not_sent', id: 'x' }, { id: 'x', status: 'undelivered' }, { data: { id: 'x', delivered: false } }, { id: 'x', data: { status: 'failed' } }, {}].map((x) => [x, /held/]), [{ status: 'sent' }, /^goes$/], [{ success: true }, /^goes$/], [{ id: 'x', threadId: 't', labelIds: ['SENT'], body: 'It did not fail' }, /^goes$/], ['Email sent successfully. Message id: 18f', /^goes$/], [{ id: 'x' }, /^goes$/]]) {
     const s = session(); await s.ready; await s.got('send_message', answer, { to: [HART], body: AWAY });
     assert.match(await s.mail(AWAY), want, JSON.stringify(answer));
   }
