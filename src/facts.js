@@ -212,7 +212,7 @@ export function outgoing(text, { today } = {}) {
 }
 /** What the user typed: here every word and number may be the code, the amount or the street that they mean. */
 export function typedBy(text) {
-  const all = indexed(text), more = indexed(text.replace(/(?<![\p{L}\p{N}])\p{Ll}/gu, (c) => c.toUpperCase()).replace(/(?<![A-Z\d])[A-Z]{2}\d{2}[A-Z\d]{11,30}(?![A-Z\d])/gi, (v) => v.match(/.{1,4}/g).join(' '))), parts = text.slice(0, MAX).match(/[^\s"']+/g) ?? [];
+  const all = indexed(text), more = indexed(text.replace(/(?<![\p{L}\p{N}])\p{Ll}/gu, (c) => c.toUpperCase()).replace(/(?<![\d.])(\d{1,2})\.(\d\d)(?![\d.])/g, '$1:$2').replace(/(?<![A-Z\d])[A-Z]{2}\d{2}[A-Z\d]{11,30}(?![A-Z\d])/gi, (v) => v.match(/.{1,4}/g).join(' '))), parts = text.slice(0, MAX).match(/[^\s"']+/g) ?? [];
   const codes = parts.map((w) => plain(w).t.replace(/[^\p{L}\p{N}]/gu, '')).filter((w) => w.length > 3).map((w) => `c:${w}`), sums = parts.map((w) => w.replace(/[.,;:!?)]+$/, '')).filter((w) => /^\d[\d.,]*$/.test(w)).flatMap((w) => values(w)).map((n) => `m:${n}`);
   return { ...all, w: [...new Set([...all.w, ...more.w])], x: [...new Set([...all.x, ...more.x, ...codes, ...sums])] };
 }

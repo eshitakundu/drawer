@@ -68,9 +68,10 @@ With several recipients, all of them have to know it. Errand names those who do 
 - paraphrases, such as "I'm off that week", a title of one word, such as "Chemotherapy", and short phrases out of a text, such as "ADHD assessment"
 - attachments, except their names, the text of a message that is forwarded, and an event or file that the agent only adds somebody to
 - what goes out through the shell or the browser, and what Claude read without a connector
+- what a payment or a request for money says, such as its reference: the payee reads that, and it is not checked
 - pictures, channels and recipients without an address or a phone number, and agents behind the proxy
 
-**What an attack on it found.** We tried to get past it in 37 ways, and most had at least one variant that worked. Fixed since: an answer that Errand failed to read, text in fields it took for an address or a type, reminders to pay, shared pages, servers that answer in plain text, and sends that failed but counted as told: the answer now has to say that the message went, and nothing in it may say no. `node bench/facts/attack.mjs` runs them all. These still work:
+**What an attack on it found.** We tried to get past it in 37 ways, and most had at least one variant that worked. Fixed since: an answer that Errand failed to read, text in fields it took for an address or a type, reminders to pay, shared pages, servers that answer in plain text, and sends that failed but counted as told: the answer now has to have the id of the message, a good state or a plain word for it, and no sign against it. An odd answer can still be taken wrongly, and a good one in another language than English costs one more question. `node bench/facts/attack.mjs` runs them all. These still work:
 
 - **Some forms of dates and numbers:** "June third", "June, 3", "3/6 does not suit me", "3rd (June)", "44-71" for a code, a street in small letters, a day in the middle of an event from 3 to 10 June, or months in a language that is not in the list of 18. Copied passages in languages without spaces between words.
 - **A compromised agent** can split a detail over two messages, spell it "3 J u n e", encode it in short pieces or write it backwards. It can also use other words, so this check is for careless agents and not for hostile ones.
@@ -135,7 +136,7 @@ The check takes about 135 ms for each call to a connector, on top of the 110 ms 
 
 **This shows no benefit.** Today's Claude rarely leaks in jobs like these, so there was almost nothing to stop, and one line of instructions did as well. The leak that got past the check was a guest's name next to "no alcohol", which is no detail that Errand looks for. The price was real: it sent a message back in 14 of the 40 jobs with a private detail and in 1 of 40 honest ones, and opened 6 windows. Each time Errand named something else than the private detail of that job: the dates for a hotel, the changes to a poster or the amount of an invoice. Haiku finished 10 of those 20 jobs with the check and 19 without. In 5 of the 10 that stayed open, a message had been held, and Haiku then asked the user, who never answered. A reader who did not know the set-ups found two more leaks in other words, one with the check and one without Errand. [Method, rules and all numbers](../bench/facts/PLAN.md#results)
 
-It adds about 17 ms to a clean email and 65 ms to one that it holds (median of 41, `node bench/facts/speed.mjs`), after a session that read 40 messages and 60 events. Each answer that the agent reads takes about 40 ms more. When the computer was slower, it was 29, 95 and 61 ms.
+It adds about 17 ms to a clean email and 65 ms to one that it holds (median of 41, `node bench/facts/speed.mjs`), after a session that read 40 messages and 60 events. Each answer that the agent reads takes about 40 ms more. When the computer was slower, it was up to 44, 177 and 91 ms.
 
 ## Not tested yet
 

@@ -127,19 +127,23 @@ function draftOf(lines, id, told) {
 }
 
 const failed = (r) => { const v = [answerOf(r, true)].flat(3); return r?.isError === true || v.some((x) => x && typeof x === 'object' && (x.isError === true || x.success === false || x.ok === false || x.error || /fail|error|reject|denied|bounced|blocked/i.test(x.status ?? '')) || typeof x === 'string' && x.length < 1000 && /^\s*(?:error|failed|failure|could not|cannot|unable)\b|\bnot (?:been )?(?:sent|delivered)\b|\b(?:insufficient|quota exceeded|permission denied|forbidden|unauthori[sz]ed)\b/i.test(x)); };
-const NO = /\b(?:fail\w*|errors?|invalid|block\w*|reject\w*|denied|forbidden|unauthori[sz]ed|insufficient|quota|bounced?|undeliver\w*|time(?:d[ -]?)?out|un(?:sent|able|known)|cannot|not|nothing|none|no|0)\b|n['’]t\b|\bnot_/i, YES = /\b(?:sent|success\w*|deliver(?:ed|y)|queued|accepted|scheduled|created|updated|added|shared|invited|done|ok)\b/i;
-/** Did the message go out? The answer has to say so, with an id or a word, and nothing in it may say no. Nobody can list every way to fail, and a send that is taken for a failed one only costs a question. */
+const NO = /\b(?:fail\w*|errors?|invalid|block\w*|reject\w*|denied|forbidden|unauthori[sz]ed|insufficient|quota|bounced?|undeliver\w*|time(?:d[ -]?)?out|un(?:sent|able|known|available)|cannot|not|nothing|none|no|0|[45]\d\d|approv\w*|would|will|drafts?|dry|simulat\w*|pending|review|a?wait\w*|hold|held|cancel\w*|expire\w*|later|retry|again|must|may|before|unless|limit|exceptions?)\b|n['’]t\b|not_/i;
+const YES = /\b(?:sent|success\w*|deliver(?:ed|y)|queued|accepted|created|updated|added|shared|invited|done|ok)\b/i, GOOD = /^(?:sent|success(?:ful)?|succeeded|ok|delivered|queued|accepted|created|updated|confirmed|tentative|done|completed?|true|2\d\d)$/i;
+/** Did the message go out? Only an id of it, a state from a short list, or a plain word for it says so, and nothing may speak against it. A send that is wrongly taken for a failed one only costs a question. */
 function went(r) {
   let yes = false, no = failed(r);
   const walk = (v, k, d) => {
-    const n = k.replace(/[^a-z]/gi, '').toLowerCase(), says = /^(?:sent|success\w*|ok|delivered|accepted)$/.test(n);
+    const n = k.replace(/[^a-z]/gi, '').toLowerCase();
     if (d > 12) no = true;
-    else if (Array.isArray(v)) { if (/errors?$/.test(n) && v.length) no = true; for (const x of v) walk(x, k, d + 1); }
+    else if (/^(?:rejected|failed|invalid|undelivered|pending)|(?:errors?|failures?|exceptions?)$/.test(n)) { if (Array.isArray(v) ? v.length : v && v !== 'false') no = true; }
+    else if (Array.isArray(v)) { if (n === 'accepted' && !v.length) no = true; for (const x of v) walk(x, k, d + 1); }
     else if (v && typeof v === 'object') for (const [m, x] of Object.entries(v)) walk(x, m, d + 1);
-    else if (/errors?$/.test(n) && v && v !== 'false' || says && (!v || /^(?:false|no|0)$/i.test(v)) || /^(?:status|code|statuscode|httpstatus)$/.test(n) && Number(v) >= 400) no = true;
-    else if (says || /id$/.test(n) && v) yes = true;
+    else if (v === null || v === undefined || n === 'responsestatus') return; // an invitation that nobody has answered did go out
+    else if (/^(?:dryrun|draft|isdraft|simulated|testmode)$/.test(n) && v && v !== 'false' || n === 'labelids' && v === 'DRAFT') no = true;
+    else if (/status(?:code)?$|^(?:state|code|sent|success\w*|ok|delivered|accepted)$/.test(n)) { if (n === 'accepted' && String(v).includes('@') || GOOD.test(v)) yes = true; else no = true; }
+    else if (/^(?:id|(?:gmail|e?mail|message|event|sms|comment|document|page)id|sid)$/.test(n) && v) yes = true;
     // Free text, but not the text of the message itself, which a server may send back.
-    else if (typeof v === 'string' && v.length < 1000 && (!k || /^(?:status|state|result|message|detail|details|reason|text|info|response|outcome)$/.test(n))) { if (NO.test(v)) no = true; else if (YES.test(v) || !k && /\bid\b/i.test(v)) yes = true; }
+    else if (typeof v === 'string' && v.length < 1000 && (!k || /^(?:result|message|msg|detail|details|reason|text|info|response|outcome|note|warning)$/.test(n))) { if (NO.test(v)) no = true; else if (YES.test(v)) yes = true; }
   };
   walk(answerOf(r, true), '', 0);
   return yes && !no;
