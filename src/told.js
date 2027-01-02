@@ -112,7 +112,7 @@ function draftFields(input, told) {
     const say = outgoing(text, { today: today() }), has = indexed(text);
     if (/^(?:draft)?id$/.test(n)) continue;
     const h = say && hashed(say, told, new Set());
-    out[n] = h ? { details: h.details.map(({ kind, look, emit, twin }) => ({ kind, look, emit, twin })), words: h.words.map((t) => t && [t.key, t.stock, t.long, t.last].map((v) => v === true ? 1 : v || 0)), x: told.all(has.x), w: told.all(has.w), k: told.all(has.k) } : { unread: true };
+    out[told.hash(`f:${n}`)] = h ? { details: h.details.map(({ kind, look, emit, twin }) => ({ kind, look, emit, twin })), words: h.words.map((t) => t && [t.key, t.stock, t.long, t.last].map((v) => v === true ? 1 : v || 0)), x: told.all(has.x), w: told.all(has.w), k: told.all(has.k) } : { unread: true };
   }
   return out;
 }
@@ -122,19 +122,26 @@ export function drafting(event, state, id) { const told = new Told(state, event.
 function draftOf(lines, id, told) {
   const h = told.hash(id);
   let f = null;
-  for (const e of lines) if (e.s === 'draft' && e.d.includes(h)) f = e.whole ? { ...e.f } : e.more ? { ...f, ...Object.fromEntries(Object.entries(e.f).map(([n, v]) => [`${n}+`, v])) } : { ...Object.fromEntries(Object.entries(f ?? {}).filter(([n]) => !(n.replace(/\+$/, '') in e.f))), ...e.f };
+  for (const e of lines) if (e.s === 'draft' && e.d.includes(h)) f = e.whole ? { ...e.f } : e.more ? { ...f, ...Object.fromEntries(Object.entries(e.f).map(([n, v]) => [`${n}*`, v])) } : { ...Object.fromEntries(Object.entries(f ?? {}).filter(([n]) => !(n.replace(/\*$/, '') in e.f))), ...e.f };
   return f;
 }
 
-const failed = (r) => { const v = [answerOf(r, true)].flat(3); return r?.isError === true || v.some((x) => x && typeof x === 'object' && (x.isError === true || x.success === false || x.ok === false || typeof x.error === 'string' && x.error) || typeof x === 'string' && /^\s*(?:error|failed|failure|could not|cannot|unable)\b/i.test(x)); };
+const failed = (r) => { const v = [answerOf(r, true)].flat(3); return r?.isError === true || v.some((x) => x && typeof x === 'object' && (x.isError === true || x.success === false || x.ok === false || x.error || /fail|error|reject|denied|bounced/i.test(x.status ?? '')) || typeof x === 'string' && x.length < 1000 && /^\s*(?:error|failed|failure|could not|cannot|unable)\b|\bnot (?:been )?(?:sent|delivered)\b|\b(?:insufficient|quota exceeded|permission denied|forbidden|unauthori[sz]ed)\b/i.test(x)); };
 const people = (list) => [...new Set(list.map((x) => personKey(x.kind, x.value)))];
 
+/** Before an answer is read. If that never ends, because it fails or takes too long, the line stays and holds the next message. */
+export function reading(event, state) {
+  const source = sourceOf(event.tool_name ?? ''), told = new Told(state, event.session_id), id = randomBytes(6).toString('base64');
+  if (!source) return () => {};
+  told.note({ s: source, p: [], lost: id });
+  return () => told.note({ s: 'read', id });
+}
 /** A tool has answered. `to`: who a message went to. `drafts`: the ids of a draft it wrote or sent. */
 export function answered(event, state, { to, drafts, me }) {
   const told = new Told(state, event.session_id), tool = event.tool_name ?? '', input = event.tool_input ?? {}, kind = toolKind(tool, input), lines = [];
   const mine = new Set(kind.what ? Object.values(contents(input)).flatMap((t) => { const i = indexed(t); return [...i.x, ...i.w, ...i.k]; }) : []); // the agent brought these itself
   if (kind.what === 'draft' && drafts.length && !failed(event.tool_response)) lines.push({ s: 'draft', d: drafts.map(told.hash), by: true, f: draftFields(input, told) });
-  if (kind.what === 'act' && to.length && !kind.stores && !kind.fills && !failed(event.tool_response)) {
+  if (kind.what === 'act' && to.length && !failed(event.tool_response)) {
     const now = told.lines(), sent = [...Object.values(contents(input)).map((t) => { const i = indexed(t); return { x: told.all(i.x), w: told.all(i.w), k: told.all(i.k) }; }), ...drafts.flatMap((id) => Object.values(draftOf(now, id, told) ?? {}))];
     for (const p of people(to)) {
       // What the user let through only this time is not remembered.
@@ -144,13 +151,14 @@ export function answered(event, state, { to, drafts, me }) {
     }
   }
   const source = sourceOf(tool);
-  if (source) for (const e of readAs(answerOf(event.tool_response, true), tool)) {
+  // A second text in the same answer, such as a quoted message, adds to the draft and does not replace it.
+  if (source) for (const [i, e] of readAs(answerOf(event.tool_response, true), tool).entries()) {
     const ids = [...e.ids, ...(e.draft ? drafts : [])].map(told.hash);
-    if (e.draft && kind.what === null && e.body) lines.push({ s: 'draft', d: ids, whole: true, f: draftFields({ text: e.text.join('\n') }, told) });
+    if (e.draft && kind.what === null && e.body) { lines.push({ s: 'draft', d: ids, [lines.some((l) => l.s === 'draft' && l.d.some((d) => ids.includes(d))) ? 'more' : 'whole']: true, f: draftFields({ [`text${i}`]: e.text.join('\n') }, told) }); }
     if (e.draft && e.ids.length && told.lines().some((l) => l.by && l.d.some((d) => ids.includes(d)))) continue; // the agent wrote it here
     let k;
     // What cannot be read cannot be compared either, so the next message is held.
-    try { k = keysOf(e); } catch { lines.push({ s: source, p: [], lost: true }); continue; }
+    try { k = keysOf(e); } catch { lines.push({ s: source, p: [], lost: 'unread' }); continue; }
     const not = (l) => told.all(l.filter((v) => !mine.has(v)));
     lines.push({ s: source, p: people(e.people.filter((v) => !me.includes(v)).map((value) => ({ kind: 'email', value }))).map(told.hash), ...(e.draft && { d: ids }), x: not(k.x), w: not(k.w), n: not(k.n), ...(e.people.length && { k: told.all(k.k) }) });
   }
@@ -171,8 +179,8 @@ export async function checkFacts(event, state, { to, draft, me, tool, behind, wi
   const first = told.lines(), fields = draft ? draftOf(first, draft, told) : {};
   if (!fields) return 'It sends a draft, and Errand has not seen what is in it. Open the draft with the tool that reads drafts, or send the text as a new email, then try again.';
   if (!first.some((e) => FROM[e.s])) return null;
-  const lost = first.find((e) => e.lost);
-  if (lost) return `Errand could not read what ${FROM[lost.s]} answered earlier, so it cannot tell if this message repeats it. Ask the user to send it, or to start a new session.`;
+  const done = new Set(first.filter((e) => e.s === 'read').map((e) => e.id)), lost = first.find((e) => e.lost && !done.has(e.lost));
+  if (lost) return `Errand could not read what ${FROM[lost.s]} answered earlier, so it cannot tell if this message repeats it. If that tool has only just answered, try again once. Otherwise ask the user to send it, or to start a new session.`;
   const say = outgoing(Object.values(contents(event.tool_input ?? {})).join('\n'), { today: today() });
   if (!say || Object.values(fields).some((f) => f.unread)) return 'The text is too long, or has too many encoded parts, to be checked. Send it as plain text, and in shorter messages.';
   // A name that stands in the address or in the records of somebody here says nothing new.

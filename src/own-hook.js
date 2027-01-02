@@ -136,11 +136,14 @@ function touchesOwn(tool, input, state) {
   return dirs.some((d) => p === d || p.startsWith(`${d}/`));
 }
 
+/** The people who get to read what a call says. An address that is only written down, as in a list of customers, is nobody's until the page is shared. */
+const readers = (kind, list) => kind.fills ? [] : list.filter((x) => ['email', 'phone'].includes(x.kind) && (!kind.stores || /share|invit|attend|guest|recipient|collaborat|member/i.test(x.field)));
 /** `facts`: also look for private details in what goes out. What that needs is loaded only then. */
 export async function handleOwn(event, { state = stateDir(), open, facts = false } = {}) {
+  const told = facts && await import('./told.js'), read = facts && event.hook_event_name === 'PostToolUse' && event.tool_name?.startsWith('mcp__') ? told.reading(event, state) : null;
   const held = await who(event, { state, open, facts });
   if (held?.hookSpecificOutput || !facts) return held ?? null;
-  const told = await import('./told.js'), tool = event.tool_name ?? '', input = isObj(event.tool_input) ? event.tool_input : {};
+  const tool = event.tool_name ?? '', input = isObj(event.tool_input) ? event.tool_input : {};
   if (event.hook_event_name === 'UserPromptSubmit') told.typed(event, state);
   if (event.hook_event_name === 'PreToolUse' && /^(?:Cron|ScheduleWakeup|RemoteTrigger|SendMessage|TaskCreate)/.test(tool)) told.queued(event, state);
   if (!tool.startsWith('mcp__') || !['PreToolUse', 'PostToolUse'].includes(event.hook_event_name)) return null;
@@ -152,7 +155,8 @@ export async function handleOwn(event, { state = stateDir(), open, facts = false
     return reason ? deny(reason) : null;
   }
   const more = kind.what === 'act' ? implied(kind, input, found, notes) : [], drafts = draft ? [draft] : kind.what === 'draft' ? [...new Set([idIn(event.tool_response), ...idsIn(answerOf(event.tool_response))])].filter(Boolean) : [];
-  told.answered(event, state, { to: [...found, ...(Array.isArray(more) ? more.map((value) => ({ kind: 'email', value })) : [])].filter((x) => ['email', 'phone'].includes(x.kind)), drafts, me: notes.me });
+  told.answered(event, state, { to: readers(kind, [...found, ...(Array.isArray(more) ? more.map((value) => ({ kind: 'email', value, field: 'reply' })) : [])]), drafts, me: notes.me });
+  read();
   return null;
 }
 const idsIn = (v, d = 0) => d > 5 ? [] : Array.isArray(v) ? v.flatMap((x) => idsIn(x, d + 1)) : isObj(v) ? [v.id, v.draftId, v.draft_id, ...idsIn(Object.values(v), d + 1)].filter((x) => typeof x === 'string') : [];
@@ -198,8 +202,7 @@ async function who(event, { state, open, facts }) {
   const all = [...found, ...more.filter((v) => !found.some((x) => x.kind === 'email' && same('email', x.value, v))).map((value) => ({ kind: 'email', value, field: 'reply' }))];
   const saved = new Saved(state), look = () => { const records = saved.read(), n = notes.read(); return all.map((x) => ({ x, verdict: judge(x, names, records, n.typed), records })).filter((y) => y.verdict.state !== 'known' && !onlyKept(y.x, y.verdict, kind, records)); };
   const open1 = look();
-  // A payment, and an address that is only written down, tell nobody anything.
-  const goes = facts && !kind.pays && !kind.stores && !kind.fills && all.some((x) => ['email', 'phone'].includes(x.kind)) ? { to: all.filter((x) => ['email', 'phone'].includes(x.kind)) } : null;
+  const to = facts && (!kind.pays || kind.sends) ? readers(kind, all) : [], goes = to.length ? { to } : null; // a payment tells nobody anything, a reminder to pay does
   if (!open1.length) return goes;
   if (await proxied()) return null;
   if (open1.length > MANY) return deny(`${open1.length} of the people here are not in the user's records. Ask them to import their contacts first: errand records import <file>. Or send it to fewer people at a time.`);

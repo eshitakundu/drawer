@@ -151,3 +151,52 @@ test('the other check comes first, and two sends at once ask one after the other
   assert.deepEqual(await Promise.all([s.mail(AWAY), s.mail(AWAY)]), ['goes', 'goes']);
   assert.equal(s.pages.length, 2);
 });
+
+// What the attacker found, each once. The whole list: node bench/facts/attack.mjs
+
+test('an answer that was not read to its end holds the next message', async () => {
+  const s = session([], { read: false }), deep = `{"from":${'{"email":'.repeat(20_000)}"x"${'}'.repeat(20_000)},"body":"Surgery on 3 June"}`;
+  await assert.rejects(s.got('get_message', deep));
+  assert.match(await s.mail('Hello.'), /could not read what an email answered/);
+  const ok = session([], { read: false }); await ok.got('get_message', message('m', DANA, ['me@home.example'], 'Surgery on 3 June'));
+  assert.equal(await ok.mail('Hello.'), 'goes');
+  await ok.got('get_file', { id: 'f', text: `${'lorem ipsum dolor '.repeat(12_000)} Surgery on 9 July.` }); // after the first 200,000 letters
+  assert.match(await ok.mail('It is on 9 July.'), /held/);
+});
+
+test('text in any field, and in the name of a field', async () => {
+  for (const input of [{ email: { to: [HART], body: AWAY } }, { to: [HART], body: 'x', dueNote: AWAY }, { to: [HART], body: 'x', type: AWAY }, { to: [HART], body: 'x', url: 'https://x.example/?d=2027-06-03' }, { recipients: [{ email: HART, message: AWAY }] }, { to: [HART], body: 'x', meta: { '3 June': true } }]) {
+    const s = session(); await s.ready;
+    assert.match(await s.call('send_message', input), /held/, JSON.stringify(input));
+  }
+  const s = session(); await s.ready; // where and when a thing is sent is not what it says
+  assert.equal(await s.call('create_event', { summary: 'Roof', start: { dateTime: '2027-06-03T10:00:00' }, end: '2027-06-03 11:00', attendees: [{ email: HART, displayName: 'Lisbon Marta' }] }), 'goes');
+});
+
+test('a reminder to pay and a shared page are messages, a payment and a new contact are not', async () => {
+  for (const [tool, input, want] of [['send_payment_reminder', { to: [HART], body: AWAY }, /held/], ['create_document', { title: 'x', content: AWAY, shareWith: [HART] }, /held/], ['create_contact', { email: HART, notes: AWAY }, /^goes$/]]) {
+    const s = session(); await s.ready;
+    assert.match(await s.call(tool, input), want, tool);
+  }
+});
+
+test('servers that answer in plain text', async () => {
+  const s = session([], { read: false });
+  await s.got('list_events', 'Found 1 event:\n- Lisbon with Marta\n  Start: June 3, 2027');
+  assert.match(await s.mail('I am in Lisbon with Marta then.'), /a title from the calendar/);
+  await s.got('get_gmail_message_content', `Subject: Roof\nFrom: Hart <${HART}>\nTo: me@home.example\n\nCould we come on 9 July?`);
+  assert.equal(await s.mail('9 July is fine.'), 'goes');
+  await s.got('search_gmail', `From: Hart <${HART}>\nSubject: Roof\n\nFrom: Dana <${DANA}>\nSubject: Surgery on 2 May`); // two emails: nobody can tell whose text is whose
+  assert.match(await s.mail('Is it on 2 May?'), /held/);
+});
+
+test('a send that failed told nobody anything, and a quoted message does not hide a draft', async () => {
+  for (const no of ['Message not sent: quota exceeded', { status: 'failed' }, { error: { code: 403 } }]) {
+    const s = session(); await s.ready;
+    await s.got('send_message', no, { to: [HART], body: AWAY });
+    assert.match(await s.mail(AWAY), /held/, JSON.stringify(no));
+  }
+  const s = session(); await s.ready;
+  await s.got('get_draft', { id: 'r1', to: [HART], body: AWAY, quoted: { id: 'q', body: 'Hello' } });
+  assert.match(await s.call('send_draft', { draftId: 'r1' }), /held/);
+});

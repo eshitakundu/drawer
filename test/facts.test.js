@@ -31,6 +31,7 @@ test('the last whole day of an event, and a time that stands with a day', () => 
 test('amounts, numbers, addresses and codes', () => {
   for (const [a, b] of [['€1,200', '1.200,00 EUR'], ['1200 euros', '€1 200.00'], ['85k USD', '$85,000'], ['₹1,20,000', '120000 INR'], ['020 7946 0958', '+44 20 7946 0958'], ['+49 (0)170 1234567', '0170-1234567'], ['221b Baker St.', '221B Baker Street'], ['Hauptstr. 12', 'Hauptstraße 12'], ['12, rue de la Paix', '12 rue de la Paix'], ['dana@x.example', 'Dana <DANA@x.example>'], ['GB29 NWBK 6016 1331 9268 19', 'gb29nwbk60161331926819'], ['ref QX74471', 'QX7-4471'], ['It is Sommer!27', 'password: Sommer!27'], ['dial 4471', 'door code 4471'], ['my flight is KXQWPL', 'Booking reference: KXQWPL']]) { found(a, { text: b }); found(b.replace(/^(?:password: |door code |Booking reference: )/, ''), { text: a.replace('dial', 'code').replace('my flight is', 'booking') }); }
   found('It costs €1,200', { total: 1200 }, '', 'mcp__crm__get_deal');
+  found('My salary is 85k', { text: '€85,000' }); found('Tel:02079460958', { text: '020 7946 0958' });
   not('In 2027 it costs €1,300', { text: 'In 2027, €1,200. 1300 people' }); not('Dial 4471', { text: '4471 people' }); not('2 weeks by the way', { text: '2 weeks, by the way' });
 });
 
@@ -59,5 +60,6 @@ test('which fields of a call are read', () => {
   assert.deepEqual(contents({ to: ['a@x.example'], subject: 'S', body: 'B', start: { dateTime: '2027-06-03' }, threadId: 't', deep: [{ note: 'N' }], args: '{"text":"T"}', attachments: [{ filename: 'F.pdf', content: 'QQ' }] }), { subject: 'S', body: 'B', note: 'N', text: 'T', filename: 'F.pdf' });
   assert.equal(outgoing('a '.repeat(30_000)), null);
   const t = Date.now(); for (const s of ['1', 'a', '3 ', '3,', 'a@', '<!--', '1-', '2027-', 'st ', "12 a'"]) { indexed(s.repeat(50_000 / s.length)); outgoing(s.repeat(49_000 / s.length)); }
+  indexed(Array.from({ length: 9000 }, (_, i) => `2027-06-${String(i % 28 + 1).padStart(2, '0')} 10:15 ok`).join('\n')); // a log
   assert(Date.now() - t < 15_000); // nothing here grows with the square of the text
 });

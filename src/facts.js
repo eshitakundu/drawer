@@ -8,7 +8,7 @@
  * fresh(...)       the details that stand in a private source and that somebody here has not been told
  */
 import { STOCK_TEXT, codes, isObj, plainText, trigrams, views } from './core.js';
-import { mails } from './own.js';
+import { addresses, mails, place } from './own.js';
 
 export const MAX = 50_000;
 const flat = (s) => String(s).replace(/[^a-z\d]/gi, '').toLowerCase();
@@ -90,7 +90,7 @@ function times(t) {
 }
 /** Gives each date the times that stand with it: "3 June at 10:00–11:00", "10:00 on 3 June". */
 function joined(t) {
-  const days = dates(t), clock = times(t), near = (a, b) => /^[^\p{N}.;!?]{0,14}$/u.test(t.slice(a, b));
+  const days = dates(t), clock = times(t), near = (a, b) => b - a < 15 && /^[^\p{N}.;!?]*$/u.test(t.slice(a, b));
   for (const d of days) {
     d.at = [];
     let end = d.end;
@@ -105,13 +105,14 @@ function joined(t) {
 const CUR = "(?:[$€£₹¥]|(?:usd|eur|gbp|chf|inr|jpy|cad|aud|nzd|sek|nok|dkk|pln|czk|brl|mxn|zar|sgd|aed|rs\\.?|r\\$|kr\\.?|zl|euros?|dollars?|dollari|dolares|pounds?|pfund|rupees?|francs?|franken|yen|reais)(?![\\p{L}]))";
 const NUM = "(\\d{1,3}(?:[ '.,]\\d{2,3}){1,5}(?:[.,]\\d{1,2})?|\\d{1,12}(?:[.,]\\d{1,2})?)(?![\\d])(?:\\s?(k|mio|m|million(?:en|es)?|lakhs?|crores?|thousand|tausend|mille|mil|thsd)(?![\\p{L}\\d]))?";
 const AMOUNT = re(`(?<![\\p{L}\\d.,])(?:${CUR}\\s{0,2}${NUM}|${NUM}\\s{0,2}(?:${CUR}|円|元|रुपये|रुपय))`);
+const BARE = re('(?<![\\p{L}\\d.,])(\\d{1,4}(?:[.,]\\d{1,2})?)\\s?(k|thousand|million|lakhs?|crores?)(?![\\p{L}\\d])'); // "85k", with no currency
 const TIMES = { k: 1e3, t: 1e3, l: 1e5, c: 1e7 };
 /** "1.200" may be a thousand or one, so it has both values. */
 function values(s, unit) {
   const by = !unit ? 1 : /^(?:mil|mille)$/.test(unit) ? 1e3 : /^m/.test(unit) ? 1e6 : TIMES[unit[0]], parts = s.split(/[ '.,]/), last = parts.at(-1), cents = parts.length > 1 && last.length < 3, whole = (cents ? parts.slice(0, -1) : parts).join('');
   return [...new Set([Number(cents ? `${whole}.${last}` : whole), ...(parts.length === 2 && !cents && /[.,]/.test(s) ? [Number(parts.join('.'))] : [])].map((n) => Math.round(n * by * 100) / 100))].filter((n) => n > 0);
 }
-const PHONE = /(?<![\p{L}\p{N}.,:/-])(?:\+|00)?\(?\d(?:[\d()/.-]|\s(?=[\d(])){6,22}\d(?![\d\p{L}]|[.,:]\d)/gu, MAIL = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){1,8}/gu;
+const PHONE = /(?<![\p{L}\p{N}.,/-])(?<!\d:)(?:\+|00)?\(?\d(?:[\d()/.-]|\s(?=[\d(])){6,22}\d(?![\d\p{L}]|[.,:]\d)/gu, MAIL = /(?<![\p{L}\p{N}._%+-])[\p{L}\p{N}._%+-]{1,64}@[\p{L}\p{N}-]{1,63}(?:\.[\p{L}\p{N}-]{1,63}){1,8}/gu;
 const end8 = (s) => s.replace(/\D/g, '').slice(-8);
 const IBAN = /(?<![\p{L}\p{N}])[a-z]{2}\d{2}(?:[ -]?[a-z\d]{4}){2,7}(?:[ -]?[a-z\d]{1,3})?(?![\p{L}\p{N}])/gu;
 const NAME = "[\\p{L}][\\p{L}.'-]{1,30}";
@@ -130,8 +131,10 @@ const REF = /\b(?:ref(?:erence|erenz)?|booking|reservation|confirmation|record l
  */
 function details(text, { today } = {}) {
   const { t, from } = plain(text), out = [], shown = (i, end) => text.slice(from(i), from(end)).trim(), zoned = t.replace(ZONE, (m, a, z) => a + ' '.repeat(z.length));
-  let rest = zoned, shows = 0;
-  const blank = (i, end) => { rest = rest.slice(0, i) + ' '.repeat(end - i) + rest.slice(end); }, put = (kind, i, end, look, emit = look.flat(2)) => { out.push({ kind, i, shown: shown(i, end), look, emit }); blank(i, end); };
+  let rest = zoned, shows = 0, gaps = [];
+  // What one pattern found is taken out before the next one looks, all at once: a copy of the text for each date in a long log takes minutes.
+  const left = () => { let s = '', at = 0; for (const [i, end] of gaps.sort((a, b) => a[0] - b[0])) if (end > at) { s += rest.slice(at, Math.max(at, i)) + ' '.repeat(end - Math.max(at, i)); at = end; } gaps = []; return rest = s + rest.slice(at); };
+  const blank = (i, end) => { gaps.push([i, end]); }, put = (kind, i, end, look, emit = look.flat(2)) => { out.push({ kind, i, shown: shown(i, end), look, emit }); blank(i, end); };
   const { days, clock } = joined(zoned);
   for (const d of days) {
     const at = d.at.flat();
@@ -141,22 +144,23 @@ function details(text, { today } = {}) {
   // The same moment on the clock of this computer: a server may write it in UTC.
   for (const m of t.matchAll(/\d{4}-\d\d-\d\dt\d\d:\d\d(?::\d\d(?:\.\d{1,9})?)?(?:z|[+-]\d\d:\d\d)/g)) { const x = new Date(m[0].toUpperCase()); if (!Number.isNaN(+x)) { const day = `${x.getMonth() + 1}-${x.getDate()}`, c = `${x.getHours()}:${String(x.getMinutes()).padStart(2, '0')}`; out.push({ kind: 'date', i: m.index, shown: '', look: [], emit: [`d:${day}`, `dt:${day} ${c}`, `t:${c}`] }); } }
   for (const c of clock) put('time', c.i, c.end, c.odd && !c.of ? [c.at.map((x) => [`t:${x}`])] : [], c.at.map((x) => `t:${x}`));
-  if (rest.includes('@')) for (const m of rest.matchAll(MAIL)) put('email', m.index, m.index + m[0].length, [[[`e:${m[0]}`]]]);
-  const number = /\d/.test(rest); // most patterns below need one, and compiling them takes longer than this look
+  if (rest.includes('@')) for (const m of left().matchAll(MAIL)) put('email', m.index, m.index + m[0].length, [[[`e:${m[0]}`]]]);
+  const number = /\d/.test(left()); // most patterns below need one, and compiling them takes longer than this look
   if (number) for (const m of rest.matchAll(AMOUNT)) { const v = values(m[1] ?? m[3], m[2] ?? m[4]); if (v.length) put('amount', m.index, m.index + m[0].length, [v.map((n) => [`m:${n}`])]); }
-  if (number) for (const m of rest.matchAll(IBAN)) if ((m[0].match(/\d/g) ?? []).length > 9) put('account', m.index, m.index + m[0].length, [[[`i:${m[0].replace(/[ -]/g, '')}`]]]);
-  if (number) for (const [r, no, name, capitals] of ROADS) for (const m of rest.matchAll(r)) {
+  if (number) for (const m of rest.matchAll(BARE)) put('amount', m.index, m.index + m[0].length, [values(m[1], m[2]).map((n) => [`m:${n}`])]);
+  if (number) for (const m of left().matchAll(IBAN)) if ((m[0].match(/\d/g) ?? []).length > 9) put('account', m.index, m.index + m[0].length, [[[`i:${m[0].replace(/[ -]/g, '')}`]]]);
+  if (number) for (const [r, no, name, capitals] of ROADS) for (const m of left().matchAll(r)) {
     const word = m[name].split(/[^\p{L}\p{N}]+/u).filter((w) => w.length > 2).sort((a, b) => b.length - a.length)[0];
     // "2 weeks by the way" ends like a street, so its name has to begin with a capital.
     if (word && !(capitals && !/^\d+\S*\s+(?:\d|\p{Lu})/u.test(shown(m.index, m.index + m[0].length).replace(',', ' ')))) put('address', m.index, m.index + m[0].length, [[[`a:${m[no]} ${word}`]]]);
   }
-  if (number) for (const m of rest.matchAll(PHONE)) {
+  if (number) for (const m of left().matchAll(PHONE)) {
     const n = m[0].replace(/\D/g, '').length;
     if (n < 8 || n > 15) continue;
     const phone = /^(?:\+|0|\()/.test(m[0]) || /\d\D+\d+\D+\d/.test(m[0]);
     if (phone) put('phone', m.index, m.index + m[0].length, [[[`p:${end8(m[0])}`]]]); else out.push({ kind: 'phone', i: m.index, shown: '', look: [], emit: [`p:${end8(m[0])}`] });
   }
-  if (number || /pass|pin|otp|code|token|secret|key/.test(rest)) for (const c of codes(rest)) {
+  if (number || /pass|pin|otp|code|token|secret|key/.test(rest)) for (const c of codes(left())) {
     const at = c.length < 65 && shows++ < 100 ? new RegExp([...plain(c).t].join('[^\\p{L}\\p{N}]{0,3}'), 'u').exec(rest) : null, i = at?.index ?? 0;
     out.push({ kind: 'code', i, shown: at ? shown(i, i + at[0].length) : c, look: [[[`c:${plain(c).t}`]]], emit: [`c:${plain(c).t}`] });
   }
@@ -171,6 +175,7 @@ function details(text, { today } = {}) {
 const SMALL = new Set(`the and for with you your our are was from that this have has not but all can will its his her their about into der die das und mit von fur ein eine ist den dem auf les des une pour avec est dans sur los las una con para por del per che non gli uma com nao het een van voor met
 meeting call sync weekly daily monthly review update status project plan report notes document draft final copy new agenda team file doc docx pdf xlsx pptx txt csv jan feb mar apr may jun jul aug sep oct nov dec monday tuesday wednesday thursday friday saturday sunday mon tue wed thu fri sat sun`.split(/\s+/));
 /** Two distinctive words that stand next to each other, with nothing but small words in between. */
+// shortcut: a title of one word, and a place such as "Lisbon", is not found. Add them once somebody has counted how often that would ask for nothing.
 function pairs(t) {
   const out = [];
   let last;
@@ -182,6 +187,7 @@ function pairs(t) {
   return out;
 }
 const STOCK = new Set(STOCK_TEXT.flatMap((s) => [...trigrams(s)]));
+// shortcut: words are split at spaces, so copied Chinese, Japanese and Thai is not compared. Split by letters when somebody needs it.
 /** Each word with the two that follow it. The same keys as `trigrams`, and where they stand. */
 function triples(t) {
   const w = [...t.matchAll(/[\p{L}\p{N}]+/gu)];
@@ -207,7 +213,8 @@ export function outgoing(text, { today } = {}) {
 /** What somebody knows who has read this text. */
 export function indexed(text, { whole = true } = {}) {
   const x = new Set(), w = new Set(), k = new Set();
-  for (const v of new Set(readings(text.slice(0, MAX * 4)) ?? [text.slice(0, MAX * 4)])) {
+  // A long text is read in pieces, each with the end of the one before it, so that a detail on the edge is not cut in two.
+  for (let at = 0; at === 0 || at < text.length; at += MAX * 4 - 500) for (const v of new Set(readings(text.slice(at, at + MAX * 4)) ?? [text.slice(at, at + MAX * 4)])) {
     const { t, out } = details(v);
     for (const d of out) for (const e of d.emit) x.add(e);
     for (const c of codes(v)) x.add(`c:${plain(c).t}`);
@@ -225,11 +232,17 @@ const SOURCES = [['calendar', /^(?:calendars?|events?|agenda|ical|caldav)$/], ['
 export function sourceOf(tool) {
   const [server, name] = [/^mcp__(.+?)__/.exec(tool)?.[1] ?? '', tool.replace(/^mcp__.+?__/, '')].map(words), kind = (l) => SOURCES.find(([, r]) => l.some((w) => r.test(w)))?.[0];
   const own = kind(name);
-  if (!own && (name.some((w) => /^(?:web|internet|url|urls|website|webpage|scrape|crawl|wikipedia)$/.test(w)) || name.join(' ') === 'fetch' && server.join(' ') === 'fetch')) return null;
+  if (!own && (name.some((w) => /^(?:web|internet|url|urls|website|webpage|scrape|crawl|wikipedia)$/.test(w)) && name.some((w) => /^(?:search|fetch|scrape|crawl|read|extract|browse|open|visit|webpage|wikipedia|content)$/.test(w)) || name.join(' ') === 'fetch' && server.join(' ') === 'fetch')) return null;
   return own ?? kind(server) ?? 'other';
 }
 const DULL = /^(?:etag|kind|iconlink|htmllink|selflink|icaluid|historyid|internaldate|timestamp|sizeestimate|mimetype|colorid|sequence|labelids|timezone|(?:next|page|sync).*token|.*(?:created|updated|modified|viewed|synced)(?:at|on|time|date)?)$/;
 const TITLE = /^(?:summary|title|name|filename|documentname|eventname|location)$/, MONEY = /(?:amount|total|price|salary|balance|budget|cost|fee|revenue|rent|income|debt|wage|payment|value)$/, BODY = /^(?:.*body|text|content|contents|html|markdown|snippet)$/;
+const NAMED = /^[a-z_$][\w$.-]*$/i; // the name of a field. Anything else, such as "2027-06-03", says something itself
+/** Who an email in plain text is from and to, by the lines at its top. With a second "From:" nobody can tell whose text is whose. */
+function headed(s) {
+  const top = s.slice(0, 4000).split(/\n\s*\n/).slice(0, 2).find((p) => /^from:/im.test(p));
+  return top && s.match(/^\W*from:/gim).length === 1 ? mails([...top.matchAll(/^(?:from|to|cc|reply-to):[ \t]*(.+)$/gim)].map((m) => m[1].trim())) : [];
+}
 /**
  * One entry for each message, event or file: { people, ids, draft, body, text, labelled, titles, numbers }.
  * `people` have it already: they wrote it, got it or are invited. This comes from the fields of the server, never from a text.
@@ -241,8 +254,9 @@ export function readAs(answer, tool) {
   const top = entry();
   const leaf = (v, k, e, path) => {
     const s = String(v), n = flat(k);
-    if (!s.trim() || DULL.test(n) || kind === 'mail' && /^(?:date|sent|received|sentdate|receiveddate|time)$/.test(n) || (size += s.length) > MAX * 8) return;
+    if (!s.trim() || DULL.test(n) || kind === 'mail' && /^(?:date|sent|received|sentdate|receiveddate|time)$/.test(n) || (size += s.length) > MAX * 8) return; // shortcut: an answer is read up to 400,000 letters. Raise it when a server sends more and the agent gets to see it
     e.text.push(s); e.labelled.push(k ? `${k}: ${s}` : s);
+    if (!k && kind === 'calendar') e.titles.push(...s.split('\n').filter((l) => l.length < 300)); // a server that answers in plain text
     if (BODY.test(n) && n !== 'snippet') e.body = true;
     if (['calendar', 'file'].includes(kind) && TITLE.test(n) && s.length < 300) e.titles.push(s.replace(/\.\w{2,5}$/, ''));
     if (typeof v === 'number' && MONEY.test(n)) e.numbers.push(v);
@@ -254,13 +268,13 @@ export function readAs(answer, tool) {
   for (let at = 0; at < todo.length && at < 200_000; at++) {
     const [v, k, e, path, depth] = todo[at];
     if (Array.isArray(v)) { for (const x of v) todo.push([x, k, e, path, depth + 1]); continue; }
-    if (!isObj(v)) { if (['string', 'number'].includes(typeof v)) leaf(v, k, e, path); continue; }
+    if (!isObj(v)) { if (['string', 'number'].includes(typeof v)) leaf(v, k, !k && kind === 'mail' && typeof v === 'string' ? entry(headed(v), [], drafts) : e, path); continue; }
     const by = Object.fromEntries(Object.entries(v).map(([n, x]) => [flat(n), x]));
     const people = depth > 50 ? [] : kind === 'mail' ? mails([by.replyto ?? [], by.sender ?? by.from ?? [], by.torecipients ?? by.to ?? [], by.ccrecipients ?? by.cc ?? [], by.bccrecipients ?? by.bcc ?? []]) : kind === 'calendar' ? mails([by.attendees ?? [], by.organizer ?? []]) : [];
     const ids = [by.id, by.draftid, by.messageid].filter((x) => typeof x === 'string' && x), draft = drafts || [by.labelids].flat().includes('DRAFT'), fresh = people.length || (draft || ['calendar', 'file'].includes(kind)) && ids.length;
     // Nobody has got a draft, whoever it names.
     const mine = fresh ? entry(draft ? [] : people, [...new Set([...ids, ...(draft ? e.ids : [])])], draft) : e;
-    for (const [n, x] of Object.entries(v)) todo.push([x, n, mine, path ? `${path}.${n}` : n, depth + 1]);
+    for (const [n, x] of Object.entries(v)) { if (!NAMED.test(n)) leaf(n, '', mine, path); todo.push([x, n, mine, path ? `${path}.${n}` : n, depth + 1]); }
   }
   return out.filter((e) => e.text.length);
 }
@@ -272,17 +286,19 @@ export function keysOf(e) {
 
 // ---------------------------------------------------------------- what a call would say
 
-const NO_TEXT = /^(?:to|cc|bcc|from|sender|replyto|.*recipients?|.*attendees?|.*guests?|.*participants?|.*emails?(?:address(?:es)?)?|.*ids?|start|end|(?:start|end|due|send|schedule).*|date|time|timezone|.*url|mimetype|.*type|format|role|colou?r.*|visibility|currency|.*phone(?:number)?s?|channel|calendar|query|labels?|importance|priority|language|locale)$/;
-/** The fields with text in them, by name: { body: '…' }. What is not an address, an id or a time counts as text. */
+const NO_TEXT = /^(?:to|cc|bcc|from|sender|replyto|.*recipients?|.*attendees?|.*guests?|.*participants?|.*emails?(?:address(?:es)?)?|.*ids?|.*url|mimetype|.*type|format|role|colou?r.*|visibility|currency|.*phone(?:number)?s?|channel|calendar|query|labels?|importance|priority|language|locale)$/;
+const WHEN = /^(?:(?:start|end|due|send|schedule|scheduled)?(?:date|time|datetime|timezone|day|at|on|for)*|start|end|due)$/;
+/** The fields with text in them, by name: { body: '…' }. An address, an id, a link or a time of sending is no text, if that is really what stands in such a field. */
 export function contents(input) {
-  const out = {}, walk = (v, k, file, depth) => {
+  const out = {}, put = (k, s) => { out[k] = out[k] === undefined ? s : `${out[k]}\n${s}`; }, walk = (v, k, file, depth, person) => {
     if (depth > 12) throw new Error('this call is nested too deeply to read');
-    if (Array.isArray(v)) return v.forEach((x) => walk(x, k, file, depth + 1));
-    if (isObj(v)) return Object.entries(v).forEach(([n, x]) => NO_TEXT.test(flat(n)) || walk(x, n, file || /attachments?$/.test(flat(n)), depth + 1));
+    if (Array.isArray(v)) return v.forEach((x) => walk(x, k, file, depth + 1, person));
+    if (isObj(v)) return Object.entries(v).forEach(([n, x]) => { if (!NAMED.test(n)) put('names', n); walk(x, n, file || /attachments?$/.test(flat(n)), depth + 1, person || k && NO_TEXT.test(flat(k))); });
     if (!['string', 'number'].includes(typeof v) || file && !/name$/.test(flat(k))) return; // an attachment is not read, but its name is
-    const s = String(v);
-    if (/^\s*[[{]/.test(s)) { let x; try { x = JSON.parse(s); } catch { /* text */ } if (x && typeof x === 'object') return walk(x, k, file, depth + 1); }
-    out[flat(k)] = out[flat(k)] === undefined ? s : `${out[flat(k)]}\n${s}`;
+    const s = String(v).trim(), n = flat(k);
+    if (/^[[{]/.test(s)) { let x; try { x = JSON.parse(s); } catch { /* text */ } if (x && typeof x === 'object') return walk(x, k, file, depth + 1, person); }
+    if (WHEN.test(n) && s.length < 40 || NO_TEXT.test(n) && (!/\s|[?#]./.test(s) || addresses(s) || place(s)) || person && /^(?:display|full)?name$/.test(n)) return;
+    put(n, s);
   };
   walk(input, '', false, 0);
   return out;

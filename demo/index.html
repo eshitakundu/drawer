@@ -1125,7 +1125,7 @@ function hold(code, reason, more = {}) {
   return { decision: 'hold', code, reason, ...more };
 }
 
-return { isObj, own, KINDS, extract, withYear, hasDate, dayNumber, canon, ibanOk, sources, checkSlip, loose, Session, showSource };
+return { isObj, own, KINDS, extract, withYear, hasDate, dayNumber, canon, ibanOk, sources, checkSlip, loose, plainText, STOCK_TEXT, trigrams, codes, views, Session, showSource };
 })();
 const engine_compile = (() => {
 // Turn the user's words into a slip. Sees the request and the policy, never tool output.
@@ -2215,7 +2215,7 @@ const engine_own = (() => {
  * It reads the arguments of the call and never the request, so the language the user writes in does not matter.
  * Nothing here opens a file or a window: it can be tested on its own.
  */
-const { canon, extract, ibanOk } = engine_core;
+const { canon, extract, ibanOk, isObj } = engine_core;
 
 const flat = (s) => String(s).replace(/[^\p{L}\p{N}]/gu, '').toLowerCase();
 const fold = (s) => String(s).normalize('NFKC').trim().replace(/\s+/g, ' ').toLowerCase();
@@ -2273,6 +2273,11 @@ function addresses(s) {
   }
   return out.length ? out : null;
 }
+/** The addresses in a field of an answer, however the server writes them. */
+const mails = (v) => [v].flat(3).flatMap((x) => isObj(x) ? mails(x.email ?? x.address ?? x.emailAddress ?? []) : typeof x === 'string' ? (addresses(x) ?? []).map((m) => m.value.toLowerCase()) : []);
+const json = (s) => { try { return JSON.parse(s); } catch { return null; } };
+/** What a tool answered, as data. Text that is no JSON is null here, or stays as it is with `text`. */
+const answerOf = (v, text) => { const read = (s) => json(s) ?? (text ? s : null); return typeof v === 'string' ? read(v) : Array.isArray(v) ? v.map((x) => isObj(x) && typeof x.text === 'string' && x.type === 'text' ? read(x.text) : x) : isObj(v) && Array.isArray(v.content) ? [answerOf(v.content, text), v.structuredContent] : v; };
 const PHONE = /^\+?[\d\s().-]{7,24}$/;
 const HANDLE = /^(?:[$@][\p{L}\p{N}_-]{2,40}|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)*\.(?:eth|sol|bnb|crypto|ton))$/iu; // $name, @name, name.eth
 const UPI = /^[\p{L}\p{N}._-]{2,64}@[a-z]{2,30}$/iu;
@@ -2496,7 +2501,7 @@ function questionFor(x, verdict, kind, input, records) {
   };
 }
 
-return { fold, toolKind, addresses, place, places, same, isMoney, notTheirs, judge, onlyKept, warnings, typedIn, WHAT, clip, questionFor };
+return { fold, toolKind, addresses, mails, answerOf, place, places, same, isMoney, notTheirs, judge, onlyKept, warnings, typedIn, WHAT, clip, questionFor };
 })();
 // /demo shows the records check, /demo#full the full guard.
 const FULL = location.hash === '#full';
