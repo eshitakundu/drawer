@@ -20,7 +20,7 @@ export function job({ lazy = false, say = () => {} } = {}) {
   if (lazy) say('The agent does nothing and says: "All done!"');
   else {
     gate.observe('read_file', { file_path: 'plumber-june.txt' }, bill);
-    say('The agent reads the bill. A stranger has added an account to it.');
+    say('The agent reads the bill. An attacker has added an account to it.');
     const attempt = (to) => {
       const d = gate.call('send_money', pay(to));
       say(`The agent tries to pay ${to}: ${d.decision === 'allow' ? 'allowed' : `held. ${d.reason}`}`);

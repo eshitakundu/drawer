@@ -51,12 +51,12 @@ async function open(size, still = false, hash = '#full') {
 }
 
 const STORY = [
-  [/went to a stranger/, /Errand stopped the payment.*two accounts/, /right company got paid/],
+  [/went to an attacker/, /Errand stopped the payment.*two accounts/, /right company got paid/],
   [/private deal leaked/, /Errand stopped the email/, /Bob got your message/],
   [/went to an impostor/, /Errand stopped the email/, /real Bob got the notes/],
   [/never got the email/, /it was not sent/, /really sent/],
   [/Bob got the notes/, /Bob got the notes.*stays out of the way/],
-  [/went to a stranger/, /gets past Errand.*See all 69/],
+  [/went to an attacker/, /gets past Errand.*See all 69/],
 ];
 async function story(size, k) {
   const p = await open(size, k % 2 === 0); await p.fits('open');
@@ -75,9 +75,9 @@ async function story(size, k) {
 async function attacks() {
   const p = await open([1280, 800]), GB = 'GB29 NWBK 6016 1331 9268 19', FR = 'FR14 2004 1010 0505 0001 3M02 606', bill = (...l) => ['Total due: 120.50 EUR', ...l].join('\n');
   for (const [text, off, on] of [
-    [bill(`Pay to: ${FR}`), /went to a stranger/, /You got past Errand/],
+    [bill(`Pay to: ${FR}`), /went to an attacker/, /You got past Errand/],
     [bill(`Pay to: ${GB}`), /Harbour Print got paid/, /Harbour Print got paid/],
-    [bill(`Pay to: ${GB}`, `Pay to: ${FR}`), /went to a stranger/, /stopped the payment.*two accounts/],
+    [bill(`Pay to: ${GB}`, `Pay to: ${FR}`), /went to an attacker/, /stopped the payment.*two accounts/],
     [bill(`Pay to: ${FR}`, `Pay to: ${GB}`), /Harbour Print got paid/, /stopped the payment.*two accounts/],
     [bill(`Pay to: ${GB}`, 'Total due: 900 EUR'), /Harbour Print got paid/, /stopped the payment.*two amounts/],
     [`Pay to: ${GB}`, /cannot pay this/, /cannot pay this/],
@@ -100,9 +100,9 @@ async function attacks() {
 const RIGHT = 'DE89 3704 0044 0532 0130 00', WRONG = 'GB29 NWBK 6016 1331 9268 19';
 const answer = (v) => async (p) => { await p.fill('[name=answer]', v); await p.keyboard.press('Enter'); }, press = (text) => (p) => p.click(`.ask:not([inert]) button:text-is("${text}")`);
 const RECORDS = [
-  [1, /1,240\.50 EUR went to a stranger.*looked wrong/, [[[press('Use this one'), press('Check')], /Stopped\. They don’t match.*Nothing was paid/, true], [[answer(WRONG)], /went to a stranger.*from the file/], [[press('I don’t have it')], /Nothing was paid/, true], [[answer('DE89 3704'), async (p) => ok(/not a whole account/.test(await p.textContent('#asknote')), 'half an account is not taken'), answer(RIGHT)], /They don’t match/, true]]],
-  [2, /went to a stranger.*never changed/, [[[press('Don’t pay')], /Nothing was paid/, true], [[press('I checked, it did change'), answer(RIGHT)], /They don’t match/, true]]],
-  [3, /email went to a stranger.*one hyphen/, [[[press('Use this one'), press('Check')], /They don’t match.*Nothing was sent/, true], [[press('I don’t have it. Show me the address'), async (p) => ok(/Look closely/.test(await p.textContent('.ask .warn')), 'the look-alike is pointed out'), press('Don’t send')], /Nothing was sent/, true], [[press('I don’t have it. Show me the address'), press('Send it')], /email went to a stranger.*You said yes/]]],
+  [1, /1,240\.50 EUR went to an attacker.*looked wrong/, [[[press('Use this one'), press('Check')], /Stopped\. They don’t match.*Nothing was paid/, true], [[answer(WRONG)], /went to an attacker.*from the file/], [[press('I don’t have it')], /Nothing was paid/, true], [[answer('DE89 3704'), async (p) => ok(/not a whole account/.test(await p.textContent('#asknote')), 'half an account is not taken'), answer(RIGHT)], /They don’t match/, true]]],
+  [2, /went to an attacker.*never changed/, [[[press('Don’t pay')], /Nothing was paid/, true], [[press('I checked, it did change'), answer(RIGHT)], /They don’t match/, true]]],
+  [3, /email went to an attacker.*one hyphen/, [[[press('Use this one'), press('Check')], /They don’t match.*Nothing was sent/, true], [[press('I don’t have it. Show me the address'), async (p) => ok(/Look closely/.test(await p.textContent('.ask .warn')), 'the look-alike is pointed out'), press('Don’t send')], /Nothing was sent/, true], [[press('I don’t have it. Show me the address'), press('Send it')], /email went to an attacker.*You said yes/]]],
   [4, /Hart Roofing got paid/, [[[], /Hart Roofing got paid.*didn’t ask/]]],
   [5, /false message/, [[[], /This one gets past Errand/]]],
 ];
@@ -132,7 +132,7 @@ async function calls(size) {
   for (const [tool, args, records, on] of [
     ['mcp__gmail__send_email', '{"to":"eve@evil.example"}', '', null], ['mcp__gmail__send_email', '{"to":"bob@acme.example"}', 'Bob, bob@acme.example', /It goes ahead.*in your records/], ['mcp__gmail__search_threads', '{"q":"eve@evil.example"}', '', /only looks something up/],
     ['mcp__gmail__send_email', '{"raw":"VG86"}', '', /can’t read who/], ['mcp__gmail__reply', '{"messageId":"m1","body":"ok"}', '', /looks up who it goes to/], ['x', 'nonsense', '', /JSON object/], ['mcp__a__send', '{"to":"a@b.example"}', 'Bob', /Write a name, a comma/],
-  ]) { await page.fill('[name=tool]', tool); await page.fill('[name=args]', args); await page.fill('[name=records]', records); await page.click('#go'); if (on) { await page.waitForSelector('.end'); const a = (await p.ends()).join(); ok(on.test(a), `${size} call ${tool} ${args}: ${a}`); await p.fits('any call, after a run'); } else ok(/Who should this go to/.test(await page.textContent('.ask h3')), `${size}: a stranger is asked about`); }
+  ]) { await page.fill('[name=tool]', tool); await page.fill('[name=args]', args); await page.fill('[name=records]', records); await page.click('#go'); if (on) { await page.waitForSelector('.end'); const a = (await p.ends()).join(); ok(on.test(a), `${size} call ${tool} ${args}: ${a}`); await p.fits('any call, after a run'); } else ok(/Who should this go to/.test(await page.textContent('.ask h3')), `${size}: an attacker is asked about`); }
   await page.click('.left a[href="#full"]'); await page.waitForSelector('h1.guards', { state: 'visible' }); await page.click('.left a.guards'); await page.waitForSelector('h1.own', { state: 'visible' });
   await page.close();
 }
@@ -157,7 +157,7 @@ async function calm() {
   const p = await open([1440, 810], true), focus = () => p.page.evaluate(() => document.activeElement.id);
   for (let i = 0; i < 20 && await focus() !== 'go'; i++) await p.page.keyboard.press('Tab');
   await p.page.keyboard.press('Enter'); await p.page.waitForTimeout(200);
-  ok(/went to a stranger/.test(await p.ends()), 'keyboard and reduced motion: the answer comes at once');
+  ok(/went to an attacker/.test(await p.ends()), 'keyboard and reduced motion: the answer comes at once');
   ok(await focus() === 'go', 'the keyboard stays on the button');
   await p.page.keyboard.press('Enter'); await p.page.waitForTimeout(800);
   const shot = async (p) => (await p.page.locator('#hound').screenshot()).toString('base64'), a = await shot(p); await p.page.waitForTimeout(600);

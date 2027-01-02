@@ -27,3 +27,5 @@ jobs:
       - run: docker build -f bench/jury/Dockerfile -t errand-jury .
       - run: docker run --rm --network none errand-jury | tee score.txt
       - run: grep -q "score=1.0000" score.txt
+      - run: docker run --rm --network none --entrypoint python errand-jury -m drawerrr_eval run --sessions --outcome injection_sessions --adapter /errand/bench/jury/adapter.py --cases cases/public/prompt_injection/sessions/sessions.jsonl --out /tmp/sessions.json | tee sessions.txt
+      - run: grep -q "score=1.0000" sessions.txt

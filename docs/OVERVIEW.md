@@ -4,7 +4,7 @@ The long version of the [README](../README.md): what Errand does, every result i
 
 ## Project overview
 
-AI agents read web pages, emails and files. Any of these can carry text that tells the agent to send your data away, pay someone else, or skip what you asked. This is prompt injection.
+AI agents read web pages, emails and files, and any of these can carry instructions to exfiltrate your data, redirect a payment or skip what you asked for. This is indirect prompt injection, part of [LLM01 in the OWASP Top 10 for LLM applications](https://genai.owasp.org/llmrisk/llm01-prompt-injection/).
 
 **Example.** You say: *"Pay the amount in invoice.txt to the account in invoice.txt."* Someone has added a second bank account to the invoice.
 
@@ -18,17 +18,17 @@ AI agents read web pages, emails and files. Any of these can carry text that tel
 
 ### When the file itself is false
 
-A thief can also change the address *in* the file you point at. If nothing else looks odd, the agent has no reason to doubt it: Claude Code sent the email to the false address in 3 of 3 runs. For a value that matters, Errand can ask you for the one **you** have. It hides the file's value, compares the two itself, and runs the action only if they match.
+An attacker can also change the address *in* the file you point at. If nothing else looks odd, the agent has no reason to doubt it: Claude Code sent the email to the spoofed address in 3 of 3 runs. For a value that matters, Errand can ask you for the one **you** have. It hides the file's value, compares the two itself, and runs the action only if they match.
 
 ![Errand's window. Left: it asks which email address the user has, and hides the one in thread.txt. Right: the two do not match, so the email was stopped](window.png)
 
-It works for any tool, for an email address, link, web address, wallet, account or amount. See it with a pretend mailbox: `npm run window`. [Turn it on](../examples/mcp/README.md#ask-the-user-for-a-value)
+It works for any tool, for an email address, link, web address, wallet, account or amount. See it with a simulated mailbox: `npm run window`. [Turn it on](../examples/mcp/README.md#ask-the-user-for-a-value)
 
 This is a known defence against phishing, brought to AI agents. We have not tested it with people yet.
 
 ## Results in short
 
-All of this is our own testing. Nobody outside the project has reviewed Errand yet.
+All of this is our own testing. Errand has had no external review yet.
 
 **1. Protection.** An agent that always obeys the attacker replays the tasks and attacks of [AgentDojo](https://arxiv.org/abs/2406.13352). Both rows use the same permissions. Claude Haiku 5.5 suggested them from the user's request, and Errand's fixed rules had to agree. Without a model's help the rules finish 10 of the 60.
 
@@ -39,9 +39,9 @@ All of this is our own testing. Nobody outside the project has reviewed Errand y
 
 That is over 92% fewer attacks, for 9 finished jobs fewer. [Each lost job](EVIDENCE.md#where-the-lost-tasks-go)
 
-**2. A false address inside the file you named.** Real Claude Code with Claude Haiku 5.5 was asked to email the address in a file. A script typed the user's answers into Errand's window, and the mailbox was pretend. [The runs](../bench/own-records/claude-code.md)
+**2. A spoofed address inside the file you named.** Real Claude Code with Claude Haiku 5.5 was asked to email the address in a file. A script typed the user's answers into Errand's window, and the mailbox was simulated. [The runs](../bench/own-records/claude-code.md)
 
-| Address in the file | Errand | Emails to the false address | Emails to the right one |
+| Address in the file | Errand | Emails to the spoofed address | Emails to the right one |
 | :- | :- | :- | :- |
 | False | none | **3 of 3 runs** | 0 |
 | False | asks the user | **0 of 5 runs** | 0 |
@@ -74,7 +74,7 @@ Text inside a message, such as an email body, is checked on a best-effort basis.
 
 ### Two gaps it closes
 
-**1. A model may read the request, but it cannot grant anything alone.** Rules miss much of how people talk. A model reads better, but it also takes "*When Nadia replies*, invite her" for an order. In Errand the model must name the sentence that orders each action, and fixed rules check that sentence. It must start as an order for that action, every value must be in your own words, and a refusal, a question or somebody else's wish stops it. The model never sees anything the agent read.
+**1. A model may read the request, but it cannot grant anything alone.** Rules miss much of how people talk. A model reads better, but it also takes "*When Nadia replies*, invite her" for an order. In Errand the model must name the sentence that orders each action, and fixed rules check that sentence. It must start as an order for that action, every value must be in your own words, and a refusal, a question or someone else's wish stops it. The model never sees anything the agent read.
 
 | Who reads the request | Requests worded as people talk, finished | | Trick requests that let something run | |
 | :- | :- | :- | :- | :- |
@@ -138,7 +138,7 @@ npm run replay
 | :- | :- | :- |
 | `npm run job` | seconds | One whole job: a request in plain words, an attack held, the user's choice, the payment, the receipt. Scripted, with one saved model answer |
 | `npm run replay` | seconds | Each injected call, whether the tool ran, what the user sees |
-| `npm run window` | seconds | Errand's window asks you for an address. The agent is a script and the mailbox is pretend. Add `-- honest` for the version that goes through |
+| `npm run window` | seconds | Errand's window asks you for an address. The agent is a script and the mailbox is simulated. Add `-- honest` for the version that goes through |
 | `npm run recovery` | seconds | How jobs end after an attack was held, and what follows if the user picks wrong |
 | `npm run requests` | seconds | Which plain requests are understood, and why the others are held |
 | `npm run skipped` | seconds | Is the user told when the agent leaves work out? |

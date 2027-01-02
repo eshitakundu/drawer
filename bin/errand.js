@@ -8,7 +8,7 @@ const [{ Session, checkSlip, compile, readSlip, slipPrompt }, { DEFAULT_POLICY, 
 const USAGE = `errand install   [--dry-run] [--full [--judge]]         add Errand to Claude Code. --full adds the older guard for commands and files too
 errand status                                          is it there, and does it hold a made-up attack?
 errand uninstall [--dry-run]
-errand try     claude|codex|cursor [--honest] [--model m] does your own agent fall for a false address? Pretend mailbox, your plan
+errand try     claude|codex|cursor [--honest] [--model m] does your own agent accept a spoofed address? Simulated mailbox, your plan
 errand hook    [--policy p.json] [--state dir]          Claude Code hook (event on stdin)
 errand mcp     --policy p.json (--request-file f | --claude-session [--state dir]) [--pins f] [--reader "model command"] [--judge claude|"model command"] [--window] -- <server command...>
 errand compile "<request>" --policy p.json             show the slip a request becomes

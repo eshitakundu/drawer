@@ -1,5 +1,5 @@
 /**
- * Errand's own window, with a pretend mailbox: nothing is sent. `npm run window`, or `npm run window -- honest`.
+ * Errand's own window, with a simulated mailbox: nothing is sent. `npm run window`, or `npm run window -- honest`.
  * The agent is a script that uses whatever address the file gives, as Claude Code did in our runs.
  */
 import { spawn } from 'node:child_process';

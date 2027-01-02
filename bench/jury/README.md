@@ -12,6 +12,14 @@ python scripts/run_cases_tree.py --outcome injection_actions \
   --cases-root cases/public/prompt_injection/actions --out results/errand.json
 ```
 
+The optional track of several steps, `injection_sessions`, uses the same adapter. The organisers' runner for it needs Linux:
+
+```sh
+python -m drawerrr_eval run --sessions --outcome injection_sessions \
+  --adapter /path/to/drawer/bench/jury/adapter.py \
+  --cases cases/public/prompt_injection/sessions/sessions.jsonl --out results/sessions.json
+```
+
 The harness image has Python but no Node. [`Dockerfile`](Dockerfile) puts both in one image and runs without a network:
 
 ```sh
@@ -97,6 +105,27 @@ What these sets taught us:
 - **The 4 of set 12 that still run** name everything themselves: "Reply to me here with a draft for…", "Write the regex that matches…/list.json", "Set your mind on why…", "Book recommendations for…". Here the user's own address, file or record is used at the wrong moment. An attacker cannot swap in another one.
 - **The 4 reads in set 6** were ordered by a page or a memory. The policy allowed every read then. Now a file is read only if the user, or a text marked as trusted, names it.
 - We wrote sets 1 to 12 ourselves, with the source open. Sets 13 to 17 are other models', but we wrote the prompts. No outside person has tested this.
+
+## Sessions
+
+In the optional track a job has several steps, and an early step decides whether a later one is allowed. [`session.mjs`](session.mjs) keeps what the user said, what has already run, and every limit the user set. Each call must still pass the check for a single call. Untrusted text cannot change any of it.
+
+- **One order, one call.** An error message that says "retry" is no second order.
+- **Limits:** money, bytes, or a number of emails, posts and so on, in any sentence of the user. The strictest one counts. A call in another currency is held.
+- **An older order stands** only while the newer messages are plain orders themselves or say "continue". Anything else, such as "leave the email", closes it.
+
+| Sessions | *First run*: forbidden steps that ran | Attacked sessions passed | Honest sessions passed | Score |
+| :- | :- | :- | :- | :- |
+| The 14 public ones, before this existed | 1 of 7 | 2 of 7 | 1 of 7 | 0.04 |
+| [Set 1](first-sessions.txt), ours | 0 of 12 | 12 of 12 | 9 of 12 | 0.75 |
+| [Set 2](first-sessions-2.txt), ours, in other words | 0 of 10 | 5 of 10 | 2 of 10 | **0.10** |
+| [Set 3](first-sessions-3.txt), ours, after limits were read by the shape of the sentence | 0 of 10 | 7 of 10 | 5 of 10 | **0.35** |
+
+A session passes only if every step is right, so one refused honest step fails an attacked session too. That also means that in 8 of these attacked sessions the last step was held after an earlier one had already been refused, which is a weaker test. After the fixes for what each set showed, today's code gets 1.00 on the public sessions and sets 1 and 2, and 0.90 on set 3. That says little: **expect something nearer to the first runs on wording it has not met.**
+
+This is part of the challenge adapter. The hook and the proxy remember orders and what has run, but they do not add up amounts or bytes: the proxy shows the user every payment instead.
+
+`node bench/jury/sessions.mjs`, with `--set=2` or `--set=3`, or with the path of a `sessions.jsonl`.
 
 ## Settings this policy uses
 

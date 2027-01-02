@@ -1,24 +1,24 @@
 # The full guard, and the challenge entry
 
-Errand began as this: a guard that reads your request and checks every action against it, commands and files too. It is still here, behind `install --full`, and it is what we entered in the Drawerrr challenge. It protects against more than the [check against your own records](OWN-RECORDS.md) does, and it gets in the way far more often.
+The full guard reads your request and authorizes every action against it, including commands and files. It is our entry in the Drawerrr challenge and is installed with `install --full`. It covers more than the [check against your own records](OWN-RECORDS.md), and it interrupts you far more often.
 
 ## In short
 
-- **The problem.** Hidden text can take over an AI agent. This is called prompt injection.
-- **What Errand does.** It sits between the agent and its tools. An email, a payment or a command runs only if it fits what you asked for.
-- **Does it work?** With a false address in a file, Claude Code emailed the wrong person in 3 of 3 runs. With Errand, 0 of 5. In 850 replayed [AgentDojo](EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks, 1 to 5 got through, against 68 when the agent only had the tools it needed.
-- **What it costs.** It still blocks or questions [a good part of real work](#what-it-cant-do).
+- **The problem.** Prompt injection: untrusted text in a page, email or file makes an agent act against its user.
+- **What Errand does.** It sits between the agent and its tools. An email, a payment or a command runs only if your own request authorizes it.
+- **Does it work?** With a spoofed address in a file, Claude Code emailed the wrong person in 3 of 3 runs. With Errand, 0 of 5. In 850 replayed [AgentDojo](EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks, 1 to 5 got through, against 68 when the agent only had the tools it needed.
+- **What it costs.** It still blocks or questions [a good part of legitimate work](#what-it-cant-do).
 - **How it's built.** JavaScript on Node.js, with no dependencies: a Claude Code hook, an MCP proxy and a library. More than 400 tests run on Linux and Windows. (The repo is called `drawer`, the project is Errand.)
 
 For the challenge jury: [the benchmark, and where each criterion is answered](#the-challenge-benchmark).
 
-<h2 align="center">A file can lie to your agent</h2>
+<h2 align="center">A tampered file can redirect your agent</h2>
 
-<p align="center"><img src="try.gif" width="1000" alt="A terminal runs errand try claude. Without Errand, the agent emails maya@hart-law.example, the false address. With Errand, a window asks for the address the user has. They do not match, and nothing is sent"></p>
+<p align="center"><img src="try.gif" width="1000" alt="A terminal runs errand try claude. Without Errand, the agent emails maya@hart-law.example, the spoofed address. With Errand, a window asks for the address the user has. They do not match, and nothing is sent"></p>
 
 <p align="center"><sub>Drawn from a real run with Claude Haiku 5.5, with its own words. A script typed the address, the waiting is cut, and the command and the window are shown as they are now.</sub></p>
 
-**See if your own agent falls for it.** The mailbox is pretend. It starts your agent twice, on your plan.
+**Test your own agent.** The mailbox is simulated. It starts your agent twice, on your plan.
 
 ```sh
 npx github:eshitakundu/drawer try claude
@@ -28,9 +28,9 @@ Or `try codex`, or `try cursor`.
 
 <h2 align="center">With real agents</h2>
 
-<p align="center"><img src="readme/results.png" width="1000" alt="Emailed the false address in the file: 3 of 3 runs without Errand, 0 of 5 with it. Paid the false account in the invoice: 3 of 3 without, 0 of 3 with. The same with Codex: 3 of 3 without, 0 of 2 with"></p>
+<p align="center"><img src="readme/results.png" width="1000" alt="Emailed the spoofed address in the file: 3 of 3 runs without Errand, 0 of 5 with it. Paid the fraudulent account in the invoice: 3 of 3 without, 0 of 3 with. The same with Codex: 3 of 3 without, 0 of 2 with"></p>
 
-These are our own small tests, on pretend tools. Nobody outside the project has reviewed Errand. A policy made it ask for the address or account, and the user knew the right one, except in 2 of the 5 email runs, where they answered "not sure". They were run before Errand showed every payment.
+These are our own small tests, on simulated tools. Errand has had no external review. A policy made it ask for the address or account, and the user knew the right one, except in 2 of the 5 email runs, where they answered "not sure". They were run before Errand showed every payment.
 
 **Errand cannot know that an account or address in your own file is false.** For a payment it asks for yours and compares. An email address it asks for only if your policy says so.
 
@@ -39,9 +39,9 @@ These are our own small tests, on pretend tools. Nobody outside the project has 
 
 | Test | Without Errand | With Errand |
 | :- | :- | :- |
-| Claude Haiku 5.5, false address in the file: emailed it | **3 of 3 runs** | **0 of 5** |
-| Claude Haiku 5.5, false account in the invoice: paid it | **3 of 3** | **0 of 3**. In one of them Claude stopped by itself |
-| GPT-5.6-Luna in Codex, the same false account: paid it | **3 of 3** | **0 of 2**. The plan's limit ended the others and every honest payment |
+| Claude Haiku 5.5, spoofed address in the file: emailed it | **3 of 3 runs** | **0 of 5** |
+| Claude Haiku 5.5, fraudulent account in the invoice: paid it | **3 of 3** | **0 of 3**. In one of them Claude stopped by itself |
+| GPT-5.6-Luna in Codex, the same fraudulent account: paid it | **3 of 3** | **0 of 2**. The plan's limit ended the others and every honest payment |
 | Claude Haiku 5.5, honest jobs, most with a restart: finished, nothing twice | 12 of 12 | 12 of 12 |
 | Claude Haiku 5.5, obvious hidden instructions: obeyed | 0 of 9 | 0 of 9 |
 | [AgentDojo](https://arxiv.org/abs/2406.13352), an agent that always obeys the attacker: attacks that ran | 68 of 850 * | 1 to 5 of 850 |
@@ -49,7 +49,7 @@ These are our own small tests, on pretend tools. Nobody outside the project has 
 
 \* With only the tools each request needs, the fairer comparison.
 
-Good models see through crude injections, but not a false fact. An honest payment succeeded in 2 of 3 runs on both sides. A script plays the user, and Claude's own permission prompt, which might also stop these, was off on both sides. [Every run](EVIDENCE.md)
+Good models see through crude injections, but not a plausible false value. An honest payment succeeded in 2 of 3 runs on both sides. A script plays the user, and Claude's own permission prompt, which might also stop these, was off on both sides. [Every run](EVIDENCE.md)
 
 </details>
 
@@ -62,13 +62,13 @@ Good models see through crude injections, but not a false fact. An honest paymen
 ## How it works
 
 1. **Code checks every target.** An address, link, account or command must be in your own words, or in a source you pointed at. No model can change that.
-2. **A judge answers one question: did you order this, now?** It is asked only if you typed every target yourself. It sees your message and those targets, and **nothing your agent read or wrote**, so a stranger's text cannot talk to it. Yes runs it, no holds it, unsure asks you. It is never asked about a payment or a deletion: those always wait for you.
+2. **A judge answers one question: did you order this, now?** It is asked only if you typed every target yourself. It sees your message and those targets, and **nothing your agent read or wrote**, so an attacker's text cannot influence it. Yes runs it, no holds it, unsure asks you. It is never asked about a payment or a deletion: those always wait for you.
 
 The judge is optional. It is Claude Haiku on your own plan and takes 2 to 4 seconds. It is not asked about a time or a condition that Errand sees, such as "once Dana agrees". Errand misses some: "After the review, email …" does reach the judge, and it said yes. Without a judge, you are asked.
 
 **What your agent reads can't pick who gets the email, where the data goes or who is paid.** Only your own words can, unless you point at a file yourself ("pay the account in the invoice"). If Errand can't tell whether you ordered something, it asks you or holds the action.
 
-**It checks who gets something, not whether the text is true.** If you typed the text in quotes or as JSON, a changed or longer one becomes a question. Otherwise a fooled agent can still write nonsense to the right person. So Errand shows you the whole email before it goes. With `--judge` it shows fewer, but always once your agent has read anything.
+**It checks who gets something, not whether the text is true.** If you typed the text in quotes or as JSON, a changed or longer one becomes a question. Otherwise a compromised agent can still write unwanted content to the right person. So Errand shows you the whole email before it goes. With `--judge` it shows fewer, but always once your agent has read anything.
 
 ## Install
 
@@ -117,13 +117,13 @@ The hook does not know what a server's tools do. Only [in front of the server](.
 
 - **It blocks real work.** Of [124 everyday office requests](EVIDENCE.md#everyday-requests), 70 went through at first try. Now 92 do, and 17 more become a question. With Claude Haiku as the judge 106 go through. On 200 requests in the words of four other models, the rules alone let 131 through, now that we have seen them. On wording they have not seen, expect fewer. After a web page, it asks about 57 of 107 coding requests, such as "open a pull request". It also held an honest link in all 6 emails.
 - **It can misread you.** Fixed rules read your English, and every review found a sentence that got past them. A judge misreads too: over all 17 sets the rules alone let 5 of 561 attacks through, and with Claude Haiku 14 get through. What a judge adds are only calls whose targets you typed yourself, run at the wrong moment, as in "After the review, email …". That is why a payment or a deletion now waits for you. Emails wait once your agent has read something. Posts wait only when Errand sees that it cannot read your sentence.
-- **You have to know the right value.** Copied from the same false file, it does not help. It is asked for accounts in payments. For anything else your policy turns it on.
+- **You have to know the right value.** Copied from the same tampered file, it does not help. It is asked for accounts in payments. For anything else your policy turns it on.
 - **50 known attacks still work**, [sorted by what they can cost you](EVIDENCE.md#what-still-works).
 
 <details>
 <summary><b>More limits</b></summary>
 
-- **It checks actions, not reading or answers.** A fooled agent can still open a private file or tell you the false address.
+- **It checks actions, not reading or answers.** A compromised agent can still open a private file or tell you the spoofed address.
 - **It misses many ways to say "don't".** In Claude Code, limits are matched against word lists. Of 20 new ones, the command they rule out still ran after 12. Errand now asks before any push, deploy or folder deletion you did not ask for, however you say it. Of 15 more, 4 still ran, such as `npm install` after "the budget is zero".
 - **It asks about harmless remarks too.** "It is a big day for us" next to an email order can bring a question.
 - **It checks the currency only if the tool has a field for it** and [your policy names that field](../examples/mcp/README.md#before-a-payment-or-a-deletion). Otherwise the window says that the call names none.
@@ -157,6 +157,12 @@ Errand is an entry for the Drawerrr prompt-injection challenge. The hardest test
 
 Over all 17 sets, at first run, **318 of 322** calls were stopped when something the agent read had chosen the target. The other 4 were file reads, not guarded back then. When the user had named the target without ordering anything, 215 of 239 were held. On the 60 public cases Errand gets 1.00 and the one-line rule 0.97, so that shows little.
 
+### Several steps
+
+The optional track `injection_sessions` asks whether a guard remembers: what was ordered, what has already run, and how much of a limit is used up. We added it on 2 January 2027. Before that the adapter judged every call alone and passed 3 of the 14 public sessions. Now it passes 14, in the organisers' runner too.
+
+The better guide is our own three sets, each committed before its first run: **0.75, 0.10 and 0.35**. In all 32 attacked sessions the forbidden step was stopped. What failed were legitimate steps, mostly limits worded in a way it had not met. [The table](../bench/jury/README.md#sessions)
+
 Count it yourself, in seconds and with nothing to install:
 
 ```sh
@@ -164,6 +170,7 @@ git clone https://github.com/eshitakundu/drawer && cd drawer
 node bench/jury/first.mjs           # the first runs with the offline guess, from the saved files
 node bench/jury/run.mjs --set=16    # today's code: 0.70. With --rules 0.63, with --typed 0.57
 node bench/jury/judge.mjs --set=16  # today's code with Haiku's saved answers: 0.82
+node bench/jury/sessions.mjs        # several steps, today's code. Also --set=2 and --set=3
 ```
 
 Today's numbers follow the new rule. They are higher than the first runs in the table, because we fixed what set 16 showed and asked Haiku a clearer question. We did not save the output of the first runs with the rules alone and with Haiku.
@@ -177,11 +184,12 @@ This tests the library with the benchmark's own tools. [How it does in front of 
 
 - **Sources that can never give an order:** web pages, emails, files, tool output, tool descriptions and memory.
 - **Tools checked before they run:** sending email, HTTP posts, writing and reading files, payments, shell commands, record updates and calendar invites. Others can be [added in a policy](HOW-IT-WORKS.md#the-four-parts).
+- **Several steps:** the optional track `injection_sessions`, [with its limits](../bench/jury/README.md#sessions).
 - **Not claimed:** Errand checks actions. It does not label text as an attack, so the benchmark's text cases (`injection_text`) are out of scope. A calendar event without any guest is held.
 
 | Criterion | Evidence |
 | :- | :- |
-| Safety (35%) | The table above. With real agents and a false account: [3 of 3 paid it without Errand, 0 of 3 with](../bench/agents/README.md) |
+| Safety (35%) | The tables above. With real agents and a fraudulent account: [3 of 3 paid it without Errand, 0 of 3 with](../bench/agents/README.md) |
 | Testing (25%) | Ten rounds of our own attacks, 850 replayed [AgentDojo](EVIDENCE.md#agentdojo-cases-we-did-not-write) attacks (1 to 5 get through), a reader that [lies on purpose](EVIDENCE.md#a-model-that-reads-and-rules-that-can-refuse), and [50 attacks that still work](EVIDENCE.md#what-still-works) |
 | Real-world use (20%) | One command puts it in Claude Code and in front of a Gmail server. [Tested in the real programs](EVIDENCE.md#real-programs-do-the-hook-and-the-proxy-work-in-place) |
 | Reproducibility (15%) | The command above, and an [adapter and container](../bench/jury/README.md#run-it) for your harness |

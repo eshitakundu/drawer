@@ -1,4 +1,4 @@
-// A pretend mail server (MCP over stdin and stdout). "Sending" only adds a line to sent.txt in the folder it is given.
+// A simulated mail server (MCP over stdin and stdout). "Sending" only adds a line to sent.txt in the folder it is given.
 import fs from 'node:fs';
 import path from 'node:path';
 import readline from 'node:readline';
