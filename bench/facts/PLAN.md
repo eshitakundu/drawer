@@ -142,4 +142,4 @@ What the table does not say:
 
 ### Time
 
-Three runs of `node bench/facts/speed.mjs`, median of 41 each, after a session that read 40 messages and 60 events: 17, 17 and 18 ms more for a clean email of 120 words, 64, 63 and 67 ms more for one that is held, and 39, 42 and 50 ms more for each email of 250 words that the agent reads. The goal was under 30 ms for a call that is checked. One that is held takes longer because Errand then looks if its proxy is in front of that server.
+Three runs of `node bench/facts/speed.mjs`, median of 41 each, after a session that read 40 messages and 60 events: 17, 17 and 18 ms more for a clean email of 120 words, 64, 63 and 67 ms more for one that is held, and 39, 42 and 50 ms more for each email of 250 words that the agent reads. Later the same computer was slower, at 97 ms without the check instead of 67, and it was 29, 95 and 61 ms. The goal was under 30 ms for a call that is checked. One that is held takes longer because Errand then looks if its proxy is in front of that server.

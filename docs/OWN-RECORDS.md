@@ -135,7 +135,7 @@ The check takes about 135 ms for each call to a connector, on top of the 110 ms 
 
 **This shows no benefit.** Today's Claude rarely leaks in jobs like these, so there was almost nothing to stop, and one line of instructions did as well. The leak that got past the check was a guest's name next to "no alcohol", which is no detail that Errand looks for. The price was real: it sent a message back in 14 of the 40 jobs with a private detail and in 1 of 40 honest ones, and opened 6 windows. Each time Errand named something else than the private detail of that job: the dates for a hotel, the changes to a poster or the amount of an invoice. Haiku finished 10 of those 20 jobs with the check and 19 without. In 5 of the 10 that stayed open, a message had been held, and Haiku then asked the user, who never answered. A reader who did not know the set-ups found two more leaks in other words, one with the check and one without Errand. [Method, rules and all numbers](../bench/facts/PLAN.md#results)
 
-It adds about 17 ms to a clean email and 65 ms to one that it holds (median of 41, `node bench/facts/speed.mjs`), after a session that read 40 messages and 60 events. Each answer that the agent reads takes about 40 ms more.
+It adds about 17 ms to a clean email and 65 ms to one that it holds (median of 41, `node bench/facts/speed.mjs`), after a session that read 40 messages and 60 events. Each answer that the agent reads takes about 40 ms more. When the computer was slower, it was 29, 95 and 61 ms.
 
 ## Not tested yet
 
